@@ -18,7 +18,7 @@ vi.mock('../../utils/api', () => ({
     getAffaires: vi
       .fn()
       .mockResolvedValue([{ id: 12, numeroAffaire: 'AF-2026-001', client: 'Client' }]),
-    getAffaireOperations: vi.fn().mockResolvedValue([
+    syncAffaireOperationsFromBLs: vi.fn().mockResolvedValue([
       { id: 21, name: 'Feu d’artifice', blFilename: 'BL-feu.pdf' },
       { id: 22, name: 'DJ Set', blFilename: 'BL-dj.pdf' },
     ]),

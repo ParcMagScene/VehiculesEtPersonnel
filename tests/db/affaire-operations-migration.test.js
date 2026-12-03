@@ -9,6 +9,7 @@ import {
   PlanningV2ValidationError,
   updateTask,
 } from '../../apps/api/services/planning/tasks.js';
+import { ensureAffaireOperationsFromBLImports } from '../../apps/api/services/affaires/operations.js';
 
 let db;
 
@@ -16,8 +17,18 @@ before(() => {
   db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
   db.exec(`
-    CREATE TABLE affaires (id INTEGER PRIMARY KEY, numero_affaire TEXT NOT NULL UNIQUE);
-    CREATE TABLE bl_imports (id TEXT PRIMARY KEY, affaire_id TEXT, affaire_ref_id INTEGER);
+    CREATE TABLE affaires (
+      id INTEGER PRIMARY KEY,
+      numero_affaire TEXT NOT NULL UNIQUE,
+      adresse_livraison TEXT
+    );
+    CREATE TABLE bl_imports (
+      id TEXT PRIMARY KEY,
+      affaire_id TEXT,
+      affaire_ref_id INTEGER,
+      filename TEXT,
+      parsed_data TEXT
+    );
     CREATE TABLE task_assignments (
       id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
       date TEXT NOT NULL DEFAULT '2099-01-01',
@@ -160,5 +171,54 @@ describe('affaire operations migration', () => {
     });
     assert.equal(unlinked.operation_id, null);
     assert.equal(unlinked.affaire_num, 'AF99999');
+  });
+
+  it('creates one selectable planning operation for every linked BL', () => {
+    db.prepare(
+      'INSERT INTO bl_imports (id, affaire_id, affaire_ref_id, filename) VALUES (?, ?, ?, ?)',
+    ).run('bl-2', 'AF12345', 1, 'AF34138-DJ-Set.pdf');
+    db.prepare('INSERT INTO affaires (id, numero_affaire) VALUES (?, ?)').run(2, 'AF99999');
+    db.prepare('INSERT INTO bl_imports (id, affaire_id, affaire_ref_id) VALUES (?, ?, ?)').run(
+      'bl-other',
+      'AF99999',
+      2,
+    );
+
+    const firstSync = ensureAffaireOperationsFromBLImports(db, 1);
+    const operations = db
+      .prepare(
+        'SELECT id, bl_import_id, name FROM affaire_operations WHERE affaire_id = ? ORDER BY id',
+      )
+      .all(1);
+
+    assert.equal(firstSync.createdCount, 1);
+    assert.equal(operations.length, 2);
+    assert.deepEqual(
+      operations.map((operation) => operation.bl_import_id),
+      ['bl-1', 'bl-2'],
+    );
+    assert.equal(operations[1].name, 'Opération');
+    const plannedTask = createTask({
+      db,
+      data: {
+        date: '2099-01-16',
+        affaire_num: 'AF12345',
+        operation_id: operations[1].id,
+      },
+    });
+    assert.equal(plannedTask.operation_id, operations[1].id);
+
+    const secondSync = ensureAffaireOperationsFromBLImports(db, 1);
+    assert.equal(secondSync.createdCount, 0);
+    assert.equal(
+      db.prepare('SELECT COUNT(*) AS count FROM affaire_operations WHERE affaire_id = ?').get(1)
+        .count,
+      2,
+    );
+    assert.equal(
+      db.prepare('SELECT COUNT(*) AS count FROM affaire_operations WHERE affaire_id = ?').get(2)
+        .count,
+      0,
+    );
   });
 });

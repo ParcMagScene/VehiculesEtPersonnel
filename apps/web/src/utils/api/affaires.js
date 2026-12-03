@@ -34,6 +34,9 @@ export function registerAffairesMethods(ApiClient) {
     async getAffaireOperations(id) {
       return this.request(`/affaires/${id}/operations`);
     },
+    async syncAffaireOperationsFromBLs(id) {
+      return this.request(`/affaires/${id}/operations/from-bls`, { method: 'POST' });
+    },
     async createAffaireOperation(id, operation) {
       return this.request(`/affaires/${id}/operations`, {
         method: 'POST',

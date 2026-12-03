@@ -10,6 +10,7 @@ import db from './database.js';
 import logger from './logger.js';
 import { affaireSchema, validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
+import { ensureAffaireOperationsFromBLImports } from './services/affaires/operations.js';
 import { getBlLocation } from './services/planning/taskLocations.js';
 
 // Mapping affaire.type → section des tâches de préparation associées.
@@ -23,6 +24,22 @@ const AFFAIRE_TYPE_TO_PREP_SECTION = {
   Tournée: 'prep_tournees',
 };
 const PREP_SECTIONS = Object.values(AFFAIRE_TYPE_TO_PREP_SECTION);
+
+function getAffaireOperations(affaireId) {
+  return db
+    .prepare(
+      `SELECT o.*, b.filename AS bl_filename, b.parsed_data AS bl_parsed_data
+       FROM affaire_operations o
+       LEFT JOIN bl_imports b ON b.id = o.bl_import_id
+       WHERE o.affaire_id = ?
+       ORDER BY o.id`,
+    )
+    .all(affaireId)
+    .map(({ bl_parsed_data, ...operation }) => ({
+      ...operation,
+      bl_location: getBlLocation(bl_parsed_data),
+    }));
+}
 
 /**
  * Resynchronise la `section` des tâches de préparation liées à une affaire
@@ -252,22 +269,29 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
       if (!Number.isSafeInteger(affaireId) || affaireId <= 0) {
         return res.status(400).json({ success: false, error: "Identifiant d'affaire invalide" });
       }
-      const operations = db
-        .prepare(
-          `SELECT o.*, b.filename AS bl_filename, b.parsed_data AS bl_parsed_data
-           FROM affaire_operations o
-           LEFT JOIN bl_imports b ON b.id = o.bl_import_id
-           WHERE o.affaire_id = ?
-           ORDER BY o.id`,
-        )
-        .all(affaireId)
-        .map(({ bl_parsed_data, ...operation }) => ({
-          ...operation,
-          bl_location: getBlLocation(bl_parsed_data),
-        }));
-      res.json(operations);
+      res.json(getAffaireOperations(affaireId));
     } catch (error) {
       logger.error('GET /api/affaires/:id/operations error:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+    }
+  });
+
+  app.post('/api/affaires/:id/operations/from-bls', authenticateToken, (req, res) => {
+    try {
+      const affaireId = Number(req.params.id);
+      if (!Number.isSafeInteger(affaireId) || affaireId <= 0) {
+        return res.status(400).json({ success: false, error: "Identifiant d'affaire invalide" });
+      }
+
+      const result = ensureAffaireOperationsFromBLImports(db, affaireId);
+      if (!result) return res.status(404).json({ success: false, error: 'Affaire introuvable' });
+      if (result.createdCount > 0) {
+        invalidateEntity('affaires');
+        listCache.invalidatePattern(/^planning-affaires/);
+      }
+      res.json(getAffaireOperations(affaireId));
+    } catch (error) {
+      logger.error('POST /api/affaires/:id/operations/from-bls error:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur interne' });
     }
   });

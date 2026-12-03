@@ -21,7 +21,7 @@ export default function useAffaireOperations(affaireId) {
 
     setState({ affaireId, operations: [], loading: true, error: '' });
     api
-      .getAffaireOperations(affaireId)
+      .syncAffaireOperationsFromBLs(affaireId)
       .then((data) => {
         if (active) {
           setState({

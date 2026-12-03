@@ -1021,7 +1021,7 @@ const AffaireDetailContent = ({
       return;
     }
     try {
-      const operations = await api.getAffaireOperations(affaire.id);
+      const operations = await api.syncAffaireOperationsFromBLs(affaire.id);
       const list = Array.isArray(operations) ? operations : [];
       setAffaireOperations(list);
       setSelectedOperationId(list.length === 1 ? String(list[0].id) : '');

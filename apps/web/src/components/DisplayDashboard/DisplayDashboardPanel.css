@@ -2837,6 +2837,19 @@
   flex-shrink: 0;
 }
 
+.tv-mini-evt-address {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-mini-evt-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tv-mini-evt-affaire {
   display: flex;
   align-items: center;

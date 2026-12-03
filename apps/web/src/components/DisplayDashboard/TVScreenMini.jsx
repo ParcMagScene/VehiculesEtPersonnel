@@ -180,7 +180,7 @@ function TVScreenMini({ state = {} }) {
           {isDone ? '✅ ' : ''}
           {displayTitle}
         </span>
-        <span className="tv-mini-evt-loc">
+        <span className="tv-mini-evt-loc" title={task.location || undefined}>
           {iconFile ? (
             <img
               src={`/api/display/gifs/${iconFile}`}
@@ -188,8 +188,9 @@ function TVScreenMini({ state = {} }) {
               className="tv-mini-evt-icon"
             />
           ) : (
-            task.sectionLabel || ''
+            <span className="tv-mini-evt-type">{task.sectionLabel || ''}</span>
           )}
+          {task.location && <span className="tv-mini-evt-address">{task.location}</span>}
         </span>
         <span className="tv-mini-evt-affaire">
           {affNum ? (

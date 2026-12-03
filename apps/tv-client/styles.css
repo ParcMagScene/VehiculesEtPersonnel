@@ -382,6 +382,19 @@ main {
   object-fit: contain;
   display: block;
 }
+.col-location .location-address {
+  min-width: 0;
+  max-width: 15vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.col-location .location-section-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .col-title {
   font-weight: 500;
   min-width: 0;

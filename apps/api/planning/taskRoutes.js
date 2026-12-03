@@ -12,7 +12,7 @@ import logger from '../logger.js';
 import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
-import { resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
+import { getTaskLocation, resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
 import { safeContentDispositionName } from '../utils/safeFilename.js';
 
 // Validation dates/heures (copie locale depuis planningRoutes.js)
@@ -251,7 +251,13 @@ export function setupTaskRoutes(app, authenticateToken) {
 
       query += ' ORDER BY ta.date ASC, ta.period ASC, ta.time ASC';
 
-      const tasks = db.prepare(query).all(...params);
+      const tasks = db
+        .prepare(query)
+        .all(...params)
+        .map((task) => {
+          const locationAddress = getTaskLocation({ db, task });
+          return locationAddress ? { ...task, location_address: locationAddress } : task;
+        });
       res.json(tasks);
     } catch (error) {
       logger.error('GET /api/planning/tasks error:', error);

@@ -59,3 +59,17 @@ export function resolveDefaultTaskLocation({ db, affaireNum, operationId = null 
 
   return distinctLocations.length === 1 ? distinctLocations[0] : '';
 }
+
+export function getTaskLocation({ db, task } = {}) {
+  const taskLocation = normalizeLocation(task?.location_address);
+  if (taskLocation) return taskLocation;
+
+  const eventLocation = normalizeLocation(task?.event_location);
+  if (eventLocation) return eventLocation;
+
+  return resolveDefaultTaskLocation({
+    db,
+    affaireNum: task?.affaire_num,
+    operationId: task?.operation_id,
+  });
+}

@@ -180,6 +180,15 @@ export const PlanningTaskRow = React.memo(
     displayTitle = stripAffaireNum(displayTitle);
 
     const linkedAffaire = affaireNum ? affaireByNum.get(affaireNum.toUpperCase()) : null;
+    const taskLocation =
+      task.locationAddress ||
+      task.location_address ||
+      task.eventLocation ||
+      task.event_location ||
+      linkedAffaire?.adresseLivraison ||
+      linkedAffaire?.adresse_livraison ||
+      linkedAffaire?.location ||
+      '';
     const vehicleReg = task.reservationVehicleReg || task.reservation_vehicle_reg || '';
     const vehicleName = task.reservationVehicleName || task.reservation_vehicle_name || '';
     const vehicleTooltip = [vehicleName, vehicleReg].filter(Boolean).join(' · ');
@@ -375,8 +384,7 @@ export const PlanningTaskRow = React.memo(
             title={[
               fullTitle,
               showEventType && taskEventType,
-              (task.locationAddress || task.eventLocation || linkedAffaire?.location) &&
-                '📍 ' + (task.locationAddress || task.eventLocation || linkedAffaire?.location),
+              taskLocation && '📍 ' + taskLocation,
               task.notes && '📝 ' + task.notes,
               (task.personFirstName || task.personLastName) &&
                 '👤 ' + [task.personFirstName, task.personLastName].filter(Boolean).join(' '),
@@ -426,19 +434,17 @@ export const PlanningTaskRow = React.memo(
           </span>
           <span className="ev-col ev-col-spacer" />
 
-          {task.locationAddress && (
+          {taskLocation && (
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(task.locationAddress)}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(taskLocation)}`}
               target="_blank"
               rel="noopener noreferrer"
               className="ev-col task-location-badge ev-col-location"
-              title={`📍 ${task.locationAddress}`}
+              title={`📍 ${taskLocation}`}
               onClick={(e) => e.stopPropagation()}
             >
               <MapPin size={11} />{' '}
-              {task.locationAddress.length > 30
-                ? task.locationAddress.slice(0, 30) + '…'
-                : task.locationAddress}
+              {taskLocation.length > 30 ? taskLocation.slice(0, 30) + '…' : taskLocation}
             </a>
           )}
 

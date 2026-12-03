@@ -27,6 +27,7 @@ import {
   updateTask,
 } from '../../../apps/api/services/planning/tasks.js';
 import {
+  getTaskLocation,
   getBlLocation,
   resolveDefaultTaskLocation,
 } from '../../../apps/api/services/planning/taskLocations.js';
@@ -190,6 +191,52 @@ describe('services/planning/tasks mutations (T-P0-04)', () => {
         'Adresse fallback',
       );
       assert.equal(getBlLocation('{invalid'), '');
+    });
+
+    it('resolves a missing task location from its affair or selected BL', () => {
+      assert.equal(
+        getTaskLocation({
+          db: locationDb,
+          task: { affaire_num: 'AF-LOCATION-1', operation_id: null, location_address: null },
+        }),
+        'Adresse affaire',
+      );
+      assert.equal(
+        getTaskLocation({
+          db: locationDb,
+          task: { affaire_num: 'AF-LOCATION-1', operation_id: 10, location_address: null },
+        }),
+        'Adresse BL',
+      );
+    });
+
+    it('preserves a task-specific location over linked affair and BL defaults', () => {
+      assert.equal(
+        getTaskLocation({
+          db: locationDb,
+          task: {
+            affaire_num: 'AF-LOCATION-1',
+            operation_id: 10,
+            location_address: 'Lieu saisi manuellement',
+          },
+        }),
+        'Lieu saisi manuellement',
+      );
+    });
+
+    it('preserves an event location over affair and BL defaults', () => {
+      assert.equal(
+        getTaskLocation({
+          db: locationDb,
+          task: {
+            affaire_num: 'AF-LOCATION-1',
+            operation_id: 10,
+            location_address: null,
+            event_location: 'Lieu de l’événement',
+          },
+        }),
+        'Lieu de l’événement',
+      );
     });
   });
 

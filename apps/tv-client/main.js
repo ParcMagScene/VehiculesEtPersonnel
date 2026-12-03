@@ -515,20 +515,26 @@ function createEventElement(event) {
   const searchTextForIcon = `${rawTitle} ${event.section || ''} ${event.sectionLabel || ''} ${rawLocation}`;
   const locationIcon = getLocationIcon(searchTextForIcon);
 
-  // Construire le contenu de la colonne lieu
-  let locationContent;
+  // Garder l'icône du type de tâche et afficher aussi l'adresse si elle existe.
+  let taskTypeContent;
   if (locationIcon) {
-    locationContent = `<div class="location-icon"><img src="/api/display/gifs/${encodeURIComponent(locationIcon)}" alt="${escapeHtml(event.sectionLabel || '')}"></div>`;
-  } else if (eventLocation) {
-    locationContent = eventLocation;
+    taskTypeContent = `<div class="location-icon"><img src="/api/display/gifs/${encodeURIComponent(locationIcon)}" alt="${escapeHtml(event.sectionLabel || '')}"></div>`;
   } else {
-    locationContent = escapeHtml(event.sectionLabel || '');
+    taskTypeContent = event.sectionLabel
+      ? `<span class="location-section-label">${escapeHtml(event.sectionLabel)}</span>`
+      : '';
   }
+  const locationContent = eventLocation
+    ? `<span class="location-address" title="${eventLocation}">${eventLocation}</span>`
+    : '';
 
   const personnelColumn = getPersonnelBadge(assignedPersonnel);
   const vehicleColumn = vehicleBadge ? `<div class="col-vehicles">${vehicleBadge}</div>` : '';
   const affaireColumn = affaireBadge ? `<div class="col-affaire">${affaireBadge}</div>` : '';
-  const taskTypeColumn = locationContent ? `<div class="col-location">${locationContent}</div>` : '';
+  const taskTypeColumn =
+    taskTypeContent || locationContent
+      ? `<div class="col-location">${taskTypeContent}${locationContent}</div>`
+      : '';
   const eventMeta = `${personnelColumn}${vehicleColumn}${affaireColumn}${taskTypeColumn}`;
 
   li.innerHTML = `

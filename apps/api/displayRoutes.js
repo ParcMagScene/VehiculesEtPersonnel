@@ -43,6 +43,7 @@ import {
 } from './schemas/display.js';
 import { validate } from './schemas/imports.js';
 import { getTaskReservationVehicles } from './services/display/taskVehicles.js';
+import { getTaskLocation } from './services/planning/taskLocations.js';
 
 // Rate limiter dédié pour les endpoints TV publics (écriture)
 const tvWriteLimiter = rateLimit({
@@ -1758,6 +1759,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         .prepare(
           `SELECT ta.id, ta.title, ta.time, ta.end_time, ta.section, ta.period,
                 ta.notes, ta.status, ta.source_type, ta.source_id, ta.google_event_title, ta.affaire_num,
+                ta.operation_id,
                 ta.location_address AS task_location,
                 (SELECT GROUP_CONCAT(DISTINCT TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')))
                  FROM persons p
@@ -1902,7 +1904,18 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         section: t.section || 'manual',
         sectionLabel: SECTION_LABELS[t.section] || t.section || 'Divers',
         status: t.status || 'pending',
-        location: t.task_location || t.event_location || '',
+        location:
+          getTaskLocation({
+            db,
+            task: {
+              affaire_num: t.affaire_num,
+              operation_id: t.operation_id,
+              location_address: t.task_location,
+              event_location: t.event_location,
+            },
+          }) ||
+          t.event_location ||
+          '',
         assigned_personnel: t.assigned_personnel || '',
         client: t.event_client || '',
         reservation_vehicles: reservationVehiclesByTask.get(String(t.id)) || [],
@@ -2100,6 +2113,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         .prepare(
           `SELECT ta.id, ta.title, ta.time, ta.end_time, ta.section, ta.period,
                 ta.notes, ta.status, ta.source_type, ta.source_id, ta.google_event_title, ta.affaire_num,
+                ta.operation_id,
                 ta.location_address AS task_location,
                 (SELECT GROUP_CONCAT(DISTINCT TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')))
                  FROM persons p
@@ -2242,7 +2256,18 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         section: t.section || 'manual',
         sectionLabel: SECTION_LABELS[t.section] || t.section || 'Divers',
         status: t.status || 'pending',
-        location: t.task_location || t.event_location || '',
+        location:
+          getTaskLocation({
+            db,
+            task: {
+              affaire_num: t.affaire_num,
+              operation_id: t.operation_id,
+              location_address: t.task_location,
+              event_location: t.event_location,
+            },
+          }) ||
+          t.event_location ||
+          '',
         assigned_personnel: t.assigned_personnel || '',
         client: t.event_client || '',
         reservation_vehicles: reservationVehiclesByTask.get(String(t.id)) || [],

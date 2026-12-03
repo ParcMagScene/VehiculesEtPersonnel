@@ -13,12 +13,22 @@ import {
   Truck,
   Wrench,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Select } from '@/design-system';
+import {
+  Button,
+  FormField,
+  Input,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  Select,
+} from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, PLANNING_SECTIONS, STATUS_COLORS } from '../../constants/colors';
+import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { useToast } from '../../hooks/useToast';
@@ -177,6 +187,28 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
 
   // Déterminer le source_type (iCal vs Google)
   const sourceType = event?._ical ? 'ical_event' : 'google_event';
+  const [affaires, setAffaires] = useState([]);
+  const [affairesError, setAffairesError] = useState('');
+  const [operationId, setOperationId] = useState(() => {
+    const existing = existingTasks.find((task) => task.sourceId === event?.id);
+    const existingOperationId = existing?.operationId ?? existing?.operation_id;
+    return existingOperationId ? String(existingOperationId) : '';
+  });
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getAffaires()
+      .then((data) => {
+        if (active) setAffaires(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        if (active) setAffairesError(error?.message || 'Impossible de charger les affaires.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Extraire les infos de l'événement (Google ou iCal)
   const eventInfo = useMemo(() => {
@@ -219,6 +251,22 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
       affaireType,
     };
   }, [event]);
+
+  const selectedAffaire = useMemo(
+    () => affaires.find((affaire) => affaire.numeroAffaire === eventInfo.affaireNum) || null,
+    [affaires, eventInfo.affaireNum],
+  );
+  const {
+    operations: affaireOperations,
+    loading: operationsLoading,
+    error: operationsError,
+  } = useAffaireOperations(selectedAffaire?.id);
+
+  useEffect(() => {
+    if (affaireOperations.length === 1) {
+      setOperationId((current) => current || String(affaireOperations[0].id));
+    }
+  }, [affaireOperations]);
 
   // ═══ État des tâches par étape ═══
   const [steps, setSteps] = useState(() => {
@@ -285,7 +333,7 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
     [steps, visibleSteps],
   );
 
-  const { resetDirty, guardClose } = useDirtyForm(steps, { confirmer: confirm });
+  const { resetDirty, guardClose } = useDirtyForm({ steps, operationId }, { confirmer: confirm });
   const handleSafeClose = guardClose(onClose);
 
   // Déterminer la section en fonction du type de step + affaire
@@ -339,6 +387,7 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
         const s = steps[step.key];
         return {
           affaire_id: eventInfo.affaireNum || null,
+          operation_id: operationId ? Number(operationId) : null,
           type: STEP_TO_DISPLAY_TYPE[step.key] || 'preparation',
           category: AFFAIRE_TYPE_TO_CATEGORY[eventInfo.affaireType] || 'prestation',
           date: s.date,
@@ -379,6 +428,7 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
           source_id: event.id,
           google_event_title: eventInfo.cleanSummary || eventInfo.summary,
           affaire_num: eventInfo.affaireNum || null,
+          operation_id: operationId ? Number(operationId) : null,
           status: STATUS.PENDING,
           location_address: s.locationAddress || null,
         };
@@ -445,6 +495,30 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
               </span>
             )}
           </div>
+
+          {selectedAffaire && (
+            <FormField className="etm-field" label="Opération / bon de livraison">
+              <Select
+                value={operationId}
+                onChange={(event) => setOperationId(event.target.value)}
+                disabled={operationsLoading || !!operationsError}
+              >
+                <option value="">Affaire entière (sans opération)</option>
+                {affaireOperations.map((operation) => (
+                  <option key={operation.id} value={operation.id}>
+                    {operation.name}
+                    {operation.blFilename ? ` — ${operation.blFilename}` : ''}
+                  </option>
+                ))}
+              </Select>
+              {(operationsError || affairesError) && (
+                <p role="alert">{operationsError || affairesError}</p>
+              )}
+            </FormField>
+          )}
+          {eventInfo.affaireNum && affairesError && !selectedAffaire && (
+            <p role="alert">{affairesError}</p>
+          )}
 
           {/* Steps */}
           <div className="etm-steps">

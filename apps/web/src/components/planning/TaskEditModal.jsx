@@ -28,6 +28,7 @@ import {
   Textarea,
 } from '@/design-system';
 
+import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
@@ -172,6 +173,7 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
     section: task.section || 'manual',
     status: task.status || 'pending',
     affaireNum: task.affaireNum || task.affaire_num || '',
+    operationId: task.operationId || task.operation_id || '',
     locationAddress: task.locationAddress || task.location_address || '',
     clientName: task.clientName || task.client_name || task.eventClient || task.event_client || '',
   });
@@ -242,6 +244,7 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
       section: task.section || 'manual',
       status: task.status || 'pending',
       affaireNum: task.affaireNum || task.affaire_num || '',
+      operationId: task.operationId || task.operation_id || '',
       locationAddress: task.locationAddress || task.location_address || '',
       clientName:
         task.clientName || task.client_name || task.eventClient || task.event_client || '',
@@ -281,6 +284,19 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
     if (!form.affaireNum) return null;
     return affaires.find((a) => a.numeroAffaire === form.affaireNum) || null;
   }, [affaires, form.affaireNum]);
+  const {
+    operations: affaireOperations,
+    loading: operationsLoading,
+    error: operationsError,
+  } = useAffaireOperations(selectedAffaire?.id);
+
+  useEffect(() => {
+    if (affaireOperations.length === 1) {
+      setForm((prev) =>
+        prev.operationId ? prev : { ...prev, operationId: String(affaireOperations[0].id) },
+      );
+    }
+  }, [affaireOperations]);
 
   const update = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -361,6 +377,7 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
         section: form.section,
         status: form.status,
         affaire_num: form.affaireNum || null,
+        operation_id: form.operationId ? Number(form.operationId) : null,
         location_address: form.locationAddress || null,
         client_name: (form.clientName || selectedAffaire?.client || '').trim() || null,
       });
@@ -551,7 +568,10 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
                   variant="ghost"
                   type="button"
                   className="tem-affaire-clear"
-                  onClick={() => update('affaireNum', '')}
+                  onClick={() => {
+                    update('affaireNum', '');
+                    update('operationId', '');
+                  }}
                   title="Retirer l'affaire"
                 >
                   <Unlink size={12} />
@@ -588,6 +608,7 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
                             setForm((prev) => ({
                               ...prev,
                               affaireNum: a.numeroAffaire,
+                              operationId: '',
                               // Pre-remplir le client si vide ou si c'etait celui d'une autre affaire
                               clientName: prev.clientName?.trim()
                                 ? prev.clientName
@@ -608,6 +629,25 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
               </div>
             )}
           </div>
+
+          {selectedAffaire && (
+            <FormField className="tem-field full" label="Opération / bon de livraison">
+              <Select
+                value={form.operationId || ''}
+                onChange={(event) => update('operationId', event.target.value)}
+                disabled={operationsLoading || !!operationsError}
+              >
+                <option value="">Affaire entière (sans opération)</option>
+                {affaireOperations.map((operation) => (
+                  <option key={operation.id} value={operation.id}>
+                    {operation.name}
+                    {operation.blFilename ? ` — ${operation.blFilename}` : ''}
+                  </option>
+                ))}
+              </Select>
+              {operationsError && <p role="alert">{operationsError}</p>}
+            </FormField>
+          )}
 
           {/* Type de tâche */}
           <FormField

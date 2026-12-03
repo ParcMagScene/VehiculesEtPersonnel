@@ -10,6 +10,7 @@ const timeStr = z.string().regex(/^\d{2}:\d{2}$/, 'Format heure invalide (HH:mm)
 export const displayEventCreateSchema = z.object({
   affaire_id: optStr(255),
   bl_import_id: optInt,
+  operation_id: optInt,
   type: z.string().min(1).max(50),
   category: z.string().min(1).max(50),
   date: dateStr,
@@ -25,6 +26,7 @@ export const displayEventUpdateSchema = z
   .object({
     affaire_id: optStr(255),
     bl_import_id: optInt,
+    operation_id: optInt,
     type: optStr(50),
     category: optStr(50),
     date: dateStr.optional(),

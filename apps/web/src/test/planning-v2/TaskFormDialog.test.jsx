@@ -9,9 +9,21 @@
  *   - affichage d'une erreur backend via `submitError`
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../utils/api', () => ({
+  default: {
+    getAffaires: vi
+      .fn()
+      .mockResolvedValue([{ id: 12, numeroAffaire: 'AF-2026-001', client: 'Client' }]),
+    getAffaireOperations: vi.fn().mockResolvedValue([
+      { id: 21, name: 'Feu d’artifice', blFilename: 'BL-feu.pdf' },
+      { id: 22, name: 'DJ Set', blFilename: 'BL-dj.pdf' },
+    ]),
+  },
+}));
 
 import TaskFormDialog from '../../components/planning-v2/TaskFormDialog';
 
@@ -90,6 +102,23 @@ describe('TaskFormDialog', () => {
     expect(payload.section).toBe('manual'); // défaut
     expect(payload.status).toBe('pending'); // défaut
     expect(payload.visible).toBe(1); // checkbox coché par défaut
+  });
+
+  it('associe une tâche à l’opération/BL sélectionnée', async () => {
+    const user = userEvent.setup();
+    const { props } = renderDialog();
+
+    await user.type(screen.getByLabelText(/numéro d'affaire/i), 'AF-2026-001');
+    await waitFor(() => expect(screen.getByLabelText(/opération/i)).toBeInTheDocument());
+    await user.selectOptions(screen.getByLabelText(/opération/i), '22');
+    await user.type(screen.getByLabelText(/^date/i), '2026-08-01');
+    await user.click(screen.getByRole('button', { name: /créer/i }));
+
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+    expect(props.onSubmit.mock.calls[0][0]).toMatchObject({
+      affaire_num: 'AF-2026-001',
+      operation_id: 22,
+    });
   });
 
   it('affiche une erreur backend via submitError', () => {

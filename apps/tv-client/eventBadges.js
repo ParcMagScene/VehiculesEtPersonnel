@@ -16,6 +16,13 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+export function getPersonnelBadge(personnel = '') {
+  const name = String(personnel || '').trim();
+  if (!name) return '';
+
+  return `<div class="col-personnel" title="${escapeHtml(name)}"><svg class="tv-personnel-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4 21v-2a8 8 0 0 1 16 0v2H4Z" fill="currentColor"/></svg><span>${escapeHtml(name)}</span></div>`;
+}
+
 export function getEventBadges({
   section,
   affaireNum = '',

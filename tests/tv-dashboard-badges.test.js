@@ -1,20 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getEventBadges } from '../apps/tv-client/eventBadges.js';
+import { getEventBadges, getPersonnelBadge } from '../apps/tv-client/eventBadges.js';
 import { orderEventsByAffairePhase } from '../apps/tv-client/eventOrdering.js';
 
-test('ordonne les tâches d’une même affaire en préparation, chargement puis livraison', () => {
+test('regroupe les tâches par affaire et ordonne les sept phases opérationnelles', () => {
   const events = [
-    { id: 'delivery', affaire_num: 'AF-123', section: 'courses' },
+    { id: 'return', affaire_num: 'AF-123', section: 'retour' },
     { id: 'other', affaire_num: 'AF-456', section: 'chargement' },
     { id: 'loading', affaire_num: 'AF-123', section: 'chargement' },
+    { id: 'delivery', affaire_num: 'AF-123', section: 'courses', title: 'Livraison' },
     { id: 'preparation', affaire_num: 'AF-123', section: 'prep_locations' },
+    { id: 'departure', affaire_num: 'AF-123', section: 'depart' },
+    { id: 'installation', affaire_num: 'AF-123', section: 'installation' },
+    { id: 'recovery', affaire_num: 'AF-123', section: 'courses', title: 'Récupération' },
+    { id: 'pickup', affaire_num: 'AF-123', section: 'courses', title: 'Enlèvement' },
+    { id: 'unassigned', section: 'manual' },
   ];
 
   assert.deepEqual(
     orderEventsByAffairePhase(events).map((event) => event.id),
-    ['preparation', 'other', 'loading', 'delivery'],
+    [
+      'preparation',
+      'loading',
+      'departure',
+      'installation',
+      'delivery',
+      'recovery',
+      'return',
+      'pickup',
+      'other',
+      'unassigned',
+    ],
   );
 });
 
@@ -118,4 +135,13 @@ test('échappe les noms de véhicules injectés dans le HTML des pastilles', () 
 
   assert.match(badges.vehicleBadge, /&lt;Camion&gt;/);
   assert.doesNotMatch(badges.vehicleBadge, /<Camion>/);
+});
+
+test('affiche une icône SVG compatible sans emoji pour le personnel', () => {
+  const badge = getPersonnelBadge('<Alice & Bob>');
+
+  assert.match(badge, /<svg class="tv-personnel-icon"/);
+  assert.match(badge, /&lt;Alice &amp; Bob&gt;/);
+  assert.doesNotMatch(badge, /👤/);
+  assert.equal(getPersonnelBadge(''), '');
 });

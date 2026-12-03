@@ -422,8 +422,8 @@ function applyTvScale(raw) {
   el.style.setProperty('--tv-scale', String(scale));
 }
 
-import { getEventBadges } from './eventBadges.js';
-import { orderEventsByAffairePhase } from './eventOrdering.js';
+import { getEventBadges, getPersonnelBadge } from './eventBadges.js?v=20261203a';
+import { orderEventsByAffairePhase } from './eventOrdering.js?v=20261203a';
 
 // ===============================================
 //  RENDU DES ÉVÉNEMENTS
@@ -495,7 +495,7 @@ function createEventElement(event) {
     : (periodStr || '');
   const eventTitle = escapeHtml(event.title || 'Sans titre');
   const eventLocation = escapeHtml(event.location || '');
-  const assignedPersonnel = escapeHtml(event.assigned_personnel || '');
+  const assignedPersonnel = event.assigned_personnel || '';
   const affaireNum = event.affaire_num || '';
   const affaireType = event.affaire_type || '';
   const { vehicleBadge, affaireBadge } = getEventBadges({
@@ -525,9 +525,7 @@ function createEventElement(event) {
     locationContent = escapeHtml(event.sectionLabel || '');
   }
 
-  const personnelColumn = assignedPersonnel
-    ? `<div class="col-personnel" title="${assignedPersonnel}">👤 ${assignedPersonnel}</div>`
-    : '';
+  const personnelColumn = getPersonnelBadge(assignedPersonnel);
   const vehicleColumn = vehicleBadge ? `<div class="col-vehicles">${vehicleBadge}</div>` : '';
   const affaireColumn = affaireBadge ? `<div class="col-affaire">${affaireBadge}</div>` : '';
   const taskTypeColumn = locationContent ? `<div class="col-location">${locationContent}</div>` : '';

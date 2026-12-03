@@ -78,29 +78,32 @@ export const PlanningHeader = ({
       {/* Date selector modals */}
       {showMonthSelector && (
         <MonthSelector
-          selected={currentDate}
-          onSelect={(date) => {
+          currentDate={currentDate}
+          onSelectMonth={(date) => {
             setCurrentDate?.(date);
             setShowMonthSelector(false);
           }}
+          onClose={() => setShowMonthSelector(false)}
         />
       )}
       {showWeekSelector && (
         <WeekSelector
-          selected={currentDate}
-          onSelect={(date) => {
+          currentDate={currentDate}
+          onSelectWeek={(date) => {
             setCurrentDate?.(date);
             setShowWeekSelector(false);
           }}
+          onClose={() => setShowWeekSelector(false)}
         />
       )}
       {showYearSelector && (
         <YearSelector
-          selected={currentDate}
-          onSelect={(date) => {
+          currentDate={currentDate}
+          onSelectYear={(date) => {
             setCurrentDate?.(date);
             setShowYearSelector(false);
           }}
+          onClose={() => setShowYearSelector(false)}
         />
       )}
     </div>

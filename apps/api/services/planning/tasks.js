@@ -95,6 +95,7 @@ const WRITABLE_TASK_COLUMNS = Object.freeze([
   'source_type',
   'source_id',
   'affaire_num',
+  'operation_id',
   'status',
   'visible',
 ]);
@@ -374,6 +375,20 @@ function pickWritableTaskFields(input) {
   return out;
 }
 
+function operationBelongsToAffaire(db, operationId, affaireNum) {
+  if (operationId == null || !affaireNum) return false;
+  return Boolean(
+    db
+      .prepare(
+        `SELECT operation.id
+         FROM affaire_operations operation
+         JOIN affaires affaire ON affaire.id = operation.affaire_id
+         WHERE operation.id = ? AND affaire.numero_affaire = ?`,
+      )
+      .get(operationId, affaireNum),
+  );
+}
+
 /**
  * Crée une tâche v2. L'`id` est auto-généré côté SQLite
  * (`lower(hex(randomblob(16)))`) et retourné dans le résultat.
@@ -400,6 +415,15 @@ export function createTask({ db, data, createdBy = null } = {}) {
   }
   if (data.status !== undefined && !TASK_STATUSES.includes(data.status)) {
     throw new PlanningV2ValidationError('status invalide', 'status');
+  }
+  if (
+    data.operation_id != null &&
+    !operationBelongsToAffaire(db, data.operation_id, data.affaire_num)
+  ) {
+    throw new PlanningV2ValidationError(
+      "l'opération sélectionnée n'appartient pas à cette affaire",
+      'operation_id',
+    );
   }
 
   const fields = pickWritableTaskFields(data);
@@ -460,6 +484,15 @@ export function updateTask({ db, id, data, modifiedBy = null } = {}) {
 
   const existing = db.prepare('SELECT * FROM task_assignments WHERE id = ?').get(id);
   if (!existing) return null;
+  const nextOperationId =
+    data.operation_id !== undefined ? data.operation_id : existing.operation_id;
+  const nextAffaireNum = data.affaire_num !== undefined ? data.affaire_num : existing.affaire_num;
+  if (nextOperationId != null && !operationBelongsToAffaire(db, nextOperationId, nextAffaireNum)) {
+    throw new PlanningV2ValidationError(
+      "l'opération sélectionnée n'appartient pas à cette affaire",
+      'operation_id',
+    );
+  }
 
   if (data.status !== undefined && data.status !== existing.status) {
     const currentStatus = existing.status || 'pending';

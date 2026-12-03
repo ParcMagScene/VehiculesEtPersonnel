@@ -11,7 +11,6 @@ function getAffairePhaseRank(event) {
 
   if (
     section.startsWith('prep') ||
-    section.includes('preparation') ||
     /\b(prepa|preparations?)\b/.test(labelAndTitle)
   ) {
     return 0;
@@ -19,44 +18,59 @@ function getAffairePhaseRank(event) {
   if (section === 'chargement' || /\bchargement\b/.test(labelAndTitle)) {
     return 1;
   }
+  if (section === 'depart' || /\bdepart\b/.test(labelAndTitle)) {
+    return 2;
+  }
+  if (section === 'installation' || /\binstallation\b/.test(labelAndTitle)) {
+    return 3;
+  }
+  if (section === 'recuperation' || /\b(recuperation|recup)\b/.test(labelAndTitle)) {
+    return 5;
+  }
+  if (section === 'retour' || /\bretour\b/.test(labelAndTitle)) {
+    return 6;
+  }
+  if (/\b(enlevement|montage|demontage)\b/.test(labelAndTitle)) {
+    return 7;
+  }
   if (
     section === 'livraison' ||
     section === 'courses' ||
-    /\b(livraison|courses)\b/.test(labelAndTitle)
+    /\blivraison\b/.test(labelAndTitle)
   ) {
-    return 2;
+    return 4;
   }
-  return null;
+  return 7;
 }
 
 export function orderEventsByAffairePhase(events) {
-  const orderedEvents = [...events];
-  const phaseIndexesByAffaire = new Map();
+  const groups = [];
+  const affaireGroups = new Map();
 
   events.forEach((event, index) => {
-    const affaireNum = String(event.affaire_num || '').trim();
-    if (!affaireNum || getAffairePhaseRank(event) === null) return;
+    const affaireNum = String(event.affaire_num || event.affaireNum || '').trim();
+    const affaireKey = normalize(affaireNum);
+    if (!affaireKey) {
+      groups.push([{ event, index }]);
+      return;
+    }
 
-    const indexes = phaseIndexesByAffaire.get(affaireNum) || [];
-    indexes.push(index);
-    phaseIndexesByAffaire.set(affaireNum, indexes);
+    let group = affaireGroups.get(affaireKey);
+    if (!group) {
+      group = [];
+      affaireGroups.set(affaireKey, group);
+      groups.push(group);
+    }
+    group.push({ event, index });
   });
 
-  for (const indexes of phaseIndexesByAffaire.values()) {
-    if (indexes.length < 2) continue;
-
-    const phases = indexes
-      .map((index) => ({
-        event: events[index],
-        rank: getAffairePhaseRank(events[index]),
-        index,
-      }))
-      .sort((a, b) => a.rank - b.rank || a.index - b.index);
-
-    indexes.forEach((index, phaseIndex) => {
-      orderedEvents[index] = phases[phaseIndex].event;
-    });
-  }
-
-  return orderedEvents;
+  return groups.flatMap((group) =>
+    group
+      .slice()
+      .sort(
+        (a, b) =>
+          getAffairePhaseRank(a.event) - getAffairePhaseRank(b.event) || a.index - b.index,
+      )
+      .map(({ event }) => event),
+  );
 }

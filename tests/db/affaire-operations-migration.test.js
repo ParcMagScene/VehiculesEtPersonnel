@@ -4,6 +4,11 @@ import { after, before, describe, it } from 'node:test';
 import Database from 'better-sqlite3';
 
 import { runAffaireOperationsMigration } from '../../apps/api/migrations/affaire-operations-v1.js';
+import {
+  createTask,
+  PlanningV2ValidationError,
+  updateTask,
+} from '../../apps/api/services/planning/tasks.js';
 
 let db;
 
@@ -13,12 +18,37 @@ before(() => {
   db.exec(`
     CREATE TABLE affaires (id INTEGER PRIMARY KEY, numero_affaire TEXT NOT NULL UNIQUE);
     CREATE TABLE bl_imports (id TEXT PRIMARY KEY, affaire_id TEXT, affaire_ref_id INTEGER);
-    CREATE TABLE task_assignments (id TEXT PRIMARY KEY);
+    CREATE TABLE task_assignments (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      date TEXT NOT NULL DEFAULT '2099-01-01',
+      section TEXT DEFAULT 'manual',
+      title TEXT,
+      notes TEXT,
+      person_id INTEGER,
+      affaire_num TEXT,
+      status TEXT DEFAULT 'pending',
+      visible INTEGER DEFAULT 1,
+      modified_at TEXT
+    );
     CREATE TABLE reservations (id TEXT PRIMARY KEY);
+    CREATE TABLE planning_assignments (
+      id TEXT PRIMARY KEY,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      person_id INTEGER NOT NULL,
+      UNIQUE(entity_type, entity_id, person_id)
+    );
+    CREATE TABLE dynamic_display_events (
+      id TEXT PRIMARY KEY,
+      affaire_id TEXT,
+      bl_import_id TEXT
+    );
     INSERT INTO affaires (id, numero_affaire) VALUES (1, 'AF12345');
     INSERT INTO bl_imports (id, affaire_id, affaire_ref_id) VALUES ('bl-1', 'AF12345', 1);
     INSERT INTO task_assignments (id) VALUES ('task-1');
     INSERT INTO reservations (id) VALUES ('reservation-1');
+    INSERT INTO dynamic_display_events (id, affaire_id, bl_import_id)
+      VALUES ('event-1', 'AF12345', 'bl-1');
   `);
 });
 
@@ -39,6 +69,10 @@ describe('affaire operations migration', () => {
       operationId,
       'reservation-1',
     );
+    db.prepare('UPDATE dynamic_display_events SET operation_id = ? WHERE id = ?').run(
+      operationId,
+      'event-1',
+    );
 
     assert.equal(
       db.prepare('SELECT operation_id FROM task_assignments WHERE id = ?').get('task-1')
@@ -47,6 +81,11 @@ describe('affaire operations migration', () => {
     );
     assert.equal(
       db.prepare('SELECT operation_id FROM reservations WHERE id = ?').get('reservation-1')
+        .operation_id,
+      operationId,
+    );
+    assert.equal(
+      db.prepare('SELECT operation_id FROM dynamic_display_events WHERE id = ?').get('event-1')
         .operation_id,
       operationId,
     );
@@ -75,6 +114,51 @@ describe('affaire operations migration', () => {
         .operation_id,
       null,
     );
+    assert.equal(
+      db.prepare('SELECT operation_id FROM dynamic_display_events WHERE id = ?').get('event-1')
+        .operation_id,
+      null,
+    );
     assert.doesNotThrow(() => runAffaireOperationsMigration(db));
+  });
+
+  it('accepts tasks only when their operation belongs to the same affair', () => {
+    const operationId = db
+      .prepare('INSERT INTO affaire_operations (affaire_id, bl_import_id, name) VALUES (?, ?, ?)')
+      .run(1, 'bl-1', 'Événement BL 1').lastInsertRowid;
+    const task = createTask({
+      db,
+      data: {
+        date: '2099-01-15',
+        affaire_num: 'AF12345',
+        operation_id: Number(operationId),
+      },
+    });
+
+    assert.equal(task.operation_id, operationId);
+    assert.throws(
+      () =>
+        createTask({
+          db,
+          data: {
+            date: '2099-01-15',
+            affaire_num: 'AF99999',
+            operation_id: Number(operationId),
+          },
+        }),
+      PlanningV2ValidationError,
+    );
+    assert.throws(
+      () => updateTask({ db, id: task.id, data: { affaire_num: 'AF99999' } }),
+      PlanningV2ValidationError,
+    );
+
+    const unlinked = updateTask({
+      db,
+      id: task.id,
+      data: { affaire_num: 'AF99999', operation_id: null },
+    });
+    assert.equal(unlinked.operation_id, null);
+    assert.equal(unlinked.affaire_num, 'AF99999');
   });
 });

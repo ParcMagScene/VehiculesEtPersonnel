@@ -67,6 +67,18 @@ function isValidTime(str) {
   return typeof str === 'string' && TIME_RE.test(str);
 }
 
+function findOperationForAffaire(operationId, affaireNum) {
+  if (operationId == null || !affaireNum) return null;
+  return db
+    .prepare(
+      `SELECT operation.id, operation.bl_import_id
+       FROM affaire_operations operation
+       JOIN affaires affaire ON affaire.id = operation.affaire_id
+       WHERE operation.id = ? AND affaire.numero_affaire = ?`,
+    )
+    .get(operationId, affaireNum);
+}
+
 // ═══════════════════════════════════════════════
 // AFFICHAGE DYNAMIQUE — CRUD
 // ═══════════════════════════════════════════════
@@ -144,6 +156,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
         const {
           affaire_id,
           bl_import_id,
+          operation_id,
           type,
           category,
           date,
@@ -170,17 +183,37 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
             .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
         }
 
+        const operation =
+          operation_id != null ? findOperationForAffaire(operation_id, affaire_id) : null;
+        if (operation_id != null && !operation) {
+          return res.status(400).json({
+            success: false,
+            error: "L'opération sélectionnée n'appartient pas à cette affaire",
+          });
+        }
+        if (
+          operation &&
+          bl_import_id != null &&
+          String(bl_import_id) !== String(operation.bl_import_id)
+        ) {
+          return res.status(400).json({
+            success: false,
+            error: "Le bon de livraison ne correspond pas à l'opération sélectionnée",
+          });
+        }
+
         const id = crypto.randomUUID().replace(/-/g, '');
 
         const stmt = db.prepare(`
-        INSERT INTO dynamic_display_events (id, affaire_id, bl_import_id, type, category, date, period, time, comment, client, location, created_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        INSERT INTO dynamic_display_events (id, affaire_id, bl_import_id, operation_id, type, category, date, period, time, comment, client, location, created_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
       `);
 
         stmt.run(
           id,
           affaire_id || null,
-          bl_import_id || null,
+          operation ? operation.bl_import_id : bl_import_id || null,
+          operation_id || null,
           type,
           category,
           date,
@@ -217,6 +250,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
         const {
           affaire_id,
           bl_import_id,
+          operation_id,
           type,
           category,
           date,
@@ -239,15 +273,40 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
             .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
         }
 
+        const nextAffaireId = affaire_id !== undefined ? affaire_id : existing.affaire_id;
+        const nextOperationId = operation_id !== undefined ? operation_id : existing.operation_id;
+        const operation =
+          nextOperationId != null ? findOperationForAffaire(nextOperationId, nextAffaireId) : null;
+        if (nextOperationId != null && !operation) {
+          return res.status(400).json({
+            success: false,
+            error: "L'opération sélectionnée n'appartient pas à cette affaire",
+          });
+        }
+        if (
+          operation &&
+          bl_import_id != null &&
+          String(bl_import_id) !== String(operation.bl_import_id)
+        ) {
+          return res.status(400).json({
+            success: false,
+            error: "Le bon de livraison ne correspond pas à l'opération sélectionnée",
+          });
+        }
+        const nextBlImportId = operation
+          ? operation.bl_import_id
+          : (bl_import_id ?? existing.bl_import_id);
+
         const stmt = db.prepare(`
         UPDATE dynamic_display_events
-        SET affaire_id = ?, bl_import_id = ?, type = ?, category = ?, date = ?, period = ?, time = ?, comment = ?, client = ?, location = ?, visible = ?, modified_by = ?, modified_at = datetime('now')
+        SET affaire_id = ?, bl_import_id = ?, operation_id = ?, type = ?, category = ?, date = ?, period = ?, time = ?, comment = ?, client = ?, location = ?, visible = ?, modified_by = ?, modified_at = datetime('now')
         WHERE id = ?
       `);
 
         stmt.run(
-          affaire_id ?? existing.affaire_id,
-          bl_import_id ?? existing.bl_import_id,
+          nextAffaireId,
+          nextBlImportId,
+          nextOperationId,
           type || existing.type,
           category || existing.category,
           date || existing.date,

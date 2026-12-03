@@ -284,6 +284,8 @@ const AffaireDetailContent = ({
     locations: [],
     persons: [],
   });
+  const [savedLocations, setSavedLocations] = useState([]);
+  const [savedLocationsError, setSavedLocationsError] = useState('');
   const [isLoadingAction, setIsLoadingAction] = useState(false);
   const [uploadDragging, setUploadDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
@@ -324,6 +326,32 @@ const AffaireDetailContent = ({
   const [showContactDropdown, setShowContactDropdown] = useState(false);
   const clientDropdownRef = useRef(null);
   const contactDropdownRef = useRef(null);
+
+  const savedLocationSuggestions = useMemo(
+    () => savedLocations.flatMap((location) => [location?.name, location?.address]).filter(Boolean),
+    [savedLocations],
+  );
+
+  useEffect(() => {
+    if (!isEditing) return undefined;
+
+    let active = true;
+    setSavedLocationsError('');
+    api
+      .getLocations()
+      .then((locations) => {
+        if (active) setSavedLocations(Array.isArray(locations) ? locations : []);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setSavedLocations([]);
+        setSavedLocationsError(error.message || 'Impossible de charger les lieux enregistrés.');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isEditing]);
 
   // Recherche clients dans l'annuaire
   const searchClients = useCallback(async (query) => {
@@ -994,7 +1022,9 @@ const AffaireDetailContent = ({
     }
     try {
       const operations = await api.getAffaireOperations(affaire.id);
-      setAffaireOperations(Array.isArray(operations) ? operations : []);
+      const list = Array.isArray(operations) ? operations : [];
+      setAffaireOperations(list);
+      setSelectedOperationId(list.length === 1 ? String(list[0].id) : '');
     } catch (error) {
       console.error("Erreur chargement des opérations de l'affaire:", error);
       showFeedback({
@@ -1564,7 +1594,9 @@ const AffaireDetailContent = ({
                 onChange={(val) => setEditForm((f) => ({ ...f, adresseLivraison: val }))}
                 className="edit-input"
                 placeholder="Saisir une adresse..."
+                prioritySuggestions={savedLocationSuggestions}
               />
+              {savedLocationsError && <p role="alert">{savedLocationsError}</p>}
             </div>
             <div className="detail-field full-width">
               <div className="detail-label">
@@ -2131,7 +2163,7 @@ const AffaireDetailContent = ({
               <div className="task-step-fields">
                 <div className="tsf-row">
                   <label className="tsf-label" htmlFor="affaire-operation-select">
-                    Opération
+                    Opération / événement / BL
                   </label>
                   <Select
                     id="affaire-operation-select"

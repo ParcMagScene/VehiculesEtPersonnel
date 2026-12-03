@@ -6,6 +6,7 @@
 
 import { memo, useEffect, useRef, useState } from 'react';
 
+import { orderEventsByAffairePhase } from '../../../../tv-client/eventOrdering.js';
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import { normalizeTaskTitle } from '../../utils/normalizeTaskTitle';
@@ -204,8 +205,8 @@ function TVScreenMini({ state = {} }) {
   };
 
   // Séparer régulières / récurrentes (comme le vrai TV)
-  const regularTasks = tasks.filter((t) => !t.is_recurrent);
-  const recurrentTasks = tasks.filter((t) => t.is_recurrent);
+  const regularTasks = orderEventsByAffairePhase(tasks.filter((t) => !t.is_recurrent));
+  const recurrentTasks = orderEventsByAffairePhase(tasks.filter((t) => t.is_recurrent));
 
   // Sonos : artiste/titre fournis directement par le backend
   const sonosTitle = state.sonos?.title || '';

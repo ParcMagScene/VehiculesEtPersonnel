@@ -16,6 +16,7 @@ import {
 
 import { STATUS } from '../../constants';
 import { PLANNING_SECTIONS } from '../../constants/colors';
+import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
@@ -93,6 +94,7 @@ export default function AddTaskModal({
   // + time=null au backend (qui n'accepte que AM/PM/null pour period).
   const isAllDay = period === 'JOURNEE';
   const [affaireNum, setAffaireNum] = useState('');
+  const [operationId, setOperationId] = useState('');
   const [googleEventId, setGoogleEventId] = useState('');
   const [reservationId, setReservationId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
@@ -111,6 +113,7 @@ export default function AddTaskModal({
       period,
       taskDate,
       affaireNum,
+      operationId,
       googleEventId,
       reservationId,
       vehicleId,
@@ -155,6 +158,7 @@ export default function AddTaskModal({
       setPeriod('AM');
       setTaskDate(selectedDate || '');
       setAffaireNum('');
+      setOperationId('');
       setGoogleEventId('');
       setReservationId('');
       setVehicleId('');
@@ -201,6 +205,17 @@ export default function AddTaskModal({
     return affaireNum ? allAffairesList.find((a) => a.numeroAffaire === affaireNum) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allAffairesList, affaireNum]);
+  const {
+    operations: affaireOperations,
+    loading: operationsLoading,
+    error: operationsError,
+  } = useAffaireOperations(selectedAffaire?.id);
+
+  useEffect(() => {
+    if (affaireOperations.length === 1) {
+      setOperationId((current) => current || String(affaireOperations[0].id));
+    }
+  }, [affaireOperations]);
 
   const clientSuggestions = useMemo(() => {
     const seen = new Set();
@@ -288,6 +303,7 @@ export default function AddTaskModal({
               : '',
             prestation_name: finalTitle,
             affaire: affaireNum || '',
+            operation_id: operationId ? Number(operationId) : null,
             notes: '',
           });
           finalReservationId = newRez.id;
@@ -324,6 +340,7 @@ export default function AddTaskModal({
         source_id: selectedGoogEvent?.id || null,
         google_event_title: selectedGoogEvent?.summary || selectedGoogEvent?.title || null,
         affaire_num: affaireNum || null,
+        operation_id: operationId ? Number(operationId) : null,
         reservation_id: finalReservationId,
         location_address: locationAddress || null,
         client_name: (client || selectedAffaire?.client || '').trim() || null,
@@ -491,6 +508,7 @@ export default function AddTaskModal({
                   className="atm-affaire-clear"
                   onClick={() => {
                     setAffaireNum('');
+                    setOperationId('');
                     setClient('');
                     setAffaireSearch('');
                   }}
@@ -525,6 +543,7 @@ export default function AddTaskModal({
                           className="atm-affaire-option"
                           onClick={() => {
                             setAffaireNum(a.numeroAffaire);
+                            setOperationId('');
                             setGoogleEventId('');
                             setClient((prev) => (prev?.trim() ? prev : a.client || ''));
                             if (!title) setTitle(a.nom || a.event_name || '');
@@ -543,6 +562,25 @@ export default function AddTaskModal({
             )}
           </div>
 
+          {selectedAffaire && (
+            <FormField className="atm-field" label="Opération / bon de livraison">
+              <Select
+                value={operationId}
+                onChange={(event) => setOperationId(event.target.value)}
+                disabled={operationsLoading || !!operationsError}
+              >
+                <option value="">Affaire entière (sans opération)</option>
+                {affaireOperations.map((operation) => (
+                  <option key={operation.id} value={operation.id}>
+                    {operation.name}
+                    {operation.blFilename ? ` — ${operation.blFilename}` : ''}
+                  </option>
+                ))}
+              </Select>
+              {operationsError && <p role="alert">{operationsError}</p>}
+            </FormField>
+          )}
+
           {/* Événement Google / iCal associé */}
           {allEvents.length > 0 && (
             <FormField className="atm-field" label="Événement associé">
@@ -552,6 +590,7 @@ export default function AddTaskModal({
                   const evId = e.target.value;
                   setGoogleEventId(evId);
                   setAffaireNum('');
+                  setOperationId('');
                   if (evId) {
                     const ev = allEvents.find((ev2) => ev2.id === evId);
                     if (ev) {

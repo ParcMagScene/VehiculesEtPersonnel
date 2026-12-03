@@ -20,7 +20,7 @@ export function runAffaireOperationsMigration(db) {
         ON affaire_operations(bl_import_id);
     `);
 
-    for (const table of ['task_assignments', 'reservations']) {
+    for (const table of ['task_assignments', 'reservations', 'dynamic_display_events']) {
       const columns = db.pragma(`table_info(${table})`).map((column) => column.name);
       if (!columns.includes('operation_id')) {
         db.exec(

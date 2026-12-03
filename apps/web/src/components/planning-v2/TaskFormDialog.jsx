@@ -16,6 +16,8 @@
 import PropTypes from 'prop-types';
 import { useEffect, useMemo, useState } from 'react';
 
+import useAffaireOperations from '../../hooks/useAffaireOperations';
+import api from '../../utils/api';
 import Button from '../ui/Button';
 import FormField from '../ui/FormField';
 import InlineAlert from '../ui/InlineAlert';
@@ -39,6 +41,7 @@ const EMPTY_FORM = Object.freeze({
   notes: '',
   status: 'pending',
   affaire_num: '',
+  operation_id: '',
   person_id: '',
   visible: true,
 });
@@ -85,6 +88,14 @@ function buildPayload(form, mode) {
   if (affaire) out.affaire_num = affaire;
   else if (mode === 'edit') out.affaire_num = null;
 
+  const operationRaw = trimStr(form.operation_id);
+  if (operationRaw !== '' && operationRaw !== undefined && operationRaw !== null) {
+    const operationId = Number.parseInt(operationRaw, 10);
+    if (Number.isInteger(operationId) && operationId > 0) out.operation_id = operationId;
+  } else if (mode === 'edit') {
+    out.operation_id = null;
+  }
+
   const personRaw = trimStr(form.person_id);
   if (personRaw !== '' && personRaw !== undefined && personRaw !== null) {
     const pid = Number.parseInt(personRaw, 10);
@@ -109,6 +120,8 @@ export default function TaskFormDialog({
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [localError, setLocalError] = useState(null);
+  const [affaires, setAffaires] = useState([]);
+  const [affairesError, setAffairesError] = useState('');
 
   // Re-hydrate le form quand la dialog s'ouvre / change de tâche
   useEffect(() => {
@@ -122,6 +135,10 @@ export default function TaskFormDialog({
         notes: initialTask.notes ?? '',
         status: initialTask.status ?? 'pending',
         affaire_num: initialTask.affaire_num ?? '',
+        operation_id:
+          initialTask.operation_id !== null && initialTask.operation_id !== undefined
+            ? String(initialTask.operation_id)
+            : '',
         person_id:
           initialTask.person_id !== null && initialTask.person_id !== undefined
             ? String(initialTask.person_id)
@@ -134,6 +151,43 @@ export default function TaskFormDialog({
     setLocalError(null);
   }, [open, mode, initialTask]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    let active = true;
+    api
+      .getAffaires()
+      .then((data) => {
+        if (active) {
+          setAffaires(Array.isArray(data) ? data : []);
+          setAffairesError('');
+        }
+      })
+      .catch((error) => {
+        if (active) setAffairesError(error?.message || 'Impossible de charger les affaires.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  const selectedAffaire = useMemo(
+    () => affaires.find((affaire) => affaire.numeroAffaire === form.affaire_num) || null,
+    [affaires, form.affaire_num],
+  );
+  const {
+    operations: affaireOperations,
+    loading: operationsLoading,
+    error: operationsError,
+  } = useAffaireOperations(selectedAffaire?.id);
+
+  useEffect(() => {
+    if (affaireOperations.length === 1) {
+      setForm((prev) =>
+        prev.operation_id ? prev : { ...prev, operation_id: String(affaireOperations[0].id) },
+      );
+    }
+  }, [affaireOperations]);
+
   const title = useMemo(() => (mode === 'edit' ? 'Modifier la tâche' : 'Nouvelle tâche'), [mode]);
 
   const setField = (field) => (event) => {
@@ -143,7 +197,11 @@ export default function TaskFormDialog({
           ? event.target.checked
           : event.target.value
         : event;
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === 'affaire_num' && value !== prev.affaire_num ? { operation_id: '' } : {}),
+    }));
   };
 
   const handleSubmit = async (event) => {
@@ -263,6 +321,35 @@ export default function TaskFormDialog({
               disabled={submitting}
             />
           </FormField>
+
+          {selectedAffaire && (
+            <FormField label="Opération / bon de livraison">
+              <Select
+                size="md"
+                value={form.operation_id}
+                onChange={setField('operation_id')}
+                disabled={submitting || operationsLoading || !!operationsError}
+              >
+                <option value="">Affaire entière (sans opération)</option>
+                {affaireOperations.map((operation) => (
+                  <option key={operation.id} value={operation.id}>
+                    {operation.name}
+                    {operation.blFilename ? ` — ${operation.blFilename}` : ''}
+                  </option>
+                ))}
+              </Select>
+              {(operationsError || affairesError) && (
+                <InlineAlert variant="danger" role="alert">
+                  {operationsError || affairesError}
+                </InlineAlert>
+              )}
+            </FormField>
+          )}
+          {affairesError && form.affaire_num && !selectedAffaire && (
+            <InlineAlert variant="danger" role="alert">
+              {affairesError}
+            </InlineAlert>
+          )}
 
           <FormField label="ID Personnel (optionnel)">
             <Input

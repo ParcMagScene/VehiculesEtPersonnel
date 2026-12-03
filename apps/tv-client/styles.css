@@ -335,6 +335,17 @@ main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.col-address {
+  font-size: 0.85em;
+  opacity: 0.9;
+  min-width: 0;
+  max-width: 15vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  text-align: left;
+}
 .col-personnel {
   display: flex;
   align-items: center;
@@ -381,13 +392,6 @@ main {
   height: 100%;
   object-fit: contain;
   display: block;
-}
-.col-location .location-address {
-  min-width: 0;
-  max-width: 15vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .col-location .location-section-label {
   min-width: 0;
@@ -617,7 +621,7 @@ footer {
   .event-meta { gap: 0.3em; }
   .col-time { font-size: clamp(1em, 2vw, 1.3em); }
   .col-title { font-size: clamp(0.9em, 1.8vw, 1.2em); }
-  .col-location, .col-affaire, .col-personnel { font-size: clamp(0.7em, 1.3vw, 0.9em); }
+  .col-location, .col-address, .col-affaire, .col-personnel { font-size: clamp(0.7em, 1.3vw, 0.9em); }
   .col-location { height: 56px; }
   .col-location .location-icon { width: 50px; min-width: 50px; height: 50px; }
   .events-container, .recurrent-events-container { padding: 0.5em 1em; }

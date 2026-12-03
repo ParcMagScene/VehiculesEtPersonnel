@@ -180,17 +180,8 @@ function TVScreenMini({ state = {} }) {
           {isDone ? '✅ ' : ''}
           {displayTitle}
         </span>
-        <span className="tv-mini-evt-loc" title={task.location || undefined}>
-          {iconFile ? (
-            <img
-              src={`/api/display/gifs/${iconFile}`}
-              alt={task.sectionLabel || 'Section'}
-              className="tv-mini-evt-icon"
-            />
-          ) : (
-            <span className="tv-mini-evt-type">{task.sectionLabel || ''}</span>
-          )}
-          {task.location && <span className="tv-mini-evt-address">{task.location}</span>}
+        <span className="tv-mini-evt-address" title={task.location || undefined}>
+          {task.location || ''}
         </span>
         <span className="tv-mini-evt-affaire">
           {affNum ? (
@@ -199,6 +190,17 @@ function TVScreenMini({ state = {} }) {
             </span>
           ) : (
             ''
+          )}
+        </span>
+        <span className="tv-mini-evt-loc">
+          {iconFile ? (
+            <img
+              src={`/api/display/gifs/${iconFile}`}
+              alt={task.sectionLabel || 'Section'}
+              className="tv-mini-evt-icon"
+            />
+          ) : (
+            <span className="tv-mini-evt-type">{task.sectionLabel || ''}</span>
           )}
         </span>
       </div>

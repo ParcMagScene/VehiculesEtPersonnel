@@ -2772,8 +2772,8 @@
 
 .tv-mini-event {
   display: grid;
-  grid-template-columns: 8cqi 1fr 8cqi 10cqi;
-  gap: 2cqi;
+  grid-template-columns: 8cqi minmax(0, 1fr) 10cqi 10cqi 5cqi;
+  gap: 1cqi;
   align-items: center;
   padding: 0.6cqi 0;
   border-bottom: var(--space-px) solid rgba(255, 255, 255, 0.08);
@@ -2822,8 +2822,17 @@
   align-items: center;
   justify-content: center;
   gap: 0.5cqi;
-  width: 8cqi;
+  width: 5cqi;
   height: 4cqi;
+}
+
+.tv-mini-evt-address {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.7cqi;
+  opacity: 0.9;
 }
 
 .tv-mini-evt-icon {
@@ -2835,13 +2844,6 @@
   background: var(--shadow-modal);
   padding: 0.2cqi;
   flex-shrink: 0;
-}
-
-.tv-mini-evt-address {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .tv-mini-evt-type {

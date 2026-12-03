@@ -524,18 +524,14 @@ function createEventElement(event) {
       ? `<span class="location-section-label">${escapeHtml(event.sectionLabel)}</span>`
       : '';
   }
-  const locationContent = eventLocation
-    ? `<span class="location-address" title="${eventLocation}">${eventLocation}</span>`
-    : '';
-
   const personnelColumn = getPersonnelBadge(assignedPersonnel);
   const vehicleColumn = vehicleBadge ? `<div class="col-vehicles">${vehicleBadge}</div>` : '';
+  const locationColumn = eventLocation
+    ? `<div class="col-address" title="${eventLocation}">${eventLocation}</div>`
+    : '';
   const affaireColumn = affaireBadge ? `<div class="col-affaire">${affaireBadge}</div>` : '';
-  const taskTypeColumn =
-    taskTypeContent || locationContent
-      ? `<div class="col-location">${taskTypeContent}${locationContent}</div>`
-      : '';
-  const eventMeta = `${personnelColumn}${vehicleColumn}${affaireColumn}${taskTypeColumn}`;
+  const taskTypeColumn = taskTypeContent ? `<div class="col-location">${taskTypeContent}</div>` : '';
+  const eventMeta = `${personnelColumn}${vehicleColumn}${locationColumn}${affaireColumn}${taskTypeColumn}`;
 
   li.innerHTML = `
     <div class="event-columns">

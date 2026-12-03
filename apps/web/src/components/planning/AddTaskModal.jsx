@@ -20,6 +20,7 @@ import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
+import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { safeParseDate } from '../../utils/dateUtils';
@@ -210,6 +211,13 @@ export default function AddTaskModal({
     loading: operationsLoading,
     error: operationsError,
   } = useAffaireOperations(selectedAffaire?.id);
+  const handleLocationChange = useTaskLocationDefault({
+    affaire: selectedAffaire,
+    operations: affaireOperations,
+    operationId,
+    locationAddress,
+    setLocationAddress,
+  });
 
   useEffect(() => {
     if (affaireOperations.length === 1) {
@@ -690,7 +698,7 @@ export default function AddTaskModal({
               </label>
               <AddressAutocomplete
                 value={locationAddress}
-                onChange={(val) => setLocationAddress(val)}
+                onChange={handleLocationChange}
                 placeholder="Adresse ou lieu de la course…"
                 className="atm-location-input"
                 prioritySuggestions={locationSuggestionStrings}

@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
+import Database from 'better-sqlite3';
 import db from '../../../apps/api/database.js';
 import {
   createTask,
@@ -25,6 +26,10 @@ import {
   TASK_STATUS_TRANSITIONS,
   updateTask,
 } from '../../../apps/api/services/planning/tasks.js';
+import {
+  getBlLocation,
+  resolveDefaultTaskLocation,
+} from '../../../apps/api/services/planning/taskLocations.js';
 
 const TEST_MARKER = `T-P0-04::${randomUUID()}`;
 const createdIds = new Set();
@@ -71,6 +76,121 @@ describe('services/planning/tasks mutations (T-P0-04)', () => {
       assert.ok(TASK_STATUS_TRANSITIONS[status], `manque ${status}`);
       assert.ok(!TASK_STATUS_TRANSITIONS[status].includes(status), `${status}→${status} interdit`);
     }
+  });
+
+  describe('planning task default locations', () => {
+    const locationDb = new Database(':memory:');
+
+    before(() => {
+      locationDb.exec(`
+        CREATE TABLE affaires (
+          id INTEGER PRIMARY KEY,
+          numero_affaire TEXT NOT NULL,
+          adresse_livraison TEXT
+        );
+        CREATE TABLE bl_imports (
+          id TEXT PRIMARY KEY,
+          parsed_data TEXT
+        );
+        CREATE TABLE affaire_operations (
+          id INTEGER PRIMARY KEY,
+          affaire_id INTEGER NOT NULL,
+          bl_import_id TEXT
+        );
+      `);
+      locationDb
+        .prepare('INSERT INTO affaires (id, numero_affaire, adresse_livraison) VALUES (?, ?, ?)')
+        .run(1, 'AF-LOCATION-1', 'Adresse affaire');
+      locationDb
+        .prepare('INSERT INTO affaires (id, numero_affaire, adresse_livraison) VALUES (?, ?, ?)')
+        .run(2, 'AF-LOCATION-2', null);
+      locationDb
+        .prepare('INSERT INTO affaires (id, numero_affaire, adresse_livraison) VALUES (?, ?, ?)')
+        .run(3, 'AF-LOCATION-3', null);
+      locationDb
+        .prepare('INSERT INTO affaires (id, numero_affaire, adresse_livraison) VALUES (?, ?, ?)')
+        .run(4, 'AF-LOCATION-4', 'Adresse fallback');
+      locationDb
+        .prepare('INSERT INTO bl_imports (id, parsed_data) VALUES (?, ?)')
+        .run('bl-1', JSON.stringify({ adresse: 'Adresse BL' }));
+      locationDb
+        .prepare('INSERT INTO bl_imports (id, parsed_data) VALUES (?, ?)')
+        .run('bl-2', JSON.stringify({ adresse: 'Adresse commune' }));
+      locationDb
+        .prepare('INSERT INTO bl_imports (id, parsed_data) VALUES (?, ?)')
+        .run('bl-3', JSON.stringify({ adresse: 'Autre adresse' }));
+      locationDb
+        .prepare('INSERT INTO bl_imports (id, parsed_data) VALUES (?, ?)')
+        .run('bl-invalid', '{invalid');
+      locationDb
+        .prepare('INSERT INTO affaire_operations (id, affaire_id, bl_import_id) VALUES (?, ?, ?)')
+        .run(10, 1, 'bl-1');
+      locationDb
+        .prepare('INSERT INTO affaire_operations (id, affaire_id, bl_import_id) VALUES (?, ?, ?)')
+        .run(11, 1, null);
+      locationDb
+        .prepare('INSERT INTO affaire_operations (id, affaire_id, bl_import_id) VALUES (?, ?, ?)')
+        .run(20, 2, 'bl-2');
+      locationDb
+        .prepare('INSERT INTO affaire_operations (id, affaire_id, bl_import_id) VALUES (?, ?, ?)')
+        .run(21, 2, 'bl-2');
+      locationDb
+        .prepare('INSERT INTO affaire_operations (id, affaire_id, bl_import_id) VALUES (?, ?, ?)')
+        .run(30, 3, 'bl-2');
+      locationDb
+        .prepare('INSERT INTO affaire_operations (id, affaire_id, bl_import_id) VALUES (?, ?, ?)')
+        .run(31, 3, 'bl-3');
+      locationDb
+        .prepare('INSERT INTO affaire_operations (id, affaire_id, bl_import_id) VALUES (?, ?, ?)')
+        .run(40, 4, 'bl-invalid');
+    });
+
+    after(() => locationDb.close());
+
+    it('uses the selected BL location before the affair location', () => {
+      assert.equal(
+        resolveDefaultTaskLocation({
+          db: locationDb,
+          affaireNum: 'AF-LOCATION-1',
+          operationId: 10,
+        }),
+        'Adresse BL',
+      );
+    });
+
+    it('falls back to the affair location when the selected BL has no location', () => {
+      assert.equal(
+        resolveDefaultTaskLocation({
+          db: locationDb,
+          affaireNum: 'AF-LOCATION-1',
+          operationId: 11,
+        }),
+        'Adresse affaire',
+      );
+    });
+
+    it('uses a single distinct BL location when no operation is selected', () => {
+      assert.equal(
+        resolveDefaultTaskLocation({ db: locationDb, affaireNum: 'AF-LOCATION-2' }),
+        'Adresse commune',
+      );
+    });
+
+    it('leaves the default empty when linked BLs have different locations', () => {
+      assert.equal(resolveDefaultTaskLocation({ db: locationDb, affaireNum: 'AF-LOCATION-3' }), '');
+    });
+
+    it('falls back to the affair when a BL location cannot be parsed', () => {
+      assert.equal(
+        resolveDefaultTaskLocation({
+          db: locationDb,
+          affaireNum: 'AF-LOCATION-4',
+          operationId: 40,
+        }),
+        'Adresse fallback',
+      );
+      assert.equal(getBlLocation('{invalid'), '');
+    });
   });
 
   it('createTask persiste et renvoie la ligne complète', () => {

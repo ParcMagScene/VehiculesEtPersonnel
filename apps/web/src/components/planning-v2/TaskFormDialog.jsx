@@ -14,9 +14,10 @@
 //     elle affiche simplement le message serveur en cas de rejet.
 
 import PropTypes from 'prop-types';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import useAffaireOperations from '../../hooks/useAffaireOperations';
+import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import api from '../../utils/api';
 import Button from '../ui/Button';
 import FormField from '../ui/FormField';
@@ -42,6 +43,7 @@ const EMPTY_FORM = Object.freeze({
   status: 'pending',
   affaire_num: '',
   operation_id: '',
+  location_address: '',
   person_id: '',
   visible: true,
 });
@@ -96,6 +98,9 @@ function buildPayload(form, mode) {
     out.operation_id = null;
   }
 
+  const locationAddress = trimStr(form.location_address);
+  out.location_address = locationAddress || null;
+
   const personRaw = trimStr(form.person_id);
   if (personRaw !== '' && personRaw !== undefined && personRaw !== null) {
     const pid = Number.parseInt(personRaw, 10);
@@ -139,6 +144,7 @@ export default function TaskFormDialog({
           initialTask.operation_id !== null && initialTask.operation_id !== undefined
             ? String(initialTask.operation_id)
             : '',
+        location_address: initialTask.location_address ?? initialTask.locationAddress ?? '',
         person_id:
           initialTask.person_id !== null && initialTask.person_id !== undefined
             ? String(initialTask.person_id)
@@ -179,6 +185,17 @@ export default function TaskFormDialog({
     loading: operationsLoading,
     error: operationsError,
   } = useAffaireOperations(selectedAffaire?.id);
+  const setTaskLocationAddress = useCallback(
+    (value) => setForm((prev) => ({ ...prev, location_address: value })),
+    [],
+  );
+  const handleLocationChange = useTaskLocationDefault({
+    affaire: selectedAffaire,
+    operations: affaireOperations,
+    operationId: form.operation_id,
+    locationAddress: form.location_address,
+    setLocationAddress: setTaskLocationAddress,
+  });
 
   useEffect(() => {
     if (affaireOperations.length === 1) {
@@ -345,6 +362,16 @@ export default function TaskFormDialog({
               )}
             </FormField>
           )}
+          <FormField label="Lieu">
+            <Input
+              type="text"
+              size="md"
+              value={form.location_address}
+              onChange={(event) => handleLocationChange(event.target.value)}
+              maxLength={500}
+              disabled={submitting}
+            />
+          </FormField>
           {affairesError && form.affaire_num && !selectedAffaire && (
             <InlineAlert variant="danger" role="alert">
               {affairesError}

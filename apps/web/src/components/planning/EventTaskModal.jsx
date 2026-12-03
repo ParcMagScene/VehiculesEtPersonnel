@@ -13,7 +13,7 @@ import {
   Truck,
   Wrench,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
@@ -35,6 +35,7 @@ import { useToast } from '../../hooks/useToast';
 import { AFFAIRE_TYPE_SECTIONS, guessAffaireType } from '../../utils/affaireConstants';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
+import { getDefaultTaskLocation } from '../../utils/taskLocation';
 import AffaireBadge from '../AffaireBadge';
 
 // ═══ Définition des étapes opérationnelles ═══
@@ -261,6 +262,10 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
     loading: operationsLoading,
     error: operationsError,
   } = useAffaireOperations(selectedAffaire?.id);
+  const defaultLocation = useMemo(
+    () => getDefaultTaskLocation(selectedAffaire, affaireOperations, operationId),
+    [selectedAffaire, affaireOperations, operationId],
+  );
 
   useEffect(() => {
     if (affaireOperations.length === 1) {
@@ -306,6 +311,42 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
     });
     return initial;
   });
+  const automaticStepLocations = useRef({});
+
+  useEffect(() => {
+    setSteps((previous) => {
+      let changed = false;
+      const next = { ...previous };
+
+      for (const step of TASK_STEPS) {
+        const current = previous[step.key]?.locationAddress?.trim() || '';
+        const previousDefault = automaticStepLocations.current[step.key] || '';
+
+        if (!defaultLocation) {
+          if (previousDefault && current === previousDefault) {
+            next[step.key] = { ...previous[step.key], locationAddress: '' };
+            automaticStepLocations.current[step.key] = '';
+            changed = true;
+          }
+          continue;
+        }
+
+        if (
+          !current ||
+          (previousDefault && current === previousDefault) ||
+          (!previousDefault && current === defaultLocation)
+        ) {
+          if (current !== defaultLocation) {
+            next[step.key] = { ...previous[step.key], locationAddress: defaultLocation };
+            changed = true;
+          }
+          automaticStepLocations.current[step.key] = defaultLocation;
+        }
+      }
+
+      return changed ? next : previous;
+    });
+  }, [defaultLocation]);
 
   const hasExistingTasks = existingTasks.filter((t) => t.sourceId === event?.id).length > 0;
 
@@ -317,6 +358,12 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
   };
 
   const updateStep = (key, field, value) => {
+    if (field === 'locationAddress') {
+      const normalized = typeof value === 'string' ? value.trim() : '';
+      if (normalized !== automaticStepLocations.current[key]) {
+        automaticStepLocations.current[key] = '';
+      }
+    }
     setSteps((prev) => ({
       ...prev,
       [key]: { ...prev[key], [field]: value },

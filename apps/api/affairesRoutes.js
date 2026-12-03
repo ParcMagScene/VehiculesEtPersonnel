@@ -10,6 +10,7 @@ import db from './database.js';
 import logger from './logger.js';
 import { affaireSchema, validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
+import { getBlLocation } from './services/planning/taskLocations.js';
 
 // Mapping affaire.type → section des tâches de préparation associées.
 // Quand le type d'une affaire change, les tâches en `prep_*` liées
@@ -253,13 +254,17 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
       }
       const operations = db
         .prepare(
-          `SELECT o.*, b.filename AS bl_filename
+          `SELECT o.*, b.filename AS bl_filename, b.parsed_data AS bl_parsed_data
            FROM affaire_operations o
            LEFT JOIN bl_imports b ON b.id = o.bl_import_id
            WHERE o.affaire_id = ?
            ORDER BY o.id`,
         )
-        .all(affaireId);
+        .all(affaireId)
+        .map(({ bl_parsed_data, ...operation }) => ({
+          ...operation,
+          bl_location: getBlLocation(bl_parsed_data),
+        }));
       res.json(operations);
     } catch (error) {
       logger.error('GET /api/affaires/:id/operations error:', error);
@@ -302,12 +307,16 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
       listCache.invalidatePattern(/^planning-affaires/);
       const operation = db
         .prepare(
-          `SELECT o.*, b.filename AS bl_filename
+          `SELECT o.*, b.filename AS bl_filename, b.parsed_data AS bl_parsed_data
            FROM affaire_operations o LEFT JOIN bl_imports b ON b.id = o.bl_import_id
            WHERE o.id = ?`,
         )
         .get(result.lastInsertRowid);
-      res.status(201).json(operation);
+      const { bl_parsed_data, ...operationData } = operation;
+      res.status(201).json({
+        ...operationData,
+        bl_location: getBlLocation(bl_parsed_data),
+      });
     } catch (error) {
       logger.error('POST /api/affaires/:id/operations error:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur interne' });
@@ -354,14 +363,18 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
       ).run(name, blImportId ? String(blImportId) : null, operationId, affaireId);
       const updated = db
         .prepare(
-          `SELECT o.*, b.filename AS bl_filename
+          `SELECT o.*, b.filename AS bl_filename, b.parsed_data AS bl_parsed_data
            FROM affaire_operations o LEFT JOIN bl_imports b ON b.id = o.bl_import_id
            WHERE o.id = ?`,
         )
         .get(operationId);
       invalidateEntity('affaires');
       listCache.invalidatePattern(/^planning-affaires/);
-      res.json(updated);
+      const { bl_parsed_data, ...operationData } = updated;
+      res.json({
+        ...operationData,
+        bl_location: getBlLocation(bl_parsed_data),
+      });
     } catch (error) {
       logger.error('PUT /api/affaires/:id/operations/:operationId error:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur interne' });

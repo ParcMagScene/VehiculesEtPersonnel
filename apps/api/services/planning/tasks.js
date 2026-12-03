@@ -22,6 +22,7 @@
 import { decodeCursor, encodeCursor } from '../../utils/cursor.js';
 import { addOneDayToDateStr } from '../planningRolloverHelpers.js';
 import { syncTaskAssignment } from './taskAssignments.js';
+import { resolveDefaultTaskLocation } from './taskLocations.js';
 
 /**
  * Sections valides pour une tâche v2. Aligné sur le CHECK réel côté v1
@@ -96,6 +97,7 @@ const WRITABLE_TASK_COLUMNS = Object.freeze([
   'source_id',
   'affaire_num',
   'operation_id',
+  'location_address',
   'status',
   'visible',
 ]);
@@ -427,6 +429,14 @@ export function createTask({ db, data, createdBy = null } = {}) {
   }
 
   const fields = pickWritableTaskFields(data);
+  if (typeof fields.location_address !== 'string' || !fields.location_address.trim()) {
+    const defaultLocation = resolveDefaultTaskLocation({
+      db,
+      affaireNum: data.affaire_num,
+      operationId: data.operation_id,
+    });
+    if (defaultLocation) fields.location_address = defaultLocation;
+  }
   if (createdBy !== null && Number.isInteger(createdBy)) {
     fields.created_by = createdBy;
   }
@@ -506,6 +516,17 @@ export function updateTask({ db, id, data, modifiedBy = null } = {}) {
   }
 
   const fields = pickWritableTaskFields(data);
+  const relationChanged =
+    (data.affaire_num !== undefined && data.affaire_num !== existing.affaire_num) ||
+    (data.operation_id !== undefined && data.operation_id !== existing.operation_id);
+  if (!Object.hasOwn(data, 'location_address') && relationChanged && !existing.location_address) {
+    const defaultLocation = resolveDefaultTaskLocation({
+      db,
+      affaireNum: nextAffaireNum,
+      operationId: nextOperationId,
+    });
+    if (defaultLocation) fields.location_address = defaultLocation;
+  }
   if (Object.keys(fields).length === 0) {
     throw new PlanningV2ValidationError('aucun champ persistable après filtrage', 'data');
   }

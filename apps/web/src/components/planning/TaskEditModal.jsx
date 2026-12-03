@@ -16,7 +16,7 @@ import {
   Unlink,
   User,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
@@ -32,6 +32,7 @@ import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
+import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
@@ -289,6 +290,17 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
     loading: operationsLoading,
     error: operationsError,
   } = useAffaireOperations(selectedAffaire?.id);
+  const setTaskLocationAddress = useCallback(
+    (value) => setForm((prev) => ({ ...prev, locationAddress: value })),
+    [],
+  );
+  const handleLocationChange = useTaskLocationDefault({
+    affaire: selectedAffaire,
+    operations: affaireOperations,
+    operationId: form.operationId,
+    locationAddress: form.locationAddress,
+    setLocationAddress: setTaskLocationAddress,
+  });
 
   useEffect(() => {
     if (affaireOperations.length === 1) {
@@ -676,7 +688,7 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
               <div className="tem-location-row">
                 <AddressAutocomplete
                   value={form.locationAddress}
-                  onChange={(value) => update('locationAddress', value)}
+                  onChange={handleLocationChange}
                   placeholder="Adresse ou lieu de la course…"
                   className="tem-location-input"
                   prioritySuggestions={locationSuggestions}

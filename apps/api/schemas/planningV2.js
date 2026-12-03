@@ -60,6 +60,7 @@ export const createTaskSchema = z
     source_id: z.string().trim().min(1).max(64).optional().nullable(),
     affaire_num: z.string().trim().min(1).max(64).optional().nullable(),
     operation_id: z.number().int().positive().optional().nullable(),
+    location_address: z.string().trim().max(500).optional().nullable(),
     status,
     visible: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
   })
@@ -84,6 +85,7 @@ export const updateTaskSchema = z
     source_id: z.string().trim().min(1).max(64).optional().nullable(),
     affaire_num: z.string().trim().min(1).max(64).optional().nullable(),
     operation_id: z.number().int().positive().optional().nullable(),
+    location_address: z.string().trim().max(500).optional().nullable(),
     status,
     visible: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
   })

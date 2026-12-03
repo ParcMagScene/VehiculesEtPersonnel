@@ -12,6 +12,7 @@ import logger from '../logger.js';
 import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
+import { resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
 import { safeContentDispositionName } from '../utils/safeFilename.js';
 
 // Validation dates/heures (copie locale depuis planningRoutes.js)
@@ -1673,6 +1674,14 @@ export function setupTaskRoutes(app, authenticateToken) {
           .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
       }
 
+      const effectiveLocationAddress =
+        typeof location_address === 'string' && location_address.trim()
+          ? location_address
+          : resolveDefaultTaskLocation({
+              db,
+              affaireNum: affaire_num,
+              operationId: operation_id,
+            }) || null;
       const id = crypto.randomUUID().replace(/-/g, '');
 
       // RDV/événements masqués par défaut sur l'écran TV (visible=0)
@@ -1705,7 +1714,7 @@ export function setupTaskRoutes(app, authenticateToken) {
           status || 'pending',
           defaultVisible,
           reservation_id || null,
-          location_address || null,
+          effectiveLocationAddress || null,
           location_lat != null ? location_lat : null,
           location_lng != null ? location_lng : null,
           all_day ? 1 : 0,
@@ -1783,6 +1792,14 @@ export function setupTaskRoutes(app, authenticateToken) {
             const id = crypto.randomUUID().replace(/-/g, '');
             const sect = t.section || 'manual';
             const vis = EVENT_SECTIONS_BATCH.includes(sect) ? 0 : 1;
+            const locationAddress =
+              typeof t.location_address === 'string' && t.location_address.trim()
+                ? t.location_address
+                : resolveDefaultTaskLocation({
+                    db,
+                    affaireNum: t.affaire_num,
+                    operationId: t.operation_id,
+                  }) || null;
             insertStmt.run(
               id,
               t.display_event_id || null,
@@ -1801,7 +1818,7 @@ export function setupTaskRoutes(app, authenticateToken) {
               t.operation_id || null,
               t.status || 'pending',
               vis,
-              t.location_address || null,
+              locationAddress || null,
               t.location_lat != null ? t.location_lat : null,
               t.location_lng != null ? t.location_lng : null,
               t.all_day ? 1 : 0,
@@ -1972,6 +1989,19 @@ export function setupTaskRoutes(app, authenticateToken) {
           .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
       }
 
+      const relationChanged =
+        (affaire_num !== undefined && affaire_num !== existing.affaire_num) ||
+        (operation_id !== undefined && operation_id !== existing.operation_id);
+      const effectiveLocationAddress =
+        location_address !== undefined
+          ? location_address
+          : relationChanged && !existing.location_address
+            ? resolveDefaultTaskLocation({
+                db,
+                affaireNum: nextAffaireNum,
+                operationId: nextOperationId,
+              }) || null
+            : existing.location_address;
       const stmt = db.prepare(`
       UPDATE task_assignments
       SET display_event_id = ?, person_id = ?, date = ?, period = ?, time = ?, end_time = ?, section = ?, title = ?, notes = ?, source_type = ?, source_id = ?, google_event_title = ?, affaire_num = ?, operation_id = ?, status = ?, reservation_id = ?, location_address = ?, location_lat = ?, location_lng = ?, all_day = ?, client_name = ?, modified_by = ?, modified_at = datetime('now')
@@ -1996,7 +2026,7 @@ export function setupTaskRoutes(app, authenticateToken) {
           operation_id !== undefined ? operation_id : existing.operation_id,
           status || existing.status,
           reservation_id !== undefined ? reservation_id : existing.reservation_id,
-          location_address !== undefined ? location_address : existing.location_address,
+          effectiveLocationAddress,
           location_lat !== undefined ? location_lat : existing.location_lat,
           location_lng !== undefined ? location_lng : existing.location_lng,
           all_day !== undefined ? (all_day ? 1 : 0) : existing.all_day,

@@ -44,6 +44,7 @@ import {
 import { validate } from './schemas/imports.js';
 import { getTaskReservationVehicles } from './services/display/taskVehicles.js';
 import { getTaskLocation } from './services/planning/taskLocations.js';
+import { TASK_RESERVATION_DATE_MATCH_SQL } from './services/planning/taskReservationVehicles.js';
 
 // Rate limiter dédié pour les endpoints TV publics (écriture)
 const tvWriteLimiter = rateLimit({
@@ -1810,8 +1811,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
                           )
                         )
                       )
-                      AND ta.date >= r2.start_date
-                      AND ta.date <= r2.end_date
+                      AND ${TASK_RESERVATION_DATE_MATCH_SQL}
                   )
                 ) AS reservation_vehicle_name,
                 COALESCE(
@@ -1853,8 +1853,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
                           )
                         )
                       )
-                      AND ta.date >= r2.start_date
-                      AND ta.date <= r2.end_date
+                      AND ${TASK_RESERVATION_DATE_MATCH_SQL}
                   )
                 ) AS reservation_vehicle_reg,
                 aff.type AS affaire_type,
@@ -2164,8 +2163,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
                           )
                         )
                       )
-                      AND ta.date >= r2.start_date
-                      AND ta.date <= r2.end_date
+                      AND ${TASK_RESERVATION_DATE_MATCH_SQL}
                   )
                 ) AS reservation_vehicle_name,
                 COALESCE(
@@ -2207,8 +2205,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
                           )
                         )
                       )
-                      AND ta.date >= r2.start_date
-                      AND ta.date <= r2.end_date
+                      AND ${TASK_RESERVATION_DATE_MATCH_SQL}
                   )
                 ) AS reservation_vehicle_reg,
                 aff.type AS affaire_type,

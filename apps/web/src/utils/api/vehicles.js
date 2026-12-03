@@ -1,6 +1,17 @@
 // API — Véhicules, Réservations, Maintenances, Historique, Clients, Conducteurs, Lieux, Garages
 import { toSnakeCase } from './base.js';
 
+function normalizeReservationPayload(reservation) {
+  const { date, period, startDate, startPeriod, affaire, affaires, ...fields } = reservation;
+  const primaryAffaire = Array.isArray(affaires) ? affaires[0] : '';
+  return {
+    ...fields,
+    startDate: startDate || date,
+    startPeriod: startPeriod || period,
+    affaire: affaire || primaryAffaire || '',
+  };
+}
+
 export function registerVehicleMethods(ApiClient) {
   Object.assign(ApiClient.prototype, {
     // Véhicules
@@ -40,7 +51,7 @@ export function registerVehicleMethods(ApiClient) {
     async createReservation(reservation) {
       return this.request('/reservations', {
         method: 'POST',
-        body: JSON.stringify(toSnakeCase(reservation)),
+        body: JSON.stringify(toSnakeCase(normalizeReservationPayload(reservation))),
       });
     },
     async updateReservation(id, reservation) {

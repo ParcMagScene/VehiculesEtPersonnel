@@ -13,6 +13,7 @@ import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
 import { getTaskLocation, resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
+import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
 import { safeContentDispositionName } from '../utils/safeFilename.js';
 
 // Validation dates/heures (copie locale depuis planningRoutes.js)
@@ -147,8 +148,7 @@ export function setupTaskRoutes(app, authenticateToken) {
                  FROM reservations r2
                  LEFT JOIN vehicles v2 ON r2.vehicle_id = v2.id
                  WHERE UPPER(TRIM(r2.affaire)) = UPPER(TRIM(ta.affaire_num))
-                   AND ta.date >= r2.start_date
-                   AND ta.date <= r2.end_date
+                   AND ${TASK_RESERVATION_DATE_MATCH_SQL}
                )
              ) AS reservation_vehicle_name,
              COALESCE(
@@ -158,8 +158,7 @@ export function setupTaskRoutes(app, authenticateToken) {
                  FROM reservations r2
                  LEFT JOIN vehicles v2 ON r2.vehicle_id = v2.id
                  WHERE UPPER(TRIM(r2.affaire)) = UPPER(TRIM(ta.affaire_num))
-                   AND ta.date >= r2.start_date
-                   AND ta.date <= r2.end_date
+                   AND ${TASK_RESERVATION_DATE_MATCH_SQL}
                )
              ) AS reservation_vehicle_reg,
              r.start_date AS reservation_start,

@@ -3080,9 +3080,9 @@ const AffaireDetailContent = ({
               affaire: affaire.numeroAffaire,
               operationId: selectedOperationId || null,
               date: affaire.dateDebut || format(new Date(), 'yyyy-MM-dd'),
-              period: 'morning',
+              period: 'AM',
               endDate: affaire.dateFin || affaire.dateDebut || format(new Date(), 'yyyy-MM-dd'),
-              endPeriod: 'afternoon',
+              endPeriod: 'PM',
             }}
             reservation={null}
             vehicles={actionData.vehicles}

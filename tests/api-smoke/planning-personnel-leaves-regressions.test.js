@@ -179,6 +179,40 @@ it('synchronise une affectation directe de tâche vers les multi-affectations', 
   );
 });
 
+it('affiche sur les tâches le véhicule réservé après leur date', () => {
+  const vehicleId = randomUUID();
+  const reservationId = randomUUID();
+  const preparationTaskId = randomUUID();
+  const loadingTaskId = randomUUID();
+
+  db.prepare('INSERT INTO vehicles (id, name, registration) VALUES (?, ?, ?)').run(
+    vehicleId,
+    'Tracteur BM-038-NY',
+    'BM-038-NY',
+  );
+  db.prepare(
+    'INSERT INTO reservations (id, vehicle_id, start_date, end_date, affaire) VALUES (?, ?, ?, ?, ?)',
+  ).run(reservationId, vehicleId, '2026-12-04', '2026-12-04', 'AF34275');
+  const insertTask = db.prepare(
+    'INSERT INTO task_assignments (id, date, section, title, affaire_num) VALUES (?, ?, ?, ?, ?)',
+  );
+  insertTask.run(preparationTaskId, '2026-12-03', 'prep_prestations', 'Préparation', 'AF34275');
+  insertTask.run(loadingTaskId, '2026-12-03', 'chargement', 'Chargement', 'AF34275');
+
+  const handlers = routes.get('GET /api/planning/tasks');
+  assert.ok(handlers, 'la route des tâches du planning doit être enregistrée');
+  const req = { query: { date: '2026-12-03' } };
+  const res = response();
+  handlers[0](req, res, () => handlers.at(-1)(req, res));
+
+  assert.equal(res.statusCode, 200);
+  const taskById = new Map(res.payload.map((task) => [task.id, task]));
+  for (const taskId of [preparationTaskId, loadingTaskId]) {
+    assert.equal(taskById.get(taskId)?.reservation_vehicle_name, 'Tracteur BM-038-NY');
+    assert.equal(taskById.get(taskId)?.reservation_vehicle_reg, 'BM-038-NY');
+  }
+});
+
 it('synchronise les affectations écrites par le service Planning v2', () => {
   const task = createTask({
     db,

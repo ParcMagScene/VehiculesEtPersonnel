@@ -50,7 +50,8 @@ before(() => {
       ('t1', '2026-10-15', 'AF-100'),
       ('t2', '2026-10-15', 'AF-200'),
       ('t3', '2026-10-15', 'AF-300'),
-      ('t4', '2026-10-15', 'AF-400');
+      ('t4', '2026-10-15', 'AF-400'),
+      ('t6', '2026-10-14', 'AF-100');
     UPDATE task_assignments SET reservation_id = 'r5' WHERE id = 't4';
     INSERT INTO task_assignments (id, date, affaire_num, reservation_id)
       VALUES ('t5', '2026-10-15', 'AF-100', 'r4');
@@ -61,7 +62,7 @@ after(() => {
   db.close();
 });
 
-test('retourne uniquement les véhicules réservés pour chaque affaire et la date de tâche', () => {
+test('utilise la réservation future la plus proche si aucune ne couvre la date de tâche', () => {
   const vehiclesByTask = getTaskReservationVehicles(db, '2026-10-15');
 
   assert.deepEqual(vehiclesByTask.get('t1'), [
@@ -72,6 +73,12 @@ test('retourne uniquement les véhicules réservés pour chaque affaire et la da
   assert.equal(vehiclesByTask.has('t3'), false);
   assert.deepEqual(vehiclesByTask.get('t4'), [{ name: 'Camion 1', registration: 'AB-123-CD' }]);
   assert.deepEqual(vehiclesByTask.get('t5'), [
+    { name: 'Camion 1', registration: 'AB-123-CD' },
+    { name: 'Camion 2', registration: 'EF-456-GH' },
+  ]);
+
+  const vehiclesBeforeReservation = getTaskReservationVehicles(db, '2026-10-14');
+  assert.deepEqual(vehiclesBeforeReservation.get('t6'), [
     { name: 'Camion 1', registration: 'AB-123-CD' },
     { name: 'Camion 2', registration: 'EF-456-GH' },
   ]);

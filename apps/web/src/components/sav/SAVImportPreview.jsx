@@ -4,13 +4,13 @@
  * Onglets :
  *  - Nouveaux       (à créer)
  *  - Mises à jour   (statut/dates changés depuis LocMat)
- *  - Clôtures       (tickets actifs eM@g absents du CSV — opt-in)
+ *  - Clôtures       (tickets actifs eM@g absents du CSV — appliquées automatiquement)
  *  - Collisions     (statut diverge, modif eM@g postérieure → décision manuelle)
  *  - Doublons       (lignes redondantes du CSV)
  *  - Erreurs        (parsing / dates illisibles)
  *
  * L'utilisateur peut :
- *  - décocher acceptNew / acceptUpdates / acceptClosures
+ *  - décocher acceptNew / acceptUpdates
  *  - pour chaque collision : "Garder eM@g" (défaut) ou "Forcer LocMat"
  *  - confirmer l'import → POST /api/sav/import/confirm
  *  - télécharger le rapport PDF après confirmation
@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { Button, InlineAlert, Input, Select, Spinner } from '@/design-system';
 
 import api from '../../utils/api';
+import { refreshBus } from '../../utils/refresh-bus';
 
 const TABS = [
   { key: 'newTickets', label: 'Nouveaux', color: '#16a34a' },
@@ -57,7 +58,6 @@ export default function SAVImportPreview({ file, previewResp, onCancel, onDone }
   const [tab, setTab] = useState('newTickets');
   const [acceptNew, setAcceptNew] = useState(true);
   const [acceptUpdates, setAcceptUpdates] = useState(true);
-  const [acceptClosures, setAcceptClosures] = useState(true);
   const [collisionDecisions, setCollisionDecisions] = useState({});
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState(null);
@@ -78,11 +78,11 @@ export default function SAVImportPreview({ file, previewResp, onCancel, onDone }
       const decisions = {
         acceptNew,
         acceptUpdates,
-        acceptClosures,
         collisionResolutions: collisionDecisions,
       };
       const resp = await api.savImportConfirm(file, decisions);
       if (!resp.success) throw new Error(resp.error || 'Erreur confirm');
+      refreshBus.publish('sav');
       setConfirmResult(resp);
     } catch (e) {
       setConfirmError(e.message || 'Erreur lors de la confirmation');
@@ -181,18 +181,10 @@ export default function SAVImportPreview({ file, previewResp, onCancel, onDone }
           />{' '}
           Appliquer mises à jour ({counts.updated})
         </label>
-        <label>
-          <Input
-            type="checkbox"
-            checked={acceptClosures}
-            onChange={(e) => setAcceptClosures(e.target.checked)}
-          />{' '}
-          Clôturer absents ({counts.closed})
-        </label>
+        <span>Clôture automatique des absents ({counts.closed})</span>
       </div>
       <p className="u-text-secondary u-font-xs" style={{ marginTop: -8 }}>
-        Les tickets actifs absents de l’export seront clôturés. Décochez cette option si l’export
-        LocMat est incomplet.
+        Le fichier importé fait foi : toute intervention active absente de l’export sera clôturée.
       </p>
 
       {/* Tableau onglet courant */}

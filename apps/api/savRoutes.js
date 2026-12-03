@@ -88,8 +88,8 @@ export function setupSavRoutes(
           return res.status(400).json({ success: false, error: 'Aucun CSV fourni' });
         }
 
-        const { rows, errors: parseErrors } = parseLocmatCsv(csvContent);
-        if (rows.length === 0) {
+        const { rows, errors: parseErrors, isHeaderOnlyExport } = parseLocmatCsv(csvContent);
+        if (rows.length === 0 && !isHeaderOnlyExport) {
           return res.status(400).json({
             success: false,
             error: 'Aucune ligne exploitable dans le CSV',
@@ -167,7 +167,14 @@ export function setupSavRoutes(
           }
         }
 
-        const { rows, errors: parseErrors } = parseLocmatCsv(csvContent);
+        const { rows, errors: parseErrors, isHeaderOnlyExport } = parseLocmatCsv(csvContent);
+        if (rows.length === 0 && !isHeaderOnlyExport) {
+          return res.status(400).json({
+            success: false,
+            error: 'Aucune ligne exploitable dans le CSV',
+            parseErrors,
+          });
+        }
         const existingTickets = loadCandidateTickets();
         const equipmentList = loadEquipmentList();
         const importedAt = new Date().toISOString();
@@ -200,7 +207,7 @@ export function setupSavRoutes(
               decisions: {
                 acceptNew: !!decisions.acceptNew,
                 acceptUpdates: !!decisions.acceptUpdates,
-                acceptClosures: !!decisions.acceptClosures,
+                acceptClosures: true,
                 collisionResolutionsCount: Object.keys(decisions.collisionResolutions || {}).length,
               },
               counts,

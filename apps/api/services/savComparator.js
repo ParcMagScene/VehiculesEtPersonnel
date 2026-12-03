@@ -123,13 +123,17 @@ export function parseFrenchDate(input) {
  */
 export function parseLocmatCsv(content) {
   if (!content || typeof content !== 'string') {
-    return { rows: [], errors: [{ line: 0, message: 'Contenu CSV vide ou invalide' }] };
+    return {
+      rows: [],
+      errors: [{ line: 0, message: 'Contenu CSV vide ou invalide' }],
+      isHeaderOnlyExport: false,
+    };
   }
   // Strip BOM + normalise newlines
   const clean = content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const lines = clean.split('\n').filter((l) => l.trim().length > 0);
   if (lines.length === 0) {
-    return { rows: [], errors: [{ line: 0, message: 'CSV vide' }] };
+    return { rows: [], errors: [{ line: 0, message: 'CSV vide' }], isHeaderOnlyExport: false };
   }
 
   // Détection du séparateur depuis l'en-tête (les exports LocMat peuvent être TSV).
@@ -202,6 +206,11 @@ export function parseLocmatCsv(content) {
   const colFin = findCol('fin', 'date fin', 'sortie');
   const colCout = findCol('coût', 'cout', 'prix', 'montant');
   const colStatut = findCol('a', 'statut', 'status', 'état', 'etat');
+  const isHeaderOnlyExport =
+    lines.length === 1 &&
+    colCodeLibre !== -1 &&
+    colDebut !== -1 &&
+    (colStatut !== -1 || colFin !== -1);
 
   const errors = [];
   const rows = [];
@@ -270,7 +279,7 @@ export function parseLocmatCsv(content) {
     });
   }
 
-  return { rows, errors };
+  return { rows, errors, isHeaderOnlyExport };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -605,28 +614,24 @@ export function applyConfirm({ db, preview, decisions, filename, userId }) {
       counts.skipped += preview.updatedTickets.length;
     }
 
-    // 4. Clôtures automatiques
-    if (decisions.acceptClosures !== false) {
-      for (const row of preview.closedTickets) {
-        updateTicket.run(
-          SAV_STATUS.CLOSED,
-          new Date().toISOString(),
-          null,
-          SAV_STATUS.CLOSED,
-          row.ticket_id,
-        );
-        insertHistory.run(
-          row.ticket_id,
-          'status',
-          row.current_status,
-          SAV_STATUS.CLOSED,
-          userId || null,
-          importId,
-        );
-        counts.closed++;
-      }
-    } else {
-      counts.skipped += preview.closedTickets.length;
+    // 4. Le CSV est la source de vérité : tout ticket actif absent doit être clôturé.
+    for (const row of preview.closedTickets) {
+      updateTicket.run(
+        SAV_STATUS.CLOSED,
+        new Date().toISOString(),
+        null,
+        SAV_STATUS.CLOSED,
+        row.ticket_id,
+      );
+      insertHistory.run(
+        row.ticket_id,
+        'status',
+        row.current_status,
+        SAV_STATUS.CLOSED,
+        userId || null,
+        importId,
+      );
+      counts.closed++;
     }
 
     // 5. Résolution des collisions

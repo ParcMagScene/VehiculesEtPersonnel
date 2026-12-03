@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import {
@@ -135,6 +136,7 @@ export const useEquipment = ({ currentUser, initialTab }) => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+  useRefreshSubscription('sav', loadData);
 
   const families = useMemo(() => categories.filter((c) => c.level === 'family'), [categories]);
   const subfamilies = useMemo(

@@ -6,8 +6,10 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import Database from 'better-sqlite3';
 
 import {
+  applyConfirm,
   comparePreview,
   mapLocmatStatus,
   parseFrenchDate,
@@ -95,6 +97,15 @@ describe('parseLocmatCsv', () => {
     const { rows, errors } = parseLocmatCsv('');
     assert.equal(rows.length, 0);
     assert.equal(errors.length, 1);
+  });
+
+  it('reconnaît un export valide sans intervention', () => {
+    const { rows, errors, isHeaderOnlyExport } = parseLocmatCsv(
+      'Code Libre;Code Article;Nom Article;Numéro de série;Début;Fin;Coût;A\n',
+    );
+    assert.equal(rows.length, 0);
+    assert.equal(errors.length, 0);
+    assert.equal(isHeaderOnlyExport, true);
   });
 
   it('parse un export SAV tabulé à retours chariot seuls et lit la colonne A comme statut', () => {
@@ -281,6 +292,51 @@ describe('comparePreview', () => {
     });
     assert.equal(res.closedTickets.length, 1);
     assert.equal(res.closedTickets[0].ticket_id, 200);
+  });
+
+  it('clôture les absents même si une ancienne requête désactive acceptClosures', () => {
+    const db = new Database(':memory:');
+    db.exec(`
+      CREATE TABLE sav_imports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, imported_by INTEGER, filename TEXT,
+        rows_total INTEGER, rows_new INTEGER, rows_updated INTEGER, rows_closed INTEGER,
+        rows_collisions INTEGER, rows_duplicates INTEGER, rows_errors INTEGER,
+        summary TEXT, details TEXT
+      );
+      CREATE TABLE sav_tickets (
+        id INTEGER PRIMARY KEY, equipment_id INTEGER, type TEXT, priority TEXT, status TEXT,
+        title TEXT, description TEXT, locmat_code TEXT, serial_number TEXT, uid TEXT,
+        opened_at TEXT, closed_at TEXT, cost REAL, import_code TEXT, import_serial TEXT,
+        import_name TEXT, last_modified_source TEXT, last_modified_at TEXT,
+        resolved_at TEXT, updated_at TEXT
+      );
+      CREATE TABLE sav_ticket_history (
+        ticket_id INTEGER, field TEXT, old_value TEXT, new_value TEXT,
+        source TEXT, user_id INTEGER, import_id INTEGER
+      );
+      INSERT INTO sav_tickets (id, status) VALUES (200, 'in_progress');
+    `);
+
+    const preview = {
+      summary: { total: 0, new: 0, updated: 0, closed: 1, collisions: 0, duplicates: 0, errors: 0 },
+      newTickets: [],
+      updatedTickets: [],
+      closedTickets: [{ ticket_id: 200, current_status: SAV_STATUS.IN_PROGRESS }],
+      collisions: [],
+      duplicates: [],
+      errors: [],
+    };
+
+    const { counts } = applyConfirm({
+      db,
+      preview,
+      decisions: { acceptClosures: false },
+      filename: 'interventions.csv',
+    });
+
+    assert.equal(counts.closed, 1);
+    assert.equal(db.prepare('SELECT status FROM sav_tickets WHERE id = 200').get().status, 'closed');
+    db.close();
   });
 
   it('détecte doublons CSV internes (même SN ±48h)', () => {

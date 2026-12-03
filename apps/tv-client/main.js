@@ -423,6 +423,7 @@ function applyTvScale(raw) {
 }
 
 import { getEventBadges } from './eventBadges.js';
+import { orderEventsByAffairePhase } from './eventOrdering.js';
 
 // ===============================================
 //  RENDU DES ÉVÉNEMENTS
@@ -435,8 +436,8 @@ function renderEvents(events) {
   });
 
   // Séparer événements réguliers et récurrents
-  const regular = activeEvents.filter(e => !e.is_recurrent);
-  const recurrent = activeEvents.filter(e => e.is_recurrent);
+  const regular = orderEventsByAffairePhase(activeEvents.filter(e => !e.is_recurrent));
+  const recurrent = orderEventsByAffairePhase(activeEvents.filter(e => e.is_recurrent));
 
   const regularList = document.getElementById('regular-events-list');
   const recurrentList = document.getElementById('recurrent-events-list');

@@ -9,8 +9,9 @@
 .ui-tooltip {
   position: fixed;
   z-index: var(--z-tooltip);
-  background: var(--overlay-text);
-  color: var(--theme-text-inverse);
+  background: var(--theme-bg-card);
+  color: var(--theme-text-primary);
+  border: 1px solid var(--theme-border);
   padding: 6px 10px;
   border-radius: var(--radius-md);
   font-size: var(--font-xs);
@@ -54,7 +55,7 @@
   left: 50%;
   transform: translateX(-50%);
   border: 5px solid transparent;
-  border-top-color: var(--overlay-text);
+  border-top-color: var(--theme-bg-card);
 }
 .ui-tooltip--bottom::after {
   content: '';
@@ -63,7 +64,7 @@
   left: 50%;
   transform: translateX(-50%);
   border: 5px solid transparent;
-  border-bottom-color: var(--overlay-text);
+  border-bottom-color: var(--theme-bg-card);
 }
 .ui-tooltip--left::after {
   content: '';
@@ -72,7 +73,7 @@
   top: 50%;
   transform: translateY(-50%);
   border: 5px solid transparent;
-  border-left-color: var(--overlay-text);
+  border-left-color: var(--theme-bg-card);
 }
 .ui-tooltip--right::after {
   content: '';
@@ -81,5 +82,5 @@
   top: 50%;
   transform: translateY(-50%);
   border: 5px solid transparent;
-  border-right-color: var(--overlay-text);
+  border-right-color: var(--theme-bg-card);
 }

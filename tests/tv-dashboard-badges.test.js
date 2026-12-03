@@ -2,6 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { getEventBadges } from '../apps/tv-client/eventBadges.js';
+import { orderEventsByAffairePhase } from '../apps/tv-client/eventOrdering.js';
+
+test('ordonne les tâches d’une même affaire en préparation, chargement puis livraison', () => {
+  const events = [
+    { id: 'delivery', affaire_num: 'AF-123', section: 'courses' },
+    { id: 'other', affaire_num: 'AF-456', section: 'chargement' },
+    { id: 'loading', affaire_num: 'AF-123', section: 'chargement' },
+    { id: 'preparation', affaire_num: 'AF-123', section: 'prep_locations' },
+  ];
+
+  assert.deepEqual(
+    orderEventsByAffairePhase(events).map((event) => event.id),
+    ['preparation', 'other', 'loading', 'delivery'],
+  );
+});
+
+test('reconnaît les libellés accentués et laisse les affaires indépendantes intactes', () => {
+  const events = [
+    { id: 'delivery', affaire_num: 'AF-123', sectionLabel: 'Livraison' },
+    { id: 'preparation', affaire_num: 'AF-123', title: 'Préparation' },
+    { id: 'unrelated', affaire_num: 'AF-456', section: 'courses' },
+  ];
+
+  assert.deepEqual(
+    orderEventsByAffairePhase(events).map((event) => event.id),
+    ['preparation', 'delivery', 'unrelated'],
+  );
+});
 
 test('affiche le badge véhicule vert avant le badge affaire sur les lignes de chargement', () => {
   const badges = getEventBadges({

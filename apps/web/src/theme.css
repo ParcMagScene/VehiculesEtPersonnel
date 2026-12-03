@@ -921,8 +921,9 @@
 /* Tooltip global positionné en fixed (rendu via JS) */
 .emag-tooltip {
   position: fixed;
-  background: rgba(17, 24, 39, 0.95);
-  color: #fff;
+  background: var(--theme-bg-card);
+  color: var(--theme-text-primary);
+  border: 1px solid var(--theme-border);
   padding: 10px 14px;
   border-radius: var(--radius-md);
   font-size: var(--font-sm);
@@ -946,7 +947,7 @@
   left: 50%;
   transform: translateX(-50%);
   border: 6px solid transparent;
-  border-top-color: rgba(17, 24, 39, 0.95);
+  border-top-color: var(--theme-bg-card);
 }
 
 .emag-tooltip .tooltip-row {
@@ -963,12 +964,12 @@
   font-weight: 600;
   margin-right: 8px;
   min-width: 65px;
-  color: #9ca3af;
+  color: var(--theme-text-muted);
   white-space: nowrap;
 }
 
 .emag-tooltip .tooltip-value {
-  color: #fff;
+  color: var(--theme-text-primary);
   flex: 1;
 }
 
@@ -994,8 +995,9 @@
   bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(17, 24, 39, 0.95);
-  color: #fff;
+  background: var(--theme-bg-card);
+  color: var(--theme-text-primary);
+  border: 1px solid var(--theme-border);
   font-size: var(--font-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -1018,7 +1020,7 @@
   left: 50%;
   transform: translateX(-50%);
   border: 4px solid transparent;
-  border-top-color: rgba(17, 24, 39, 0.95);
+  border-top-color: var(--theme-bg-card);
   z-index: var(--z-dropdown);
   pointer-events: none;
   opacity: 0;

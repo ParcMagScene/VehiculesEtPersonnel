@@ -220,8 +220,9 @@
 /* Tooltip */
 .depot-tooltip {
   position: absolute;
-  background: var(--theme-text-primary);
-  border: 1px solid var(--theme-text-dark);
+  background: var(--theme-bg-card);
+  color: var(--theme-text-primary);
+  border: 1px solid var(--theme-border);
   border-radius: var(--radius-md);
   padding: 0;
   min-width: 220px;
@@ -250,19 +251,19 @@
   align-items: center;
   padding: var(--space-2) var(--space-3);
   border-left: 4px solid;
-  background: var(--theme-bg-darker);
+  background: var(--theme-bg-tertiary);
 }
 
 .depot-tooltip-header strong {
-  color: var(--theme-border);
+  color: var(--theme-text-heading);
   font-size: 0.82rem;
 }
 
 .depot-tooltip-count {
   font-size: var(--font-xs);
   font-weight: 600;
-  color: var(--theme-warning);
-  background: var(--theme-warning) 20;
+  color: var(--theme-warning-text);
+  background: var(--theme-warning-bg);
   padding: 2px var(--space-2);
   border-radius: var(--radius-md-lg);
 }
@@ -272,14 +273,14 @@
   gap: var(--space-1);
   padding: 6px var(--space-3);
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--theme-text-dark);
+  border-bottom: 1px solid var(--theme-border);
 }
 
 .depot-tooltip-code {
   font-size: 0.65rem;
   font-family: var(--font-mono);
-  background: var(--theme-text-dark);
-  color: var(--theme-text-secondary);
+  background: var(--theme-bg-tertiary);
+  color: var(--theme-text-primary);
   padding: 1px 6px;
   border-radius: var(--radius-xs);
 }
@@ -306,7 +307,7 @@
 }
 
 .depot-tooltip-item:hover {
-  background: var(--theme-text-dark);
+  background: var(--theme-bg-hover);
 }
 
 .tooltip-item-ref {
@@ -318,7 +319,7 @@
 }
 
 .tooltip-item-name {
-  color: var(--theme-bg-muted);
+  color: var(--theme-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

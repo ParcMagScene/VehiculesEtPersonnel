@@ -1779,7 +1779,6 @@
   opacity: 0.85;
   pointer-events: none;
   z-index: var(--z-base);
-  text-shadow: 0 0 3px var(--glass-strong);
 }
 
 /* ═══ Tâches assignées dans le planning ═══ */

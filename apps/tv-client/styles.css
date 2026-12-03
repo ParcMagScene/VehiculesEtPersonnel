@@ -366,8 +366,6 @@ main {
   height: 100%;
   object-fit: contain;
   display: block;
-  transform: scale(1.6);
-  transform-origin: center;
 }
 .col-title {
   font-weight: 500;

@@ -1767,20 +1767,27 @@ export function setupAssignmentsRoutes(app, authenticateToken) {
         const availabilities = db.prepare(availSql).all(...aParams);
 
         // Récupérer les tâches assignées dans la plage (task_assignments liées aux affaires ou manuelles)
-        let tasksSql = `
-        SELECT ta.*, p.first_name, p.last_name
-        FROM task_assignments ta
-        JOIN persons p ON p.id = ta.person_id
-        WHERE ta.date >= ? AND ta.date <= ?
-          AND (ta.deleted_at IS NULL)
-      `;
+        const tasksSql = `
+          SELECT ta.*, p.first_name, p.last_name, assigned.person_id AS assigned_person_id
+          FROM task_assignments ta
+          JOIN (
+            SELECT id, person_id
+            FROM task_assignments
+            WHERE person_id IS NOT NULL
+            UNION
+            SELECT ta_multi.id, pa.person_id
+            FROM task_assignments ta_multi
+            JOIN planning_assignments pa
+              ON pa.entity_type = 'task' AND pa.entity_id = CAST(ta_multi.id AS TEXT)
+          ) assigned ON assigned.id = ta.id
+          JOIN persons p ON p.id = assigned.person_id
+          WHERE ta.date >= ? AND ta.date <= ?
+            AND ta.deleted_at IS NULL
+            ${person_id ? 'AND assigned.person_id = ?' : ''}
+          ORDER BY ta.date, ta.period
+        `;
         const tParams = [start_date, end_date];
-
-        if (person_id) {
-          tasksSql += ' AND ta.person_id = ?';
-          tParams.push(person_id);
-        }
-        tasksSql += ' ORDER BY ta.date, ta.period';
+        if (person_id) tParams.push(person_id);
 
         const taskAssignments = db.prepare(tasksSql).all(...tParams);
 

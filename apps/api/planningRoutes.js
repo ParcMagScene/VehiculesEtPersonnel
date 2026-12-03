@@ -7,7 +7,14 @@ import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { cacheMiddleware, icalCache, listCache, statsCache } from './cache.js';
+import {
+  cacheMiddleware,
+  icalCache,
+  invalidateOnSuccess,
+  listCache,
+  personnelPlanningCache,
+  statsCache,
+} from './cache.js';
 import db from './database.js';
 import logger from './logger.js';
 import { validate } from './schemas/imports.js';
@@ -23,6 +30,7 @@ import {
   recurringTaskCreateSchema,
   recurringTaskUpdateSchema,
 } from './schemas/planning.js';
+import { copyTaskAssignments } from './services/planning/taskAssignments.js';
 import {
   formatLocalDate,
   shouldRunDailyRollover,
@@ -1220,6 +1228,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
         t.location_lat ?? null,
         t.location_lng ?? null,
       );
+      copyTaskAssignments(db, t.id, id, t.person_id ?? null);
       markRolledStmt.run(t.id);
       count++;
     }
@@ -1265,6 +1274,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.post(
     '/api/planning/planning-assignments',
     authenticateToken,
+    invalidateOnSuccess(personnelPlanningCache),
     validate(planningAssignmentSchema),
     (req, res) => {
       try {
@@ -1297,34 +1307,49 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   );
 
   // DELETE /api/planning/planning-assignments/:id
-  app.delete('/api/planning/planning-assignments/:id', authenticateToken, (req, res) => {
-    try {
-      const row = db.prepare('SELECT * FROM planning_assignments WHERE id = ?').get(req.params.id);
-      if (!row) return res.status(404).json({ success: false, error: 'Affectation non trouvée' });
-      db.prepare('DELETE FROM planning_assignments WHERE id = ?').run(req.params.id);
-      // Retourner les affectations restantes pour cette entité
-      const assignments = db
-        .prepare(
-          `
+  app.delete(
+    '/api/planning/planning-assignments/:id',
+    authenticateToken,
+    invalidateOnSuccess(personnelPlanningCache),
+    (req, res) => {
+      try {
+        const row = db
+          .prepare('SELECT * FROM planning_assignments WHERE id = ?')
+          .get(req.params.id);
+        if (!row) return res.status(404).json({ success: false, error: 'Affectation non trouvée' });
+        db.transaction(() => {
+          db.prepare('DELETE FROM planning_assignments WHERE id = ?').run(req.params.id);
+          if (row.entity_type === 'task') {
+            db.prepare(
+              'UPDATE task_assignments SET person_id = NULL WHERE id = ? AND person_id = ?',
+            ).run(row.entity_id, row.person_id);
+          }
+        })();
+        // Retourner les affectations restantes pour cette entité
+        const assignments = db
+          .prepare(
+            `
         SELECT pa.*, p.first_name, p.last_name
         FROM planning_assignments pa
         LEFT JOIN persons p ON p.id = pa.person_id
         WHERE pa.entity_type = ? AND pa.entity_id = ?
         ORDER BY pa.created_at ASC
       `,
-        )
-        .all(row.entity_type, row.entity_id);
-      res.json(assignments);
-    } catch (error) {
-      logger.error('DELETE /api/planning/planning-assignments error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+          )
+          .all(row.entity_type, row.entity_id);
+        res.json(assignments);
+      } catch (error) {
+        logger.error('DELETE /api/planning/planning-assignments error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // DELETE /api/planning/planning-assignments/entity/:type/:id — supprimer toutes les affectations d'une entité
   app.delete(
     '/api/planning/planning-assignments/entity/:type/:id',
     authenticateToken,
+    invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {
         db.prepare('DELETE FROM planning_assignments WHERE entity_type = ? AND entity_id = ?').run(
@@ -1463,6 +1488,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
             t.location_lat ?? null,
             t.location_lng ?? null,
           );
+          copyTaskAssignments(db, t.id, id, t.person_id ?? null);
           markRolledStmt.run(t.id);
           totalRolled++;
         }

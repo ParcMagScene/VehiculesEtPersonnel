@@ -1,6 +1,6 @@
 import { format, isToday, isWeekend } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { Ban, Briefcase, Calendar as CalIcon, MapPin, Palmtree } from 'lucide-react';
+import { Ban, Briefcase, Calendar as CalIcon, CheckSquare, MapPin, Palmtree } from 'lucide-react';
 
 import { EVENT_COLORS } from './PersonnelAgenda';
 
@@ -45,6 +45,7 @@ export const PersonnelAgendaWeekView = ({ visibleDays, getEventsForDay }) => {
                     {evt.type === 'leave' && <Palmtree size={12} />}
                     {evt.type === 'unavailability' && <Ban size={12} />}
                     {evt.type === 'google' && <CalIcon size={12} />}
+                    {evt.type === 'task' && <CheckSquare size={12} />}
                   </div>
                   <div className="agenda-event-text">
                     <div className="agenda-event-title">{evt.title}</div>

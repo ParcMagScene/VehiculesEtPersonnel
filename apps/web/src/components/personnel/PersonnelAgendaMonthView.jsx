@@ -13,16 +13,6 @@ export const PersonnelAgendaMonthView = ({ visibleDays, agendaDate, getEventsFor
         ))}
       </div>
       <div className="agenda-month-grid">
-        {/* Padding for first week */}
-        {(() => {
-          const firstDay = visibleDays[0];
-          const dayOfWeek = (firstDay.getDay() + 6) % 7; // 0=Mon
-          const padding = [];
-          for (let i = 0; i < dayOfWeek; i++) {
-            padding.push(<div key={`pad-${i}`} className="agenda-month-cell empty" />);
-          }
-          return padding;
-        })()}
         {visibleDays.map((day) => {
           const dayEvents = getEventsForDay(day);
           return (

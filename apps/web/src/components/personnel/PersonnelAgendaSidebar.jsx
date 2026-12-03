@@ -85,6 +85,10 @@ export const PersonnelAgendaSidebar = ({
           <span>Missions</span>
         </div>
         <div className="legend-item">
+          <span className="legend-dot" style={{ background: EVENT_COLORS.task.border }} />
+          <span>Tâches</span>
+        </div>
+        <div className="legend-item">
           <span className="legend-dot" style={{ background: EVENT_COLORS.leave.border }} />
           <span>Congés</span>
         </div>

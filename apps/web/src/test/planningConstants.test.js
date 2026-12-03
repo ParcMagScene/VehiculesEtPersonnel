@@ -4,9 +4,11 @@ import {
   addDays,
   DAYS_FR,
   extractAffaireNum,
+  filterTasksAssignedToPerson,
   formatDateShort,
   getMonday,
   getWeekDays,
+  isPermanentPersonType,
   mapEventToSection,
   normalizeSection,
   SECTION_ALIASES,
@@ -28,6 +30,41 @@ describe('planningConstants', () => {
       expect(normalizeSection('rdv')).toBe('rdv');
       expect(normalizeSection('depart')).toBe('depart');
       expect(normalizeSection('manual')).toBe('manual');
+    });
+  });
+
+  describe('isPermanentPersonType', () => {
+    it('reconnaît les types permanents, dont apprenti et stagiaire', () => {
+      expect(isPermanentPersonType('permanent')).toBe(true);
+      expect(isPermanentPersonType('apprenti')).toBe(true);
+      expect(isPermanentPersonType('stagiaire')).toBe(true);
+    });
+
+    it('exclut les types non-permanents et les types inconnus', () => {
+      expect(isPermanentPersonType('salarié')).toBe(false);
+      expect(isPermanentPersonType('contractuel')).toBe(false);
+      expect(isPermanentPersonType('autre')).toBe(false);
+      expect(isPermanentPersonType(undefined)).toBe(false);
+    });
+  });
+
+  describe('filterTasksAssignedToPerson', () => {
+    it('inclut les affectations directes et multi-personnel, mais exclut les autres tâches', () => {
+      const tasks = [
+        { id: 'direct', person_id: 7 },
+        { id: 'multi', person_id: null },
+        { id: 'other', person_id: null },
+      ];
+      const assignments = [
+        { entityType: 'task', entityId: 'multi', personId: '7' },
+        { entityType: 'task', entityId: 'other', personId: 8 },
+        { entityType: 'affaire', entityId: 'other', personId: 7 },
+      ];
+
+      expect(filterTasksAssignedToPerson(tasks, assignments, 7).map((task) => task.id)).toEqual([
+        'direct',
+        'multi',
+      ]);
     });
   });
 

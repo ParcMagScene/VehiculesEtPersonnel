@@ -305,6 +305,18 @@ describe('PlanningTaskRow', () => {
     expect(screen.getByText(/Lier à une affaire/i)).toBeInTheDocument();
   });
 
+  it("n'ouvre pas le modal Actions depuis la multi-affectation", async () => {
+    const user = userEvent.setup();
+    const renderMultiAssign = () => <button type="button">Affecter</button>;
+    render(
+      <PlanningTaskRow {...baseProps} renderMultiAssign={renderMultiAssign} task={makeTask()} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Affecter' }));
+
+    expect(screen.queryByTestId('modal')).not.toBeInTheDocument();
+  });
+
   it('affiche la recherche affaire seulement dans le modal', async () => {
     const user = userEvent.setup();
     const { container } = render(

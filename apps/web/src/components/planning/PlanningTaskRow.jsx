@@ -457,7 +457,13 @@ export const PlanningTaskRow = React.memo(
             )}
           </span>
 
-          <span className="ev-col ev-col-personnel">{renderMultiAssign('task', task.id)}</span>
+          <span
+            className="ev-col ev-col-personnel"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            {renderMultiAssign('task', task.id)}
+          </span>
         </div>
 
         <Modal

@@ -494,6 +494,7 @@ function createEventElement(event) {
     : (periodStr || '');
   const eventTitle = escapeHtml(event.title || 'Sans titre');
   const eventLocation = escapeHtml(event.location || '');
+  const assignedPersonnel = escapeHtml(event.assigned_personnel || '');
   const affaireNum = event.affaire_num || '';
   const affaireType = event.affaire_type || '';
   const { vehicleBadge, affaireBadge } = getEventBadges({
@@ -523,12 +524,19 @@ function createEventElement(event) {
     locationContent = escapeHtml(event.sectionLabel || '');
   }
 
+  const personnelColumn = assignedPersonnel
+    ? `<div class="col-personnel" title="${assignedPersonnel}">👤 ${assignedPersonnel}</div>`
+    : '';
+  const vehicleColumn = vehicleBadge ? `<div class="col-vehicles">${vehicleBadge}</div>` : '';
+  const affaireColumn = affaireBadge ? `<div class="col-affaire">${affaireBadge}</div>` : '';
+  const taskTypeColumn = locationContent ? `<div class="col-location">${locationContent}</div>` : '';
+  const eventMeta = `${personnelColumn}${vehicleColumn}${affaireColumn}${taskTypeColumn}`;
+
   li.innerHTML = `
     <div class="event-columns">
-      <div class="col-time">${timeDisplay}</div>
+      ${timeDisplay ? `<div class="col-time">${timeDisplay}</div>` : ''}
       <div class="col-title">${isCompleted ? '<span class="completed-icon">✅</span>' : ''}${eventTitle}</div>
-      <div class="col-affaire">${vehicleBadge}${affaireBadge}</div>
-      <div class="col-location">${locationContent}</div>
+      ${eventMeta ? `<div class="event-meta">${eventMeta}</div>` : ''}
     </div>
   `;
 

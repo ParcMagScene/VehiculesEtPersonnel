@@ -237,13 +237,21 @@ header {
   border-radius: var(--radius-sm);
 }
 
-/* Structure en colonnes : Période | Titre | Badge affaire | Icône lieu */
+/* Structure en ligne : Période | Titre | Personnel | Véhicules | Affaire | Type de tâche */
 .event-columns {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  gap: 0.8em;
+  display: flex;
+  gap: 0.5em;
   align-items: center;
   width: 100%;
+}
+
+.event-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35em;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 /* main */
@@ -311,6 +319,7 @@ main {
   font-size: 1.1em;
   white-space: nowrap;
   text-align: left;
+  flex: 0 0 auto;
 }
 .col-location {
   font-size: 0.85em;
@@ -320,6 +329,22 @@ main {
   align-items: center;
   justify-content: center;
   gap: 0.5em;
+  flex: 0 0 auto;
+  max-width: 22vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.col-personnel {
+  min-width: 0;
+  max-width: 22vw;
+  overflow: hidden;
+  color: var(--primary-color, #00e1ff);
+  font-size: 0.8em;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
 }
 .col-location .location-icon {
   width: 40px;
@@ -350,13 +375,20 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1 1 auto;
 }
-.col-affaire {
+.col-vehicles {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.35em;
   flex-wrap: wrap;
+  min-width: 0;
+}
+.col-affaire {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   min-width: 0;
 }
 .tv-affaire-badge {
@@ -416,6 +448,7 @@ main {
 .event-completed .col-title,
 .event-completed .col-location,
 .event-completed .col-affaire,
+.event-completed .col-personnel,
 .event-completed .col-time {
   color: #666 !important;
 }
@@ -553,12 +586,12 @@ footer {
   #datetime { font-size: clamp(0.8em, 2vw, 1.2em); }
   #date, #heure { font-size: clamp(0.7em, 1.5vw, 1em); }
   .event-columns {
-    grid-template-columns: auto 1fr auto auto;
     gap: 0.6em;
   }
+  .event-meta { gap: 0.3em; }
   .col-time { font-size: clamp(1em, 2vw, 1.3em); }
   .col-title { font-size: clamp(0.9em, 1.8vw, 1.2em); }
-  .col-location, .col-affaire { font-size: clamp(0.7em, 1.3vw, 0.9em); }
+  .col-location, .col-affaire, .col-personnel { font-size: clamp(0.7em, 1.3vw, 0.9em); }
   .col-location { height: 56px; }
   .col-location .location-icon { width: 50px; min-width: 50px; height: 50px; }
   .events-container, .recurrent-events-container { padding: 0.5em 1em; }
@@ -575,7 +608,7 @@ footer {
   header { padding: 0.3em 1em; }
   #logo { height: 70px; }
   #welcome { font-size: 1.8em; }
-  .event-columns { grid-template-columns: auto 1fr auto auto; gap: 0.5em; }
+  .event-columns { gap: 0.5em; }
   .col-time { white-space: nowrap; }
   .col-location { height: 48px; }
   .col-location .location-icon { width: 42px; min-width: 42px; height: 42px; }

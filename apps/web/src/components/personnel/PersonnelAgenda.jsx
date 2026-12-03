@@ -1,6 +1,7 @@
 import './PersonnelAgenda.css';
 
 import {
+  addDays,
   addMonths,
   addWeeks,
   eachDayOfInterval,
@@ -19,6 +20,7 @@ import { EmptyState } from '@/design-system';
 import { STATUS } from '../../constants';
 import { STATUS_COLORS } from '../../constants/colors';
 import api from '../../utils/api';
+import PersonnelAgendaDayView from './PersonnelAgendaDayView';
 import PersonnelAgendaMonthView from './PersonnelAgendaMonthView';
 import PersonnelAgendaSidebar from './PersonnelAgendaSidebar';
 import PersonnelAgendaToolbar from './PersonnelAgendaToolbar';
@@ -45,6 +47,11 @@ const EVENT_COLORS = {
     bg: 'var(--btn-warning-bg)',
     border: STATUS_COLORS.warning,
     text: 'var(--theme-warning-text)',
+  },
+  task: {
+    bg: 'var(--theme-info-bg-strong)',
+    border: STATUS_COLORS.info,
+    text: 'var(--theme-info-text)',
   },
 };
 
@@ -74,9 +81,14 @@ const LEAVE_TYPE_LABELS = {
 
 function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
   const [selectedPersonId, setSelectedPersonId] = useState(null);
-  const [agendaView, setAgendaView] = useState('week'); // 'week' | 'month'
+  const [agendaView, setAgendaView] = useState('week'); // 'day' | 'week' | 'month'
   const [agendaDate, setAgendaDate] = useState(new Date());
-  const [events, setEvents] = useState({ missions: [], leaves: [], unavailabilities: [] });
+  const [events, setEvents] = useState({
+    missions: [],
+    leaves: [],
+    unavailabilities: [],
+    tasks: [],
+  });
   const [loading, setLoading] = useState(false);
   const [searchPerson, setSearchPerson] = useState('');
 
@@ -94,6 +106,9 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
 
   // Plage de dates visible
   const dateRange = useMemo(() => {
+    if (agendaView === 'day') {
+      return { start: agendaDate, end: agendaDate };
+    }
     if (agendaView === 'week') {
       return {
         start: startOfWeek(agendaDate, { weekStartsOn: 1 }),
@@ -101,8 +116,8 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
       };
     }
     return {
-      start: startOfMonth(agendaDate),
-      end: endOfMonth(agendaDate),
+      start: startOfWeek(startOfMonth(agendaDate), { weekStartsOn: 1 }),
+      end: endOfWeek(endOfMonth(agendaDate), { weekStartsOn: 1 }),
     };
   }, [agendaView, agendaDate]);
 
@@ -119,7 +134,7 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
       const startStr = format(dateRange.start, 'yyyy-MM-dd');
       const endStr = format(dateRange.end, 'yyyy-MM-dd');
 
-      const [missionsData, leavesData, availData] = await Promise.all([
+      const [missionsData, leavesData, availData, planningData] = await Promise.all([
         api.getMissions({ startDate: startStr, endDate: endStr }).catch(() => []),
         api
           .getAllLeaves({ personId: selectedPersonId, startDate: startStr, endDate: endStr })
@@ -127,6 +142,13 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
         api
           .getAvailabilities({ personId: selectedPersonId, startDate: startStr, endDate: endStr })
           .catch(() => []),
+        api
+          .getPersonnelPlanning({
+            startDate: startStr,
+            endDate: endStr,
+            personId: selectedPersonId,
+          })
+          .catch(() => ({ taskAssignments: [] })),
       ]);
 
       // Filtrer les missions assignées à cette personne
@@ -136,14 +158,20 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
             ? JSON.parse(m.assignments_json || '[]')
             : m.assignments || [];
         return assignments.some(
-          (a) => a.person_id === selectedPersonId || a.personId === selectedPersonId,
+          (a) => String(a.person_id || a.personId) === String(selectedPersonId),
         );
       });
+      const personTasks = (planningData?.taskAssignments || []).filter(
+        (task) =>
+          String(task.assigned_person_id || task.person_id || task.personId) ===
+          String(selectedPersonId),
+      );
 
       setEvents({
         missions: personMissions,
         leaves: leavesData || [],
         unavailabilities: availData || [],
+        tasks: personTasks,
       });
     } catch (err) {
       console.error('[Agenda] Erreur chargement:', err);
@@ -184,7 +212,24 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
             title: MISSION_TYPE_LABELS[m.type] || m.type || 'Mission',
             subtitle: m.client_name || m.clientName || '',
             location: m.location || '',
+            time: m.start_time || m.startTime || '',
             raw: m,
+          });
+        }
+      });
+
+      events.tasks.forEach((task) => {
+        const taskDate = task.date || task.start_date || task.startDate;
+        if (taskDate === dayStr) {
+          result.push({
+            id: `task-${task.id}`,
+            type: 'task',
+            title: task.title || 'Tâche',
+            subtitle: task.section || task.affaire_num || '',
+            location: task.location_address || task.locationAddress || '',
+            time: task.time || '',
+            period: task.period || '',
+            raw: task,
           });
         }
       });
@@ -199,7 +244,7 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
             type: 'leave',
             title: LEAVE_TYPE_LABELS[l.leave_type || l.leaveType] || l.leave_type || 'Congé',
             subtitle:
-              l.status === STATUS.APPROVED
+              l.status === STATUS.APPROVED || l.status === 'accepted'
                 ? 'Validé'
                 : l.status === STATUS.PENDING
                   ? 'En attente'
@@ -249,7 +294,9 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
   // Navigation
   const navigate = (direction) => {
     const delta = direction === 'prev' ? -1 : 1;
-    if (agendaView === 'week') {
+    if (agendaView === 'day') {
+      setAgendaDate((d) => addDays(d, delta));
+    } else if (agendaView === 'week') {
       setAgendaDate((d) => addWeeks(d, delta));
     } else {
       setAgendaDate((d) => addMonths(d, delta));
@@ -263,9 +310,11 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
 
   // Titre de la période
   const periodTitle =
-    agendaView === 'week'
-      ? format(dateRange.start, "'Semaine du' d MMMM yyyy", { locale: fr })
-      : format(agendaDate, 'MMMM yyyy', { locale: fr });
+    agendaView === 'day'
+      ? format(agendaDate, 'EEEE d MMMM yyyy', { locale: fr })
+      : agendaView === 'week'
+        ? format(dateRange.start, "'Semaine du' d MMMM yyyy", { locale: fr })
+        : format(agendaDate, 'MMMM yyyy', { locale: fr });
 
   return (
     <div className="personnel-agenda">
@@ -301,6 +350,8 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
             icon={<Users size={48} />}
             title="Sélectionnez une personne pour voir son agenda"
           />
+        ) : agendaView === 'day' ? (
+          <PersonnelAgendaDayView day={agendaDate} events={getEventsForDay(agendaDate)} />
         ) : agendaView === 'week' ? (
           <PersonnelAgendaWeekView visibleDays={visibleDays} getEventsForDay={getEventsForDay} />
         ) : (

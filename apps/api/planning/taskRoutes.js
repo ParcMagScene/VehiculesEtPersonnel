@@ -6,10 +6,12 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 
+import { personnelPlanningCache } from '../cache.js';
 import db from '../database.js';
 import logger from '../logger.js';
 import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
+import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
 import { safeContentDispositionName } from '../utils/safeFilename.js';
 
 // Validation dates/heures (copie locale depuis planningRoutes.js)
@@ -1683,32 +1685,36 @@ export function setupTaskRoutes(app, authenticateToken) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     `);
 
-      stmt.run(
-        id,
-        display_event_id || null,
-        person_id || null,
-        date,
-        period || null,
-        time || null,
-        end_time || null,
-        effectiveSection,
-        title || null,
-        notes || '',
-        source_type || 'manual',
-        source_id || null,
-        google_event_title || null,
-        affaire_num || null,
-        operation_id || null,
-        status || 'pending',
-        defaultVisible,
-        reservation_id || null,
-        location_address || null,
-        location_lat != null ? location_lat : null,
-        location_lng != null ? location_lng : null,
-        all_day ? 1 : 0,
-        client_name || null,
-        req.user.id,
-      );
+      db.transaction(() => {
+        stmt.run(
+          id,
+          display_event_id || null,
+          person_id || null,
+          date,
+          period || null,
+          time || null,
+          end_time || null,
+          effectiveSection,
+          title || null,
+          notes || '',
+          source_type || 'manual',
+          source_id || null,
+          google_event_title || null,
+          affaire_num || null,
+          operation_id || null,
+          status || 'pending',
+          defaultVisible,
+          reservation_id || null,
+          location_address || null,
+          location_lat != null ? location_lat : null,
+          location_lng != null ? location_lng : null,
+          all_day ? 1 : 0,
+          client_name || null,
+          req.user.id,
+        );
+        syncTaskAssignment(db, id, null, person_id || null);
+      })();
+      personnelPlanningCache.clear();
 
       // Retourner avec les JOINs
       const created = db
@@ -1747,7 +1753,7 @@ export function setupTaskRoutes(app, authenticateToken) {
         const EVENT_SECTIONS_BATCH = ['rdv', 'evenements'];
         const insertStmt = db.prepare(`
       INSERT INTO task_assignments (id, display_event_id, person_id, date, period, time, end_time, section, title, notes, source_type, source_id, google_event_title, affaire_num, operation_id, status, visible, location_address, location_lat, location_lng, all_day, client_name, created_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     `);
 
         const createdIds = [];
@@ -1802,11 +1808,13 @@ export function setupTaskRoutes(app, authenticateToken) {
               t.client_name || null,
               req.user.id,
             );
+            syncTaskAssignment(db, id, null, t.person_id || null);
             createdIds.push(id);
           }
         });
 
         insertMany(taskList);
+        personnelPlanningCache.clear();
 
         // Retourner les tâches créées
         if (createdIds.length > 0) {
@@ -1970,31 +1978,37 @@ export function setupTaskRoutes(app, authenticateToken) {
       WHERE id = ?
     `);
 
-      stmt.run(
-        display_event_id !== undefined ? display_event_id : existing.display_event_id,
-        person_id !== undefined ? person_id : existing.person_id,
-        date || existing.date,
-        period !== undefined ? period : existing.period,
-        time !== undefined ? time : existing.time,
-        end_time !== undefined ? end_time : existing.end_time,
-        section || existing.section,
-        title !== undefined ? title : existing.title,
-        notes !== undefined ? notes : existing.notes,
-        source_type || existing.source_type,
-        source_id !== undefined ? source_id : existing.source_id,
-        google_event_title !== undefined ? google_event_title : existing.google_event_title,
-        affaire_num !== undefined ? affaire_num : existing.affaire_num,
-        operation_id !== undefined ? operation_id : existing.operation_id,
-        status || existing.status,
-        reservation_id !== undefined ? reservation_id : existing.reservation_id,
-        location_address !== undefined ? location_address : existing.location_address,
-        location_lat !== undefined ? location_lat : existing.location_lat,
-        location_lng !== undefined ? location_lng : existing.location_lng,
-        all_day !== undefined ? (all_day ? 1 : 0) : existing.all_day,
-        client_name !== undefined ? client_name : existing.client_name,
-        req.user.id,
-        targetId,
-      );
+      db.transaction(() => {
+        stmt.run(
+          display_event_id !== undefined ? display_event_id : existing.display_event_id,
+          person_id !== undefined ? person_id : existing.person_id,
+          date || existing.date,
+          period !== undefined ? period : existing.period,
+          time !== undefined ? time : existing.time,
+          end_time !== undefined ? end_time : existing.end_time,
+          section || existing.section,
+          title !== undefined ? title : existing.title,
+          notes !== undefined ? notes : existing.notes,
+          source_type || existing.source_type,
+          source_id !== undefined ? source_id : existing.source_id,
+          google_event_title !== undefined ? google_event_title : existing.google_event_title,
+          affaire_num !== undefined ? affaire_num : existing.affaire_num,
+          operation_id !== undefined ? operation_id : existing.operation_id,
+          status || existing.status,
+          reservation_id !== undefined ? reservation_id : existing.reservation_id,
+          location_address !== undefined ? location_address : existing.location_address,
+          location_lat !== undefined ? location_lat : existing.location_lat,
+          location_lng !== undefined ? location_lng : existing.location_lng,
+          all_day !== undefined ? (all_day ? 1 : 0) : existing.all_day,
+          client_name !== undefined ? client_name : existing.client_name,
+          req.user.id,
+          targetId,
+        );
+        if (person_id !== undefined) {
+          syncTaskAssignment(db, targetId, existing.person_id, person_id);
+        }
+      })();
+      personnelPlanningCache.clear();
 
       // Retourner avec les JOINs
       const updated = db

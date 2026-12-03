@@ -32,8 +32,10 @@ const TaskPDFExportModal = lazy(() => import('./TaskPDFExportModal'));
 
 import {
   addDays,
+  filterTasksAssignedToPerson,
   formatDateShort,
   getWeekDays,
+  isPermanentPersonType,
   mapAffaireToSection,
   normalizeSection,
   SECTIONS,
@@ -136,18 +138,9 @@ function TaskPlanningPanel({
           api.getDisplayEvents(range),
           api.getPlanningAffaires(range),
         ]);
-        // Mode personnel : ne garder que les tâches de la personne authentifiée
-        const filteredTasks =
-          isPersonalMode && personId
-            ? (Array.isArray(data) ? data : []).filter(
-                (t) =>
-                  t.person_id === personId ||
-                  (Array.isArray(t.assigned_to) && t.assigned_to.includes(personId)),
-              )
-            : data;
-        setTasks(filteredTasks);
         setDisplayEvents(Array.isArray(events) ? events : []);
         setAffaires(Array.isArray(affairesData) ? affairesData : []);
+        let allAssignments = [];
         try {
           const [statuses, assignments] = await Promise.all([
             api.getPlanningEventStatuses().catch(() => []),
@@ -158,15 +151,20 @@ function TaskPlanningPanel({
             map.set(`${s.eventType}:${s.eventId}`, s.status),
           );
           setEventStatuses(map);
-          const allAssignments = Array.isArray(assignments) ? assignments : [];
+          allAssignments = Array.isArray(assignments) ? assignments : [];
           setPlanningAssignments(
             isPersonalMode && personId
-              ? allAssignments.filter((a) => a.personId === personId)
+              ? allAssignments.filter((a) => String(a.personId) === String(personId))
               : allAssignments,
           );
         } catch {
           /* ignore */
         }
+        const filteredTasks =
+          isPersonalMode && personId
+            ? filterTasksAssignedToPerson(data, allAssignments, personId)
+            : data;
+        setTasks(filteredTasks);
         initialLoadDone.current = true;
       } catch {
         setTasks([]);
@@ -184,7 +182,12 @@ function TaskPlanningPanel({
       const data = await api.getPersons();
       setPersons(
         (Array.isArray(data) ? data : []).filter(
-          (p) => p.type === 'permanent' && p.status !== STATUS.INACTIVE,
+          (p) =>
+            isPermanentPersonType(p.type) &&
+            ![STATUS.INACTIVE, 'inactif'].includes(String(p.status || '').toLowerCase()) &&
+            p.isActive !== false &&
+            p.is_active !== false &&
+            p.is_active !== 0,
         ),
       );
     } catch {
@@ -669,7 +672,9 @@ function TaskPlanningPanel({
     async (entityType, entityId, personId) => {
       try {
         const key = `${entityType}:${entityId}`;
-        const found = (assignmentsByEntity.get(key) || []).find((a) => a.personId === personId);
+        const found = (assignmentsByEntity.get(key) || []).find(
+          (a) => String(a.personId) === String(personId),
+        );
         if (found) await api.removePlanningAssignment(found.id);
         else await api.addPlanningAssignment(entityType, entityId, personId);
         const updated = await api.getPlanningAssignments();

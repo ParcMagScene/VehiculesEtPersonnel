@@ -1,5 +1,6 @@
 import { EVENT_TYPE_COLORS, PLANNING_SECTIONS } from '../../constants/colors';
 import { AFFAIRE_TYPE_INFO } from '../../utils/affaireConstants';
+import { PERMANENT_TYPES } from '../personnel/personnelConstants';
 
 // ═══ Sections ═══
 export const SECTIONS = {
@@ -12,6 +13,22 @@ export const OPS_SECTION_KEYS = Object.keys(SECTIONS).filter(
   (k) => !EVENT_SECTION_KEYS.includes(k),
 );
 export const EVENT_TYPES = EVENT_TYPE_COLORS;
+export const isPermanentPersonType = (type) =>
+  PERMANENT_TYPES.includes(String(type || '').toLowerCase());
+export const filterTasksAssignedToPerson = (tasks, assignments, personId) => {
+  const taskIds = new Set(
+    (Array.isArray(assignments) ? assignments : [])
+      .filter(
+        (assignment) =>
+          String(assignment.entityType || '').toLowerCase() === 'task' &&
+          String(assignment.personId) === String(personId),
+      )
+      .map((assignment) => String(assignment.entityId)),
+  );
+  return (Array.isArray(tasks) ? tasks : []).filter(
+    (task) => String(task.person_id) === String(personId) || taskIds.has(String(task.id)),
+  );
+};
 
 // ═══ Mapping helpers ═══
 export const mapEventToSection = (event) => {

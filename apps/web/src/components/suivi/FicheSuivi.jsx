@@ -53,6 +53,8 @@ function FicheSuivi({ sheet, onSave, saving }) {
   const [planningModalPeriod, setPlanningModalPeriod] = useState(null); // 'AM' | 'PM' | null
   const [planningSearch, setPlanningSearch] = useState('');
   const [loadingTasks, setLoadingTasks] = useState(false);
+  const [planningAssignmentError, setPlanningAssignmentError] = useState('');
+  const [assigningPlanningTaskId, setAssigningPlanningTaskId] = useState(null);
   const [recurringTasks, setRecurringTasks] = useState([]);
   const [showRecurringModal, setShowRecurringModal] = useState(false);
   const [editingRecurringId, setEditingRecurringId] = useState(null); // id ou null
@@ -226,7 +228,23 @@ function FicheSuivi({ sheet, onSave, saving }) {
   }, [planningSearch, planningTasks]);
 
   const handlePickPlanningTask = useCallback(
-    (task, period) => {
+    async (task, period) => {
+      setPlanningAssignmentError('');
+      setAssigningPlanningTaskId(task.id);
+      try {
+        if (sheet?.person_id && !task.deleted_at) {
+          await api.updateTask(task.id, { person_id: sheet.person_id });
+        }
+      } catch (error) {
+        console.error('Erreur affectation tâche:', error);
+        setPlanningAssignmentError(
+          "Impossible de synchroniser l'affectation de cette tâche. Réessayez.",
+        );
+        return;
+      } finally {
+        setAssigningPlanningTaskId(null);
+      }
+
       const entry = {
         _key:
           crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36),
@@ -246,13 +264,6 @@ function FicheSuivi({ sheet, onSave, saving }) {
       // via `existingIncompleteTaskIds` dans renderSection.
       setDirty(true);
       setPlanningModalPeriod(null);
-
-      // Affecter automatiquement la tâche au personnel de cette fiche
-      if (sheet?.person_id) {
-        api
-          .updateTask(task.id, { person_id: sheet.person_id })
-          .catch((e) => console.error('Erreur affectation tâche:', e));
-      }
     },
     [entries.length, sheet],
   );
@@ -955,6 +966,11 @@ function FicheSuivi({ sheet, onSave, saving }) {
           onClose={() => setPlanningModalPeriod(null)}
         />
         <ModalBody>
+          {planningAssignmentError && (
+            <p className="fiche-planning-error" role="alert">
+              {planningAssignmentError}
+            </p>
+          )}
           <div className="suivi-planning-modal-tools">
             <Input
               value={planningSearch}
@@ -983,7 +999,11 @@ function FicheSuivi({ sheet, onSave, saving }) {
                           key={t.id}
                           className={`suivi-planning-item ${rolledTask ? 'is-rolled' : ''}`}
                           onClick={() => handlePickPlanningTask(t, planningModalPeriod || 'AM')}
-                          disabled={inCurrentSheet || !planningModalPeriod}
+                          disabled={
+                            inCurrentSheet ||
+                            !planningModalPeriod ||
+                            assigningPlanningTaskId !== null
+                          }
                           title={
                             inCurrentSheet
                               ? 'Déjà présente dans cette fiche'

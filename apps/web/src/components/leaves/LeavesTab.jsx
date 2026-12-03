@@ -415,7 +415,9 @@ const LeavesTab = ({ persons = [], currentUser }) => {
       {showRequestForm && (
         <LeaveRequestForm
           person={null}
-          persons={persons.filter((p) => p.status === STATUS.ACTIVE)}
+          persons={persons.filter((p) =>
+            [STATUS.ACTIVE, 'actif'].includes(String(p.status || '').toLowerCase()),
+          )}
           isAdmin={isAdmin}
           currentUser={currentUser}
           onClose={() => setShowRequestForm(false)}

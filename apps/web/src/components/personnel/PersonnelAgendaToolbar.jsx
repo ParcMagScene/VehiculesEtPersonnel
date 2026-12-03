@@ -35,6 +35,13 @@ export const PersonnelAgendaToolbar = ({
         <div className="agenda-view-toggle">
           <Button
             variant="ghost"
+            className={agendaView === 'day' ? 'active' : ''}
+            onClick={() => onViewChange('day')}
+          >
+            Jour
+          </Button>
+          <Button
+            variant="ghost"
             className={agendaView === 'week' ? 'active' : ''}
             onClick={() => onViewChange('week')}
           >

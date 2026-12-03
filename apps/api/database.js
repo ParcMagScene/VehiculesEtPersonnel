@@ -2270,6 +2270,21 @@ function initializeDatabase() {
       'CREATE INDEX IF NOT EXISTS idx_pa_entity ON planning_assignments(entity_type, entity_id)',
     );
     db.exec('CREATE INDEX IF NOT EXISTS idx_pa_person ON planning_assignments(person_id)');
+    const syncedDirectTaskAssignments = db
+      .prepare(
+        `
+        INSERT OR IGNORE INTO planning_assignments (id, entity_type, entity_id, person_id)
+        SELECT lower(hex(randomblob(16))), 'task', CAST(id AS TEXT), person_id
+        FROM task_assignments
+        WHERE person_id IS NOT NULL
+      `,
+      )
+      .run().changes;
+    if (syncedDirectTaskAssignments > 0) {
+      logger.info(
+        `✅ Migration: ${syncedDirectTaskAssignments} affectation(s) directe(s) de tâche synchronisée(s)`,
+      );
+    }
 
     // Migration : ajout colonne visible si absente
     const taCols = db.pragma('table_info(task_assignments)');

@@ -8,7 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import db, { addToHistory } from './database.js';
-import { alertLeaveCreated, alertLeaveDecision } from './emailService.js';
+import { alertLeaveDecision } from './emailService.js';
 import logger from './logger.js';
 import { setCacheControl } from './middleware/cacheControl.js';
 import { validate } from './schemas/imports.js';
@@ -468,12 +468,12 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
         // Le justificatif sera uploadé en pièce jointe séparément
       }
 
-      // Vérifier le solde pour les congés payés
-      if (leaveType === 'conge_paye') {
+      // Vérifier le solde pour les congés déductibles.
+      if (LEAVE_TYPES[leaveType]?.deductsBalance) {
         const year = new Date(startDate).getFullYear();
         const balance = db
           .prepare('SELECT * FROM leave_balances WHERE person_id = ? AND year = ? AND type = ?')
-          .get(personId, year, 'conge_paye');
+          .get(personId, year, leaveType);
 
         if (balance) {
           const remaining = balance.days_entitled - balance.days_taken;
@@ -510,63 +510,90 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
       // Trouver le user_id associé à cette personne
       const userId = person.user_id || null;
 
-      // Insérer la demande
-      const result = db
-        .prepare(
+      const result = db.transaction(() => {
+        const inserted = db
+          .prepare(
+            `
+          INSERT INTO leave_requests (
+            person_id, user_id, request_date, leave_type, exceptional_type,
+            start_date, end_date, start_period, end_period, working_days,
+            employee_comment, status, admin_comment, decision_date,
+            signature_employee, signature_employee_date, priority_score
+          ) VALUES (?, ?, date('now'), ?, ?, ?, ?, ?, ?, ?, ?, 'accepted',
+            'Validée automatiquement', datetime('now'), ?, ?, ?)
+        `,
+          )
+          .run(
+            personId,
+            userId,
+            leaveType,
+            exceptionalType || null,
+            startDate,
+            endDate,
+            startPeriod || 'AM',
+            endPeriod || 'PM',
+            workingDays,
+            employeeComment || null,
+            signatureEmployee || null,
+            signatureEmployee ? new Date().toISOString() : null,
+            priorityScore,
+          );
+        const leaveId = inserted.lastInsertRowid;
+
+        db.prepare(
           `
-        INSERT INTO leave_requests (
-          person_id, user_id, request_date, leave_type, exceptional_type,
-          start_date, end_date, start_period, end_period, working_days,
-          employee_comment, status, signature_employee, signature_employee_date,
-          priority_score
-        ) VALUES (?, ?, date('now'), ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
-      `,
-        )
-        .run(
+          INSERT INTO leave_request_history (leave_request_id, action, new_value, performed_by)
+          VALUES (?, 'created', ?, ?)
+        `,
+        ).run(leaveId, JSON.stringify({ leaveType, startDate, endDate, workingDays }), req.user.id);
+        db.prepare(
+          `
+          INSERT INTO leave_request_history (leave_request_id, action, old_value, new_value, performed_by)
+          VALUES (?, 'status_changed', ?, ?, ?)
+        `,
+        ).run(
+          leaveId,
+          JSON.stringify({ status: 'pending' }),
+          JSON.stringify({ status: 'accepted', automatic: true }),
+          req.user.id,
+        );
+
+        db.prepare(
+          `
+          INSERT INTO availabilities (person_id, start_date, end_date, start_period, end_period,
+            type, reason, source, status, approved_at, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'leave_request', 'approved', datetime('now'), ?)
+        `,
+        ).run(
           personId,
-          userId,
-          leaveType,
-          exceptionalType || null,
           startDate,
           endDate,
           startPeriod || 'AM',
           endPeriod || 'PM',
-          workingDays,
-          employeeComment || null,
-          signatureEmployee || null,
-          signatureEmployee ? new Date().toISOString() : null,
-          priorityScore,
+          leaveType,
+          employeeComment || `Demande de ${LEAVE_TYPES[leaveType]?.label || leaveType}`,
+          req.user.id,
         );
 
-      // Historiser la création
-      db.prepare(
-        `
-        INSERT INTO leave_request_history (leave_request_id, action, new_value, performed_by)
-        VALUES (?, 'created', ?, ?)
-      `,
-      ).run(
-        result.lastInsertRowid,
-        JSON.stringify({ leaveType, startDate, endDate, workingDays }),
-        req.user.id,
-      );
+        if (LEAVE_TYPES[leaveType]?.deductsBalance) {
+          const year = new Date(startDate).getFullYear();
+          const existingBalance = db
+            .prepare('SELECT * FROM leave_balances WHERE person_id = ? AND year = ? AND type = ?')
+            .get(personId, year, leaveType);
+          if (existingBalance) {
+            db.prepare('UPDATE leave_balances SET days_taken = days_taken + ? WHERE id = ?').run(
+              workingDays,
+              existingBalance.id,
+            );
+          } else {
+            db.prepare(
+              'INSERT INTO leave_balances (person_id, year, type, days_entitled, days_taken) VALUES (?, ?, ?, ?, ?)',
+            ).run(personId, year, leaveType, DAYS_PER_YEAR, workingDays);
+          }
+        }
 
-      // Créer aussi une entrée dans availabilities pour la visibilité dans le planning
-      db.prepare(
-        `
-        INSERT INTO availabilities (person_id, start_date, end_date, start_period, end_period,
-          type, reason, source, status, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'leave_request', 'pending', ?)
-      `,
-      ).run(
-        personId,
-        startDate,
-        endDate,
-        startPeriod || 'AM',
-        endPeriod || 'PM',
-        leaveType,
-        employeeComment || `Demande de ${LEAVE_TYPES[leaveType]?.label || leaveType}`,
-        req.user.id,
-      );
+        return inserted;
+      })();
 
       const created = db
         .prepare('SELECT * FROM leave_requests WHERE id = ?')
@@ -581,18 +608,10 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
         req.user.name,
       );
 
-      // Alerte email aux admins
-      try {
-        const person = db
-          .prepare('SELECT first_name, last_name FROM persons WHERE id = ?')
-          .get(personId);
-        const personName = person
-          ? `${person.first_name || ''} ${person.last_name || ''}`.trim()
-          : req.user.name;
-        alertLeaveCreated(db, created, personName);
-      } catch (emailErr) {
-        logger.warn('Alerte email congé:', emailErr.message);
-      }
+      // Notifier le salarié de la validation automatique.
+      alertLeaveDecision(db, created, 'Validation automatique').catch((emailErr) => {
+        logger.warn('Alerte email validation automatique congé:', emailErr.message);
+      });
 
       res.status(201).json(created);
     } catch (error) {

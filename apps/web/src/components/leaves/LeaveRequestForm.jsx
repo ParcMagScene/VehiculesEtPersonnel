@@ -157,13 +157,19 @@ const LeaveRequestForm = ({
   person = null,
   persons = [],
   isAdmin = false,
-  _currentUser = null,
+  currentUser = null,
   onClose,
   onCreated,
 }) => {
   const { getFavoriteDisplayName, sortPersonsByFavorites } = usePersonnelFavorites();
+  const resolvedPerson =
+    person ||
+    persons.find((p) => String(p.id) === String(currentUser?.personId || currentUser?.person_id)) ||
+    null;
   // State du formulaire
-  const [selectedPersonId, setSelectedPersonId] = useState(person?.id || '');
+  const [selectedPersonId, setSelectedPersonId] = useState(
+    resolvedPerson?.id || currentUser?.personId || currentUser?.person_id || '',
+  );
   const [leaveType, setLeaveType] = useState('conge_paye');
   const [exceptionalType, setExceptionalType] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -518,8 +524,8 @@ const LeaveRequestForm = ({
                 </Select>
               ) : (
                 <div className="lrf-person-display">
-                  {person
-                    ? `${person.firstName || person.first_name} ${person.lastName || person.last_name}`
+                  {resolvedPerson
+                    ? `${resolvedPerson.firstName || resolvedPerson.first_name} ${resolvedPerson.lastName || resolvedPerson.last_name}`
                     : '—'}
                 </div>
               )}

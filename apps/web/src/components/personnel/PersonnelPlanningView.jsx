@@ -386,7 +386,7 @@ export const PlanningTab = ({
 
     (planningData.taskAssignments || []).forEach((ta) => {
       try {
-        const personId = ta.person_id || ta.personId;
+        const personId = ta.assigned_person_id || ta.person_id || ta.personId;
         const taskDate = parseISO(ta.date);
         const slotIdx = days.findIndex((d) => isSameDay(d, taskDate));
         if (slotIdx === -1) return;
@@ -460,7 +460,7 @@ export const PlanningTab = ({
       }
     });
     (planningData.taskAssignments || []).forEach((ta) => {
-      const personId = ta.person_id || ta.personId;
+      const personId = ta.assigned_person_id || ta.person_id || ta.personId;
       if (!personId) return;
       const idx = monthIndexOf(ta.date);
       if (idx === -1) return;

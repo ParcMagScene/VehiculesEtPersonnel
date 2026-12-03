@@ -1758,6 +1758,15 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         .prepare(
           `SELECT ta.id, ta.title, ta.time, ta.end_time, ta.section, ta.period,
                 ta.notes, ta.status, ta.source_type, ta.source_id, ta.google_event_title, ta.affaire_num,
+                ta.location_address AS task_location,
+                (SELECT GROUP_CONCAT(DISTINCT TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')))
+                 FROM persons p
+                 WHERE p.id = ta.person_id
+                    OR p.id IN (
+                      SELECT pa.person_id FROM planning_assignments pa
+                      WHERE pa.entity_type = 'task' AND pa.entity_id = CAST(ta.id AS TEXT)
+                    )
+                ) AS assigned_personnel,
                 dde.client AS event_client, dde.location AS event_location,
                 dde.type AS event_type, dde.category AS event_category,
                 COALESCE(
@@ -1893,7 +1902,8 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         section: t.section || 'manual',
         sectionLabel: SECTION_LABELS[t.section] || t.section || 'Divers',
         status: t.status || 'pending',
-        location: t.event_location || '',
+        location: t.task_location || t.event_location || '',
+        assigned_personnel: t.assigned_personnel || '',
         client: t.event_client || '',
         reservation_vehicles: reservationVehiclesByTask.get(String(t.id)) || [],
         reservation_vehicle_name: t.reservation_vehicle_name || '',
@@ -2090,6 +2100,15 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         .prepare(
           `SELECT ta.id, ta.title, ta.time, ta.end_time, ta.section, ta.period,
                 ta.notes, ta.status, ta.source_type, ta.source_id, ta.google_event_title, ta.affaire_num,
+                ta.location_address AS task_location,
+                (SELECT GROUP_CONCAT(DISTINCT TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')))
+                 FROM persons p
+                 WHERE p.id = ta.person_id
+                    OR p.id IN (
+                      SELECT pa.person_id FROM planning_assignments pa
+                      WHERE pa.entity_type = 'task' AND pa.entity_id = CAST(ta.id AS TEXT)
+                    )
+                ) AS assigned_personnel,
                 dde.client AS event_client, dde.location AS event_location,
                 dde.type AS event_type, dde.category AS event_category,
                 COALESCE(
@@ -2223,7 +2242,8 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         section: t.section || 'manual',
         sectionLabel: SECTION_LABELS[t.section] || t.section || 'Divers',
         status: t.status || 'pending',
-        location: t.event_location || '',
+        location: t.task_location || t.event_location || '',
+        assigned_personnel: t.assigned_personnel || '',
         client: t.event_client || '',
         reservation_vehicles: reservationVehiclesByTask.get(String(t.id)) || [],
         reservation_vehicle_name: t.reservation_vehicle_name || '',

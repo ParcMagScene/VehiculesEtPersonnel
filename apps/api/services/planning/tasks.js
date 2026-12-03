@@ -21,6 +21,7 @@
 
 import { decodeCursor, encodeCursor } from '../../utils/cursor.js';
 import { addOneDayToDateStr } from '../planningRolloverHelpers.js';
+import { syncTaskAssignment } from './taskAssignments.js';
 
 /**
  * Sections valides pour une tâche v2. Aligné sur le CHECK réel côté v1
@@ -414,7 +415,11 @@ export function createTask({ db, data, createdBy = null } = {}) {
   const insertTxn = db.transaction((row) => {
     const info = db.prepare(sql).run(...row);
     // lastInsertRowid ne fonctionne pas pour PK TEXT ; on relit via ROWID.
-    return db.prepare('SELECT * FROM task_assignments WHERE ROWID = ?').get(info.lastInsertRowid);
+    const inserted = db
+      .prepare('SELECT * FROM task_assignments WHERE ROWID = ?')
+      .get(info.lastInsertRowid);
+    if (inserted) syncTaskAssignment(db, inserted.id, null, inserted.person_id);
+    return inserted;
   });
 
   const inserted = insertTxn(values);
@@ -489,7 +494,11 @@ export function updateTask({ db, id, data, modifiedBy = null } = {}) {
 
   const updateTxn = db.transaction(() => {
     db.prepare(sql).run(...values, ...auditValues, id);
-    return db.prepare('SELECT * FROM task_assignments WHERE id = ?').get(id);
+    const updated = db.prepare('SELECT * FROM task_assignments WHERE id = ?').get(id);
+    if (Object.hasOwn(fields, 'person_id')) {
+      syncTaskAssignment(db, id, existing.person_id, fields.person_id);
+    }
+    return updated;
   });
 
   return updateTxn();
@@ -510,8 +519,13 @@ export function deleteTask({ db, id } = {}) {
   if (typeof id !== 'string' || id.length === 0) {
     throw new PlanningV2ValidationError('id requis (string)', 'id');
   }
-  const info = db.prepare('DELETE FROM task_assignments WHERE id = ?').run(id);
-  return info.changes > 0;
+  return db.transaction(() => {
+    const info = db.prepare('DELETE FROM task_assignments WHERE id = ?').run(id);
+    db.prepare("DELETE FROM planning_assignments WHERE entity_type = 'task' AND entity_id = ?").run(
+      id,
+    );
+    return info.changes > 0;
+  })();
 }
 
 /**

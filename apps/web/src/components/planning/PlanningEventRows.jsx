@@ -98,7 +98,9 @@ export const MultiAssignWidget = React.memo(function MultiAssignWidget({
             </Button>
           </div>
           {persons.map((p) => {
-            const isAssigned = assignments.some((a) => a.personId === p.id);
+            const isAssigned = assignments.some(
+              (assignment) => String(assignment.personId) === String(p.id),
+            );
             return (
               <div
                 key={p.id}

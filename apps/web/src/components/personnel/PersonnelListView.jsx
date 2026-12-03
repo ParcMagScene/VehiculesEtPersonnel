@@ -140,40 +140,12 @@ export const PersonsTab = ({
 
   const handleSave = async (payload) => {
     try {
-      const forfaitPatch = payload._forfait;
-      const cleanPayload = { ...payload };
-      delete cleanPayload._forfait;
-
-      let personId;
       if (editingPerson) {
-        const updated = await api.updatePerson(editingPerson.id, cleanPayload);
+        const updated = await api.updatePerson(editingPerson.id, payload);
         setPersons((prev) => prev.map((p) => (p.id === editingPerson.id ? updated : p)));
-        personId = editingPerson.id;
       } else {
-        const created = await api.createPerson(cleanPayload);
+        const created = await api.createPerson(payload);
         setPersons((prev) => [...prev, created]);
-        personId = created?.id;
-      }
-
-      if (forfaitPatch && personId) {
-        try {
-          await api.updateForfaitConfig(personId, forfaitPatch);
-        } catch (fErr) {
-          const errs = fErr?.response?.data?.eligibility?.errors || [];
-          if (errs.length > 0) {
-            const msgs = errs.map((err) => {
-              if (err.code === 'CLASSIFICATION_TOO_LOW') return `niveau ≥ ${err.min} requis`;
-              if (err.code === 'SALARY_BELOW_MIN')
-                return `salaire ≥ ${err.required} € (min + ${err.premiumPct} %)`;
-              if (err.code === 'NOT_PERMANENT') return 'type permanent requis';
-              return err.code;
-            });
-            toast.warning(`Fiche enregistrée. Forfait-jours non activé : ${msgs.join(' · ')}`);
-          } else {
-            const msg = fErr?.response?.data?.error || fErr?.message || 'Erreur config forfait';
-            toast.error(`Fiche enregistrée, forfait non appliqué : ${msg}`);
-          }
-        }
       }
 
       refreshBus.publish('persons');

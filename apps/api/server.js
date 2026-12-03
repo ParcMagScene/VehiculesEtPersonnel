@@ -72,7 +72,6 @@ import {
 } from './equipmentRoutes.js';
 import { startEshopCatalogAutoSync, stopEshopCatalogAutoSync } from './eshopCatalogSync.js';
 import { setupEshopRoutes } from './eshopRoutes.js';
-import { setupForfaitRoutes } from './forfaitRoutes.js';
 import { setupGaragesRoutes } from './garagesRoutes.js';
 import { setupGoogleRoutes } from './googleRoutes.js';
 import { setupImportFoldersRoutes } from './importFoldersRoutes.js';
@@ -451,7 +450,6 @@ setupAssignmentsRoutes(app, authenticateToken);
 
 // Routes Module Congés — Code du travail / IDCC 3252
 setupLeaveRoutes(app, authenticateToken, requireAdmin);
-setupForfaitRoutes(app, authenticateToken, requireAdmin);
 
 // Routes Parc Matériel + SAV
 setupEquipmentCategoriesRoutes(app, authenticateToken, requireAdmin);

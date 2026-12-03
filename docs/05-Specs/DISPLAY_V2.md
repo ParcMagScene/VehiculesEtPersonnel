@@ -2,7 +2,7 @@
 
 > **Version** : 0.3.0 (T-P0-14 discovery + T-P0-15 services + T-P0-16 TV-client v2 & SSE)
 > **Statut** : `Coexistence — namespace v2 gate par FEATURE_V2_DISPLAY, TV-client v2 opt-in via /tv-client/v2/`
-> **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../../EXECUTION_PLAN_EMAG_3_0.md) — T-P0-14 → T-P0-16.
+> **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) — T-P0-14 → T-P0-16.
 
 ---
 
@@ -199,5 +199,5 @@ Aucune modification du code v1 ni de la TV-client existante.
 - **Colonnes `display_logs`** additives : ne cassent aucun code
   existant. `DROP COLUMN` faisable via SQLite 3.35+ si besoin.
 
-Ref : [`EXECUTION_PLAN_EMAG_3_0.md`](../../EXECUTION_PLAN_EMAG_3_0.md) —
+Ref : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) —
 T-P0-14 · Display v2 — API versionnée & protocole TV.

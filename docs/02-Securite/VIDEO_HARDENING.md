@@ -2,7 +2,7 @@
 
 > **Version** : 0.1.0 (T-P0-17)
 > **Statut** : `Actif — durcissement continu`
-> **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../../EXECUTION_PLAN_EMAG_3_0.md) — T-P0-17.
+> **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) — T-P0-17.
 
 ---
 
@@ -134,5 +134,5 @@ Aucun impact fonctionnel si :
 - Le fichier `mediamtx.yml` n'est jamais modifié automatiquement par
   cette itération : seul `mediamtx.yml.example` est mis à jour.
 
-Ref : [`EXECUTION_PLAN_EMAG_3_0.md`](../../EXECUTION_PLAN_EMAG_3_0.md) —
+Ref : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) —
 T-P0-17 · Vidéo — Sécurisation MediaMTX + logs enrichis.

@@ -69,7 +69,7 @@
 | Source | Fichiers | Exemples concrets |
 |---|---|---|
 | **Hex hardcodés** | 200+ matches | [ManagementPanel.jsx](../../apps/web/src/components/management/ManagementPanel.jsx) palette de 40 couleurs en JS (L729-775), [ControlsDashboard.css](../../apps/web/src/components/controles/ControlsDashboard.css) `#fef2f2`/`#991b1b` au lieu de `--feedback-error-*`, [PersonnelPanel.css](../../apps/web/src/components/personnel/PersonnelPanel.css) `#9d174d`/`#0d9488` |
-| **rgba bruts** | 100+ matches | [EquipmentGrid.jsx](../../apps/web/src/components/equipment/EquipmentGrid.jsx) `rgba(59,130,246,0.18)` ×6, [BLMultiImportModal.jsx](../../apps/web/src/components/affaires/BLMultiImportModal.jsx) 40+ `rgba()` pour statuts |
+| **rgba bruts** | 100+ matches | [EquipmentGrid.jsx](../../apps/web/src/components/equipment/EquipmentGrid.jsx) `rgba(59,130,246,0.18)` ×6, [BLImportModal.jsx](../../apps/web/src/components/affaires/BLImportModal.jsx) 40+ `rgba()` pour statuts |
 | **Styles inline** | 150+ instances | [ControlPerformModal.jsx](../../apps/web/src/components/controles/ControlPerformModal.jsx) `style={{ color: '#991b1b', background: '#fee2e2' }}`, [AffaireDashboard.jsx](../../apps/web/src/components/affaires/AffaireDashboard.jsx) `style={{ borderColor: '#3b82f6' }}` |
 | **Couleurs Google non tokenisées** | [TaskPlanningPanel.css](../../apps/web/src/components/planning/TaskPlanningPanel.css), [EventTaskModal.css](../../apps/web/src/components/planning/EventTaskModal.css) | `#4285f4`, `#ea4335` répétés |
 

@@ -1,6 +1,6 @@
 // migrations/affaires-v2-schema-v1.js — T-P0-08
 //
-// Ticket : EXECUTION_PLAN_EMAG_3_0.md T-P0-08 (P0 Affaires v2 — FK
+// Ticket : docs/08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md T-P0-08 (P0 Affaires v2 — FK
 // strictes, autorisé par P0-DECISION-2 du 2026-07-10).
 //
 // Cette migration est **strictement additive** et idempotente :

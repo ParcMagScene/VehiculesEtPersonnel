@@ -19,7 +19,7 @@
 
 ## Checklist
 
-- [ ] Mon code respecte les [conventions de développement](CODING_STANDARDS.md)
+- [ ] Mon code respecte les [conventions de développement](../CODING_STANDARDS.md)
 - [ ] J'ai testé localement (`npm run dev:start`)
 - [ ] Ma PR cible la branche `dev` (pas `main`)
 - [ ] Mes commits suivent [Conventional Commits](https://www.conventionalcommits.org/)

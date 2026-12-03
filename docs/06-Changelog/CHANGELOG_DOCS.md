@@ -462,7 +462,7 @@ Exécution dev : 12 affaires implicites détectées, payloads cohérents.
 Aucune modification code exécutable prod. Aucun INSERT.
 
 Voir aussi : [../05-Specs/AFFAIRES_V2.md](../05-Specs/AFFAIRES_V2.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-07.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-07.
 
 ---
 
@@ -484,7 +484,7 @@ Aucune modification code exécutable de production.
 
 Voir aussi : [../05-Specs/PLANNING_V2.md](../05-Specs/PLANNING_V2.md),
 [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-06.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-06.
 
 ---
 

@@ -29,9 +29,9 @@
 
 Aucun utilitaire `apiFetch()` global ; à la place un client domaine :
 
-- [apps/web/src/utils/api/base.js](apps/web/src/utils/api/base.js) — Classe `ApiClient` : auth bearer, conversion `camelCase ↔ snake_case`, auto-logout 401/403 (sauf endpoints auth), backoff exponentiel + circuit-breaker réseau, détection auto URL backend.
-- [apps/web/src/utils/api/index.js](apps/web/src/utils/api/index.js) — Assemblage de ~20 modules métier.
-- [apps/web/src/utils/api.js](apps/web/src/utils/api.js) — Barrel re-export (rétro-compatibilité).
+- [apps/web/src/utils/api/base.js](../../apps/web/src/utils/api/base.js) — Classe `ApiClient` : auth bearer, conversion `camelCase ↔ snake_case`, auto-logout 401/403 (sauf endpoints auth), backoff exponentiel + circuit-breaker réseau, détection auto URL backend.
+- [apps/web/src/utils/api/index.js](../../apps/web/src/utils/api/index.js) — Assemblage de ~20 modules métier.
+- [apps/web/src/utils/api.js](../../apps/web/src/utils/api.js) — Barrel re-export (rétro-compatibilité).
 
 ### 1.2 Hooks custom (28 fichiers `apps/web/src/hooks/`)
 
@@ -51,9 +51,9 @@ Aucun utilitaire `apiFetch()` global ; à la place un client domaine :
 
 | Context | Donnée | Refresh |
 |---|---|---|
-| [AuthContext.jsx](apps/web/src/contexts/AuthContext.jsx) | currentUser, isAuthenticated, prefs | `api.login/logout/loginPin` |
-| [NavigationContext.jsx](apps/web/src/contexts/NavigationContext.jsx) | currentModule, view, drawerOpen | Actions locales |
-| [PersonalAuthContext.jsx](apps/web/src/contexts/PersonalAuthContext.jsx) | auth personnelle (SuiviPanel) | `api.authenticatePersonal()` |
+| [AuthContext.jsx](../../apps/web/src/contexts/AuthContext.jsx) | currentUser, isAuthenticated, prefs | `api.login/logout/loginPin` |
+| [NavigationContext.jsx](../../apps/web/src/contexts/NavigationContext.jsx) | currentModule, view, drawerOpen | Actions locales |
+| [PersonalAuthContext.jsx](../../apps/web/src/contexts/PersonalAuthContext.jsx) | auth personnelle (SuiviPanel) | `api.authenticatePersonal()` |
 
 ### 1.4 Stores globaux
 
@@ -82,19 +82,19 @@ Aucun utilitaire `apiFetch()` global ; à la place un client domaine :
 
 ### 2.2 Exemples concrets (fichier:ligne)
 
-- Véhicules — [VehicleDetailsModal.jsx L320-360](apps/web/src/components/vehicles/VehicleDetailsModal.jsx#L320)
-- Maintenances — [VehicleMaintenanceModal.jsx L250-290](apps/web/src/components/vehicles/VehicleMaintenanceModal.jsx#L250)
-- Équipement — [EquipmentFormModal.jsx L180-210](apps/web/src/components/equipment/EquipmentFormModal.jsx#L180)
-- Personnel — [PersonnelPanel.jsx L3211-3226](apps/web/src/components/personnel/PersonnelPanel.jsx#L3211) — **doublon `onUpdated` + `onRefresh`**
-- Stock — [StockPanel.jsx L183-263](apps/web/src/components/orders/StockPanel.jsx#L183) — modèle de référence
-- Affaires — [AffaireDetailPanel.jsx L2831-2840](apps/web/src/components/affaires/AffaireDetailPanel.jsx#L2831)
-- Planning — [TaskPlanningPanel.jsx L1200-1240](apps/web/src/components/planning/TaskPlanningPanel.jsx#L1200)
+- Véhicules — [VehicleDetailsModal.jsx L320-360](../../apps/web/src/components/vehicles/VehicleDetailsModal.jsx#L320)
+- Maintenances — [VehicleMaintenanceModal.jsx L250-290](../../apps/web/src/components/vehicles/VehicleMaintenanceModal.jsx#L250)
+- Équipement — [EquipmentFormModal.jsx L180-210](../../apps/web/src/components/equipment/EquipmentFormModal.jsx#L180)
+- Personnel — [PersonnelPanel.jsx L3211-3226](../../apps/web/src/components/personnel/PersonnelPanel.jsx#L3211) — **doublon `onUpdated` + `onRefresh`**
+- Stock — [StockPanel.jsx L183-263](../../apps/web/src/components/orders/StockPanel.jsx#L183) — modèle de référence
+- Affaires — [AffaireDetailPanel.jsx L2831-2840](../../apps/web/src/components/affaires/AffaireDetailPanel.jsx#L2831)
+- Planning — [TaskPlanningPanel.jsx L1200-1240](../../apps/web/src/components/planning/TaskPlanningPanel.jsx#L1200)
 
 ---
 
 ## 3. Mécanismes d'invalidation backend
 
-### 3.1 Caches déclarés ([apps/api/cache.js](apps/api/cache.js#L142-L172))
+### 3.1 Caches déclarés ([apps/api/cache.js](../../apps/api/cache.js#L142-L172))
 
 | Cache | TTL | Cible GET | Invalidation |
 |---|---|---|---|
@@ -111,8 +111,8 @@ Aucun utilitaire `apiFetch()` global ; à la place un client domaine :
 
 ### 3.2 Fonctions d'invalidation
 
-- `invalidateEntity(entity)` — invalide `listCache` (regex `^entity`) + clear `statsCache`. [cache.js L233-238](apps/api/cache.js#L233).
-- `invalidateOnSuccess(...caches)` — middleware Express : intercepte `res.json()`, vide les caches **après** réponse 2xx (correct, pas avant). [cache.js L251-270](apps/api/cache.js#L251).
+- `invalidateEntity(entity)` — invalide `listCache` (regex `^entity`) + clear `statsCache`. [cache.js L233-238](../../apps/api/cache.js#L233).
+- `invalidateOnSuccess(...caches)` — middleware Express : intercepte `res.json()`, vide les caches **après** réponse 2xx (correct, pas avant). [cache.js L251-270](../../apps/api/cache.js#L251).
 
 ### 3.3 Couverture
 
@@ -132,9 +132,9 @@ Invalidations : couvrent ~95 % des mutations dont la donnée alimente un GET cac
 
 | # | Route | Fichier | Cache à invalider | Justification |
 |---|---|---|---|---|
-| P0-1 | `DELETE /api/sav-tickets/duplicates` | [equipmentRoutes.js L1620](apps/api/equipmentRoutes.js#L1620) | `equipmentListCache` | Le statut équipement dépend de SAV (`refreshEquipmentStatus`) ; suppression de tickets peut changer la disponibilité. Cohérence d'invalidation avec les autres mutations SAV. |
-| P0-2 | `DELETE /api/sav-tickets/:id` | [equipmentRoutes.js L1654](apps/api/equipmentRoutes.js#L1654) | `equipmentListCache` | Appelle déjà `refreshEquipmentStatus(ticket.equipment_id)` mais ne purgeait pas le cache liste. |
-| P0-3 | `PUT /api/sav-tickets/:id/link` | [equipmentRoutes.js L1694](apps/api/equipmentRoutes.js#L1694) | `equipmentListCache` | Lier un ticket à un équipement modifie l'agrégat SAV visible côté équipement (compteur tickets ouverts). |
+| P0-1 | `DELETE /api/sav-tickets/duplicates` | [equipmentRoutes.js L1620](../../apps/api/equipmentRoutes.js#L1620) | `equipmentListCache` | Le statut équipement dépend de SAV (`refreshEquipmentStatus`) ; suppression de tickets peut changer la disponibilité. Cohérence d'invalidation avec les autres mutations SAV. |
+| P0-2 | `DELETE /api/sav-tickets/:id` | [equipmentRoutes.js L1654](../../apps/api/equipmentRoutes.js#L1654) | `equipmentListCache` | Appelle déjà `refreshEquipmentStatus(ticket.equipment_id)` mais ne purgeait pas le cache liste. |
+| P0-3 | `PUT /api/sav-tickets/:id/link` | [equipmentRoutes.js L1694](../../apps/api/equipmentRoutes.js#L1694) | `equipmentListCache` | Lier un ticket à un équipement modifie l'agrégat SAV visible côté équipement (compteur tickets ouverts). |
 
 **Note :** Les routes `apps/api/savRoutes.js` (`PATCH /api/sav/tickets/:id`, etc.) **n'ont pas besoin d'invalidation** car aucun GET de ce module n'est mis en cache (`grep cacheMiddleware apps/api/savRoutes.js` → vide).
 
@@ -148,25 +148,25 @@ Quatre noms coexistent dans le frontend, sans contrat :
 - `onRefresh` — Equipment, Inventory, Affaires
 
 **Conséquences observées :**
-- [PersonnelPanel.jsx L3211-3226](apps/web/src/components/personnel/PersonnelPanel.jsx#L3211) — `onUpdated` ET `onRefresh` déclenchent tous deux `loadPlanning()` → **double appel réseau**.
-- [EquipmentDetail.jsx ~L530](apps/web/src/components/equipment/EquipmentDetail.jsx#L530) — `_onRefresh` reçu en prop mais inutilisé (suffixe `_` = mort).
+- [PersonnelPanel.jsx L3211-3226](../../apps/web/src/components/personnel/PersonnelPanel.jsx#L3211) — `onUpdated` ET `onRefresh` déclenchent tous deux `loadPlanning()` → **double appel réseau**.
+- [EquipmentDetail.jsx ~L530](../../apps/web/src/components/equipment/EquipmentDetail.jsx#L530) — `_onRefresh` reçu en prop mais inutilisé (suffixe `_` = mort).
 
 ### 4.3 🟡 P1 — Duplication slide-panel close (6 occurrences)
 
 | Fichier | Ligne | Délai |
 |---|---|---|
-| [VehicleDetailPanel.jsx](apps/web/src/components/vehicles/VehicleDetailPanel.jsx#L356) | 356 | 300 ms |
-| [PersonnelDetailPanel.jsx](apps/web/src/components/personnel/PersonnelDetailPanel.jsx#L368) | 368 | 350 ms |
-| [EquipmentDetail.jsx](apps/web/src/components/equipment/EquipmentDetail.jsx#L421) | 421 | 350 ms |
-| [EquipmentSAV.jsx](apps/web/src/components/equipment/EquipmentSAV.jsx#L979) | 979 | 350 ms |
-| [StockPanel.jsx](apps/web/src/components/orders/StockPanel.jsx#L485) | 485 | 350 ms |
-| [AffaireDetailPanel.jsx](apps/web/src/components/affaires/AffaireDetailPanel.jsx#L2831) | 2831 | 350 ms |
+| [VehicleDetailPanel.jsx](../../apps/web/src/components/vehicles/VehicleDetailPanel.jsx#L356) | 356 | 300 ms |
+| [PersonnelDetailPanel.jsx](../../apps/web/src/components/personnel/PersonnelDetailPanel.jsx#L368) | 368 | 350 ms |
+| [EquipmentDetail.jsx](../../apps/web/src/components/equipment/EquipmentDetail.jsx#L421) | 421 | 350 ms |
+| [EquipmentSAV.jsx](../../apps/web/src/components/equipment/EquipmentSAV.jsx#L979) | 979 | 350 ms |
+| [StockPanel.jsx](../../apps/web/src/components/orders/StockPanel.jsx#L485) | 485 | 350 ms |
+| [AffaireDetailPanel.jsx](../../apps/web/src/components/affaires/AffaireDetailPanel.jsx#L2831) | 2831 | 350 ms |
 
 Délais incohérents (300 vs 350 ms), code dupliqué → cible d'un hook `useSlidePanelClose`.
 
 ### 4.4 🟢 P2 — Refetchs partiellement redondants
 
-- [PersonnelPanel.jsx L3211-3226](apps/web/src/components/personnel/PersonnelPanel.jsx#L3211) — confirmé (doublon callback).
+- [PersonnelPanel.jsx L3211-3226](../../apps/web/src/components/personnel/PersonnelPanel.jsx#L3211) — confirmé (doublon callback).
 - `useAppData` refetch complet sur retour réseau alors que `useSilentRefresh` ne touche qu'au JWT — non bloquant (rare).
 
 ### 4.5 🟢 P3 — Réponses backend hétérogènes
@@ -222,9 +222,9 @@ Certaines mutations renvoient `{success:true, id:X}`, d'autres l'objet complet, 
 
 | Patch | Fichier | Diff |
 |---|---|---|
-| Ajout `invalidateOnSuccess(equipmentListCache)` sur `DELETE /api/sav-tickets/duplicates` | [equipmentRoutes.js L1620](apps/api/equipmentRoutes.js#L1620) | middleware ajouté avant handler |
-| Ajout `invalidateOnSuccess(equipmentListCache)` sur `DELETE /api/sav-tickets/:id` | [equipmentRoutes.js L1654](apps/api/equipmentRoutes.js#L1654) | idem |
-| Ajout `invalidateOnSuccess(equipmentListCache)` sur `PUT /api/sav-tickets/:id/link` | [equipmentRoutes.js L1694](apps/api/equipmentRoutes.js#L1694) | idem |
+| Ajout `invalidateOnSuccess(equipmentListCache)` sur `DELETE /api/sav-tickets/duplicates` | [equipmentRoutes.js L1620](../../apps/api/equipmentRoutes.js#L1620) | middleware ajouté avant handler |
+| Ajout `invalidateOnSuccess(equipmentListCache)` sur `DELETE /api/sav-tickets/:id` | [equipmentRoutes.js L1654](../../apps/api/equipmentRoutes.js#L1654) | idem |
+| Ajout `invalidateOnSuccess(equipmentListCache)` sur `PUT /api/sav-tickets/:id/link` | [equipmentRoutes.js L1694](../../apps/api/equipmentRoutes.js#L1694) | idem |
 
 **Tests :** `npm test` 137/137 ✅ — vérifié.
 
@@ -239,8 +239,8 @@ Certaines mutations renvoient `{success:true, id:X}`, d'autres l'objet complet, 
    ```jsx
    const handleSaved = onSaved ?? onUpdated ?? onSuccess ?? onRefresh;
    ```
-3. Supprimer le doublon [PersonnelPanel.jsx L3211-3226](apps/web/src/components/personnel/PersonnelPanel.jsx#L3211).
-4. Supprimer la prop morte `_onRefresh` [EquipmentDetail.jsx L530](apps/web/src/components/equipment/EquipmentDetail.jsx#L530).
+3. Supprimer le doublon [PersonnelPanel.jsx L3211-3226](../../apps/web/src/components/personnel/PersonnelPanel.jsx#L3211).
+4. Supprimer la prop morte `_onRefresh` [EquipmentDetail.jsx L530](../../apps/web/src/components/equipment/EquipmentDetail.jsx#L530).
 
 ### Phase B — Hook `useSlidePanelClose` (P1, ~½ j)
 
@@ -344,19 +344,19 @@ Pour chaque module ci-dessous, vérifier après création/modification/suppressi
 ## 10. Index des fichiers concernés
 
 **Backend (corrigés P0) :**
-- [apps/api/equipmentRoutes.js](apps/api/equipmentRoutes.js)
+- [apps/api/equipmentRoutes.js](../../apps/api/equipmentRoutes.js)
 
 **Backend (référence — cache) :**
-- [apps/api/cache.js](apps/api/cache.js)
+- [apps/api/cache.js](../../apps/api/cache.js)
 
 **Frontend (référence — patterns) :**
-- [apps/web/src/utils/api/base.js](apps/web/src/utils/api/base.js)
-- [apps/web/src/hooks/useAppData.js](apps/web/src/hooks/useAppData.js)
-- [apps/web/src/components/orders/StockPanel.jsx](apps/web/src/components/orders/StockPanel.jsx) — **modèle de référence à reproduire**
+- [apps/web/src/utils/api/base.js](../../apps/web/src/utils/api/base.js)
+- [apps/web/src/hooks/useAppData.js](../../apps/web/src/hooks/useAppData.js)
+- [apps/web/src/components/orders/StockPanel.jsx](../../apps/web/src/components/orders/StockPanel.jsx) — **modèle de référence à reproduire**
 
 **Frontend (cibles P1) :**
-- [apps/web/src/components/personnel/PersonnelPanel.jsx](apps/web/src/components/personnel/PersonnelPanel.jsx) (doublon callback)
-- [apps/web/src/components/equipment/EquipmentDetail.jsx](apps/web/src/components/equipment/EquipmentDetail.jsx) (prop morte)
+- [apps/web/src/components/personnel/PersonnelPanel.jsx](../../apps/web/src/components/personnel/PersonnelPanel.jsx) (doublon callback)
+- [apps/web/src/components/equipment/EquipmentDetail.jsx](../../apps/web/src/components/equipment/EquipmentDetail.jsx) (prop morte)
 - 6 slide-panels (cf. §4.3)
 
 ---

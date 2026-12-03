@@ -114,7 +114,7 @@ Application web de **gestion de flotte de véhicules, de planning du personnel e
 
 ### Prérequis
 
-- Node.js (version 18 ou supérieure)
+- Node.js 22.x (voir `engines.node` dans `package.json`)
 - npm
 
 ### Installation

@@ -163,6 +163,6 @@ snapshot DB pré-migration.
 
 ## 8. Références
 
-- [EMAG_3_0_ACTION_PLAN.md](../../EMAG_3_0_ACTION_PLAN.md) §3.1.2
-- [EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-07/08/09
+- [EMAG_3_0_ACTION_PLAN.md](../08-Pilotage/EMAG_3_0_ACTION_PLAN.md) §3.1.2
+- [EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-07/08/09
 - [docs/05-Specs/PLANNING_V2.md](PLANNING_V2.md) (design équivalent Planning v2)

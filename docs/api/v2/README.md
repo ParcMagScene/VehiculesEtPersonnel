@@ -4,8 +4,8 @@
 > Base URL : `/api/v2/*` (activée par feature flag serveur `FEATURE_V2_<DOMAINE>`).
 >
 > Cette API cohabite avec la v1 (`/api/*`) pendant toute la période de transition
-> définie par le [plan d'action 3.0](../../../EMAG_3_0_ACTION_PLAN.md) et le
-> [plan d'exécution](../../../EXECUTION_PLAN_EMAG_3_0.md).
+> définie par le [plan d'action 3.0](../../08-Pilotage/EMAG_3_0_ACTION_PLAN.md) et le
+> [plan d'exécution](../../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md).
 
 ---
 

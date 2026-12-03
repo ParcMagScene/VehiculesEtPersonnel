@@ -2,7 +2,7 @@
 
 > Base URL : `/api/v2/locations/*` + `/api/v2/equipment/:id/location`
 > Feature flag serveur : `FEATURE_V2_LOCATIONS` (off par défaut, 404 `FEATURE_DISABLED` si off).
-> Ticket : [T-P0-12](../../../EXECUTION_PLAN_EMAG_3_0.md).
+> Ticket : [T-P0-12](../../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md).
 > Spec complète : [../../05-Specs/LOCATIONS_V2.md](../../05-Specs/LOCATIONS_V2.md).
 
 Namespace pour la nouvelle source de rangement (table `depot_svg_maps`

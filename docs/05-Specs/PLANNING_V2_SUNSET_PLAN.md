@@ -187,8 +187,8 @@ Après Phase D (sunset v1), les composants suivants restent inchangés :
 
 ## 9. Références
 
-- [EMAG_3_0_ACTION_PLAN.md](../../EMAG_3_0_ACTION_PLAN.md) §3.1.1
-- [EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-06 + points d'arrêt
+- [EMAG_3_0_ACTION_PLAN.md](../08-Pilotage/EMAG_3_0_ACTION_PLAN.md) §3.1.1
+- [EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-06 + points d'arrêt
 - [docs/api/v2/planning.md](../api/v2/planning.md)
 - [docs/05-Specs/PLANNING_V2.md](PLANNING_V2.md)
 - [docs/04-Operations/ROLLBACK_PLAN.md](../04-Operations/ROLLBACK_PLAN.md) (procédures génériques)

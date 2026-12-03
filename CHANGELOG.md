@@ -4,7 +4,7 @@ Changelog global unifié du projet eM@g.
 Format : [Keep a Changelog](https://keepachangelog.com) + [Semantic Versioning](https://semver.org/)
 
 > Changelogs détaillés :  
-> [API](docs/06-Changelog/CHANGELOG_API.md) · [DB](docs/06-Changelog/CHANGELOG_DB.md) · [UI](docs/06-Changelog/CHANGELOG_UI.md) · [Docs](docs/06-Changelog/CHANGELOG_DOCS.md) · [Prompts](prompts/CHANGELOG_PROMPTS.md) · [Sécurité](CHANGELOG_SECURITY.md)
+> [API](docs/06-Changelog/CHANGELOG_API.md) · [DB](docs/06-Changelog/CHANGELOG_DB.md) · [UI](docs/06-Changelog/CHANGELOG_UI.md) · [Docs](docs/06-Changelog/CHANGELOG_DOCS.md) · [Prompts](prompts/CHANGELOG_PROMPTS.md) · [Sécurité](docs/07-Archive/CHANGELOG_SECURITY.md)
 
 ---
 

@@ -3,8 +3,8 @@
 > Référence exhaustive de toute la documentation interne du projet eM@g.
 > Équivalent d'une API Reference (type Swagger) pour la documentation.
 >
-> **Dernière mise à jour** : 20 avril 2026
-> **Fichiers indexés** : 87 fichiers Markdown dans `docs/`
+> Index documentaire maintenu avec les modules et les guides du dépôt.
+> **Fichiers Markdown dans docs/** : contrôlés par `npm run docs:check`.
 
 ---
 
@@ -70,53 +70,28 @@
 
 📄 **Source** : [01-Architecture/ARCHITECTURE.md — §7](01-Architecture/ARCHITECTURE.md#7-api--catalogue-des-routes)
 
-**Total** : ~457 routes réparties sur 25+ fichiers/modules
+**Total détecté** : 516 routes par `npm run audit:routes` (analyse statique).
 
-| Module API | Préfixe | Routes | Fichier backend |
-|------------|---------|:------:|-----------------|
-| Authentification | `/api/auth` | 5 | `authRoutes.js` |
-| Véhicules | `/api/vehicles` | 4 | `vehicleRoutes.js` |
-| Réservations | `/api/reservations` | 4 | (dans routes.js) |
-| Maintenances | `/api/maintenances` | 4 | (dans routes.js) |
-| Personnel | `/api/persons` | 6+ | `personnelRoutes.js` |
-| Congés | `/api/leaves` | 5 | `leaveRoutes.js` |
-| Catalogue | `/api/catalog` | 7 | `catalogRoutes.js` |
-| Équipements | `/api/equipment` | 8 | `equipmentRoutes.js` |
-| Stock | `/api/stock` | 4 | `stockRoutes.js` |
-| Commandes | `/api/orders` | 4 | `ordersRoutes.js` |
-| Communication | `/api/communication` | 7 | (dans routes.js) |
-| Mailing | `/api/mailing` | 4 | `mailingRoutes.js` |
-| Messagerie | `/api/messages` | 4 | `messagingRoutes.js` |
-| Affaires | `/api/affaires` | — | `affairesRoutes.js` |
-| Pièces jointes | `/api/attachments` | 4 | `attachmentsRoutes.js` |
-| Annuaire | `/api/annuaire` | — | `annuaireRoutes.js` |
-| Inventaire | `/api/inventory` | — | `inventoryRoutes.js` |
-| Administration | `/api/admin` | 5 | `adminRoutes.js` |
-| Vidéo | `/api/video` | — | `videoRoutes.js` |
-| Planning | `/api/planning` | — | `planningRoutes.js` |
-| Display TV | `/api/display` | — | `displayRoutes.js` |
-| Google OAuth2 | `/api/google` | — | `googleRoutes.js` |
-| Sonos | `/api/sonos` | — | `sonosRoutes.js` |
-| Suivi personnel | `/api/suivi` | — | `suiviRoutes.js` |
-| 2FA TOTP | `/api/auth/2fa` | — | `totpRoutes.js` |
-| Fournisseurs | `/api/supplier-catalog` | — | `supplierCatalogRoutes.js` |
-| Profil | `/api/profile` | — | `profileRoutes.js` |
-| Santé | `/api/health` | 1 | `server.js` (GET — vérifie DB, uptime, retourne 503 si erreur) |
+| Domaine | Préfixe courant | Référence |
+|---------|-----------------|-----------|
+| Authentification et profil | `/api/auth`, `/api/profile` | [auth.md](api/auth.md) |
+| Véhicules et réservations | `/api/vehicles`, `/api/reservations` | [vehicles.md](api/vehicles.md) |
+| Personnel et congés | `/api/persons`, `/api/leaves` | [personnel.md](api/personnel.md), [leaves.md](api/leaves.md) |
+| Affaires | `/api/affaires` | [affaires.md](api/affaires.md) |
+| Planning | `/api/planning` | [planning.md](api/planning.md) |
+| Catalogue, équipement et SAV | `/api/catalog`, `/api/equipment`, `/api/sav` | [equipment.md](api/equipment.md), [sav v2](api/v2/sav.md) |
+| Stock et commandes | `/api/stock`, `/api/orders` | [stock.md](api/stock.md), [orders.md](api/orders.md) |
+| Annuaire et fournisseurs | `/api/annuaire`, `/api/supplier-catalog` | [annuaire.md](api/annuaire.md), [supplier-catalog.md](api/supplier-catalog.md) |
+| Affichage TV, vidéo et Sonos | `/api/display`, `/api/video`, `/api/sonos` | [display.md](api/display.md), [video.md](api/video.md), [sonos.md](api/sonos.md) |
+| Messagerie, mailing et pièces jointes | `/api/messages`, `/api/mailing`, `/api/attachments` | [messaging.md](api/messaging.md), [mailing.md](api/mailing.md), [attachments.md](api/attachments.md) |
+| Google et authentification à deux facteurs | `/api/google`, `/api/auth/2fa` | [google.md](api/google.md), [totp.md](api/totp.md) |
+| Santé | `/api/health` | `apps/api/server.js` |
 
 → Codes d'erreur : `400` Bad Request, `401` Unauthorized, `403` Forbidden, `404` Not Found, `409` Conflict, `500` Internal Server Error
 
-### 3.1 Routes dépréciées (legacy)
-
-Ces routes restent fonctionnelles pour rétrocompatibilité mais émettent un avertissement dans les logs. Elles seront supprimées dans une version majeure future.
-
-| Préfixe legacy | Remplacement | Fichier |
-|----------------|--------------|----------|
-| `/api/clients` | `/api/annuaire/clients` | `routes.js` → `annuaireRoutes.js` |
-| `/api/drivers` | `/api/annuaire` (table `persons`) | `routes.js` → `annuaireRoutes.js` |
-| `/api/locations` | `/api/annuaire/locations` | `routes.js` → `annuaireRoutes.js` |
-| `/api/garages` | `/api/annuaire/garages` | `routes.js` → `annuaireRoutes.js` |
-
-> **Action** : migrer tous les appels frontend vers les routes `/api/annuaire/*` avant suppression.
+Pour l'inventaire statique et les routes qui ne sont pas appelées par le frontend,
+lancer `npm run audit:routes`. Les routes sans appel frontend apparent doivent être
+vérifiées pour les usages mobiles, scripts et intégrations externes avant retrait.
 
 ---
 
@@ -193,7 +168,7 @@ Ces routes restent fonctionnelles pour rétrocompatibilité mais émettent un av
 | Mécanisme | Détail |
 |-----------|--------|
 | JWT | Token dans cookie httpOnly `auth_token`, algorithme HS256 |
-| Silent Refresh | Endpoint `POST /api/auth/refresh` — [spec](06-Changelog/SilentRefresh.md) |
+| Silent Refresh | Endpoint `POST /api/auth/refresh` — [historique](07-Archive/SilentRefresh.md) |
 | Hachage | bcrypt (cost factor 10) |
 | Sessions | Table `active_sessions`, purge automatique |
 | Rate limiting | express-rate-limit sur `/api/auth/*` |
@@ -249,9 +224,9 @@ pm2 status                 # Statut PM2
 
 | Document | Source | Résumé |
 |----------|--------|--------|
-| Directives Audit | [Directives_Audit.md](05-Specs/Directives_Audit.md) | Prompt Copilot pour audit technique complet (5 étapes, 4 niveaux sévérité) |
-| Réorganisation Monorepo | [Reorganisation_Monorepo.md](05-Specs/Reorganisation_Monorepo.md) | Spec migration `server/` → `apps/api/` (✅ réalisée) |
-| Documentation API | [DOC_API.md](05-Specs/DOC_API.md) | Prompt pour génération de cet index (✅ exécuté) |
+| Directives Audit | [Directives_Audit.md](07-Archive/Directives_Audit.md) | Prompt historique pour audit technique |
+| Réorganisation Monorepo | [Reorganisation_Monorepo.md](07-Archive/Reorganisation_Monorepo.md) | Historique de la migration `server/` → `apps/api/` |
+| Documentation API | [DOC_API.md](07-Archive/DOC_API.md) | Prompt historique de génération de l'index API |
 
 ---
 
@@ -259,7 +234,7 @@ pm2 status                 # Statut PM2
 
 | Feature | Source | Statut |
 |---------|--------|--------|
-| Silent JWT Refresh | [06-Changelog/SilentRefresh.md](06-Changelog/SilentRefresh.md) | ✅ Implémenté — endpoint `/api/auth/refresh`, hook `useSilentRefresh()`, IndexedDB persistence |
+| Silent JWT Refresh | [SilentRefresh.md](07-Archive/SilentRefresh.md) | ✅ Implémenté — endpoint `/api/auth/refresh`, hook `useSilentRefresh()`, IndexedDB persistence |
 
 ---
 
@@ -300,4 +275,4 @@ SilentRefresh   ──→ ARCHITECTURE.md (auth)
 ---
 
 > **Maintenance** : Cet index doit être mis à jour à chaque ajout ou modification significative d'un fichier `.md` dans `docs/`.
-> Voir la section B du [prompt DOC_API](05-Specs/DOC_API.md) pour les directives de maintenance.
+> Voir `npm run docs:check` et les consignes de contribution pour les contrôles documentaires.

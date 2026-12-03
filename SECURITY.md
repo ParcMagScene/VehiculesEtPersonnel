@@ -102,7 +102,7 @@ Mesures associées :
 
 ## Vulnérabilités connues
 
-Voir [SECURITY_AUDIT.md](docs/02-Securite/SECURITY_AUDIT.md) pour le rapport complet.
+Voir [l'audit de sécurité historique](docs/02-Securite/AUDIT.md) et la [documentation sécurité](docs/02-Securite/SECURITY.md).
 
 ## Risques acceptés (Known Accepted Risks)
 

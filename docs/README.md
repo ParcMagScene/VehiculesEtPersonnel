@@ -1,9 +1,9 @@
 # 📚 Documentation eM@g
 
-> Index global de la documentation du projet eM@g — v2.6.0 (avril 2026)
+> Point d'entrée de la documentation du projet. Les informations évolutives
+> sont à vérifier dans le code, les manifests et les changelogs correspondants.
 
 ---
-
 ## 📇 Index API Global
 
 → **[API-INDEX.md](API-INDEX.md)** — Référence exhaustive : routes API, tables DB, modules, glossaire et dépendances entre documents.
@@ -72,19 +72,23 @@
 Documents historiques conservés pour référence : audits terminés, plans achevés, specs réalisées.
 → Voir [docs/07-Archive/](07-Archive/)
 
+### 🧭 08-Pilotage
+Plans, feuilles de route, audits et documents de pilotage précédemment dispersés à la racine.
+→ Voir [l'index de pilotage](08-Pilotage/README.md). Leur statut doit être revalidé avant d'utiliser leurs actions comme backlog courant.
+
 ---
 
 ## Documentation Technique
 
 ### 🧪 Tests & Qualité
-- **523+ tests** automatisés (46 fichiers Vitest + 5 fichiers node:test backend)
-- **Validation Zod** sur 43 endpoints (schemas `apps/api/schemas/`)
+- **Tests** : `npm test` (backend), `npm test --workspace=apps/web` (frontend)
+- **Validation** : `npm run ci:local` exécute les contrôles locaux documentés
 - **CI** : GitHub Actions (`ci.yml` + `protect-prod.yml`)
 
-### 📡 API (~431 endpoints)
-- **[api/README.md](api/README.md)** — Index API (18 modules, middlewares)
+### 📡 API
+- **[api/README.md](api/README.md)** — Index des modules API et middlewares
 - auth · vehicles · personnel · equipment · affaires · orders · stock · planning · messaging · leaves · annuaire · video · display · attachments · supplier-catalog · sonos · mailing
-- → Voir tous les fichiers dans `docs/api/`
+- → Voir tous les fichiers dans [docs/api/](api/)
 
 ### ⚙️ Workflows
 - **[workflows/state-machines.md](workflows/state-machines.md)** — 9 machines d'état (commandes, SAV, missions, congés, etc.)
@@ -105,11 +109,3 @@ Documents historiques conservés pour référence : audits terminés, plans ache
 - [CODING_STANDARDS.md](../CODING_STANDARDS.md) — Conventions de code
 
 ---
-
-## 📌 Rapport Étape 2
-
-Le socle du rapport Étape 2 est centralisé dans [04-Operations/STABILISATION-2026-05.md](04-Operations/STABILISATION-2026-05.md), complété par :
-
-- [02-Securite/AUDITS_OVERVIEW.md](02-Securite/AUDITS_OVERVIEW.md)
-- [06-Changelog/CHANGELOG_DOCS.md](06-Changelog/CHANGELOG_DOCS.md)
-- [05-Specs/README.md](05-Specs/README.md)

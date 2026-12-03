@@ -564,7 +564,7 @@ strictement opt-in via URL.
   seront traités par un ticket ultérieur.
 
 Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-05
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-05
 (étendu).
 
 ---
@@ -611,7 +611,7 @@ Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
 - Aucune modification v1 (`planningRoutes.js`, `TaskPlanningPanel.jsx`).
 
 Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-05b.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-05b.
 
 ---
 
@@ -645,7 +645,7 @@ Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
   (FEATURE_DISABLED, succès + rangs, has_more + bouton "Charger plus").
 
 Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-05.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-05.
 
 ---
 

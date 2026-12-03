@@ -1,7 +1,7 @@
 // apps/api/v2/displayRoutes.js
 //
-// Ticket : EXECUTION_PLAN_EMAG_3_0.md T-P0-14 (P0 Display v2 API versionnee).
-//          EXECUTION_PLAN_EMAG_3_0.md T-P0-15 (P0 DisplayService interne).
+// Ticket : docs/08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md T-P0-14 (P0 Display v2 API versionnee).
+//          docs/08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md T-P0-15 (P0 DisplayService interne).
 //
 // Namespace `/api/v2/display/*` — endpoints livres :
 //   - GET /api/v2/display/protocol       (T-P0-14, public discovery)

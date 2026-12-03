@@ -200,7 +200,7 @@ Rapport de contrôle : `scripts/planning-v2-backfill.mjs` (dry-run par défaut, 
 Tests DB : `tests/db/planning-v2-schema.test.js`.
 
 Voir aussi : [../05-Specs/PLANNING_V2.md](../05-Specs/PLANNING_V2.md), [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-02.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-02.
 
 ---
 

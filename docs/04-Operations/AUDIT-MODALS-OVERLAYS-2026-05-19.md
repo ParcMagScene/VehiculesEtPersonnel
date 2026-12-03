@@ -30,11 +30,11 @@
 
 | Fichier | Rôle |
 | --- | --- |
-| [apps/web/src/utils/modalManager.js](apps/web/src/utils/modalManager.js) | Singleton : pile de modaux, scroll-lock par compteur, allocation z-index, portail `#emag-modal-root`. |
-| [apps/web/src/components/ui/Modal.jsx](apps/web/src/components/ui/Modal.jsx) | Wrapper bas-niveau (createPortal unique, focus trap, Escape, click backdrop). Prop canonique : `open`. |
-| [apps/web/src/layouts/ModalLayout.jsx](apps/web/src/layouts/ModalLayout.jsx) | Wrapper haut-niveau standard (titre, icône, footer, taille). |
-| [apps/web/src/components/ui/Drawer.jsx](apps/web/src/components/ui/Drawer.jsx) | Panneau latéral inscrit dans la même pile. |
-| [apps/web/src/components/ui/BottomSheet.jsx](apps/web/src/components/ui/BottomSheet.jsx) | Sheet mobile — **migré ce jour** vers ModalManager. |
+| [apps/web/src/utils/modalManager.js](../../apps/web/src/utils/modalManager.js) | Singleton : pile de modaux, scroll-lock par compteur, allocation z-index, portail `#emag-modal-root`. |
+| [apps/web/src/components/ui/Modal.jsx](../../apps/web/src/components/ui/Modal.jsx) | Wrapper bas-niveau (createPortal unique, focus trap, Escape, click backdrop). Prop canonique : `open`. |
+| [apps/web/src/layouts/ModalLayout.jsx](../../apps/web/src/layouts/ModalLayout.jsx) | Wrapper haut-niveau standard (titre, icône, footer, taille). |
+| [apps/web/src/components/ui/Drawer.jsx](../../apps/web/src/components/ui/Drawer.jsx) | Panneau latéral inscrit dans la même pile. |
+| [apps/web/src/components/ui/BottomSheet.jsx](../../apps/web/src/components/ui/BottomSheet.jsx) | Sheet mobile — **migré ce jour** vers ModalManager. |
 
 Hiérarchie z-index normalisée (constantes exportées) :
 
@@ -98,11 +98,11 @@ construction** :
 
 | Composant | Justification |
 | --- | --- |
-| [apps/web/src/components/ui/Tooltip.jsx](apps/web/src/components/ui/Tooltip.jsx) | Overlay non bloquant attaché au curseur. |
-| [apps/web/src/components/ui/DropdownMenu.jsx](apps/web/src/components/ui/DropdownMenu.jsx) | Menu flottant position calculée. |
-| [apps/web/src/components/locations/MapOffScreenIndicators.jsx](apps/web/src/components/locations/MapOffScreenIndicators.jsx) | Repères off-screen sur carte Leaflet. |
-| [apps/web/src/components/header/HeaderNotifications.jsx](apps/web/src/components/header/HeaderNotifications.jsx#L802) | Popover header (z-index 8000/8001) — sous le seuil modal. |
-| [apps/web/src/components/header/HeaderActions.jsx](apps/web/src/components/header/HeaderActions.jsx#L265) | Menu utilisateur header (z-index 8000/8001) — sous le seuil modal. |
+| [apps/web/src/components/ui/Tooltip.jsx](../../apps/web/src/components/ui/Tooltip.jsx) | Overlay non bloquant attaché au curseur. |
+| [apps/web/src/components/ui/DropdownMenu.jsx](../../apps/web/src/components/ui/DropdownMenu.jsx) | Menu flottant position calculée. |
+| [apps/web/src/components/locations/MapOffScreenIndicators.jsx](../../apps/web/src/components/locations/MapOffScreenIndicators.jsx) | Repères off-screen sur carte Leaflet. |
+| [apps/web/src/components/header/HeaderNotifications.jsx](../../apps/web/src/components/header/HeaderNotifications.jsx#L802) | Popover header (z-index 8000/8001) — sous le seuil modal. |
+| [apps/web/src/components/header/HeaderActions.jsx](../../apps/web/src/components/header/HeaderActions.jsx#L265) | Menu utilisateur header (z-index 8000/8001) — sous le seuil modal. |
 
 Ces composants restent volontairement hors du `ModalManager` car ils ne sont
 pas bloquants et n'introduisent pas de stacking concurrent avec les modaux
@@ -123,11 +123,11 @@ pas bloquants et n'introduisent pas de stacking concurrent avec les modaux
 
 | Zone | Constante / valeur | Source |
 | --- | --- | --- |
-| Base | `--z-base = 1` | [theme.css](apps/web/src/theme.css#L275) |
-| Header sticky, panneaux non bloquants | `--z-overlay = 1000` | [theme.css](apps/web/src/theme.css#L278) |
+| Base | `--z-base = 1` | [theme.css](../../apps/web/src/theme.css#L275) |
+| Header sticky, panneaux non bloquants | `--z-overlay = 1000` | [theme.css](../../apps/web/src/theme.css#L278) |
 | Tooltips applicatifs | `--z-tooltip = 9999` | theme.css |
-| Popovers header (notifications, user menu) | 8000–8001 | [App.css](apps/web/src/App.css#L494), [Header.css](apps/web/src/components/Header.css#L5) |
-| Skip-link a11y | 8500 | [App.css](apps/web/src/App.css#L1944) |
+| Popovers header (notifications, user menu) | 8000–8001 | [App.css](../../apps/web/src/App.css#L494), [Header.css](../../apps/web/src/components/Header.css#L5) |
+| Skip-link a11y | 8500 | [App.css](../../apps/web/src/App.css#L1944) |
 | Modals — backdrop | `9000 + i*10` | ModalManager |
 | Modals — dialog | `10000 + i*10` | ModalManager |
 
@@ -157,8 +157,8 @@ documentés comme **réservés** : les modaux applicatifs passent par
 
 Les seules occurrences `style={{ zIndex: … }}` détectées hors socle :
 
-- [renderReservationAffaires.jsx#L327](apps/web/src/components/vehicles/renderReservationAffaires.jsx#L327) — z=10, contexte calendrier interne (badges au-dessus des cases).
-- [GoogleCalendarBanner.jsx#L1000](apps/web/src/components/vehicles/GoogleCalendarBanner.jsx#L1000) — z=200, bannière de status synchronisation.
+- [renderReservationAffaires.jsx#L327](../../apps/web/src/components/vehicles/renderReservationAffaires.jsx#L327) — z=10, contexte calendrier interne (badges au-dessus des cases).
+- [GoogleCalendarBanner.jsx#L1000](../../apps/web/src/components/vehicles/GoogleCalendarBanner.jsx#L1000) — z=200, bannière de status synchronisation.
 
 Aucun ne concerne la couche modale → pas d'interférence.
 
@@ -178,10 +178,10 @@ Aucun ne concerne la couche modale → pas d'interférence.
 ### 3.2 Fermeture
 
 Hooks utilitaires confirmés :
-- [useModalDialogClose.js](apps/web/src/hooks/useModalDialogClose.js) — pattern de fermeture avec sauvegarde dirty.
-- [useSlidePanelClose.js](apps/web/src/hooks/useSlidePanelClose.js) — équivalent pour les slide-panels métier.
-- [useConfirmDialog.jsx](apps/web/src/hooks/useConfirmDialog.jsx) — confirmation modale.
-- [useDirtyForm](apps/web/src/hooks/useDirtyForm.js) — bloque la fermeture brutale.
+- [useModalDialogClose.js](../../apps/web/src/hooks/useModalDialogClose.js) — pattern de fermeture avec sauvegarde dirty.
+- [useSlidePanelClose.js](../../apps/web/src/hooks/useSlidePanelClose.js) — équivalent pour les slide-panels métier.
+- [useConfirmDialog.jsx](../../apps/web/src/hooks/useConfirmDialog.jsx) — confirmation modale.
+- [useDirtyForm](../../apps/web/src/hooks/useDirtyForm.js) — bloque la fermeture brutale.
 
 Tous les modaux importants délèguent leur fermeture via `onClose` (Escape /
 clic backdrop / bouton X) → `pop(token)` → la pile reprend son état précédent.

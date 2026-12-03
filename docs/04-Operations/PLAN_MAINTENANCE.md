@@ -204,9 +204,9 @@ npm run docs:check
 
 | Document | Quand le mettre à jour |
 |----------|----------------------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Nouveau module, route, ou changement de stack |
+| [ARCHITECTURE.md](../01-Architecture/ARCHITECTURE.md) | Nouveau module, route, ou changement de stack |
 | [CHECKLIST_PRODUCTION.md](CHECKLIST_PRODUCTION.md) | Nouveau test ou point de vérification |
-| [SECURITY.md](SECURITY.md) | Tout changement de sécurité |
+| [SECURITY.md](../../SECURITY.md) | Tout changement de sécurité |
 | Ce fichier (PLAN_MAINTENANCE.md) | Nouveau seuil, script, ou procédure |
 
 **Règle** : toute modification de routes montées dans `apps/api/server.js`, de modules documentés dans `docs/api/README.md` ou des compteurs globaux de `docs/docs-index.json` doit faire passer `npm run docs:check` avant merge.

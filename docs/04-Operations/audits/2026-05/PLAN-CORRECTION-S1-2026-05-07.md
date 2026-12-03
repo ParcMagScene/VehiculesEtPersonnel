@@ -45,7 +45,7 @@
 3. Pas de checkpoint forcé périodique.
 
 ### Correctif proposé
-Ajouter dans [apps/api/database.js](apps/api/database.js#L3789):
+Ajouter dans [apps/api/database.js](../../../../apps/api/database.js#L3789):
 - Un checkpoint `TRUNCATE` quotidien à 03:00 (heure creuse).
 - Un checkpoint `RESTART` toutes les 30 min en complément du `PASSIVE` actuel.
 - Réduire `wal_autocheckpoint` à 500 pages.
@@ -155,7 +155,7 @@ Si problème en prod : revenir au `setInterval` 5 min seul (revert trivial).
 - **Faux positif `uncaughtException`** : un port occupé n'est pas une exception fatale.
 
 ### Cause racine
-[apps/api/server.js#L517](apps/api/server.js#L517) : `httpsServer.listen(...)` sans `.on('error', ...)`.
+[apps/api/server.js#L517](../../../../apps/api/server.js#L517) : `httpsServer.listen(...)` sans `.on('error', ...)`.
 
 ### Correctif proposé
 - Attacher un `error` handler sur `httpsServer` et `redirectApp` qui :
@@ -256,7 +256,7 @@ Avant le `listen`, faire un `net.createServer().listen(HTTPS_PORT)` test pour d�
 # S1-03 — Backups DB `*.bak-*` et `*.backup-*` non gitignorés
 
 ### Description
-[.gitignore](.gitignore) ignore `*.db`, `*.db-shm`, `*.db-wal`, `apps/api/backups/`, mais **pas** :
+[.gitignore](../../../../.gitignore) ignore `*.db`, `*.db-shm`, `*.db-wal`, `apps/api/backups/`, mais **pas** :
 - `apps/api/vehicules.db.bak-*` (11 fichiers présents)
 - `apps/api/vehicules.db.backup-*` (2 fichiers)
 
@@ -271,7 +271,7 @@ Constatés ce jour via `git status` après `git add -A`.
 Pattern `*.db` ne couvre pas `*.db.bak-*` (extension `.bak-…` après `.db`).
 
 ### Correctif proposé
-1. Étendre [.gitignore](.gitignore#L20).
+1. Étendre [.gitignore](../../../../.gitignore#L20).
 2. **Déplacer** (ne pas supprimer) les backups vers `apps/api/_backups_local/` (déjà ignoré par pattern à ajouter).
 3. Vérifier qu'aucun backup n'est déjà tracké : `git ls-files | grep -E '\.bak-|\.backup-'`.
 
@@ -421,7 +421,7 @@ Middleware global timeout 30 s qui répond 408.
 # S1-06 — SQL dynamique `${table}` non whitelistée (annuaireRoutes)
 
 ### Description
-8 patterns `${table}` dans [apps/api/annuaireRoutes.js](apps/api/annuaireRoutes.js#L1090). La variable `table` provient d'une `forEach` sur `REF_TABLES` (closure), donc **non exploitable directement**, mais aucun assert défensif.
+8 patterns `${table}` dans [apps/api/annuaireRoutes.js](../../../../apps/api/annuaireRoutes.js#L1090). La variable `table` provient d'une `forEach` sur `REF_TABLES` (closure), donc **non exploitable directement**, mais aucun assert défensif.
 
 ### Pourquoi critique
 - Si un futur refacto branche `table` sur `req.params` ou `req.body`, l'injection devient triviale.
@@ -473,7 +473,7 @@ Aucun en runtime nominal. Throw défensif uniquement si bug dev.
 # S1-07 — UPDATE dynamique `${sets.join}` SAV non whitelisté
 
 ### Description
-[apps/api/savRoutes.js#L498](apps/api/savRoutes.js#L498) :
+[apps/api/savRoutes.js#L498](../../../../apps/api/savRoutes.js#L498) :
 ```js
 db.prepare(`UPDATE sav_tickets SET ${sets.join(', ')} WHERE id = ?`).run(...params);
 ```

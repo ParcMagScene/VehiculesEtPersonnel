@@ -1,6 +1,6 @@
 // migrations/locations-v2-schema-v1.js — T-P0-10
 //
-// Ticket : EXECUTION_PLAN_EMAG_3_0.md T-P0-10 (P0 Localisation v2).
+// Ticket : docs/08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md T-P0-10 (P0 Localisation v2).
 //
 // Objectifs :
 //   1. Créer la table `depot_svg_maps` : stockage centralisé en DB des

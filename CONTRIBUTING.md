@@ -4,7 +4,7 @@ Merci de votre intérêt pour eM@g ! Ce document explique comment contribuer au 
 
 ## Prérequis
 
-- **Node.js** 18+ (LTS recommandé)
+- **Node.js** 22.x (version requise par `engines.node`)
 - **npm** 9+
 - Un éditeur avec support ESLint (VS Code recommandé)
 
@@ -37,7 +37,7 @@ docs/         # Documentation technique
 2. Créez une **branche** depuis `dev` : `git checkout -b feature/ma-feature`
 3. Faites vos modifications
 4. **Testez** localement : `npm run dev:start`
-5. **Lancez les tests** : `npm test` (608+ tests doivent passer — 523 frontend + 85 backend)
+5. **Lancez les validations** : `npm run ci:local`
 6. **Committez** avec un message clair : `git commit -m "feat: description courte"`
 7. **Poussez** votre branche : `git push origin feature/ma-feature`
 8. Ouvrez une **Pull Request** vers `dev`

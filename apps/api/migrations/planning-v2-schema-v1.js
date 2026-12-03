@@ -21,7 +21,7 @@
 //      routes v2 lecture (T-P0-03).
 //
 // Références :
-//   - EXECUTION_PLAN_EMAG_3_0.md T-P0-02
+//   - docs/08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md T-P0-02
 //   - docs/05-Specs/PLANNING_V2.md §4
 //   - apps/api/services/planning/tasks.js (constante TASK_SECTIONS)
 // ═══════════════════════════════════════════════════════════════

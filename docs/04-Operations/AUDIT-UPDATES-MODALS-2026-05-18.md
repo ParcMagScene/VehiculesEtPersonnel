@@ -217,17 +217,17 @@ Le système est **mature et robuste**. Les ajustements proposés sont des améli
 ## 9. Patches appliqués — 2026-05-18 (post-audit)
 
 ### 9.1 Refactor DRY des slide-panels — `useSlidePanelClose`
-Nouveau hook partagé : [apps/web/src/hooks/useSlidePanelClose.js](apps/web/src/hooks/useSlidePanelClose.js).
+Nouveau hook partagé : [apps/web/src/hooks/useSlidePanelClose.js](../../apps/web/src/hooks/useSlidePanelClose.js).
 
 Unifie le cycle de vie animé open / close (`isVisible` mount, `isOpen` classe CSS via double `requestAnimationFrame`, `isClosing` classe de sortie, `setTimeout` 300-350 ms avant `onClose`).
 
 Panels migrés (6) :
-- [apps/web/src/components/vehicles/VehicleDetailPanel.jsx](apps/web/src/components/vehicles/VehicleDetailPanel.jsx) — 300 ms
-- [apps/web/src/components/personnel/PersonnelDetailPanel.jsx](apps/web/src/components/personnel/PersonnelDetailPanel.jsx)
-- [apps/web/src/components/equipment/EquipmentDetail.jsx](apps/web/src/components/equipment/EquipmentDetail.jsx) (`EquipmentSlidePanel`)
-- [apps/web/src/components/equipment/EquipmentSAV.jsx](apps/web/src/components/equipment/EquipmentSAV.jsx)
-- [apps/web/src/components/orders/StockPanel.jsx](apps/web/src/components/orders/StockPanel.jsx)
-- [apps/web/src/components/affaires/AffaireDetailPanel.jsx](apps/web/src/components/affaires/AffaireDetailPanel.jsx) (fetch interne conservé avec flag `cancelled`)
+- [apps/web/src/components/vehicles/VehicleDetailPanel.jsx](../../apps/web/src/components/vehicles/VehicleDetailPanel.jsx) — 300 ms
+- [apps/web/src/components/personnel/PersonnelDetailPanel.jsx](../../apps/web/src/components/personnel/PersonnelDetailPanel.jsx)
+- [apps/web/src/components/equipment/EquipmentDetail.jsx](../../apps/web/src/components/equipment/EquipmentDetail.jsx) (`EquipmentSlidePanel`)
+- [apps/web/src/components/equipment/EquipmentSAV.jsx](../../apps/web/src/components/equipment/EquipmentSAV.jsx)
+- [apps/web/src/components/orders/StockPanel.jsx](../../apps/web/src/components/orders/StockPanel.jsx)
+- [apps/web/src/components/affaires/AffaireDetailPanel.jsx](../../apps/web/src/components/affaires/AffaireDetailPanel.jsx) (fetch interne conservé avec flag `cancelled`)
 
 Gain : ~180 lignes dupliquées éliminées ; comportement strictement identique (timings et classes CSS préservés).
 
@@ -236,8 +236,8 @@ Gain : ~180 lignes dupliquées éliminées ; comportement strictement identique 
 Décision : la prop continue d'être passée par `EquipmentPanel` (3 sites) mais ne sert plus à rien côté enfant ; nettoyer côté parent reportée (risque hors-scope d'élargir la diff).
 
 ### 9.3 `window.location.reload()` — décisions
-- [apps/web/src/components/management/ManagementPanel.jsx:699](apps/web/src/components/management/ManagementPanel.jsx#L699) : **conservé** — import IndexedDB nécessite un remount complet de l'application.
-- [apps/web/src/components/mobile/MobileApp.jsx:339](apps/web/src/components/mobile/MobileApp.jsx#L339) : **conservé** — « Changer d'utilisateur » exige une réinitialisation complète de la session.
+- [apps/web/src/components/management/ManagementPanel.jsx:699](../../apps/web/src/components/management/ManagementPanel.jsx#L699) : **conservé** — import IndexedDB nécessite un remount complet de l'application.
+- [apps/web/src/components/mobile/MobileApp.jsx:339](../../apps/web/src/components/mobile/MobileApp.jsx#L339) : **conservé** — « Changer d'utilisateur » exige une réinitialisation complète de la session.
 
 ### 9.4 Vérification automatisée
 `npm test` (vitest) : **565 / 565** verts. Aucune régression.
@@ -253,35 +253,35 @@ Classification des **18 routes critiques** consommées par les modals frontend :
 
 | Route | Fichier | Payload retourné |
 | --- | --- | --- |
-| `PUT /api/affaires/:id` | [apps/api/affairesRoutes.js:483](apps/api/affairesRoutes.js#L483) | `updated` |
-| `PUT /api/annuaire/clients/:id` | [apps/api/annuaireRoutes.js:328](apps/api/annuaireRoutes.js#L328) | `updated` |
-| `PUT /api/persons/:id` | [apps/api/personnelRoutes.js:224](apps/api/personnelRoutes.js#L224) | `updated` |
-| `PUT /api/assignments/:id` | [apps/api/personnelRoutes.js:1567](apps/api/personnelRoutes.js#L1567) | `updated` |
-| `PUT /api/stock/items/:id` | [apps/api/stockRoutes.js:296](apps/api/stockRoutes.js#L296) | `item` |
-| `PUT /api/orders/:id` | [apps/api/orders/ordersCoreRoutes.js:274](apps/api/orders/ordersCoreRoutes.js#L274) | `{ ...order, items: orderItems }` |
-| `PUT /api/material-requests/:id` | [apps/api/orders/materialRequestsRoutes.js:186](apps/api/orders/materialRequestsRoutes.js#L186) | `updated` |
-| `PUT /api/quotes/:id` | [apps/api/orders/quotesRoutes.js:182](apps/api/orders/quotesRoutes.js#L182) | `{ ...quote, items: quoteItems }` |
-| `PUT /api/planning/tasks/:id` | [apps/api/planning/taskRoutes.js:1286](apps/api/planning/taskRoutes.js#L1286) | `updated` |
-| `PUT /api/locations/:id` | [apps/api/routes.js:189](apps/api/routes.js#L189) | `updatedLocation` |
-| `PUT /api/suppliers/:id` | [apps/api/orders/suppliersRoutes.js:72](apps/api/orders/suppliersRoutes.js#L72) | `supplier` |
+| `PUT /api/affaires/:id` | [apps/api/affairesRoutes.js:483](../../apps/api/affairesRoutes.js#L483) | `updated` |
+| `PUT /api/annuaire/clients/:id` | [apps/api/annuaireRoutes.js:328](../../apps/api/annuaireRoutes.js#L328) | `updated` |
+| `PUT /api/persons/:id` | [apps/api/personnelRoutes.js:224](../../apps/api/personnelRoutes.js#L224) | `updated` |
+| `PUT /api/assignments/:id` | [apps/api/personnelRoutes.js:1567](../../apps/api/personnelRoutes.js#L1567) | `updated` |
+| `PUT /api/stock/items/:id` | [apps/api/stockRoutes.js:296](../../apps/api/stockRoutes.js#L296) | `item` |
+| `PUT /api/orders/:id` | [apps/api/orders/ordersCoreRoutes.js:274](../../apps/api/orders/ordersCoreRoutes.js#L274) | `{ ...order, items: orderItems }` |
+| `PUT /api/material-requests/:id` | [apps/api/orders/materialRequestsRoutes.js:186](../../apps/api/orders/materialRequestsRoutes.js#L186) | `updated` |
+| `PUT /api/quotes/:id` | [apps/api/orders/quotesRoutes.js:182](../../apps/api/orders/quotesRoutes.js#L182) | `{ ...quote, items: quoteItems }` |
+| `PUT /api/planning/tasks/:id` | [apps/api/planning/taskRoutes.js:1286](../../apps/api/planning/taskRoutes.js#L1286) | `updated` |
+| `PUT /api/locations/:id` | [locationsRoutes.js](../../apps/api/locationsRoutes.js) | `updatedLocation` |
+| `PUT /api/suppliers/:id` | [apps/api/orders/suppliersRoutes.js:72](../../apps/api/orders/suppliersRoutes.js#L72) | `supplier` |
 
 ### 10.2 (B) ACK only `{ success: true }` — nécessitent refetch ou setState manuel
 
 | Route | Fichier |
 | --- | --- |
-| `PUT /api/equipment-categories/:id` | [apps/api/equipmentRoutes.js:126](apps/api/equipmentRoutes.js#L126) |
-| `PUT /api/sav-tickets/:id/link` | [apps/api/equipmentRoutes.js:1680](apps/api/equipmentRoutes.js#L1680) |
-| `PATCH /api/sav/tickets/:id` | [apps/api/savRoutes.js:453](apps/api/savRoutes.js#L453) |
-| `PUT /api/garages/:id` | [apps/api/routes.js:296](apps/api/routes.js#L296) |
-| `PUT /api/trip-details/:id` | [apps/api/routes.js:557](apps/api/routes.js#L557) |
+| `PUT /api/equipment-categories/:id` | [apps/api/equipmentRoutes.js:126](../../apps/api/equipmentRoutes.js#L126) |
+| `PUT /api/sav-tickets/:id/link` | [apps/api/equipmentRoutes.js:1680](../../apps/api/equipmentRoutes.js#L1680) |
+| `PATCH /api/sav/tickets/:id` | [apps/api/savRoutes.js:453](../../apps/api/savRoutes.js#L453) |
+| `PUT /api/garages/:id` | [garagesRoutes.js](../../apps/api/garagesRoutes.js) |
+| `PUT /api/trip-details/:id` | [configRoutes.js](../../apps/api/configRoutes.js) |
 
 ### 10.3 (C) Retours partiels / spécifiques
 
 | Route | Fichier | Payload |
 | --- | --- | --- |
-| `PATCH /api/affaires/:id/status` | [apps/api/affairesRoutes.js:747](apps/api/affairesRoutes.js#L747) | `{ affaire, transitions, ... }` |
-| `PATCH /api/reservations/:id` | [apps/api/vehicleRoutes.js:565](apps/api/vehicleRoutes.js#L565) | `{ success, googleEventId, linkedEventIds }` (ack étendu) |
-| `PUT /api/maintenances/:id` | [apps/api/vehicleRoutes.js:1037](apps/api/vehicleRoutes.js#L1037) | — payload à inspecter cas par cas (>120 lignes de handler) |
+| `PATCH /api/affaires/:id/status` | [apps/api/affairesRoutes.js:747](../../apps/api/affairesRoutes.js#L747) | `{ affaire, transitions, ... }` |
+| `PATCH /api/reservations/:id` | [apps/api/vehicleRoutes.js:565](../../apps/api/vehicleRoutes.js#L565) | `{ success, googleEventId, linkedEventIds }` (ack étendu) |
+| `PUT /api/maintenances/:id` | [apps/api/vehicleRoutes.js:1037](../../apps/api/vehicleRoutes.js#L1037) | — payload à inspecter cas par cas (>120 lignes de handler) |
 
 ### 10.4 Conclusion audit backend
 

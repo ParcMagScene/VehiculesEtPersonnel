@@ -1,7 +1,6 @@
 # Conventions de développement — eM@g
 
-> **Version** : 1.0.0  
-> **Date** : 7 avril 2026
+> **Version** : 1.0.0
 
 ---
 
@@ -24,7 +23,7 @@ public/         # Fichiers statiques partagés
 
 ### Langage & modules
 - **ESM** obligatoire (`import/export`, jamais `require()`)
-- Node.js 18+ LTS
+- Node.js 22.x, conformément à `engines.node` dans les manifests npm
 - Express.js avec routage modulaire
 
 ### Base de données

@@ -14,7 +14,7 @@
 - **Clés étrangères** : Activées (`PRAGMA foreign_keys = ON`)
 - **Migrations** : Idempotentes (`IF NOT EXISTS` + `PRAGMA table_info()`)
 
-→ Schéma détaillé : [SCHEMA.md](SCHEMA.md)
+→ Schéma détaillé : [SCHEMA_DB.md](../01-Architecture/SCHEMA_DB.md)
 
 ---
 

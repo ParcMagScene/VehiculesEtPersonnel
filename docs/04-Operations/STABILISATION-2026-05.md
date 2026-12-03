@@ -43,11 +43,11 @@ Aucune route morte critique détectée ; quelques exports `legacy/*` documentés
 toute la page Planning. Composant `<PanelErrorBoundary>` réutilisable.
 
 ### L7 — React Portals pour les modals
-`#modal-root` et `#task-modal-root` ajoutés dans [apps/web/index.html](apps/web/index.html).
-- [EventDetailsModal](apps/web/src/components/planning/EventDetailsModal.jsx) wrappé via `ReactDOM.createPortal`
-- [EventTaskModal](apps/web/src/components/planning/EventTaskModal.jsx) idem, scroll-lock manuel retiré
-- [Modal.css](apps/web/src/components/ui/Modal.css) : suppression du `z-index !important`
-- [ModalLayout.css](apps/web/src/layouts/ModalLayout.css) : positionnement des conteneurs portails
+`#modal-root` et `#task-modal-root` ajoutés dans [apps/web/index.html](../../apps/web/index.html).
+- [EventDetailsModal](../../apps/web/src/components/planning/EventDetailsModal.jsx) wrappé via `ReactDOM.createPortal`
+- [EventTaskModal](../../apps/web/src/components/planning/EventTaskModal.jsx) idem, scroll-lock manuel retiré
+- [Modal.css](../../apps/web/src/components/ui/Modal.css) : suppression du `z-index !important`
+- [ModalLayout.css](../../apps/web/src/layouts/ModalLayout.css) : positionnement des conteneurs portails
 
 > **Incident traité** : un WIP avait supprimé par erreur ~530 lignes de JSX du body
 > d'`EventDetailsModal`. Restauré depuis HEAD avant d'appliquer le wrap createPortal
@@ -59,9 +59,9 @@ Système `apps/api/migrations/` avec runner idempotent (table `_migrations`).
 ## 3. Chantiers WIP traités
 
 ### 🅒 Sonos + BrowserRouter (commit `46f74acf`)
-- [DashboardTasksSidebar](apps/web/src/components/DisplayDashboard/DashboardTasksSidebar.jsx) : `setNowPlaying` dédupliqué (shallow compare) + `sonosFailRef` préserve la dernière lecture
-- [SneakyTab](apps/web/src/components/DisplayDashboard/SneakyTab.jsx) : alt accessible
-- [main.jsx](apps/web/src/main.jsx) : `BrowserRouter future={{ v7_startTransition, v7_relativeSplatPath }}`
+- [DashboardTasksSidebar](../../apps/web/src/components/DisplayDashboard/DashboardTasksSidebar.jsx) : `setNowPlaying` dédupliqué (shallow compare) + `sonosFailRef` préserve la dernière lecture
+- [SneakyTab](../../apps/web/src/components/DisplayDashboard/SneakyTab.jsx) : alt accessible
+- [main.jsx](../../apps/web/src/main.jsx) : `BrowserRouter future={{ v7_startTransition, v7_relativeSplatPath }}`
 
 ### 🅑 React Portals (commit `38d39eb1`)
 Voir L7 ci-dessus.
@@ -75,7 +75,7 @@ deux modes :
 - **Branche A** (`{ email, newPassword }`) : reset DIRECT, sans facteur
 - **Branche B** (`{ email }`) : flow OTP historique préservé en fallback
 
-**Mitigations en place** ([apps/api/authRoutes.js](apps/api/authRoutes.js#L155)) :
+**Mitigations en place** ([apps/api/authRoutes.js](../../apps/api/authRoutes.js#L155)) :
 - Rate-limit `authLimiter` : 3 tentatives / 15 min / IP en prod
 - `validatePassword()` (policy stricte)
 - `bcrypt.hash(password, 12)`

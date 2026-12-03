@@ -756,7 +756,7 @@ Mêmes règles qu'en T-P0-03 : `FEATURE_V2_PLANNING` off = 404. Tables v1
 partagées (aucune duplication).
 
 Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-05
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-05
 (étendu).
 
 ---
@@ -787,7 +787,7 @@ Mêmes règles qu'en T-P0-04 : `FEATURE_V2_PLANNING` off = 404 pour les 3
 endpoints. `task_assignments` partagée v1/v2.
 
 Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-04.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-04.
 
 ---
 
@@ -821,7 +821,7 @@ naturelle, pas de duplication de table à ce stade). Les mutations v2 sont
 donc visibles en v1 immédiatement.
 
 Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-04.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-04.
 
 ---
 
@@ -862,7 +862,7 @@ Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
 
 Voir aussi : [../api/v2/planning.md](../api/v2/planning.md),
 [../05-Specs/PLANNING_V2.md](../05-Specs/PLANNING_V2.md),
-[EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-03.
+[EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-03.
 
 ---
 

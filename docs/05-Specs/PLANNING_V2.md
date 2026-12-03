@@ -4,8 +4,8 @@
 > **Statut** : `Cadrage`
 > **Auteurs** : équipe eM@g
 > **Références** :
-> - [EMAG_3_0_ACTION_PLAN.md](../../EMAG_3_0_ACTION_PLAN.md) §3.1.1
-> - [EXECUTION_PLAN_EMAG_3_0.md](../../EXECUTION_PLAN_EMAG_3_0.md) T-P0-01 → T-P0-06
+> - [EMAG_3_0_ACTION_PLAN.md](../08-Pilotage/EMAG_3_0_ACTION_PLAN.md) §3.1.1
+> - [EXECUTION_PLAN_EMAG_3_0.md](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) T-P0-01 → T-P0-06
 > - [../api/v2/planning.md](../api/v2/planning.md)
 
 ---

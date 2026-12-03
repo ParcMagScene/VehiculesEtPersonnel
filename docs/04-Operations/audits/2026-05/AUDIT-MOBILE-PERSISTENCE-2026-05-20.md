@@ -32,18 +32,18 @@
 
 | Élément | Fichier |
 |---|---|
-| Shell mobile | [apps/web/src/components/mobile/MobileApp.jsx](../../../apps/web/src/components/mobile/MobileApp.jsx) (621 LOC) |
-| Routeur hash custom | [apps/web/src/hooks/useMobileRouter.js](../../../apps/web/src/hooks/useMobileRouter.js) (98 LOC) |
-| Source unique routes | [apps/web/src/router/routes.config.js](../../../apps/web/src/router/routes.config.js) |
-| Source de vérité doc | [docs/01-Architecture/NAVIGATION.md](../../01-Architecture/NAVIGATION.md) |
-| Hook de persistance générique | [apps/web/src/hooks/useStoredListState.js](../../../apps/web/src/hooks/useStoredListState.js) ✅ existe |
-| Hook URL search params (desktop) | [apps/web/src/router/RouterCompat.jsx](../../../apps/web/src/router/RouterCompat.jsx) — `useSearchParamState` |
-| Garde formulaire non sauvegardé | [apps/web/src/hooks/useUnsavedChangesGuard.js](../../../apps/web/src/hooks/useUnsavedChangesGuard.js) ✅ existe |
-| Bus refresh cross-module | [apps/web/src/utils/refresh-bus.js](../../../apps/web/src/utils/refresh-bus.js) ✅ existe |
+| Shell mobile | [apps/web/src/components/mobile/MobileApp.jsx](../../../../apps/web/src/components/mobile/MobileApp.jsx) (621 LOC) |
+| Routeur hash custom | [apps/web/src/hooks/useMobileRouter.js](../../../../apps/web/src/hooks/useMobileRouter.js) (98 LOC) |
+| Source unique routes | [apps/web/src/router/routes.config.js](../../../../apps/web/src/router/routes.config.js) |
+| Source de vérité doc | [NAVIGATION.md](../../../01-Architecture/NAVIGATION.md) |
+| Hook de persistance générique | [apps/web/src/hooks/useStoredListState.js](../../../../apps/web/src/hooks/useStoredListState.js) ✅ existe |
+| Hook URL search params (desktop) | [apps/web/src/router/RouterCompat.jsx](../../../../apps/web/src/router/RouterCompat.jsx) — `useSearchParamState` |
+| Garde formulaire non sauvegardé | [apps/web/src/hooks/useUnsavedChangesGuard.js](../../../../apps/web/src/hooks/useUnsavedChangesGuard.js) ✅ existe |
+| Bus refresh cross-module | [apps/web/src/utils/refresh-bus.js](../../../../apps/web/src/utils/refresh-bus.js) ✅ existe |
 
 ### 1.2 Inventaire des écrans (19)
 
-Source : `MOBILE_ROUTES` dans [routes.config.js](../../../apps/web/src/router/routes.config.js).
+Source : `MOBILE_ROUTES` dans [routes.config.js](../../../../apps/web/src/router/routes.config.js).
 
 | Écran | Hash | Fichier | TAB_SCREENS | BACK_TARGET |
 |---|---|---|:---:|---|
@@ -475,11 +475,11 @@ Scénario complet :
 
 ### 9.2 Références internes
 
-- [docs/01-Architecture/NAVIGATION.md](../../01-Architecture/NAVIGATION.md)
-- [docs/03-Guides/navigation-patterns.md](../../03-Guides/navigation-patterns.md)
-- [docs/04-Operations/AUDIT-REFETCH-INVALIDATION-2026-05-18.md](../AUDIT-REFETCH-INVALIDATION-2026-05-18.md)
-- [docs/04-Operations/AUDIT-UPDATES-MODALS-2026-05-18.md](../AUDIT-UPDATES-MODALS-2026-05-18.md)
-- [docs/02-Securite/AUDIT.md](../../02-Securite/AUDIT.md) §11 (UX mobile)
+- [NAVIGATION.md](../../../01-Architecture/NAVIGATION.md)
+- [navigation-patterns.md](../../../03-Guides/navigation-patterns.md)
+- [AUDIT-REFETCH-INVALIDATION-2026-05-18.md](../../AUDIT-REFETCH-INVALIDATION-2026-05-18.md)
+- [AUDIT-UPDATES-MODALS-2026-05-18.md](../../AUDIT-UPDATES-MODALS-2026-05-18.md)
+- [AUDIT.md](../../../02-Securite/AUDIT.md) §11 (UX mobile)
 
 ### 9.3 Glossaire
 

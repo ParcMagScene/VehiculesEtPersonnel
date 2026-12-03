@@ -2,9 +2,9 @@
 
 > Référence complète de tous les endpoints REST du backend Express.js.
 >
-> **Version** : 1.1.0  
-> **Dernière mise à jour** : 20 avril 2026  
-> **Base URL** : `http://localhost:3002/api` (production) / `http://localhost:3003/api` (dev)
+> L'inventaire exact des routes est contrôlé par `npm run audit:routes`.
+> Base URL de développement : `http://localhost:3003/api`. En production, utiliser
+> l'origine API configurée pour l'environnement déployé.
 
 ---
 
@@ -17,32 +17,30 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 
 ## Modules API
 
-| Module | Fichier source | Doc | Endpoints |
-|--------|---------------|-----|:---------:|
-| Auth & Accès | `authRoutes.js` + `adminRoutes.js` | [auth.md](auth.md) | 22 |
-| Actions personnelles (auth éphémère) | `personalActionsRoutes.js` | [personal-actions.md](personal-actions.md) | 1 |
-| Véhicules & Réservations | `vehicleRoutes.js` | [vehicles.md](vehicles.md) | 10 |
-| Personnel & Planning | `personnelRoutes.js` | [personnel.md](personnel.md) | 22 |
-| Matériel & SAV | `equipmentRoutes.js` | [equipment.md](equipment.md) | 20 |
-| Affaires | `affairesRoutes.js` | [affaires.md](affaires.md) | 6 |
-| Commandes & Fournisseurs | `ordersRoutes.js` | [orders.md](orders.md) | 24 |
-| Stock | `stockRoutes.js` | [stock.md](stock.md) | 12 |
-| Planning & Tâches | `planningRoutes.js` | [planning.md](planning.md) | 28 |
-| Suivi personnel | `suiviRoutes.js` | [suivi.md](suivi.md) | 15 |
-| Messagerie | `messagingRoutes.js` | [messaging.md](messaging.md) | 9 |
-| Congés | `leaveRoutes.js` | [leaves.md](leaves.md) | 20 |
-| Annuaire | `annuaireRoutes.js` | [annuaire.md](annuaire.md) | 18 |
-| Vidéo | `videoRoutes.js` | [video.md](video.md) | 11 |
-| Affichage TV | `displayRoutes.js` | [display.md](display.md) | 16 |
-| Sonos | `sonosRoutes.js` | [sonos.md](sonos.md) | 20+ |
-| Pièces jointes | `attachmentsRoutes.js` | [attachments.md](attachments.md) | 5 |
-| Catalogue fournisseurs | `supplierCatalogRoutes.js` | [supplier-catalog.md](supplier-catalog.md) | 12 |
-| Inventaire | `inventoryRoutes.js` | [inventory.md](inventory.md) | 20+ |
-| Google OAuth2 | `googleRoutes.js` | [google.md](google.md) | 10+ |
-| 2FA TOTP | `totpRoutes.js` | [totp.md](totp.md) | 5 |
-| Profil utilisateur | `profileRoutes.js` | [auth.md](auth.md#profil-utilisateur) | 8 |
-
-**Total : ~457 endpoints**
+| Module | Fichier source | Documentation |
+|--------|---------------|---------------|
+| Auth & Accès | `authRoutes.js`, `adminRoutes.js` | [auth.md](auth.md) |
+| Actions personnelles | `personalActionsRoutes.js` | [personal-actions.md](personal-actions.md) |
+| Véhicules & Réservations | `vehicleRoutes.js`, `configRoutes.js` | [vehicles.md](vehicles.md) |
+| Personnel & Planning | `personnelRoutes.js` | [personnel.md](personnel.md) |
+| Matériel & SAV | `equipmentRoutes.js`, `savRoutes.js` | [equipment.md](equipment.md) |
+| Affaires | `affairesRoutes.js` | [affaires.md](affaires.md) |
+| Commandes & Fournisseurs | `orders/` | [orders.md](orders.md) |
+| Stock | `stockRoutes.js` | [stock.md](stock.md) |
+| Planning & Tâches | `planning/` | [planning.md](planning.md) |
+| Suivi personnel | `suiviRoutes.js` | [suivi.md](suivi.md) |
+| Messagerie | `messagingRoutes.js` | [messaging.md](messaging.md) |
+| Congés | `leaveRoutes.js` | [leaves.md](leaves.md) |
+| Annuaire | `annuaireRoutes.js` | [annuaire.md](annuaire.md) |
+| Vidéo | `videoRoutes.js` | [video.md](video.md) |
+| Affichage TV | `displayRoutes.js` | [display.md](display.md) |
+| Sonos | `sonosRoutes.js` | [sonos.md](sonos.md) |
+| Pièces jointes | `attachmentsRoutes.js` | [attachments.md](attachments.md) |
+| Catalogue fournisseurs | `supplierCatalogRoutes.js` | [supplier-catalog.md](supplier-catalog.md) |
+| Inventaire | `inventoryRoutes.js` | [inventory.md](inventory.md) |
+| Google OAuth2 | `googleRoutes.js` | [google.md](google.md) |
+| 2FA TOTP | `totpRoutes.js` | [totp.md](totp.md) |
+| Profil utilisateur | `profileRoutes.js` | [auth.md](auth.md#profil-utilisateur) |
 
 ---
 

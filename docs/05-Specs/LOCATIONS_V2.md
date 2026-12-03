@@ -2,7 +2,7 @@
 
 > **Version** : 0.2.0 (T-P0-10 scaffold + T-P0-11 backfill diagnostic)
 > **Statut** : `Coexistence — non-destructif`
-> **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../../EXECUTION_PLAN_EMAG_3_0.md) — T-P0-10 → T-P0-13.
+> **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) — T-P0-10 → T-P0-13.
 
 ---
 
@@ -217,5 +217,5 @@ un ticket dédié ou lors du T-P0-12).
 - **Backup** : les 2 nouvelles tables sont incluses automatiquement
   dans `apps/api/backup-database.sh` (dump SQLite complet).
 
-Ref : [`EXECUTION_PLAN_EMAG_3_0.md`](../../EXECUTION_PLAN_EMAG_3_0.md) —
+Ref : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) —
 T-P0-10 · Localisation v2 — Modèle unique `locations`.

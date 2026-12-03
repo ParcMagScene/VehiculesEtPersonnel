@@ -13,10 +13,10 @@
 
 | Primitive | Fichier | Couverture | État |
 |---|---|---|---|
-| `FormField` (label + hint + erreur + aria-injection) | [apps/web/src/components/ui/FormField.jsx](apps/web/src/components/ui/FormField.jsx) | 0 import en prod | ✅ Robuste, sous-utilisée |
-| `FormLayout` / `FormSection` / `FormRow` / `FormActions` | [apps/web/src/components/ui/FormLayout.jsx](apps/web/src/components/ui/FormLayout.jsx) | 0 import en prod | ✅ Robuste, sous-utilisée |
-| `useDirtyForm` (snapshot JSON + `guardClose`) | [apps/web/src/hooks/useDirtyForm.js](apps/web/src/hooks/useDirtyForm.js) | 6 imports sur ~30 forms | ⚠️ Adoption faible |
-| `useConfirmDialog` (Dialog promisifié) | [apps/web/src/hooks/useConfirmDialog.jsx](apps/web/src/hooks/useConfirmDialog.jsx) | 3 imports | ⚠️ Adoption faible |
+| `FormField` (label + hint + erreur + aria-injection) | [apps/web/src/components/ui/FormField.jsx](../../apps/web/src/components/ui/FormField.jsx) | 0 import en prod | ✅ Robuste, sous-utilisée |
+| `FormLayout` / `FormSection` / `FormRow` / `FormActions` | [apps/web/src/components/ui/FormLayout.jsx](../../apps/web/src/components/ui/FormLayout.jsx) | 0 import en prod | ✅ Robuste, sous-utilisée |
+| `useDirtyForm` (snapshot JSON + `guardClose`) | [apps/web/src/hooks/useDirtyForm.js](../../apps/web/src/hooks/useDirtyForm.js) | 6 imports sur ~30 forms | ⚠️ Adoption faible |
+| `useConfirmDialog` (Dialog promisifié) | [apps/web/src/hooks/useConfirmDialog.jsx](../../apps/web/src/hooks/useConfirmDialog.jsx) | 3 imports | ⚠️ Adoption faible |
 | `Input` / `Select` / `Textarea` (aria-invalid auto via `error`) | apps/web/src/components/ui/ | OK | ✅ |
 
 **Constat** : les briques d'a11y et de cohérence existent, mais les écrans
@@ -26,49 +26,49 @@ métier les contournent — `<label>...<input/></label>` ou
 ## 3. Inventaire des formulaires
 
 ### 3.1 Auth & profil
-- [LoginForm.jsx](apps/web/src/components/auth/LoginForm.jsx) — 2 forms (login + self reset).
-- [MobileLogin.jsx](apps/web/src/components/mobile/MobileLogin.jsx)
-- [ChangePassword.jsx](apps/web/src/components/auth/ChangePassword.jsx)
-- [ProfileEditModal.jsx](apps/web/src/components/auth/ProfileEditModal.jsx)
-- [MonEspacePanel.jsx](apps/web/src/components/auth/MonEspacePanel.jsx)
-- [UserPreferencesModal.jsx](apps/web/src/components/auth/UserPreferencesModal.jsx) — utilise `useDirtyForm` ✅
+- [LoginForm.jsx](../../apps/web/src/components/auth/LoginForm.jsx) — 2 forms (login + self reset).
+- [MobileLogin.jsx](../../apps/web/src/components/mobile/MobileLogin.jsx)
+- [ChangePassword.jsx](../../apps/web/src/components/auth/ChangePassword.jsx)
+- [ProfileEditModal.jsx](../../apps/web/src/components/auth/ProfileEditModal.jsx)
+- [MonEspacePanel.jsx](../../apps/web/src/components/auth/MonEspacePanel.jsx)
+- [UserPreferencesModal.jsx](../../apps/web/src/components/auth/UserPreferencesModal.jsx) — utilise `useDirtyForm` ✅
 
 ### 3.2 Personnel / annuaire
-- [PersonnelPanel.jsx](apps/web/src/components/personnel/PersonnelPanel.jsx)
-- [SkillsTab.jsx](apps/web/src/components/personnel/SkillsTab.jsx) / [PositionsTab.jsx](apps/web/src/components/personnel/PositionsTab.jsx)
-- [AnnuairePanel.jsx](apps/web/src/components/annuaire/AnnuairePanel.jsx) — 2 forms.
+- [PersonnelPanel.jsx](../../apps/web/src/components/personnel/PersonnelPanel.jsx)
+- [SkillsTab.jsx](../../apps/web/src/components/personnel/SkillsTab.jsx) / [PositionsTab.jsx](../../apps/web/src/components/personnel/PositionsTab.jsx)
+- [AnnuairePanel.jsx](../../apps/web/src/components/annuaire/AnnuairePanel.jsx) — 2 forms.
 
 ### 3.3 Équipement / SAV / inventaire
-- [EquipmentFormModal.jsx](apps/web/src/components/equipment/EquipmentFormModal.jsx)
-- [EquipmentSAV.jsx](apps/web/src/components/equipment/EquipmentSAV.jsx) — 2 forms (desktop + mobile).
-- [InventoryPanel.jsx](apps/web/src/components/inventory/InventoryPanel.jsx)
-- [StockPanel.jsx](apps/web/src/components/orders/StockPanel.jsx) — 3 forms (item / category / movement).
+- [EquipmentFormModal.jsx](../../apps/web/src/components/equipment/EquipmentFormModal.jsx)
+- [EquipmentSAV.jsx](../../apps/web/src/components/equipment/EquipmentSAV.jsx) — 2 forms (desktop + mobile).
+- [InventoryPanel.jsx](../../apps/web/src/components/inventory/InventoryPanel.jsx)
+- [StockPanel.jsx](../../apps/web/src/components/orders/StockPanel.jsx) — 3 forms (item / category / movement).
 
 ### 3.4 Véhicules
-- [ReservationModal.jsx](apps/web/src/components/vehicles/ReservationModal.jsx) — utilise `useDirtyForm` ✅
-- [GoogleEventFormModal.jsx](apps/web/src/components/vehicles/GoogleEventFormModal.jsx) — `useDirtyForm` ✅
-- [MaintenanceDialog.jsx](apps/web/src/components/vehicles/MaintenanceDialog.jsx)
-- [VehicleMaintenanceModal.jsx](apps/web/src/components/vehicles/VehicleMaintenanceModal.jsx)
-- [TripDetailsModal.jsx](apps/web/src/components/vehicles/TripDetailsModal.jsx)
-- [LocationDialog.jsx](apps/web/src/components/vehicles/LocationDialog.jsx) / [ClientDialog.jsx](apps/web/src/components/vehicles/ClientDialog.jsx)
-- [GoogleCalendarConfig.jsx](apps/web/src/components/vehicles/GoogleCalendarConfig.jsx)
+- [ReservationModal.jsx](../../apps/web/src/components/vehicles/ReservationModal.jsx) — utilise `useDirtyForm` ✅
+- [GoogleEventFormModal.jsx](../../apps/web/src/components/vehicles/GoogleEventFormModal.jsx) — `useDirtyForm` ✅
+- [MaintenanceDialog.jsx](../../apps/web/src/components/vehicles/MaintenanceDialog.jsx)
+- [VehicleMaintenanceModal.jsx](../../apps/web/src/components/vehicles/VehicleMaintenanceModal.jsx)
+- [TripDetailsModal.jsx](../../apps/web/src/components/vehicles/TripDetailsModal.jsx)
+- [LocationDialog.jsx](../../apps/web/src/components/vehicles/LocationDialog.jsx) / [ClientDialog.jsx](../../apps/web/src/components/vehicles/ClientDialog.jsx)
+- [GoogleCalendarConfig.jsx](../../apps/web/src/components/vehicles/GoogleCalendarConfig.jsx)
 
 ### 3.5 Planning / tâches / congés
-- [InterventionModal.jsx](apps/web/src/components/planning/InterventionModal.jsx) — `useDirtyForm` ✅
-- [TaskEditModal.jsx](apps/web/src/components/planning/TaskEditModal.jsx) — `useDirtyForm` ✅ ; mais 10+ `<label>` sans `htmlFor`.
-- [AddTaskModal.jsx](apps/web/src/components/planning/AddTaskModal.jsx) — mêmes constats labels.
-- [LeaveRequestForm.jsx](apps/web/src/components/leaves/LeaveRequestForm.jsx)
+- [InterventionModal.jsx](../../apps/web/src/components/planning/InterventionModal.jsx) — `useDirtyForm` ✅
+- [TaskEditModal.jsx](../../apps/web/src/components/planning/TaskEditModal.jsx) — `useDirtyForm` ✅ ; mais 10+ `<label>` sans `htmlFor`.
+- [AddTaskModal.jsx](../../apps/web/src/components/planning/AddTaskModal.jsx) — mêmes constats labels.
+- [LeaveRequestForm.jsx](../../apps/web/src/components/leaves/LeaveRequestForm.jsx)
 
 ### 3.6 Mobile
-- [MobileReservations.jsx](apps/web/src/components/mobile/MobileReservations.jsx) ✅ pattern `isSubmitting`.
-- [MobileMaintenances.jsx](apps/web/src/components/mobile/MobileMaintenances.jsx) ✅ pattern `isSubmitting`.
+- [MobileReservations.jsx](../../apps/web/src/components/mobile/MobileReservations.jsx) ✅ pattern `isSubmitting`.
+- [MobileMaintenances.jsx](../../apps/web/src/components/mobile/MobileMaintenances.jsx) ✅ pattern `isSubmitting`.
 - MobileLogin déjà cité.
 
 ### 3.7 Divers
-- [CameraSettingsModal.jsx](apps/web/src/components/video/CameraSettingsModal.jsx) — `useDirtyForm` ✅
-- [UserManagement.jsx](apps/web/src/components/management/UserManagement.jsx) — 2 forms + 1 quick.
-- [AccessRequestModal.jsx](apps/web/src/components/management/AccessRequestModal.jsx) — 2 forms.
-- [SuiviPanel.jsx](apps/web/src/components/suivi/SuiviPanel.jsx) — team auth.
+- [CameraSettingsModal.jsx](../../apps/web/src/components/video/CameraSettingsModal.jsx) — `useDirtyForm` ✅
+- [UserManagement.jsx](../../apps/web/src/components/management/UserManagement.jsx) — 2 forms + 1 quick.
+- [AccessRequestModal.jsx](../../apps/web/src/components/management/AccessRequestModal.jsx) — 2 forms.
+- [SuiviPanel.jsx](../../apps/web/src/components/suivi/SuiviPanel.jsx) — team auth.
 
 ## 4. Patterns détectés
 
@@ -103,13 +103,13 @@ métier les contournent — `<label>...<input/></label>` ou
 
 | Fichier | Ligne | Action |
 |---|---|---|
-| [controles/EquipmentControls.jsx](apps/web/src/components/controles/EquipmentControls.jsx) | 131 | Désactiver contrôle |
-| [controles/ControlsDashboard.jsx](apps/web/src/components/controles/ControlsDashboard.jsx) | 84 | Désactiver contrôle |
-| [controles/ControlsDashboard.jsx](apps/web/src/components/controles/ControlsDashboard.jsx) | 93 | Recompute statuts |
-| [suivi/IncidentsSuiviPanel.jsx](apps/web/src/components/suivi/IncidentsSuiviPanel.jsx) | 513 | Supprimer ticket |
-| [planning/TaskPlanningPanel.jsx](apps/web/src/components/planning/TaskPlanningPanel.jsx) | 400 | Clear completed tasks |
-| [equipment/EquipmentPanel.jsx](apps/web/src/components/equipment/EquipmentPanel.jsx) | 910 | Backfill Locmat references |
-| [mobile/MobileDashboardAdmin.jsx](apps/web/src/components/mobile/MobileDashboardAdmin.jsx) | 123 | Supprimer entrée |
+| [controles/EquipmentControls.jsx](../../apps/web/src/components/controles/EquipmentControls.jsx) | 131 | Désactiver contrôle |
+| [controles/ControlsDashboard.jsx](../../apps/web/src/components/controles/ControlsDashboard.jsx) | 84 | Désactiver contrôle |
+| [controles/ControlsDashboard.jsx](../../apps/web/src/components/controles/ControlsDashboard.jsx) | 93 | Recompute statuts |
+| [suivi/IncidentsSuiviPanel.jsx](../../apps/web/src/components/suivi/IncidentsSuiviPanel.jsx) | 513 | Supprimer ticket |
+| [planning/TaskPlanningPanel.jsx](../../apps/web/src/components/planning/TaskPlanningPanel.jsx) | 400 | Clear completed tasks |
+| [equipment/EquipmentPanel.jsx](../../apps/web/src/components/equipment/EquipmentPanel.jsx) | 910 | Backfill Locmat references |
+| [mobile/MobileDashboardAdmin.jsx](../../apps/web/src/components/mobile/MobileDashboardAdmin.jsx) | 123 | Supprimer entrée |
 
 > ✅ **Action de ce chantier** : 7 migrations appliquées (commit séparé).
 

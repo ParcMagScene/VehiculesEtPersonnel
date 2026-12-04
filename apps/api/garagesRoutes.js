@@ -3,8 +3,12 @@
 import { browserRevalidate, cacheMiddleware, listCache } from './cache.js';
 import db, { addToHistory } from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 
 export function setupGaragesRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Création et mise à jour d'un garage portent `requireNotReadOnly` ; la
+  // suppression reste `requireAdmin`.
   app.get(
     '/api/garages',
     authenticateToken,
@@ -22,7 +26,7 @@ export function setupGaragesRoutes(app, authenticateToken, requireAdmin) {
     },
   );
 
-  app.post('/api/garages', authenticateToken, (req, res) => {
+  app.post('/api/garages', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const garage = req.body;
       const stmt = db.prepare(`
@@ -48,7 +52,7 @@ export function setupGaragesRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
-  app.put('/api/garages/:id', authenticateToken, (req, res) => {
+  app.put('/api/garages/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
       const exists = db.prepare('SELECT id FROM garages WHERE id = ?').get(req.params.id);

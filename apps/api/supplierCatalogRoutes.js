@@ -676,6 +676,8 @@ export function setupSupplierCatalogRoutes(app, authenticateToken, requireWriteA
   // ============ APPRENTISSAGE PARSERS ============
 
   // POST /api/supplier-articles/analyze — Analyse un résultat de parsing (sans import)
+  // Reste ouverte, volontairement : la route ne fait que calculer des métriques sur
+  // les articles transmis (aucun `db.prepare` dans le handler).
   // Le frontend envoie les articles parsés + le texte brut pour analyse
   app.post(
     '/api/supplier-articles/analyze',
@@ -874,6 +876,10 @@ export function setupSupplierCatalogRoutes(app, authenticateToken, requireWriteA
 
   // POST /api/brands/resolve — Résoudre une marque texte → brand_id + nom canonique
   // NOTE: doit être AVANT /api/brands/:id sinon Express capture "resolve" comme un id
+  // Reste ouverte, volontairement : `resolve` ne fait que normaliser un libellé de
+  // marque (`normalizeBrand`) et renvoyer la correspondance — aucune écriture.
+  // `POST /api/brands/:id/aliases` passe par `requireWriteAccess` (permission
+  // catalogue).
   app.post('/api/brands/resolve', authenticateToken, validate(brandResolveSchema), (req, res) => {
     try {
       const { brand: brandText } = req.body;

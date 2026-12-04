@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { validateFileType } from './middleware/validateFileType.js';
 import { createFolderSchema } from './schemas/attachments.js';
 import { validate } from './schemas/imports.js';
@@ -128,27 +129,39 @@ const ATTACHMENT_MAGIC_MIMES = [
 ];
 
 export function setupAttachmentsRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Création de dossier, upload de BL et upload de pièce jointe écrivent sur le
+  // disque : elles portent `requireNotReadOnly` (403 pour un compte en lecture
+  // seule).
+
   // Créer un dossier (sécurisé)
-  app.post('/api/create-folder', authenticateToken, validate(createFolderSchema), (req, res) => {
-    try {
-      const { path: folderPath } = req.body;
-      const safePath = sanitizePath(attachmentsPath, folderPath.replace(attachmentsPath, ''));
-      if (!safePath) {
-        return res.status(403).json({ success: false, error: 'Chemin non autorisé' });
+  app.post(
+    '/api/create-folder',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(createFolderSchema),
+    (req, res) => {
+      try {
+        const { path: folderPath } = req.body;
+        const safePath = sanitizePath(attachmentsPath, folderPath.replace(attachmentsPath, ''));
+        if (!safePath) {
+          return res.status(403).json({ success: false, error: 'Chemin non autorisé' });
+        }
+        fs.mkdirSync(safePath, { recursive: true });
+        res.json({ success: true, path: safePath });
+      } catch (error) {
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
-      fs.mkdirSync(safePath, { recursive: true });
-      res.json({ success: true, path: safePath });
-    } catch (error) {
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+    },
+  );
 
   // Upload d'un BL (sécurisé)
   // [AUDIT FIX C1] Validation magic bytes PDF
   app.post(
     '/api/upload-bl',
     authenticateToken,
+    requireNotReadOnly,
     upload.single('pdf'),
     validateFileType(['application/pdf']),
     (req, res) => {
@@ -186,7 +199,7 @@ export function setupAttachmentsRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // Upload de pièces jointes génériques (sécurisé)
-  app.post('/api/upload-attachment', authenticateToken, (req, res) => {
+  app.post('/api/upload-attachment', authenticateToken, requireNotReadOnly, (req, res) => {
     uploadAttachment.single('file')(req, res, function (err) {
       if (err) {
         return res.status(400).json({ success: false, error: err.message });

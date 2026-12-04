@@ -8,6 +8,7 @@ import PDFDocument from 'pdfkit';
 
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import validate from './middleware/validate.js';
 import {
   eshopProductCompareParamsSchema,
@@ -66,6 +67,13 @@ function resolveSupplierEntry(entry) {
 }
 
 export function setupEshopRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Création, mise à jour et suppression (fournisseurs) des produits externes
+  // portent `requireNotReadOnly` ; la suppression d'un produit reste
+  // `requireAdmin`.
+  //
+  // Reste ouverte, volontairement : `POST /api/external-products/quote-pdf`, qui
+  // produit un devis PDF à partir du corps de la requête (aucune écriture).
   // ───────────────────────────────────────────────────────────
   // PRODUITS EXTERNES
   // ───────────────────────────────────────────────────────────
@@ -167,6 +175,7 @@ export function setupEshopRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/external-products',
     authenticateToken,
+    requireNotReadOnly,
     validate({ body: eshopProductUpsertSchema }),
     (req, res) => {
       try {
@@ -199,6 +208,7 @@ export function setupEshopRoutes(app, authenticateToken, requireAdmin) {
   app.put(
     '/api/external-products/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate({ params: eshopProductIdParamsSchema, body: eshopProductUpsertSchema }),
     (req, res) => {
       try {
@@ -258,6 +268,7 @@ export function setupEshopRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/external-product-suppliers',
     authenticateToken,
+    requireNotReadOnly,
     validate({ body: eshopProductSupplierCreateSchema }),
     (req, res) => {
       try {
@@ -314,6 +325,7 @@ export function setupEshopRoutes(app, authenticateToken, requireAdmin) {
   app.put(
     '/api/external-product-suppliers/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate({
       params: eshopProductSupplierIdParamsSchema,
       body: eshopProductSupplierUpdateSchema,
@@ -375,6 +387,7 @@ export function setupEshopRoutes(app, authenticateToken, requireAdmin) {
   app.delete(
     '/api/external-product-suppliers/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate({ params: eshopProductSupplierIdParamsSchema }),
     (req, res) => {
       try {

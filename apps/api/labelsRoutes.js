@@ -50,6 +50,15 @@ function detectMagFromSerial(serial) {
 }
 
 export function setupLabelsRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // `PUT /api/labels/serial/:id` (réédition d'un numéro de série) est réservé aux
+  // administrateurs.
+  //
+  // Les quatre générations restent ouvertes, volontairement :
+  // `POST /generate`, `POST /generate-one`, `POST /lightburn/plate` et
+  // `POST /lightburn/one` ne font que lire l'équipement et produire un PDF ou un
+  // SVG (aucun INSERT/UPDATE/DELETE dans ce fichier). Elles sont l'équivalent de
+  // `export-pdf` côté planning.
   // ─── GET /api/labels/serialized ──────────────────────────────────────
   // Liste des serials actifs avec equipment associé. Filtres optionnels :
   //   ?equipmentId=…   → un seul produit

@@ -7,7 +7,6 @@
   justify-content: center;
   z-index: var(--z-modal);
   padding: 1rem;
-  backdrop-filter: blur(4px);
   isolation: isolate;
   animation: td-overlay-fade-in 0.2s ease-out;
 }

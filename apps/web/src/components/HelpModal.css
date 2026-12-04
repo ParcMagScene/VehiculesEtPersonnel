@@ -4,7 +4,6 @@
   background: var(--theme-overlay-dark);
   z-index: var(--z-popover);
   animation: help-fade-in 0.2s ease;
-  backdrop-filter: blur(4px);
 }
 
 @keyframes help-fade-in {

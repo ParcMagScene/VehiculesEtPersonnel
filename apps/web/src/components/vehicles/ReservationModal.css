@@ -7,7 +7,6 @@
   align-items: center;
   z-index: var(--z-overlay);
   padding: 1rem;
-  backdrop-filter: blur(4px);
   isolation: isolate;
 
   .reservation-tournee-checkbox {

@@ -8,7 +8,6 @@
   align-items: center;
   justify-content: center;
   z-index: var(--z-overlay);
-  backdrop-filter: blur(4px);
   animation: overlay-fade-in 0.2s ease-out;
 }
 

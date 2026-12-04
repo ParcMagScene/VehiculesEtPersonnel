@@ -10,7 +10,6 @@
   align-items: center;
   justify-content: center;
   z-index: var(--z-tooltip);
-  backdrop-filter: blur(2px);
 }
 
 .csv-import-dialog {

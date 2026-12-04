@@ -8,7 +8,6 @@
   z-index: var(--z-modal);
   padding: var(--space-5);
   isolation: isolate;
-  backdrop-filter: blur(4px);
   animation: overlay-fade-in 0.2s ease-out;
 }
 

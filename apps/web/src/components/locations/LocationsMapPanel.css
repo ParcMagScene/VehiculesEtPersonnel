@@ -9,7 +9,6 @@
   inset: 0;
   z-index: calc(var(--z-overlay) + 100);
   background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1085,7 +1084,6 @@
   inset: 0;
   z-index: calc(var(--z-overlay) + 200);
   background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;

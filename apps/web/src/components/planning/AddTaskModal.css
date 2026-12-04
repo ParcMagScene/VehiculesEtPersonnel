@@ -8,7 +8,6 @@
   align-items: center;
   justify-content: center;
   z-index: var(--z-modal);
-  backdrop-filter: blur(2px);
 }
 
 .atm-modal {

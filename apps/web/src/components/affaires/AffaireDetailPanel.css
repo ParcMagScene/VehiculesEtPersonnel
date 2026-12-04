@@ -608,7 +608,6 @@
   position: fixed;
   inset: 0;
   background: var(--theme-overlay);
-  backdrop-filter: blur(4px);
   z-index: var(--z-overlay);
   display: flex;
   align-items: flex-start;

@@ -6,7 +6,6 @@
   align-items: center;
   justify-content: center;
   z-index: var(--z-modal);
-  backdrop-filter: blur(4px);
   isolation: isolate;
   animation: fade-in 0.2s ease-out;
 }

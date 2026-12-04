@@ -1543,7 +1543,6 @@
   /* position, inset, display, align-items, justify-content → .shared-overlay (theme.css) */
   background: var(--theme-overlay-dark);
   z-index: var(--z-overlay);
-  backdrop-filter: blur(4px);
 }
 
 .eq-modal {
@@ -2084,7 +2083,6 @@
   display: flex;
   justify-content: flex-end;
   z-index: var(--z-overlay);
-  backdrop-filter: blur(4px);
   isolation: isolate;
   animation: fade-in 0.2s ease;
 }
@@ -3765,7 +3763,6 @@
   inset: 0;
   z-index: var(--z-tooltip);
   background: var(--overlay-darker);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;

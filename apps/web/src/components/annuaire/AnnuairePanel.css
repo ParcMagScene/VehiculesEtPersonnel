@@ -1216,3 +1216,26 @@
 .stat-badge.location {
   color: var(--theme-success-alt);
 }
+
+/* ═══ Recherche globale — déclencheur dans la toolbar ═══ */
+.annuaire-gs-trigger {
+  margin-left: auto;
+}
+
+/* ═══ Split liste / volet de détail docké ═══ */
+.annuaire-split {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.annuaire-split-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}

@@ -36,6 +36,7 @@ import { setupPrintJournalRoutes } from './printJournalRoutes.js';
 import {
   setupAnnuaireClientsRoutes,
   setupAnnuaireContactsRoutes,
+  setupAnnuaireGlobalSearchRoutes,
   setupAnnuaireImportRoutes,
   setupAnnuaireLookupsRoutes,
   setupAnnuaireMatchingRoutes,
@@ -562,6 +563,7 @@ setupAnnuairePrestatairesRoutes(app, authenticateToken, requireAdmin);
 setupAnnuaireContactsRoutes(app, authenticateToken, requireAdmin);
 setupAnnuaireLookupsRoutes(app, authenticateToken, requireAdmin);
 setupAnnuaireSearchRoutes(app, authenticateToken);
+setupAnnuaireGlobalSearchRoutes(app, authenticateToken);
 setupAnnuaireImportRoutes(app, authenticateToken, requireAdmin);
 setupAnnuaireMatchingRoutes(app, authenticateToken, requireAdmin);
 

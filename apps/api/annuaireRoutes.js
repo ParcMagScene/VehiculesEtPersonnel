@@ -1343,6 +1343,218 @@ export function setupAnnuaireSearchRoutes(app, authenticateToken) {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// RECHERCHE GLOBALE (tous les onglets sauf Référentiels)
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/annuaire/global-search?q=...&limit=20
+ *
+ * Cherche dans clients, fournisseurs, prestataires, contacts et lieux, puis
+ * renvoie les liens entre les résultats trouvés : parent d'un contact, entité
+ * liée (annuaire_entity_links), contact rattaché (annuaire_contact_entity_links)
+ * et lieu d'une entité (clients/suppliers/prestataires.location_id).
+ */
+export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
+  app.get('/api/annuaire/global-search', authenticateToken, (req, res) => {
+    try {
+      const q = String(req.query.q || '').trim();
+      const rawLimit = Number.parseInt(req.query.limit, 10);
+      const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 20, 1), 50);
+
+      const empty = {
+        query: q,
+        total: 0,
+        groups: [],
+        links: [],
+        truncated: false,
+      };
+      if (q.length < 2) return res.json(empty);
+
+      const pattern = `%${q}%`;
+      const like = [pattern, pattern, pattern, pattern, pattern, pattern];
+
+      const entitySelect = `id, name, code_libre, email, phone, city, address, type AS category, location_id`;
+
+      const clients = db
+        .prepare(
+          `SELECT ${entitySelect}, 'client' AS entity_type FROM clients
+           WHERE name LIKE ? OR code_libre LIKE ? OR email LIKE ? OR phone LIKE ?
+              OR city LIKE ? OR address LIKE ?
+           ORDER BY name COLLATE NOCASE LIMIT ?`,
+        )
+        .all(...like, limit);
+
+      const suppliers = db
+        .prepare(
+          `SELECT ${entitySelect}, 'supplier' AS entity_type FROM suppliers
+           WHERE name LIKE ? OR code_libre LIKE ? OR email LIKE ? OR phone LIKE ?
+              OR city LIKE ? OR address LIKE ?
+           ORDER BY name COLLATE NOCASE LIMIT ?`,
+        )
+        .all(...like, limit);
+
+      // `prestataires` n'a pas de colonne `type` : catégorie laissée vide.
+      const prestataireSelect = `id, name, code_libre, email, phone, city, address, NULL AS category, location_id`;
+
+      const prestataires = db
+        .prepare(
+          `SELECT ${prestataireSelect}, 'prestataire' AS entity_type FROM prestataires
+           WHERE name LIKE ? OR code_libre LIKE ? OR email LIKE ? OR phone LIKE ?
+              OR city LIKE ? OR address LIKE ?
+           ORDER BY name COLLATE NOCASE LIMIT ?`,
+        )
+        .all(...like, limit);
+
+      const contacts = db
+        .prepare(
+          `SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.job_title, c.code_libre,
+                  c.client_id, c.supplier_id, c.prestataire_id,
+                  TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name,
+                  COALESCE(cl.name, s.name, p.name, '') AS parent_name,
+                  CASE WHEN c.client_id IS NOT NULL THEN 'client'
+                       WHEN c.supplier_id IS NOT NULL THEN 'supplier'
+                       WHEN c.prestataire_id IS NOT NULL THEN 'prestataire'
+                       ELSE NULL END AS parent_type,
+                  COALESCE(c.client_id, c.supplier_id, c.prestataire_id) AS parent_id,
+                  'contact' AS entity_type
+           FROM annuaire_contacts c
+           LEFT JOIN clients cl ON c.client_id = cl.id
+           LEFT JOIN suppliers s ON c.supplier_id = s.id
+           LEFT JOIN prestataires p ON c.prestataire_id = p.id
+           WHERE c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ?
+              OR c.phone LIKE ? OR c.job_title LIKE ? OR c.code_libre LIKE ?
+           ORDER BY c.last_name COLLATE NOCASE, c.first_name COLLATE NOCASE
+           LIMIT ?`,
+        )
+        .all(...like, limit);
+
+      const locations = db
+        .prepare(
+          `SELECT id, name, address, type, 'location' AS entity_type FROM locations
+           WHERE name LIKE ? OR address LIKE ? OR type LIKE ?
+           ORDER BY name COLLATE NOCASE LIMIT ?`,
+        )
+        .all(pattern, pattern, pattern, limit);
+
+      // ─── Liens entre les résultats trouvés ───
+      const byType = {
+        client: clients,
+        supplier: suppliers,
+        prestataire: prestataires,
+        contact: contacts,
+        location: locations,
+      };
+      const names = new Map();
+      const has = (type, id) => names.has(`${type}:${id}`);
+      for (const [type, items] of Object.entries(byType)) {
+        for (const item of items) names.set(`${type}:${item.id}`, item.name || `#${item.id}`);
+      }
+
+      const links = [];
+      const seen = new Set();
+      const addLink = (aType, aId, bType, bId, relation) => {
+        if (!aId || !bId || !has(aType, aId) || !has(bType, bId)) return;
+        if (aType === bType && Number(aId) === Number(bId)) return;
+        const [from, to] =
+          `${aType}:${aId}` < `${bType}:${bId}`
+            ? [
+                { type: aType, id: aId },
+                { type: bType, id: bId },
+              ]
+            : [
+                { type: bType, id: bId },
+                { type: aType, id: aId },
+              ];
+        const key = `${from.type}:${from.id}|${to.type}:${to.id}|${relation}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        links.push({
+          from: { ...from, name: names.get(`${from.type}:${from.id}`) },
+          to: { ...to, name: names.get(`${to.type}:${to.id}`) },
+          relation,
+        });
+      };
+
+      // Entité → lieu
+      for (const type of ['client', 'supplier', 'prestataire']) {
+        for (const item of byType[type]) {
+          if (item.location_id) addLink(type, item.id, 'location', item.location_id, 'location');
+        }
+      }
+
+      // Contact → entité parente
+      for (const contact of contacts) {
+        if (contact.parent_type && contact.parent_id) {
+          addLink('contact', contact.id, contact.parent_type, contact.parent_id, 'parent');
+        }
+      }
+
+      // Contacts rattachés (liens explicites)
+      const contactIds = contacts.map((c) => c.id);
+      if (contactIds.length > 0) {
+        const placeholders = contactIds.map(() => '?').join(',');
+        const rows = db
+          .prepare(
+            `SELECT contact_id, entity_type, entity_id FROM annuaire_contact_entity_links
+             WHERE contact_id IN (${placeholders})`,
+          )
+          .all(...contactIds);
+        for (const row of rows) {
+          addLink('contact', row.contact_id, row.entity_type, row.entity_id, 'contact_link');
+        }
+      }
+
+      // Entités liées entre elles (client ↔ fournisseur, etc.)
+      const entityIds = [
+        ...clients.map((x) => x.id),
+        ...suppliers.map((x) => x.id),
+        ...prestataires.map((x) => x.id),
+      ];
+      if (entityIds.length > 0) {
+        const placeholders = entityIds.map(() => '?').join(',');
+        const rows = db
+          .prepare(
+            `SELECT entity_a_type, entity_a_id, entity_b_type, entity_b_id, relation_type
+             FROM annuaire_entity_links
+             WHERE entity_a_id IN (${placeholders}) OR entity_b_id IN (${placeholders})`,
+          )
+          .all(...entityIds, ...entityIds);
+        for (const row of rows) {
+          addLink(
+            row.entity_a_type,
+            row.entity_a_id,
+            row.entity_b_type,
+            row.entity_b_id,
+            'entity_link',
+          );
+        }
+      }
+
+      const groups = [
+        { type: 'client', label: 'Clients', items: clients },
+        { type: 'supplier', label: 'Fournisseurs', items: suppliers },
+        { type: 'prestataire', label: 'Prestataires', items: prestataires },
+        { type: 'contact', label: 'Contacts', items: contacts },
+        { type: 'location', label: 'Lieux', items: locations },
+      ];
+
+      const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+
+      res.json({
+        query: q,
+        total,
+        groups,
+        links,
+        truncated: groups.some((group) => group.items.length >= limit),
+      });
+    } catch (error) {
+      logger.error('Annuaire global-search:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
 // IMPORT CSV
 // ═══════════════════════════════════════════════════════════════
 export function setupAnnuaireImportRoutes(app, authenticateToken, requireAdmin) {

@@ -138,6 +138,11 @@ export function registerAnnuaireMethods(ApiClient) {
         skipCamelCase: true,
       });
     },
+    /** Recherche globale : tous les onglets sauf Référentiels, avec liens. */
+    async globalSearchAnnuaire(query, limit = 20) {
+      const params = new URLSearchParams({ q: query, limit: String(limit) });
+      return this.request(`/annuaire/global-search?${params}`, { skipCamelCase: true });
+    },
     async getAnnuaireStats() {
       return this.request('/annuaire/stats', { skipCamelCase: true });
     },

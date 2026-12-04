@@ -35,7 +35,7 @@ const LOCATION_TYPES = [
   'Autre',
 ];
 
-function LocationsTab({ currentUser }) {
+function LocationsTab({ currentUser, onSelect, mapRequest }) {
   const toast = useToast();
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +43,7 @@ function LocationsTab({ currentUser }) {
   const [showDialog, setShowDialog] = useState(false);
   const [editingLocation, setEditingLocation] = useState(null);
   const [showMapPanel, setShowMapPanel] = useState(false);
+  const [focusLocation, setFocusLocation] = useState(null);
   const [companyAddress, setCompanyAddress] = useState('');
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const LOCATIONS_COLS = { name: 240, type: 140, address: 320, coords: 180, actions: 130 };
@@ -71,6 +72,13 @@ function LocationsTab({ currentUser }) {
   }, [loadLocations]);
 
   useRefreshSubscription('annuaire', loadLocations);
+
+  // Carte ouverte depuis la fiche d'un lieu (volet de détail) : focus sur ce lieu
+  useEffect(() => {
+    if (!mapRequest?.location) return;
+    setFocusLocation(mapRequest.location);
+    setShowMapPanel(true);
+  }, [mapRequest]);
 
   const allLocations = companyAddress
     ? [
@@ -165,7 +173,10 @@ function LocationsTab({ currentUser }) {
           <div className="annuaire-toolbar-actions">
             <Button
               variant="secondary"
-              onClick={() => setShowMapPanel(true)}
+              onClick={() => {
+                setFocusLocation(null);
+                setShowMapPanel(true);
+              }}
               title="Voir sur la carte"
             >
               <Map size={15} /> Carte
@@ -219,7 +230,18 @@ function LocationsTab({ currentUser }) {
             <tbody>
               {(() => {
                 const renderRow = (loc) => (
-                  <tr key={loc.id} className={loc.isCompanyLocation ? 'company-location-row' : ''}>
+                  <tr
+                    key={loc.id}
+                    className={`is-clickable${loc.isCompanyLocation ? ' company-location-row' : ''}`}
+                    tabIndex={0}
+                    onClick={() => onSelect?.(loc)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelect?.(loc);
+                      }
+                    }}
+                  >
                     <td className="name-cell">
                       <MapPin
                         size={14}
@@ -261,7 +283,7 @@ function LocationsTab({ currentUser }) {
                         '—'
                       )}
                     </td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       {!loc.isCompanyLocation && (
                         <div className="actions-cell">
                           <Tooltip content="Modifier">
@@ -342,7 +364,11 @@ function LocationsTab({ currentUser }) {
         >
           <LocationsMapPanel
             locations={allLocations}
-            onClose={() => setShowMapPanel(false)}
+            focusLocation={focusLocation}
+            onClose={() => {
+              setShowMapPanel(false);
+              setFocusLocation(null);
+            }}
             onEditLocation={(loc) => {
               setShowMapPanel(false);
               setEditingLocation(loc);

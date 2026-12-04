@@ -1,0 +1,185 @@
+/* ═══ Volet de détail Annuaire ═══ */
+
+.annuaire-detail-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.annuaire-detail-head-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--panel-color, var(--theme-primary));
+  flex-shrink: 0;
+}
+
+.annuaire-detail-head-text {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annuaire-detail-head-sub {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--theme-text-gray);
+}
+
+.annuaire-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Le contenu réutilise la fiche DetailView : on retire son padding externe. */
+.annuaire-detail-content .annuaire-detail.is-embedded {
+  padding: 0;
+  min-height: 0;
+}
+
+.annuaire-detail-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.annuaire-detail-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--theme-text);
+}
+
+.annuaire-detail-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.annuaire-detail-field {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: var(--space-2);
+  font-size: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--theme-border);
+}
+
+.annuaire-detail-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--theme-text-gray);
+  font-weight: 600;
+}
+
+.annuaire-detail-field-value {
+  color: var(--theme-text);
+  overflow-wrap: anywhere;
+}
+
+.annuaire-detail-block h4 {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--theme-text-gray);
+  margin-bottom: var(--space-2);
+}
+
+.annuaire-detail-entities {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.annuaire-detail-entities li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.annuaire-detail-notes {
+  font-size: 12px;
+  white-space: pre-wrap;
+  color: var(--theme-text);
+}
+
+.annuaire-detail-muted {
+  font-size: 12px;
+  color: var(--theme-text-gray);
+  font-style: italic;
+}
+
+.annuaire-detail-map {
+  position: relative;
+  isolation: isolate;
+  height: 190px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--theme-border);
+}
+
+/* Zone cliquable : ouvre la carte complète sur ce lieu */
+.annuaire-detail-map-open {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: var(--space-2);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.annuaire-detail-map-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--theme-text);
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.annuaire-detail-map-open:hover .annuaire-detail-map-chip,
+.annuaire-detail-map-open:focus-visible .annuaire-detail-map-chip {
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+}
+
+.annuaire-detail-map .leaflet-container {
+  height: 100%;
+  width: 100%;
+  background: var(--theme-bg-card);
+}
+
+/* Lignes de tableau cliquables (ouverture du volet) */
+.annuaire-table tbody tr.is-clickable {
+  cursor: pointer;
+}
+
+.annuaire-table tbody tr.is-clickable:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: -2px;
+}
+
+/* Volet docké : garde de la place pour la liste sur écran étroit */
+.annuaire-detail-panel.ui-drawer--inline {
+  max-width: min(460px, 72vw);
+}

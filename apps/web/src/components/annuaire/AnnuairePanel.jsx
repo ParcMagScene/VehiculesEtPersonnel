@@ -16,6 +16,7 @@ import {
   MapPin,
   Phone,
   Plus,
+  Search,
   Star,
   Trash2,
   Upload,
@@ -48,6 +49,11 @@ import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
+import AnnuaireDetailPanel, {
+  ContactDetailContent,
+  LocationDetailContent,
+} from './AnnuaireDetailPanel';
+import AnnuaireGlobalSearchModal from './AnnuaireGlobalSearchModal';
 import ContactsCSVImportDialog from './ContactsCSVImportDialog';
 import LocationsTab from './LocationsTab';
 import MatchingContactEntitiesModal from './MatchingContactEntitiesModal';
@@ -126,10 +132,13 @@ function AnnuairePanel({ currentUser }) {
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
+  // Demande d'ouverture de la carte des lieux centrée sur un lieu précis
+  const [mapRequest, setMapRequest] = useState(null);
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const [typeFilter, setTypeFilter] = useState('');
   const [sectorFilter, setSectorFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [showGlobalSearch, setShowGlobalSearch] = useState(false);
   // Contact form linked entity
   const [contactParentType, setContactParentType] = useState('');
   const [contactParentId, setContactParentId] = useState('');
@@ -569,6 +578,15 @@ function AnnuairePanel({ currentUser }) {
 
   const totalPages = Math.ceil(total / 50);
 
+  // Titre du volet de détail (clic sur une ligne)
+  const selectedLabel = !selectedItem
+    ? ''
+    : activeTab === 'contacts'
+      ? [selectedItem.first_name, selectedItem.last_name].filter(Boolean).join(' ') || 'Contact'
+      : selectedItem.name || 'Détail';
+  const selectedSubtitle =
+    selectedItem?.code_libre || (selectedItem?.is_active === 0 ? 'Inactif' : '');
+
   // ═══ RENDU ═══
   return (
     <div className="annuaire-panel">
@@ -604,7 +622,19 @@ function AnnuairePanel({ currentUser }) {
               <span className="stat-badge location">{stats.locations?.total || 0} lieux</span>
             </div>
           )}
+          <Button
+            variant="secondary"
+            className="annuaire-gs-trigger"
+            onClick={() => setShowGlobalSearch(true)}
+          >
+            <Search size={15} /> Recherche globale
+          </Button>
         </div>
+
+        <AnnuaireGlobalSearchModal
+          open={showGlobalSearch}
+          onClose={() => setShowGlobalSearch(false)}
+        />
 
         {activeTab !== 'referentiels' && activeTab !== 'lieux' && (
           <div className="annuaire-toolbar-actions-row">
@@ -756,97 +786,144 @@ function AnnuairePanel({ currentUser }) {
           </div>
         )}
 
-      {/* Lieux Tab — composant autonome */}
-      {activeTab === 'lieux' && <LocationsTab currentUser={currentUser} />}
+      {/* Zone de travail : liste à gauche, volet de détail docké à droite */}
+      <div className="annuaire-split">
+        <div className="annuaire-split-main">
+          {/* Lieux Tab — composant autonome */}
+          {activeTab === 'lieux' && (
+            <LocationsTab
+              currentUser={currentUser}
+              onSelect={setSelectedItem}
+              mapRequest={mapRequest}
+            />
+          )}
 
-      {/* Content */}
-      {activeTab !== 'lieux' && (
-        <div className="annuaire-content">
-          {loading ? (
-            <div className="annuaire-loading">
-              <Spinner size="lg" />
-              <p>Chargement...</p>
+          {/* Content */}
+          {activeTab !== 'lieux' && (
+            <div className="annuaire-content">
+              {loading ? (
+                <div className="annuaire-loading">
+                  <Spinner size="lg" />
+                  <p>Chargement...</p>
+                </div>
+              ) : activeTab === 'referentiels' ? (
+                <ReferentielsView
+                  refTab={refTab}
+                  setRefTab={setRefTab}
+                  refData={refData}
+                  loading={loading}
+                  currentUser={currentUser}
+                  onAdd={() => {
+                    setEditingRef(null);
+                    setShowRefForm(true);
+                  }}
+                  onEdit={(item) => {
+                    setEditingRef(item);
+                    setShowRefForm(true);
+                  }}
+                  onDelete={handleRefDelete}
+                />
+              ) : (
+                <>
+                  <EntityTable
+                    data={data}
+                    entityType={activeTab}
+                    currentUser={currentUser}
+                    getLookupName={getLookupName}
+                    onSelect={setSelectedItem}
+                    onEdit={(item) => {
+                      setEditingItem(item);
+                      setShowForm(true);
+                    }}
+                    onDelete={handleDelete}
+                  />
+                  {totalPages > 1 && (
+                    <div className="annuaire-pagination">
+                      <Button
+                        variant="ghost"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => p - 1)}
+                      >
+                        ← Précédent
+                      </Button>
+                      <span>
+                        Page {page} / {totalPages} ({total} résultats)
+                      </span>
+                      <Button
+                        variant="ghost"
+                        disabled={page >= totalPages}
+                        onClick={() => setPage((p) => p + 1)}
+                      >
+                        Suivant →
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
-          ) : selectedItem ? (
-            <DetailView
-              item={selectedItem}
-              entityType={activeTab}
-              lookups={lookups}
-              getLookupName={getLookupName}
-              currentUser={currentUser}
-              onBack={() => setSelectedItem(null)}
-              onEdit={(item) => {
-                setEditingItem(item);
-                setShowForm(true);
-                setSelectedItem(null);
-              }}
-              onAddContact={(parentType, parentId) => {
-                handleTabChange('contacts');
-                setContactParentType(parentType);
-                setContactParentId(parentId);
-                setTimeout(() => {
-                  setEditingItem(null);
-                  setShowForm(true);
-                }, 100);
-              }}
-              toast={toast}
-            />
-          ) : activeTab === 'referentiels' ? (
-            <ReferentielsView
-              refTab={refTab}
-              setRefTab={setRefTab}
-              refData={refData}
-              loading={loading}
-              currentUser={currentUser}
-              onAdd={() => {
-                setEditingRef(null);
-                setShowRefForm(true);
-              }}
-              onEdit={(item) => {
-                setEditingRef(item);
-                setShowRefForm(true);
-              }}
-              onDelete={handleRefDelete}
-            />
-          ) : (
-            <>
-              <EntityTable
-                data={data}
+          )}
+        </div>
+
+        {/* Volet de détail docké — ouvert au clic sur une ligne */}
+        {selectedItem && (
+          <AnnuaireDetailPanel
+            inline
+            open
+            onClose={() => setSelectedItem(null)}
+            title={selectedLabel}
+            subtitle={selectedSubtitle}
+            color={ANNUAIRE_TAB_COLORS[activeTab]}
+            footer={
+              currentUser?.isAdmin && activeTab !== 'lieux' ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setEditingItem(selectedItem);
+                    setShowForm(true);
+                    setSelectedItem(null);
+                  }}
+                >
+                  <Edit2 size={14} /> Modifier
+                </Button>
+              ) : null
+            }
+          >
+            {activeTab === 'contacts' ? (
+              <ContactDetailContent item={selectedItem} />
+            ) : activeTab === 'lieux' ? (
+              <LocationDetailContent
+                item={selectedItem}
+                onOpenMap={() => setMapRequest({ location: selectedItem, at: Date.now() })}
+              />
+            ) : (
+              <DetailView
+                embedded
+                item={selectedItem}
                 entityType={activeTab}
-                currentUser={currentUser}
+                lookups={lookups}
                 getLookupName={getLookupName}
-                onSelect={setSelectedItem}
+                currentUser={currentUser}
+                onBack={() => setSelectedItem(null)}
                 onEdit={(item) => {
                   setEditingItem(item);
                   setShowForm(true);
+                  setSelectedItem(null);
                 }}
-                onDelete={handleDelete}
+                onAddContact={(parentType, parentId) => {
+                  handleTabChange('contacts');
+                  setContactParentType(parentType);
+                  setContactParentId(parentId);
+                  setTimeout(() => {
+                    setEditingItem(null);
+                    setShowForm(true);
+                  }, 100);
+                }}
+                toast={toast}
               />
-              {totalPages > 1 && (
-                <div className="annuaire-pagination">
-                  <Button
-                    variant="ghost"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    ← Précédent
-                  </Button>
-                  <span>
-                    Page {page} / {totalPages} ({total} résultats)
-                  </span>
-                  <Button
-                    variant="ghost"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Suivant →
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
+            )}
+          </AnnuaireDetailPanel>
+        )}
+      </div>
 
       {/* Form Modal */}
       {showForm && (
@@ -1092,7 +1169,18 @@ function EntityTable({
           </thead>
           <tbody>
             {sorted.map((c) => (
-              <tr key={c.id} onDoubleClick={() => onSelect(c)}>
+              <tr
+                key={c.id}
+                className="is-clickable"
+                tabIndex={0}
+                onClick={() => onSelect(c)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelect(c);
+                  }
+                }}
+              >
                 <td className="name-cell">
                   {c.is_primary ? <Star size={12} className="primary-star" /> : null}
                   {c.first_name} <strong>{c.last_name}</strong>
@@ -1111,7 +1199,7 @@ function EntityTable({
                 </td>
                 <td>{c.phone ? <a href={`tel:${c.phone}`}>{c.phone}</a> : '—'}</td>
                 <td>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : '—'}</td>
-                <td className="actions-cell">
+                <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
                   <Tooltip content="Voir">
                     <Button variant="ghost" onClick={() => onSelect(c)}>
                       <Eye size={14} />
@@ -1192,15 +1280,20 @@ function EntityTable({
         </thead>
         <tbody>
           {sorted.map((item) => (
-            <tr key={item.id} className={item.is_active === 0 ? 'inactive-row' : ''}>
+            <tr
+              key={item.id}
+              className={`is-clickable${item.is_active === 0 ? ' inactive-row' : ''}`}
+              tabIndex={0}
+              onClick={() => onSelect(item)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelect(item);
+                }
+              }}
+            >
               <td className="code-cell">{item.code_libre || '—'}</td>
-              <td
-                className="name-cell clickable"
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelect(item)}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(item)}
-              >
+              <td className="name-cell">
                 <strong>{item.name}</strong>
                 {item.is_active === 0 && <span className="inactive-badge">Inactif</span>}
               </td>
@@ -1213,7 +1306,7 @@ function EntityTable({
                 </td>
               )}
               <td className="count-cell">{item.contact_count || 0}</td>
-              <td className="actions-cell">
+              <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
                 <Tooltip content="Voir">
                   <Button variant="ghost" onClick={() => onSelect(item)}>
                     <Eye size={14} />
@@ -1253,6 +1346,7 @@ function EntityTable({
 function DetailView({
   item,
   entityType,
+  embedded = false,
   _lookups,
   getLookupName,
   currentUser,
@@ -1375,22 +1469,24 @@ function DetailView({
     entityType === 'clients' ? 'client' : entityType === 'suppliers' ? 'supplier' : 'prestataire';
 
   return (
-    <div className="annuaire-detail">
-      <div className="detail-header">
-        <Button variant="ghost" onClick={onBack}>
-          <ArrowLeft size={16} /> Retour
-        </Button>
-        <div className="detail-title">
-          <h3>{detail.name}</h3>
-          {detail.code_libre && <span className="code-badge">{detail.code_libre}</span>}
-          {detail.is_active === 0 && <span className="inactive-badge">Inactif</span>}
-        </div>
-        {currentUser?.isAdmin && (
-          <Button variant="secondary" onClick={() => onEdit(detail)}>
-            <Edit2 size={14} /> Modifier
+    <div className={`annuaire-detail${embedded ? ' is-embedded' : ''}`}>
+      {!embedded && (
+        <div className="detail-header">
+          <Button variant="ghost" onClick={onBack}>
+            <ArrowLeft size={16} /> Retour
           </Button>
-        )}
-      </div>
+          <div className="detail-title">
+            <h3>{detail.name}</h3>
+            {detail.code_libre && <span className="code-badge">{detail.code_libre}</span>}
+            {detail.is_active === 0 && <span className="inactive-badge">Inactif</span>}
+          </div>
+          {currentUser?.isAdmin && (
+            <Button variant="secondary" onClick={() => onEdit(detail)}>
+              <Edit2 size={14} /> Modifier
+            </Button>
+          )}
+        </div>
+      )}
 
       <div className="detail-grid">
         {/* Infos générales */}

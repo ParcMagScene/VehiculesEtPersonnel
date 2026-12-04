@@ -70,7 +70,7 @@
 
 📄 **Source** : [01-Architecture/ARCHITECTURE.md — §7](01-Architecture/ARCHITECTURE.md#7-api--catalogue-des-routes)
 
-**Total détecté** : 516 routes par `npm run audit:routes` (analyse statique).
+**Total détecté** : 517 routes par `npm run audit:routes` (analyse statique).
 
 | Domaine | Préfixe courant | Référence |
 |---------|-----------------|-----------|

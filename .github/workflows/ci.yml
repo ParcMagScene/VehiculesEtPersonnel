@@ -5,10 +5,9 @@
 #   • Un seul workflow pour push dev/main + PR vers dev/main.
 #   • Le deploiement reel est fait localement via `npm run deploy`
 #     (PM2). Cette CI sert uniquement de filet de securite.
-#   • Jobs bloquants  : lint, syntax-check, smoke-boot, tests (back+front), build
-#   • Jobs informatifs: commitlint (PR uniquement), docs:check
-#     → declares avec `continue-on-error: true` pour ne pas casser la CI
-#       sur un warning cosmetique. Visible en orange dans l'UI GitHub.
+#   • Jobs bloquants  : lint, syntax-check, smoke-boot, tests (back+front),
+#     build, budget du bundle, coherence documentaire
+#   • Jobs informatifs: commitlint (PR uniquement), adoption du design system.
 #   • La version Node est centralisee dans .github/actions/setup-node-deps
 #     (compositie action — npm cache + `npm ci`).
 # ─────────────────────────────────────────────────────────────
@@ -60,8 +59,8 @@ jobs:
           JWT_SECRET: smoke-test-secret-key-min-32-chars-long-xx
           DISABLE_SCHEDULER: '1'
         run: npm run smoke-boot
-      - name: Tests unitaires backend
-        run: npm test
+      - name: Tests backend
+        run: npm run test:all
 
   # ─── Tests frontend ───────────────────────────────────────────
   # Bloquant : Vitest (sans coverage pour rester deterministe).
@@ -94,6 +93,8 @@ jobs:
             vite-${{ runner.os }}-
       - name: Build production
         run: npm run build
+      - name: Verifier les budgets du bundle
+        run: npm run audit:bundle:strict
       - name: Verifier le build
         run: |
           if [ ! -d "apps/web/dist" ]; then
@@ -118,12 +119,10 @@ jobs:
       - name: Verifier les messages de commit
         run: npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
 
-  # ─── Coherence documentation (NON BLOQUANT) ──────────────────
-  # Informatif — un decalage docs/code ne doit pas bloquer la CI.
+  # ─── Coherence documentation ─────────────────────────────────
   docs:
-    name: Coherence docs (informatif)
+    name: Coherence docs
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-node-deps

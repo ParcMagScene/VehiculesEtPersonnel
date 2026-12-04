@@ -76,6 +76,13 @@ import { refreshBus } from '../../utils/refresh-bus';
 import AddressAutocomplete from '../AddressAutocomplete';
 import AffaireBadge from '../AffaireBadge';
 import { formatPhoneDisplay } from '../PhoneInput';
+import {
+  detectPeriodFromTimes,
+  extractLinksFromText,
+  fmtDate,
+  triggerOnEnterSpace,
+} from './affaireDetailUtils';
+import TaskStepsSummary from './TaskStepsSummary';
 
 const ReservationModal = lazy(() => import('../vehicles/ReservationModal'));
 const EventDetailsModal = lazy(() => import('../planning/EventDetailsModal'));
@@ -85,12 +92,6 @@ const GenerateOrdersModal = lazy(() => import('./GenerateOrdersModal'));
 const BPAnnotationViewer = lazy(() => import('./BPAnnotationViewer'));
 
 const API_BASE_URL = getApiUrl();
-
-function triggerOnEnterSpace(event, callback) {
-  if (event.key !== 'Enter' && event.key !== ' ') return;
-  event.preventDefault();
-  callback();
-}
 
 // ═══ Étapes de tâches opérationnelles ═══
 const TASK_STEPS = [
@@ -186,71 +187,6 @@ const TASK_STATUS_MAP = {
   in_progress: { label: 'En cours', color: STATUS_COLORS.warning, bg: '#fef3c7' },
   done: { label: 'Terminé', color: STATUS_COLORS.success, bg: '#d1fae5' },
   cancelled: { label: 'Annulé', color: STATUS_COLORS.danger, bg: '#fee2e2' },
-};
-
-// Détecte la période (AM / PM / JOURNEE) à partir d'une plage horaire HH:MM→HH:MM.
-// Retourne null si aucune heure n'est renseignée (n'écrase rien).
-const detectPeriodFromTimes = (time, endTime) => {
-  const toMin = (t) => {
-    if (!t || typeof t !== 'string' || !t.includes(':')) return null;
-    const [h, m] = t.split(':').map(Number);
-    if (Number.isNaN(h) || Number.isNaN(m)) return null;
-    return h * 60 + m;
-  };
-  const startMin = toMin(time);
-  const endMin = toMin(endTime);
-  if (startMin == null && endMin == null) return null;
-  const NOON = 12 * 60;
-  // 12:00 → début PM ; fin ≤ 12:00 → reste AM
-  const startIsAM = startMin != null ? startMin < NOON : null;
-  const endIsAM = endMin != null ? endMin <= NOON : null;
-  if (startIsAM != null && endIsAM == null) return startIsAM ? 'AM' : 'PM';
-  if (startIsAM == null && endIsAM != null) return endIsAM ? 'AM' : 'PM';
-  if (startIsAM && endIsAM) return 'AM';
-  if (!startIsAM && !endIsAM) return 'PM';
-  if (startIsAM && !endIsAM) return 'JOURNEE';
-  // start PM + end AM : incohérent, on conserve PM
-  return 'PM';
-};
-
-const fmtDate = (dateStr) => {
-  if (!dateStr) return '—';
-  try {
-    return format(new Date(dateStr + (dateStr.includes('T') ? '' : 'T00:00:00')), 'dd MMM yyyy', {
-      locale: fr,
-    });
-  } catch {
-    return dateStr;
-  }
-};
-
-// Extraire les URL depuis un texte (description Google Calendar)
-const extractLinksFromText = (text) => {
-  if (!text) return [];
-  const urlRegex = /https?:\/\/[^\s<>"')]+/gi;
-  const matches = text.match(urlRegex) || [];
-  return [...new Set(matches)].map((url) => {
-    const isDrive =
-      url.includes('drive.google.com') ||
-      url.includes('docs.google.com') ||
-      url.includes('sheets.google.com') ||
-      url.includes('slides.google.com');
-    let label = '';
-    if (isDrive) {
-      label = 'Google Drive';
-      if (url.includes('/folders/')) label = 'Dossier Drive';
-      else if (url.includes('docs.google.com')) label = 'Google Docs';
-      else if (url.includes('sheets.google.com')) label = 'Google Sheets';
-      else if (url.includes('slides.google.com')) label = 'Google Slides';
-    } else {
-      try {
-        label = new URL(url).hostname;
-      } catch {
-        label = url.slice(0, 50);
-      }
-    }
-    return { url, label, isDrive };
-  });
 };
 
 // ═══════════════════════════════════════
@@ -2108,51 +2044,12 @@ const AffaireDetailContent = ({
 
         {/* Résumé condensé des étapes activées (visible même section repliée) */}
         {!isLoadingTasks && enabledStepCount > 0 && !planningOpen && (
-          <div
-            className="task-steps-summary"
-            onClick={() => setPlanningOpen(true)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => triggerOnEnterSpace(e, () => setPlanningOpen(true))}
-          >
-            {visibleSteps
-              .filter((step) => taskSteps[step.key]?.enabled)
-              .map((step) => {
-                const s = taskSteps[step.key];
-                const statusInfo = TASK_STATUS_MAP[s.status] || TASK_STATUS_MAP.pending;
-                return (
-                  <span
-                    key={step.key}
-                    className="task-step-chip"
-                    style={{
-                      '--tsc-color': step.color,
-                      '--tsc-bg': `${step.color}10`,
-                    }}
-                    title={s.notes || `${step.label} — ${statusInfo.label}`}
-                  >
-                    <span className="tsc-emoji">{step.emoji}</span>
-                    <span className="tsc-label">{step.label}</span>
-                    {s.date && (
-                      <span className="tsc-date">
-                        {fmtDate(s.date)}
-                        {s.period
-                          ? ` · ${s.period === 'AM' ? 'Matin' : s.period === 'PM' ? 'A-M' : 'Jour'}`
-                          : ''}
-                      </span>
-                    )}
-                    <span
-                      className="tsc-status"
-                      style={{
-                        '--tsc-status-bg': statusInfo.bg,
-                        '--tsc-status-color': statusInfo.color,
-                      }}
-                    >
-                      {statusInfo.label}
-                    </span>
-                  </span>
-                );
-              })}
-          </div>
+          <TaskStepsSummary
+            visibleSteps={visibleSteps}
+            taskSteps={taskSteps}
+            statusMap={TASK_STATUS_MAP}
+            onOpen={() => setPlanningOpen(true)}
+          />
         )}
 
         {planningOpen &&

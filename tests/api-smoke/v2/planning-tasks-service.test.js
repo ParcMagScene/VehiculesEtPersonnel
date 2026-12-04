@@ -3,16 +3,16 @@
  * Tests intégration — services/planning/tasks.js::listTasks (T-P0-03)
  *
  * Vérifie la pagination cursor-based, les filtres serveur et la
- * validation des paramètres, en utilisant la vraie DB de dev via
- * `apps/api/database.js` (task_assignments existant).
+ * validation des paramètres sur une base SQLite in-memory isolée.
  *
  * Usage : node --test tests/api-smoke/v2/planning-tasks-service.test.js
  */
 
 import assert from 'node:assert/strict';
-import { after, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 
-import db from '../../../apps/api/database.js';
+import Database from 'better-sqlite3';
+
 import {
   listTasks,
   PlanningV2ValidationError,
@@ -20,6 +20,31 @@ import {
   TASKS_LIMIT_MAX,
 } from '../../../apps/api/services/planning/tasks.js';
 import { decodeCursor } from '../../../apps/api/utils/cursor.js';
+
+let db;
+
+before(() => {
+  db = new Database(':memory:');
+  db.exec(`
+    CREATE TABLE task_assignments (
+      id INTEGER PRIMARY KEY,
+      date TEXT,
+      person_id INTEGER,
+      section TEXT,
+      status TEXT,
+      visible INTEGER,
+      affaire_num TEXT
+    );
+    INSERT INTO task_assignments (id, date, section, status) VALUES
+      (1, '2026-01-01', 'manual', 'pending'),
+      (2, '2026-02-01', 'manual', 'pending'),
+      (3, '2026-03-01', 'manual', 'pending'),
+      (4, '2026-04-01', 'manual', 'pending'),
+      (5, '2026-04-01', 'manual', 'pending'),
+      (6, '2026-05-01', 'rdv', 'pending'),
+      (7, '2026-06-01', 'manual', 'pending');
+  `);
+});
 
 after(() => db.close());
 

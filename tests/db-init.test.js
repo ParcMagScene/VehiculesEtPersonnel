@@ -8,11 +8,29 @@
  * Usage : node --test tests/db-init.test.js
  */
 
-import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
-import db from '../apps/api/database.js';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-after(() => db.close());
+const apiDir = join(dirname(fileURLToPath(import.meta.url)), '../apps/api');
+const testDbPath = `.test-db-init-${randomUUID()}.db`;
+let db;
+
+before(async () => {
+  process.env.TEST_DB_PATH = testDbPath;
+  ({ default: db } = await import('../apps/api/database.js'));
+});
+
+after(() => {
+  db?.close();
+  for (const suffix of ['', '-wal', '-shm']) {
+    rmSync(join(apiDir, `${testDbPath}${suffix}`), { force: true });
+  }
+});
 
 const CRITICAL_TABLES = [
   'users',
@@ -35,6 +53,33 @@ const CRITICAL_TABLES = [
 ];
 
 describe('Database initialization', () => {
+  it('uses an in-memory database for direct node --test runs', () => {
+    const sentinelDbPath = `.test-node-context-${randomUUID()}.db`;
+    const env = { ...process.env, DB_PATH: sentinelDbPath };
+    delete env.NODE_ENV;
+    delete env.TEST_DB_PATH;
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          "import('./apps/api/database.js').then(({ default: db }) => db.close())",
+        ],
+        { cwd: join(apiDir, '../..'), env, encoding: 'utf8' },
+      );
+
+      assert.equal(result.error, undefined);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /Base de données: :memory:/);
+    } finally {
+      for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(join(apiDir, `${sentinelDbPath}${suffix}`), { force: true });
+      }
+    }
+  });
+
   it('db connection is active', () => {
     const row = db.prepare('SELECT 1 AS ok').get();
     assert.equal(row.ok, 1);

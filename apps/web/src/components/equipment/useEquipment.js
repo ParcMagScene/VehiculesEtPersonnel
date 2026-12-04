@@ -136,7 +136,42 @@ export const useEquipment = ({ currentUser, initialTab }) => {
   useEffect(() => {
     loadData();
   }, [loadData]);
-  useRefreshSubscription('sav', loadData);
+
+  const refreshSavData = useCallback(async () => {
+    try {
+      const ticketData = await api.getSavTickets();
+      const ticketsByEquipment = new Map();
+
+      for (const ticket of ticketData) {
+        if (ticket.equipment_id == null) continue;
+        const key = String(ticket.equipment_id);
+        const tickets = ticketsByEquipment.get(key) || [];
+        tickets.push(ticket);
+        ticketsByEquipment.set(key, tickets);
+      }
+
+      const refreshEquipmentTickets = (item) => {
+        if (!item) return item;
+        const equipmentId = Number(item.id);
+        if (!Number.isSafeInteger(equipmentId) || equipmentId <= 0) return item;
+        return {
+          ...item,
+          savTickets: ticketsByEquipment.get(String(equipmentId)) || [],
+        };
+      };
+
+      setSavTickets(ticketData);
+      setEquipment((current) => current.map(refreshEquipmentTickets));
+      setSelectedEquipment(refreshEquipmentTickets);
+      setDialogEquipment(refreshEquipmentTickets);
+      setError(null);
+    } catch (err) {
+      console.error('Erreur chargement SAV:', err);
+      setError(err.message);
+    }
+  }, []);
+
+  useRefreshSubscription('sav', refreshSavData);
 
   const families = useMemo(() => categories.filter((c) => c.level === 'family'), [categories]);
   const subfamilies = useMemo(
@@ -331,7 +366,7 @@ export const useEquipment = ({ currentUser, initialTab }) => {
       }
       setShowSavModal(false);
       setEditingSavTicket(null);
-      loadData();
+      refreshSavData();
     } catch (err) {
       toast.error('Erreur: ' + err.message);
     }

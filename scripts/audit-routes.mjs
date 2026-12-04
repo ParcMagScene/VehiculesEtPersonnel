@@ -73,6 +73,11 @@ for await (const file of walk(API_DIR)) {
   }
 }
 
+if (process.argv.includes('--count-only')) {
+  console.log(routes.length);
+  process.exit(0);
+}
+
 console.log(
   `📋 ${routes.length} routes API absolues détectées (app|router.METHOD '/api/...')`
 );

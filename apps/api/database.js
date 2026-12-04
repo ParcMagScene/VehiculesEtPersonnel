@@ -7,6 +7,11 @@ import logger from './logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const isTest =
+  process.env.NODE_ENV === 'test' ||
+  process.env.NODE_TEST_CONTEXT !== undefined ||
+  process.execArgv.includes('--test');
+const testDbPath = isTest ? process.env.TEST_DB_PATH : null;
 
 // ⚠️ En ESM, les imports sont hoistés et exécutés AVANT le code de server.js.
 // On doit charger dotenv ici (duplication intentionnelle avec env.js) car database.js
@@ -16,14 +21,14 @@ const envFile = isDev ? '.env.development' : '.env';
 dotenv.config({ path: join(__dirname, envFile) });
 
 // Chemin de la base de données — configurable via DB_PATH
-const DB_FILENAME = process.env.DB_PATH || 'vehicules.db';
-const dbPath = join(__dirname, DB_FILENAME);
+const DB_FILENAME = isTest ? testDbPath || ':memory:' : process.env.DB_PATH || 'vehicules.db';
+const dbPath = DB_FILENAME === ':memory:' ? DB_FILENAME : join(__dirname, DB_FILENAME);
 
 // Créer/ouvrir la base de données
 const db = new Database(dbPath);
 
 // Log du fichier DB utilisé (utile pour vérifier l'isolation dev/prod)
-const mode = process.env.NODE_ENV || 'production';
+const mode = isTest ? 'test' : process.env.NODE_ENV || 'production';
 logger.info(`📂 Base de données: ${DB_FILENAME} (mode: ${mode})`);
 
 // Activer les clés étrangères

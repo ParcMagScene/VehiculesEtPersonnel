@@ -3,8 +3,8 @@
  * Tests smoke — scripts/locations-v2-backfill.mjs (T-P0-11).
  *
  * Le script est un binaire node autonome qui importe `apps/api/
- * database.js` et donc ouvre la DB reelle configuree via env.
- * Ce test l'invoque via child_process.spawn avec `DB_PATH=<memory-file>`
+ * database.js` et ouvre la base configurée via l'environnement.
+ * Ce test l'invoque via child_process.spawn avec `TEST_DB_PATH=<memory-file>`
  * pointant sur un fichier SQLite fraichement construit contenant un
  * mini schema equipment + depot_svg_maps.
  *
@@ -131,7 +131,7 @@ describe('locations-v2-backfill.mjs (T-P0-11)', () => {
     db.close();
 
     const result = spawnSync('node', [SCRIPT], {
-      env: { ...process.env, DB_PATH: rel, NODE_ENV: 'test' },
+      env: { ...process.env, TEST_DB_PATH: rel, NODE_ENV: 'test' },
       encoding: 'utf8',
       timeout: 15_000,
     });
@@ -171,7 +171,7 @@ describe('locations-v2-backfill.mjs (T-P0-11)', () => {
     db.close();
 
     const result = spawnSync('node', [SCRIPT], {
-      env: { ...process.env, DB_PATH: rel, NODE_ENV: 'test' },
+      env: { ...process.env, TEST_DB_PATH: rel, NODE_ENV: 'test' },
       encoding: 'utf8',
       timeout: 15_000,
     });
@@ -193,7 +193,7 @@ describe('locations-v2-backfill.mjs (T-P0-11)', () => {
     db.close();
 
     const result = spawnSync('node', [SCRIPT, '--apply'], {
-      env: { ...process.env, DB_PATH: rel, NODE_ENV: 'test' },
+      env: { ...process.env, TEST_DB_PATH: rel, NODE_ENV: 'test' },
       encoding: 'utf8',
       timeout: 15_000,
     });

@@ -5,11 +5,18 @@
 //  - est idempotent (deux passes successives ne lèvent pas)
 //  - tolère l'absence d'une table (succeeded < attempted, pas de throw)
 //  - lève si db invalide
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
+
 import Database from 'better-sqlite3';
 
-import { PERF_L10_INDEXES, applyPerfL10Indexes } from '../apps/api/services/perfIndexesL10.js';
+import {
+  applyPerfL10Indexes,
+  PERF_L10_DROPS,
+  PERF_L10_INDEXES,
+} from '../apps/api/services/perfIndexesL10.js';
+
+const expectedOperationCount = PERF_L10_INDEXES.length + PERF_L10_DROPS.length;
 
 function setupSchema(db) {
   db.exec(`
@@ -27,7 +34,10 @@ function setupSchema(db) {
     CREATE TABLE task_assignments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       person_id INTEGER,
-      date TEXT
+      date TEXT,
+      status TEXT,
+      affaire_num TEXT,
+      deleted_at TEXT
     );
     CREATE TABLE sav_tickets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,8 +81,8 @@ test('applyPerfL10Indexes: crée tous les index quand tables présentes', () => 
   const db = new Database(':memory:');
   setupSchema(db);
   const result = applyPerfL10Indexes(db);
-  assert.equal(result.attempted, PERF_L10_INDEXES.length);
-  assert.equal(result.succeeded, PERF_L10_INDEXES.length);
+  assert.equal(result.attempted, expectedOperationCount);
+  assert.equal(result.succeeded, expectedOperationCount);
   assert.equal(result.failed, 0);
   const idx = listIndexes(db);
   assert.ok(idx.includes('idx_ah_affaire_created'));
@@ -90,8 +100,8 @@ test('applyPerfL10Indexes: idempotent (2 passes)', () => {
   setupSchema(db);
   const r1 = applyPerfL10Indexes(db);
   const r2 = applyPerfL10Indexes(db);
-  assert.equal(r1.succeeded, PERF_L10_INDEXES.length);
-  assert.equal(r2.succeeded, PERF_L10_INDEXES.length);
+  assert.equal(r1.succeeded, expectedOperationCount);
+  assert.equal(r2.succeeded, expectedOperationCount);
   assert.equal(r2.failed, 0);
   db.close();
 });
@@ -101,8 +111,8 @@ test('applyPerfL10Indexes: tolère table absente sans throw', () => {
   // On ne crée qu'une seule table : les autres index seront ignorés silencieusement.
   db.exec(`CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, designation TEXT)`);
   const result = applyPerfL10Indexes(db);
-  assert.equal(result.attempted, PERF_L10_INDEXES.length);
-  assert.equal(result.succeeded, 1);
+  assert.equal(result.attempted, expectedOperationCount);
+  assert.equal(result.succeeded, PERF_L10_DROPS.length + 1);
   assert.equal(result.failed, PERF_L10_INDEXES.length - 1);
   assert.ok(result.errors.length === result.failed);
   db.close();

@@ -1,10 +1,11 @@
 // ═══════════════════════════════════════════════════════════════
-// MapSearchControl.jsx — Recherche de lieux et adresses sur la carte
+// MapSearchBox.jsx — Recherche de lieux et adresses, rendue dans la barre
+// d'outils de la carte (hors MapContainer : le déplacement est délégué au
+// parent via onSelect, qui pilote l'instance Leaflet active).
 // ═══════════════════════════════════════════════════════════════
 
 import { Globe, MapPin, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMap } from 'react-leaflet';
 
 import { Button, Input } from '@/design-system';
 
@@ -19,8 +20,7 @@ function useDebounce(value, delay) {
   return debounced;
 }
 
-export default function MapSearchControl({ locations }) {
-  const map = useMap();
+export default function MapSearchBox({ locations, onSelect }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -28,6 +28,9 @@ export default function MapSearchControl({ locations }) {
   const inputRef = useRef(null);
   const wrapperRef = useRef(null);
   const abortRef = useRef(null);
+  // Évite de relancer une recherche (et de rouvrir la liste) quand le champ
+  // vient d'être rempli par le libellé du résultat sélectionné.
+  const skipQueryRef = useRef(null);
 
   const debouncedQuery = useDebounce(query, 300);
 
@@ -44,6 +47,14 @@ export default function MapSearchControl({ locations }) {
 
   // Recherche combinée : lieux locaux + Nominatim
   useEffect(() => {
+    if (skipQueryRef.current !== null && debouncedQuery === skipQueryRef.current) {
+      skipQueryRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setResults([]);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOpen(false);
+      return;
+    }
     if (!debouncedQuery || debouncedQuery.length < 2) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setResults([]);
@@ -109,11 +120,12 @@ export default function MapSearchControl({ locations }) {
 
   const handleSelect = useCallback(
     (result) => {
-      map.flyTo([result.lat, result.lng], 15, { duration: 0.8 });
+      onSelect?.(result);
+      skipQueryRef.current = result.name;
       setQuery(result.name);
       setOpen(false);
     },
-    [map],
+    [onSelect],
   );
 
   const handleClear = () => {
@@ -124,7 +136,7 @@ export default function MapSearchControl({ locations }) {
   };
 
   return (
-    <div className="map-search-control" ref={wrapperRef}>
+    <div className="map-search-control map-search-control--toolbar" ref={wrapperRef}>
       <div className="map-search-input-wrapper">
         <Search size={16} className="map-search-icon" />
         <Input

@@ -29,7 +29,6 @@ import { createHQIcon, createLocationIcon } from './MapMarkers';
 import MapOffScreenIndicators from './MapOffScreenIndicators';
 import MapPopup from './MapPopup';
 import MapRouteControl from './MapRouteControl';
-import MapSearchControl from './MapSearchControl';
 
 const RADIUS_PRESETS = [2, 5, 10, 25, 50, 100];
 const MIN_RADIUS = 500;
@@ -153,6 +152,16 @@ function RefreshMapOnRender({ deps = [] }) {
   return null;
 }
 
+/** Expose l'instance Leaflet au parent (recherche de la barre d'outils). */
+function MapReadyBridge({ onMapReady }) {
+  const map = useMap();
+  useEffect(() => {
+    onMapReady?.(map);
+    return () => onMapReady?.(null);
+  }, [map, onMapReady]);
+  return null;
+}
+
 export default function MapLocal({
   locations,
   darkMode = false,
@@ -162,6 +171,7 @@ export default function MapLocal({
   zoneCenter = MAG_SCENE,
   zoneRadius = 5000,
   onZoneChange,
+  onMapReady,
 }) {
   const mapRef = useRef(null);
   const [bootView] = useState(() => initialView);
@@ -283,7 +293,7 @@ export default function MapLocal({
         />
         <FitToRadius center={zoneCenter} radius={radius} enabled={!hasInitialView} />
         <ViewportSync onViewChange={onViewChange} />
-        <MapSearchControl locations={locations} />
+        <MapReadyBridge onMapReady={onMapReady} />
         <MapRouteControl locations={locations} />
         <MapOffScreenIndicators locations={nearbyLocations} />
         <LabelPlacementManager

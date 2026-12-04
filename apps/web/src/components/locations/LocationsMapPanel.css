@@ -32,7 +32,7 @@
   max-width: 1200px;
   height: calc(100vh - 32px);
   max-height: 900px;
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   border-radius: var(--theme-radius-lg, 12px);
   box-shadow: var(--theme-shadow-xl, 0 20px 60px rgba(0, 0, 0, 0.3));
   display: flex;
@@ -226,7 +226,7 @@
   bottom: 12px;
   left: 12px;
   z-index: var(--z-overlay);
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   padding: 6px var(--space-3);
   border-radius: var(--theme-radius, 8px);
   font-size: 0.8rem;
@@ -447,7 +447,7 @@
   right: 0;
   margin-top: var(--space-1);
   min-width: 180px;
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   border: 1px solid var(--theme-border);
   border-radius: var(--theme-radius, 8px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -525,7 +525,7 @@
   top: 12px;
   right: 12px;
   z-index: var(--z-overlay);
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   border: 1px solid var(--theme-border);
   border-radius: var(--theme-radius, 8px);
   padding: 10px 14px;
@@ -596,18 +596,14 @@
    ═══════════════════════════════════════════════════════════════ */
 
 .map-search-control {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: var(--z-overlay);
   width: 320px;
-  max-width: calc(100% - 240px);
+  max-width: 100%;
 }
 
 .map-search-input-wrapper {
   display: flex;
   align-items: center;
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   border: 1px solid var(--theme-border);
   border-radius: var(--theme-radius, 8px);
   padding: 0 10px;
@@ -663,7 +659,7 @@
   list-style: none;
   margin: var(--space-1) 0 0;
   padding: var(--space-1);
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   border: 1px solid var(--theme-border);
   border-radius: var(--theme-radius, 8px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -758,7 +754,7 @@
   height: 40px;
   border: 1px solid var(--theme-border);
   border-radius: var(--theme-radius, 8px);
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   color: var(--theme-text-secondary);
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
@@ -778,7 +774,7 @@
   right: 12px;
   z-index: var(--z-overlay);
   width: 280px;
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   border: 1px solid var(--theme-border);
   border-radius: var(--theme-radius, 8px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -837,7 +833,7 @@
   border-radius: 6px;
   font-size: 0.82rem;
   color: var(--theme-text-primary);
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   outline: none;
   cursor: pointer;
 }
@@ -949,11 +945,6 @@
 
 /* ── Responsive pour les nouveaux contrôles ── */
 @media (max-width: 640px) {
-  .map-search-control {
-    width: calc(100% - 70px);
-    max-width: unset;
-  }
-
   .map-radius-control {
     min-width: 160px;
     right: 8px;
@@ -1092,7 +1083,7 @@
 }
 
 .dual-print-modal {
-  background: var(--theme-bg-primary);
+  background: var(--theme-bg-card);
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   width: 100%;
@@ -1318,7 +1309,7 @@
   padding: 3px var(--space-2) 3px 5px;
   border: none;
   border-radius: 12px;
-  background: var(--theme-surface);
+  background: var(--theme-bg-card);
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
   font-size: 0.66rem;
   font-weight: 600;
@@ -1349,7 +1340,7 @@
 
 .map-offscreen-pill:hover {
   background: var(--theme-primary);
-  color: var(--color-white);
+  color: #fff;
 }
 
 .map-offscreen-arrow {
@@ -1361,7 +1352,7 @@
 }
 
 .map-offscreen-pill:hover .map-offscreen-arrow {
-  color: var(--color-white);
+  color: #fff;
 }
 
 .map-offscreen-label {
@@ -1369,4 +1360,49 @@
   max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ── Recherche intégrée à la barre d'outils (à droite des onglets) ── */
+.locations-map-toolbar-search {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.map-search-control--toolbar {
+  width: 300px;
+  max-width: 100%;
+}
+
+.map-search-control--toolbar .map-search-input-wrapper {
+  box-shadow: none;
+}
+
+.map-search-control--toolbar .map-search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: var(--z-overlay);
+  margin: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+
+/* Écran étroit : la recherche passe sous les onglets et prend toute la largeur */
+@media (max-width: 720px) {
+  .locations-map-tabs {
+    flex-wrap: wrap;
+  }
+
+  .locations-map-toolbar-search {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .map-search-control--toolbar {
+    width: 100%;
+  }
 }

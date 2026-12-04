@@ -20,7 +20,6 @@ import { createHQIcon, createLocationIcon } from './MapMarkers';
 import MapOffScreenIndicators from './MapOffScreenIndicators';
 import MapPopup from './MapPopup';
 import MapRouteControl from './MapRouteControl';
-import MapSearchControl from './MapSearchControl';
 
 const DIRECTIONS = ['top', 'right', 'bottom', 'left'];
 
@@ -112,12 +111,23 @@ function LabelPlacementManager({ locations, preferredDirections, onChange }) {
   return null;
 }
 
+/** Expose l'instance Leaflet au parent (recherche de la barre d'outils). */
+function MapReadyBridge({ onMapReady }) {
+  const map = useMap();
+  useEffect(() => {
+    onMapReady?.(map);
+    return () => onMapReady?.(null);
+  }, [map, onMapReady]);
+  return null;
+}
+
 export default function MapGeneral({
   locations,
   darkMode = false,
   onEditLocation,
   initialView = null,
   onViewChange,
+  onMapReady,
 }) {
   const mapRef = useRef(null);
   const [bootView] = useState(() => initialView);
@@ -201,7 +211,7 @@ export default function MapGeneral({
           <RefreshMapOnRender deps={[darkMode, geoLocations.length]} />
           <FitBoundsOnLoad locations={geoLocations} enabled={!hasInitialView} />
           <ViewportSync onViewChange={onViewChange} />
-          <MapSearchControl locations={locations} />
+          <MapReadyBridge onMapReady={onMapReady} />
           <MapRouteControl locations={locations} />
           <MapOffScreenIndicators locations={geoLocations} />
           <LabelPlacementManager

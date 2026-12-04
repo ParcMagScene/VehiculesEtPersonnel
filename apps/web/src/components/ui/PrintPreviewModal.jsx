@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from '@/design-system';
 
+import api from '../../utils/api';
+
 /**
  * PrintPreviewModal — modal unifié d'aperçu pour TOUTES les impressions et
  * exports PDF de l'application. Remplace systématiquement les anciens flux
@@ -27,6 +29,8 @@ export default function PrintPreviewModal({
   pdfUrl: pdfUrlProp = null,
   pdfBlob = null,
   filename = 'document',
+  documentType = 'document',
+  reference = null,
   size = 'xl',
   showDownload = true,
   showPrint = true,
@@ -59,6 +63,8 @@ export default function PrintPreviewModal({
     try {
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
+      // Journal des impressions : ne bloque jamais l'impression.
+      api.recordPrint({ documentType, title, filename, reference })?.catch?.(() => {});
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('[PrintPreviewModal] impression échouée :', err);

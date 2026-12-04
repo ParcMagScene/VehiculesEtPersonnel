@@ -57,6 +57,8 @@ export function PrintPreviewProvider({ children }) {
         pdfUrl={config?.pdfUrl}
         pdfBlob={config?.pdfBlob}
         filename={config?.filename}
+        documentType={config?.documentType}
+        reference={config?.reference}
         size={config?.size || 'xl'}
         showDownload={config?.showDownload !== false}
         showPrint={config?.showPrint !== false}

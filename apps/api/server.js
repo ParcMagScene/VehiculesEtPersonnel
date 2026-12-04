@@ -32,6 +32,7 @@ import { fileURLToPath } from 'url';
 
 import { setupAdminRoutes } from './adminRoutes.js';
 import { setupAffairesRoutes } from './affairesRoutes.js';
+import { setupPrintJournalRoutes } from './printJournalRoutes.js';
 import {
   setupAnnuaireClientsRoutes,
   setupAnnuaireContactsRoutes,
@@ -581,6 +582,7 @@ setupImportFoldersRoutes(app, authenticateToken);
 setupAdminRoutes(app, authenticateToken, requireAdmin, { JWT_SECRET, JWT_EXPIRY_DAYS });
 setupTOTPRoutes(app, authenticateToken, requireAdmin);
 setupAffairesRoutes(app, authenticateToken, requireAdmin);
+setupPrintJournalRoutes(app, authenticateToken, requireAdmin);
 setupProfileRoutes(app, authenticateToken, requireAdmin);
 setupAttachmentsRoutes(app, authenticateToken, requireAdmin);
 

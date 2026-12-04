@@ -21,6 +21,7 @@ import { Button, Modal, ModalBody, ModalFooter, ModalHeader, Tooltip } from '@/d
 
 import { AVATAR_COLORS } from '../../constants/colors';
 import { FAMILY_COLORS } from '../../utils/bpAnnotationEngine';
+import { buildPrintDocument } from '../../utils/print/printDocument';
 import { usePrintPreview } from '../ui/PrintPreviewProvider';
 
 let pdfjsLibRef = null;
@@ -656,9 +657,13 @@ export default function BPAnnotationViewer({ annotationResult, pdfUrl, onClose }
       .join('');
 
     printPreview.showHtml(
-      `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>BP Annoté</title>
-<style>@page { size: A4; margin: 0; } body { margin: 0; }</style>
-</head><body>${imgsHtml}</body></html>`,
+      buildPrintDocument({
+        title: 'BP annoté',
+        pageSize: 'A4',
+        margin: '0',
+        css: 'body { margin: 0; }',
+        body: imgsHtml,
+      }),
       { title: 'BP annoté', filename: 'bp-annote.html' },
     );
   }, [pdfDoc, numPages, effectiveScale, renderPageToCanvas, printPreview]);

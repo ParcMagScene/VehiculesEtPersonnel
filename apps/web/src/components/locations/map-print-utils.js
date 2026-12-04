@@ -2,6 +2,8 @@
 // map-print-utils.js — Impression et export des cartes
 // ═══════════════════════════════════════════════════════════════
 
+import { buildPrintDocument, esc } from '../../utils/print/printDocument';
+
 /**
  * Génère le HTML A4/A3 d'impression d'une carte capturée.
  * À ouvrir via PrintPreviewProvider (modal unifié) plutôt qu'une popup.
@@ -19,15 +21,7 @@ export async function buildMapPrintHtml(
 ) {
   if (!mapContainer) return null;
 
-  // Dimensions en mm selon format
-  const sizes = {
-    A4: { width: 210, height: 297 },
-    A3: { width: 297, height: 420 },
-  };
-
-  const size = sizes[format] || sizes.A4;
-  const [w, h] =
-    orientation === 'landscape' ? [size.height, size.width] : [size.width, size.height];
+  const pageFormat = format === 'A3' ? 'A3' : 'A4';
 
   // Trouver le canvas Leaflet dans le conteneur
   const canvas = mapContainer.querySelector('canvas');
@@ -48,62 +42,22 @@ export async function buildMapPrintHtml(
     minute: '2-digit',
   });
 
-  const html = `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <title>${title}</title>
-  <style>
-    @page {
-      size: ${w}mm ${h}mm;
-      margin: 10mm;
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      color: #1e293b;
-    }
-    .print-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 8px;
-      border-bottom: 2px solid #667eea;
-      margin-bottom: 8px;
-    }
-    .print-header h1 {
-      font-size: 16px;
-      font-weight: 600;
-      color: #667eea;
-    }
-    .print-header .date {
-      font-size: 11px;
-      color: #64748b;
-    }
-    .print-map {
-      width: 100%;
-      border: 1px solid #e2e8f0;
-      border-radius: 4px;
-    }
-    .print-footer {
-      margin-top: 8px;
-      text-align: center;
-      font-size: 10px;
-      color: #94a3b8;
-    }
-  </style>
-</head>
-<body>
-  <div class="print-header">
-    <h1>eM@g — ${title}</h1>
-    <span class="date">${now}</span>
-  </div>
-  ${imageUrl ? `<img class="print-map" src="${imageUrl}" alt="Carte" />` : "<p>Carte non disponible pour l'impression</p>"}
-  <div class="print-footer">
-    eM@g — Cartographie des lieux &bull; &copy; OpenStreetMap contributors
-  </div>
-</body>
-</html>`;
+  const html = buildPrintDocument({
+    title,
+    pageSize: pageFormat,
+    orientation,
+    margin: '10mm',
+    css: `
+      .print-map { width: 100%; border: 1px solid #e2e8f0; border-radius: 4px; }
+    `,
+    header: `
+      <h1>eM@g — ${esc(title)}</h1>
+      <span class="print-doc-meta">${now}</span>`,
+    footer: '<span>eM@g — Cartographie des lieux &bull; &copy; OpenStreetMap contributors</span>',
+    body: imageUrl
+      ? `  <img class="print-map" src="${imageUrl}" alt="Carte" />`
+      : '  <p>Carte non disponible pour l&apos;impression</p>',
+  });
 
   return {
     html,

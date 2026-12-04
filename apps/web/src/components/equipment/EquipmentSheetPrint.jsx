@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import { formatDateSimple, safeDate } from '../../utils/formatUtils';
+import { buildPrintDocument } from '../../utils/print/printDocument';
 import { APP_BASE_URL } from './equipmentConstants';
 import { analyzeQrBaseUrl } from './qrSafety';
 
@@ -45,6 +46,55 @@ const EQUIPMENT_STATUS = {
   maintenance: { label: 'En maintenance', color: STATUS_COLORS.warning, icon: '🔧' },
   retired: { label: 'Réformé', color: 'var(--theme-text-gray)', icon: '⛔' },
 };
+
+/* Gabarit de la fiche matériel (le socle @page/en-tête vient de printDocument). */
+const SHEET_CSS = `    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; padding: 20px; max-width: 210mm; margin: 0 auto; }
+    
+    @media print {
+      body { padding: 10mm; }
+      .no-print { display: none !important; }
+    }
+
+    .sheet-header { display: flex; align-items: center; gap: 20px; padding-bottom: 16px; border-bottom: 3px solid #6366f1; margin-bottom: 20px; }
+    .sheet-header-info { flex: 1; }
+    .sheet-header h1 { font-size: 22px; color: #1e293b; margin-bottom: 4px; }
+    .sheet-header .sheet-category { font-size: 13px; color: #64748b; }
+    .sheet-status { display: inline-block; padding: 4px 12px; border-radius: 20px; color: white; font-size: 12px; font-weight: 700; }
+    .sheet-qr { text-align: center; }
+    .sheet-qr img { display: block; }
+    .sheet-qr span { display: block; font-size: 9px; color: #94a3b8; margin-top: 2px; font-family: monospace; }
+
+    .sheet-media { display: flex; gap: 20px; margin-bottom: 20px; align-items: flex-start; }
+    .sheet-photo { width: 180px; height: 140px; border-radius: 8px; object-fit: contain; border: 1px solid #e2e8f0; background: #f8fafc; }
+    .sheet-logo { height: 40px; object-fit: contain; }
+
+    .sheet-section { margin-bottom: 16px; }
+    .sheet-section h2 { font-size: 14px; color: #6366f1; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+
+    .sheet-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 16px; }
+    .sheet-field { display: flex; gap: 8px; font-size: 13px; }
+    .sheet-field .label { color: #64748b; min-width: 120px; }
+    .sheet-field .value { font-weight: 600; color: #1e293b; }
+
+    .sheet-notes { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { background: #f1f5f9; color: #64748b; font-weight: 600; text-align: left; padding: 6px 10px; border-bottom: 2px solid #e2e8f0; }
+    td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; }
+    tr:nth-child(even) { background: #fafafa; }
+
+    .sheet-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+    .sheet-badge.active { background: #dcfce7; color: #16a34a; }
+    .sheet-badge.returned { background: #f1f5f9; color: #64748b; }
+    .sheet-badge.open { background: #dbeafe; color: #2563eb; }
+    .sheet-badge.in_progress { background: #fef3c7; color: #d97706; }
+    .sheet-badge.resolved { background: #dcfce7; color: #16a34a; }
+    .sheet-badge.closed { background: #f1f5f9; color: #64748b; }
+
+    .sheet-footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; }
+    .sheet-empty { color: #94a3b8; font-style: italic; font-size: 12px; padding: 8px 0; }
+`;
 
 export async function buildEquipmentSheetHtml(eq, photosList = [], logosList = []) {
   if (!eq) return null;
@@ -97,63 +147,7 @@ export async function buildEquipmentSheetHtml(eq, photosList = [], logosList = [
 
   const qrDataUrl = qrUrl ? await QRCode.toDataURL(qrUrl, { width: 120, margin: 1 }) : null;
 
-  const html = `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <title>Fiche - ${esc(cleanName(eq.name))}</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; padding: 20px; max-width: 210mm; margin: 0 auto; }
-    
-    @media print {
-      body { padding: 10mm; }
-      .no-print { display: none !important; }
-      @page { size: A4 portrait; margin: 10mm; }
-    }
-
-    .sheet-header { display: flex; align-items: center; gap: 20px; padding-bottom: 16px; border-bottom: 3px solid #6366f1; margin-bottom: 20px; }
-    .sheet-header-info { flex: 1; }
-    .sheet-header h1 { font-size: 22px; color: #1e293b; margin-bottom: 4px; }
-    .sheet-header .sheet-category { font-size: 13px; color: #64748b; }
-    .sheet-status { display: inline-block; padding: 4px 12px; border-radius: 20px; color: white; font-size: 12px; font-weight: 700; }
-    .sheet-qr { text-align: center; }
-    .sheet-qr img { display: block; }
-    .sheet-qr span { display: block; font-size: 9px; color: #94a3b8; margin-top: 2px; font-family: monospace; }
-
-    .sheet-media { display: flex; gap: 20px; margin-bottom: 20px; align-items: flex-start; }
-    .sheet-photo { width: 180px; height: 140px; border-radius: 8px; object-fit: contain; border: 1px solid #e2e8f0; background: #f8fafc; }
-    .sheet-logo { height: 40px; object-fit: contain; }
-
-    .sheet-section { margin-bottom: 16px; }
-    .sheet-section h2 { font-size: 14px; color: #6366f1; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
-
-    .sheet-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 16px; }
-    .sheet-field { display: flex; gap: 8px; font-size: 13px; }
-    .sheet-field .label { color: #64748b; min-width: 120px; }
-    .sheet-field .value { font-weight: 600; color: #1e293b; }
-
-    .sheet-notes { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { background: #f1f5f9; color: #64748b; font-weight: 600; text-align: left; padding: 6px 10px; border-bottom: 2px solid #e2e8f0; }
-    td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; }
-    tr:nth-child(even) { background: #fafafa; }
-
-    .sheet-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
-    .sheet-badge.active { background: #dcfce7; color: #16a34a; }
-    .sheet-badge.returned { background: #f1f5f9; color: #64748b; }
-    .sheet-badge.open { background: #dbeafe; color: #2563eb; }
-    .sheet-badge.in_progress { background: #fef3c7; color: #d97706; }
-    .sheet-badge.resolved { background: #dcfce7; color: #16a34a; }
-    .sheet-badge.closed { background: #f1f5f9; color: #64748b; }
-
-    .sheet-footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; }
-    .sheet-empty { color: #94a3b8; font-style: italic; font-size: 12px; padding: 8px 0; }
-  </style>
-</head>
-<body>
-  <div class="sheet-header">
+  const body = `  <div class="sheet-header">
     ${photoPath ? `<img src="${esc(photoPath)}" class="sheet-photo" alt="Photo équipement" />` : ''}
     <div class="sheet-header-info">
       <h1>${esc(eq.categoryIcon || eq.category_icon || '📦')} ${esc(cleanName(eq.name))}</h1>
@@ -268,9 +262,15 @@ export async function buildEquipmentSheetHtml(eq, photosList = [], logosList = [
   <div class="sheet-footer">
     <span>Fiche matériel — ${esc(cleanName(eq.name))}</span>
     <span>Imprimée le ${today}</span>
-  </div>
-</body>
-</html>`;
+  </div>`;
+
+  const html = buildPrintDocument({
+    title: `Fiche - ${cleanName(eq.name)}`,
+    pageSize: 'A4',
+    margin: '10mm',
+    css: SHEET_CSS,
+    body,
+  });
 
   return {
     html,

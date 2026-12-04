@@ -16,16 +16,3 @@ export function sanitizePrintHtml(html) {
     ADD_TAGS: ['style', 'link', 'meta'],
   });
 }
-
-/**
- * @deprecated — Cette fonction ouvre une popup browser. Préférer
- *   `sanitizePrintHtml(html)` + `usePrintPreview().showHtml(...)` pour
- *   utiliser le modal d'aperçu unifié de l'application.
- */
-export function openSanitizedPrintWindow(html) {
-  const win = window.open('', '_blank');
-  if (!win) return null;
-  win.document.write(sanitizePrintHtml(html));
-  win.document.close();
-  return win;
-}

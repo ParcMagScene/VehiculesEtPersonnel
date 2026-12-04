@@ -48,6 +48,17 @@ function isModalSubpart(el) {
   return SUBPART_RE.test(cls.toLowerCase());
 }
 
+/**
+ * Vrai container de fenêtre : enhancé et soit enfant direct d'un overlay
+ * (c'est alors forcément la fenêtre, même si son nom contient -content/-actions),
+ * soit non ambigu (pas une sous-partie type -body/-header).
+ */
+function isModalContainer(el) {
+  if (!el?.dataset?.draggableEnhanced) return false;
+  if (el.parentElement?.matches?.(OVERLAY_SELECTORS)) return true;
+  return !isModalSubpart(el);
+}
+
 /* ------------------------------------------------------------------ */
 /*  Logique de drag                                                    */
 /* ------------------------------------------------------------------ */
@@ -82,7 +93,7 @@ function onDragStart(e) {
     // dont la className contient -modal/-dialog (ui-modal-body, dialog-body, etc.).
     let candidate = header.parentElement;
     while (candidate) {
-      if (candidate.dataset?.draggableEnhanced && !isModalSubpart(candidate)) {
+      if (isModalContainer(candidate)) {
         modal = candidate;
         break;
       }
@@ -98,7 +109,7 @@ function onDragStart(e) {
     // Remonter en chaîne jusqu'au premier modal enhancé (et non sous-élément).
     let cur = e.target;
     while (cur && cur !== document.body) {
-      if (cur.dataset?.draggableEnhanced && !isModalSubpart(cur)) {
+      if (isModalContainer(cur)) {
         // Seulement si le click n'est pas dans le body/content du modal
         const body = cur.querySelector(
           '[class*="body"], [class*="content"], [class*="actions"], [class*="footer"], form, table, ul, ol',
@@ -349,7 +360,7 @@ function onMouseUp(e) {
 function enhanceModal(modal) {
   if (modal.dataset.draggableEnhanced) return;
 
-  // Opt-out explicite pour les modals qui ne doivent jamais être déplacés/redimensionnés.
+  // Opt-out total : modals qui ne doivent jamais être déplacés ni redimensionnés.
   if (modal.matches?.('.no-drag-resize, [data-no-drag-resize="true"]')) return;
 
   // Ne pas enhancer les overlays eux-mêmes (ex: .ui-modal-overlay matche [class*="-modal"])
@@ -367,13 +378,17 @@ function enhanceModal(modal) {
   ).toLowerCase();
   if (IGNORE_CLASSES.some((c) => classes.includes(c))) return;
 
-  // Exclure les sous-parties (body, footer, close, actions, title, name)
-  if (/-(body|footer|close|actions|title|name|cat|content)\b/.test(classes)) return;
+  // Exclure les sous-parties (body, footer, close, actions, title, name), sauf si
+  // l'élément est l'enfant direct de l'overlay : c'est alors la fenêtre elle-même
+  // (ex. .affaire-modal-content, .task-actions-modal).
+  const directOverlayChild = !!modal.parentElement?.matches?.(OVERLAY_SELECTORS);
+  if (!directOverlayChild && /-(body|footer|close|actions|title|name|cat|content)\b/.test(classes))
+    return;
 
   modal.dataset.draggableEnhanced = '1';
 
-  // Ajouter handles de resize
-  createResizeHandles(modal);
+  // `.no-resize` : fenêtre déplaçable mais non redimensionnable (layout interne fragile).
+  if (!modal.matches?.('.no-resize')) createResizeHandles(modal);
 
   // Ajouter la classe pour le style de base
   modal.classList.add('modal-draggable-enhanced');
@@ -445,7 +460,7 @@ function onDblClick(e) {
   let modal = null;
   let candidate = header.parentElement;
   while (candidate) {
-    if (candidate.dataset?.draggableEnhanced && !isModalSubpart(candidate)) {
+    if (isModalContainer(candidate)) {
       modal = candidate;
       break;
     }

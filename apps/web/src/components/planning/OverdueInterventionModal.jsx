@@ -62,7 +62,7 @@ const OverdueInterventionModal = ({
         onClose={handleSafeClose}
         title="Signalement de panne"
         size="md"
-        className="overdue-intervention-modal no-drag-resize"
+        className="overdue-intervention-modal no-resize"
         footer={
           !showReasonInput ? (
             <div className="action-buttons">

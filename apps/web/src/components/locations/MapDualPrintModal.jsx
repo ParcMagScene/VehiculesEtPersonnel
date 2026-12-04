@@ -504,7 +504,7 @@ export default function MapDualPrintModal({
   }, []);
 
   return (
-    <Modal open onClose={onClose} size="full" className="dual-print-modal no-drag">
+    <Modal open onClose={onClose} size="full" className="dual-print-modal">
       <ModalHeader onClose={onClose}>
         <div>
           <span>Impression double carte</span>

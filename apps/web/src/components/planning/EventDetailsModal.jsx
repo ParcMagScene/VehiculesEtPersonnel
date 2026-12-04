@@ -470,7 +470,7 @@ function EventDetailsModal({
         }
         icon={<Calendar size={24} />}
         size="lg"
-        className="event-details-modal no-drag-resize"
+        className="event-details-modal no-resize"
         footer={
           event.htmlLink ? (
             <a
@@ -1068,7 +1068,7 @@ function EventDetailsModal({
           onClose={() => setPreviewFile(null)}
           title={previewFile.name}
           size="xl"
-          className="preview-modal no-drag-resize"
+          className="preview-modal no-resize"
           footer={
             <>
               <span className="file-info">{previewFile.size}</span>
@@ -1112,7 +1112,7 @@ function EventDetailsModal({
             </>
           }
           size="lg"
-          className="folder-view-modal no-drag-resize"
+          className="folder-view-modal no-resize"
           footer={
             <>
               <span>{attachmentFiles.length} fichier(s)</span>

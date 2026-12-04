@@ -398,7 +398,7 @@ export default function AddTaskModal({
   // transparents). Cf. apps/web/src/utils/modalManager.js.
   return (
     <>
-      <Modal open onClose={handleSafeClose} size="lg" className="atm-modal no-drag-resize">
+      <Modal open onClose={handleSafeClose} size="lg" className="atm-modal no-resize">
         <ModalHeader icon={<Plus size={18} />} onClose={handleSafeClose}>
           Nouvelle tâche
         </ModalHeader>

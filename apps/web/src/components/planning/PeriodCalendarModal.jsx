@@ -297,7 +297,7 @@ const PeriodCalendarModal = ({
 
   return (
     <>
-      <Modal open onClose={onClose} size="lg" className="pcm-modal no-drag-resize">
+      <Modal open onClose={onClose} size="lg" className="pcm-modal no-resize">
         <ModalHeader onClose={onClose} style={{ background: periodInfo.color }}>
           <span className="pcm-header-emoji">{periodInfo.emoji}</span>
           <div>

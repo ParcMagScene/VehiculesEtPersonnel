@@ -519,7 +519,7 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
   // ModalManager : <Modal> gère seul le portail #emag-modal-root et le z-index.
   return (
     <>
-      <Modal open onClose={handleSafeClose} size="lg" className="etm-modal no-drag-resize">
+      <Modal open onClose={handleSafeClose} size="lg" className="etm-modal no-resize">
         <ModalHeader icon={<Calendar size={18} />} onClose={handleSafeClose}>
           <span className="etm-header-title">Définir les tâches</span>
           <span className="etm-event-title">{eventInfo.summary}</span>

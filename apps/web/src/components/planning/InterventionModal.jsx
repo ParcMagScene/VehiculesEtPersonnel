@@ -254,7 +254,7 @@ const InterventionModal = ({ intervention, vehicle, onClose, onSave, onDelete, c
           </div>
         }
         size="lg"
-        className="intervention-modal no-drag-resize"
+        className="intervention-modal no-resize"
         footer={
           <>
             {isAdmin && (

@@ -34,6 +34,7 @@ import {
   registerPlaybackInProxy,
   registerStreamInProxy,
   removeSession,
+  removeStreamFromProxy,
   searchNvrRecordings,
   sendPTZCommand,
   storeSession,
@@ -364,7 +365,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // DELETE /api/video/cameras/:id
-  app.delete('/api/video/cameras/:id', authenticateToken, requireAdmin, (req, res) => {
+  app.delete('/api/video/cameras/:id', authenticateToken, requireAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
@@ -373,8 +374,12 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
 
       db.prepare('DELETE FROM cameras WHERE id = ?').run(id);
+
+      // Nettoyer le proxy : sinon le path `cam-<id>` continue de vivre dans MediaMTX.
+      const proxyCleanup = await removeStreamFromProxy(id);
+
       logger.info(`📹 Caméra supprimée: ${camera.name} (id=${id})`);
-      res.json({ success: true });
+      res.json({ success: true, proxyCleanup });
     } catch (error) {
       logger.error('DELETE /api/video/cameras/:id:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur' });

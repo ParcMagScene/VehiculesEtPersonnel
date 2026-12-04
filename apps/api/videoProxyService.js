@@ -286,8 +286,8 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
       }),
     });
     if (!res.ok) {
-      // Peut-être déjà existant, essayer PATCH
-      const res2 = await fetch(`${MEDIAMTX_API}/v3/config/paths/edit/${streamName}`, {
+      // Path déjà existant : MediaMTX expose `patch` (et non `edit`, qui répond 404).
+      const res2 = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${streamName}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source: rtspUrl }),
@@ -303,6 +303,39 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
     logger.warn(`MediaMTX non disponible pour cam-${cameraId}: ${e.message}`);
     return false;
   }
+}
+
+// ── Retirer les paths d'une caméra de MediaMTX ──
+// Appelé à la suppression d'une caméra : sans ça le path `cam-<id>` (et son
+// éventuel `playback-<id>`) restaient enregistrés dans le proxy après coup.
+// Best-effort : un proxy arrêté ne doit pas empêcher la suppression en base.
+export async function removeStreamFromProxy(cameraId) {
+  const results = [];
+  for (const streamName of [`cam-${cameraId}`, `playback-${cameraId}`]) {
+    try {
+      const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${streamName}`, {
+        method: 'DELETE',
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.ok) {
+        logger.info(`📹 Path ${streamName} retiré de MediaMTX`);
+        results.push({ streamName, removed: true });
+      } else if (res.status === 404) {
+        // Déjà absent : rien à faire, ce n'est pas une erreur.
+        results.push({ streamName, removed: false, absent: true });
+      } else {
+        const body = await res.text().catch(() => '');
+        logger.warn(
+          `MediaMTX: suppression de ${streamName} impossible (${res.status}) ${body.slice(0, 200)}`,
+        );
+        results.push({ streamName, removed: false, status: res.status });
+      }
+    } catch (e) {
+      logger.warn(`MediaMTX injoignable pour supprimer ${streamName}: ${e.message}`);
+      results.push({ streamName, removed: false, error: e.message });
+    }
+  }
+  return results;
 }
 
 // ── Négociation WHEP : envoyer l'offre SDP du client, recevoir la réponse ──
@@ -599,7 +632,8 @@ export async function registerPlaybackInProxy(cameraId, rtspUrl) {
   };
   try {
     // Supprimer l'ancien path (force reconnexion propre si le précédent est en erreur)
-    const delRes = await fetch(`${MEDIAMTX_API}/v3/config/paths/remove/${streamName}`, {
+    // MediaMTX expose `delete` (et non `remove`, qui répond 404).
+    const delRes = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${streamName}`, {
       method: 'DELETE',
     }).catch(() => null);
     if (delRes?.ok) {
@@ -620,7 +654,7 @@ export async function registerPlaybackInProxy(cameraId, rtspUrl) {
     // Si le runtime path existe encore (DELETE config ≠ runtime cleanup),
     // mettre à jour via PATCH pour changer l'URL source
     if (res.status === 400) {
-      const patchRes = await fetch(`${MEDIAMTX_API}/v3/config/paths/edit/${streamName}`, {
+      const patchRes = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${streamName}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(pathConfig),

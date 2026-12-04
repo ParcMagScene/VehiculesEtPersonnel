@@ -20,6 +20,7 @@
 
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { createFeatureFlagGuard } from '../middleware/featureFlag.js';
 import {
   AFFAIRE_PATCH_FIELDS,
@@ -177,25 +178,33 @@ export function setupAffairesV2Routes(app, authenticateToken) {
   });
 
   // ─── PATCH /api/v2/affaires/:numero_affaire ───
-  app.patch('/api/v2/affaires/:numero_affaire', flagGuard, authenticateToken, (req, res) => {
-    try {
-      const body = req.body || {};
-      const patch = {};
-      for (const field of AFFAIRE_PATCH_FIELDS) {
-        if (Object.prototype.hasOwnProperty.call(body, field)) {
-          patch[field] = body[field];
+  // `requireNotReadOnly` : la mise à jour d'une affaire est une écriture, refusée
+  // aux comptes en lecture seule, en plus du flag de fonctionnalité.
+  app.patch(
+    '/api/v2/affaires/:numero_affaire',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const body = req.body || {};
+        const patch = {};
+        for (const field of AFFAIRE_PATCH_FIELDS) {
+          if (Object.prototype.hasOwnProperty.call(body, field)) {
+            patch[field] = body[field];
+          }
         }
+        const result = patchAffaire({
+          db,
+          numeroAffaire: req.params.numero_affaire,
+          patch,
+          modifiedBy: req.user?.id ?? null,
+          notes: typeof body.notes === 'string' && body.notes.trim() !== '' ? body.notes : null,
+        });
+        sendV2Success(res, result);
+      } catch (err) {
+        handleServiceError(res, err);
       }
-      const result = patchAffaire({
-        db,
-        numeroAffaire: req.params.numero_affaire,
-        patch,
-        modifiedBy: req.user?.id ?? null,
-        notes: typeof body.notes === 'string' && body.notes.trim() !== '' ? body.notes : null,
-      });
-      sendV2Success(res, result);
-    } catch (err) {
-      handleServiceError(res, err);
-    }
-  });
+    },
+  );
 }

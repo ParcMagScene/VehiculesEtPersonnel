@@ -16,6 +16,7 @@
 
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { createFeatureFlagGuard } from '../middleware/featureFlag.js';
 import {
   getDepotById,
@@ -142,7 +143,9 @@ export function setupLocationsV2Routes(app, authenticateToken, requireAdmin) {
   // deliberement optionnel pour permettre un mode "self-serve" ou un
   // profil equipe modifie sa propre localisation, si autorise dans le
   // ticket UI dedie (T-P0-12b).
-  const patchMiddlewares = [flagGuard, authenticateToken];
+  // `requireNotReadOnly` : déplacer un équipement est une écriture, refusée aux
+  // comptes en lecture seule.
+  const patchMiddlewares = [flagGuard, authenticateToken, requireNotReadOnly];
   if (typeof requireAdmin === 'function') patchMiddlewares.push(requireAdmin);
 
   app.patch('/api/v2/equipment/:id/location', ...patchMiddlewares, (req, res) => {

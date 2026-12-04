@@ -18,6 +18,7 @@
 
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { createFeatureFlagGuard } from '../middleware/featureFlag.js';
 import {
   auditUidState,
@@ -108,7 +109,9 @@ export function setupEquipmentUidV2Routes(app, authenticateToken, requireAdmin) 
   });
 
   // ─── POST /api/v2/equipment/:id/regenerate-uid ───
-  const regenMw = [flagGuard, authenticateToken];
+  // `requireNotReadOnly` : régénérer l'UID modifie l'équipement (et invalide
+  // l'étiquette imprimée), donc interdit aux comptes en lecture seule.
+  const regenMw = [flagGuard, authenticateToken, requireNotReadOnly];
   if (typeof requireAdmin === 'function') regenMw.push(requireAdmin);
   app.post('/api/v2/equipment/:id/regenerate-uid', ...regenMw, (req, res) => {
     try {

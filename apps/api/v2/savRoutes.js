@@ -15,6 +15,7 @@
 
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { createFeatureFlagGuard } from '../middleware/featureFlag.js';
 import {
   addPart,
@@ -113,67 +114,87 @@ export function setupSavV2Routes(app, authenticateToken) {
   });
 
   // ─── POST /api/v2/sav/tickets/:id/parts ───
-  app.post('/api/v2/sav/tickets/:id/parts', flagGuard, authenticateToken, (req, res) => {
-    try {
-      const part = addPart({
-        db,
-        ticketId: Number(req.params.id),
-        data: req.body || {},
-        createdBy: req.user?.id ?? null,
-      });
-      sendV2Success(res, { part }, { status: 201 });
-    } catch (err) {
-      handleServiceError(res, err);
-    }
-  });
+  // Écritures SAV v2 protégées par `requireNotReadOnly` (403 pour un compte en
+  // lecture seule) en plus du flag de fonctionnalité.
+  app.post(
+    '/api/v2/sav/tickets/:id/parts',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const part = addPart({
+          db,
+          ticketId: Number(req.params.id),
+          data: req.body || {},
+          createdBy: req.user?.id ?? null,
+        });
+        sendV2Success(res, { part }, { status: 201 });
+      } catch (err) {
+        handleServiceError(res, err);
+      }
+    },
+  );
 
   // ─── PATCH /api/v2/sav/parts/:id/status ───
-  app.patch('/api/v2/sav/parts/:id/status', flagGuard, authenticateToken, (req, res) => {
-    try {
-      const body = req.body || {};
-      const part = updatePartStatus({
-        db,
-        partId: Number(req.params.id),
-        newStatus: body.status,
-        modifiedBy: req.user?.id ?? null,
-      });
-      sendV2Success(res, { part });
-    } catch (err) {
-      handleServiceError(res, err);
-    }
-  });
+  app.patch(
+    '/api/v2/sav/parts/:id/status',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const body = req.body || {};
+        const part = updatePartStatus({
+          db,
+          partId: Number(req.params.id),
+          newStatus: body.status,
+          modifiedBy: req.user?.id ?? null,
+        });
+        sendV2Success(res, { part });
+      } catch (err) {
+        handleServiceError(res, err);
+      }
+    },
+  );
 
   // ─── POST /api/v2/sav/tickets/:id/transition ───
   //
   // Valide la transition via `assertTransition` puis applique le
   // nouveau statut sur `sav_tickets.status`. Ne touche pas aux
   // autres colonnes du ticket.
-  app.post('/api/v2/sav/tickets/:id/transition', flagGuard, authenticateToken, (req, res) => {
-    try {
-      const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) {
-        throw new SavV2ValidationError('id de ticket invalide');
-      }
-      const body = req.body || {};
-      const to = typeof body.status === 'string' ? body.status : null;
-      if (!to) throw new SavV2ValidationError('body.status requis');
+  app.post(
+    '/api/v2/sav/tickets/:id/transition',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+          throw new SavV2ValidationError('id de ticket invalide');
+        }
+        const body = req.body || {};
+        const to = typeof body.status === 'string' ? body.status : null;
+        if (!to) throw new SavV2ValidationError('body.status requis');
 
-      const ticket = db.prepare('SELECT id, status FROM sav_tickets WHERE id = ?').get(id);
-      if (!ticket) {
-        throw new SavV2NotFoundError(`Ticket SAV introuvable (id=${id})`, { ticketId: id });
-      }
-      assertTransition(ticket.status, to);
+        const ticket = db.prepare('SELECT id, status FROM sav_tickets WHERE id = ?').get(id);
+        if (!ticket) {
+          throw new SavV2NotFoundError(`Ticket SAV introuvable (id=${id})`, { ticketId: id });
+        }
+        assertTransition(ticket.status, to);
 
-      db.prepare('UPDATE sav_tickets SET status = ? WHERE id = ?').run(to, id);
-      const refreshed = db.prepare('SELECT id, status FROM sav_tickets WHERE id = ?').get(id);
-      sendV2Success(res, {
-        ticket_id: id,
-        previous_status: ticket.status,
-        new_status: refreshed.status,
-        changed: ticket.status !== to,
-      });
-    } catch (err) {
-      handleServiceError(res, err);
-    }
-  });
+        db.prepare('UPDATE sav_tickets SET status = ? WHERE id = ?').run(to, id);
+        const refreshed = db.prepare('SELECT id, status FROM sav_tickets WHERE id = ?').get(id);
+        sendV2Success(res, {
+          ticket_id: id,
+          previous_status: ticket.status,
+          new_status: refreshed.status,
+          changed: ticket.status !== to,
+        });
+      } catch (err) {
+        handleServiceError(res, err);
+      }
+    },
+  );
 }

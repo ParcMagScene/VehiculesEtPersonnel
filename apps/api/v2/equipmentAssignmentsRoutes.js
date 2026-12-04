@@ -16,6 +16,7 @@
 
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { createFeatureFlagGuard } from '../middleware/featureFlag.js';
 import {
   createAssignmentSafe,
@@ -94,30 +95,39 @@ export function setupEquipmentAssignmentsV2Routes(app, authenticateToken) {
   });
 
   // ─── POST /api/v2/equipment/:id/assignments ───
-  app.post('/api/v2/equipment/:id/assignments', flagGuard, authenticateToken, (req, res) => {
-    try {
-      const body = req.body || {};
-      const result = createAssignmentSafe({
-        db,
-        equipmentId: Number(req.params.id),
-        assignedTo: body.assigned_to != null ? Number(body.assigned_to) : null,
-        startDate: body.start_date,
-        endDate: body.end_date ?? null,
-        affaireId: body.affaire_id ?? null,
-        notes: typeof body.notes === 'string' && body.notes.trim() !== '' ? body.notes : null,
-        assignedBy: req.user?.id ?? null,
-      });
-      sendV2Success(res, result, { status: 201 });
-    } catch (err) {
-      handleServiceError(res, err);
-    }
-  });
+  // Écritures protégées par `requireNotReadOnly` (un compte en lecture seule
+  // reçoit 403) en plus du flag de fonctionnalité.
+  app.post(
+    '/api/v2/equipment/:id/assignments',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const body = req.body || {};
+        const result = createAssignmentSafe({
+          db,
+          equipmentId: Number(req.params.id),
+          assignedTo: body.assigned_to != null ? Number(body.assigned_to) : null,
+          startDate: body.start_date,
+          endDate: body.end_date ?? null,
+          affaireId: body.affaire_id ?? null,
+          notes: typeof body.notes === 'string' && body.notes.trim() !== '' ? body.notes : null,
+          assignedBy: req.user?.id ?? null,
+        });
+        sendV2Success(res, result, { status: 201 });
+      } catch (err) {
+        handleServiceError(res, err);
+      }
+    },
+  );
 
   // ─── POST /api/v2/equipment-assignments/:aid/release ───
   app.post(
     '/api/v2/equipment-assignments/:aid/release',
     flagGuard,
     authenticateToken,
+    requireNotReadOnly,
     (req, res) => {
       try {
         const body = req.body || {};

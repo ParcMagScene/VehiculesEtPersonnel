@@ -81,6 +81,9 @@ export function setupConflictsV2Routes(app, authenticateToken) {
   //     end_period?: 'AM'|'PM',
   //     exclude?: [{ entity_type, entity_id }]
   //   }
+  // Reste ouverte, volontairement : malgré le verbe POST, cette route ne fait
+  // que calculer les conflits d'une personne sur une période (aucune écriture),
+  // comme `POST /api/equipment/report` et `leaves/calculate`.
   app.post('/api/v2/conflicts/check', flagGuard, authenticateToken, (req, res) => {
     try {
       const body = req.body || {};

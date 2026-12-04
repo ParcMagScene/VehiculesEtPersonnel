@@ -721,7 +721,7 @@ export function setupVehicleRoutes(
   });
 
   // PATCH /api/reservations/:id/status — marque active/cancelled (soft-cancel).
-  app.patch('/api/reservations/:id/status', authenticateToken, (req, res) => {
+  app.patch('/api/reservations/:id/status', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { status } = req.body || {};
       if (!['active', 'cancelled'].includes(status)) {
@@ -817,6 +817,7 @@ export function setupVehicleRoutes(
   app.post(
     '/api/reservation-requests',
     authenticateToken,
+    requireNotReadOnly,
     validate(reservationRequestSchema),
     (req, res) => {
       try {
@@ -1622,6 +1623,7 @@ export function setupVehicleRoutes(
   app.post(
     '/api/vehicle-photos/upload',
     authenticateToken,
+    requireNotReadOnly,
     uploadVehiclePhoto.single('photo'),
     validateFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif']),
     (req, res) => {

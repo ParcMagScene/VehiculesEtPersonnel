@@ -28,6 +28,7 @@ import {
 import db, { addToHistory } from './database.js';
 import { alertSavTicketCreated } from './emailService.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { setCacheControl } from './middleware/cacheControl.js';
 import { validateFileTypes } from './middleware/validateFileType.js';
 import { equipmentSchema } from './schemas/crud.js';
@@ -184,6 +185,17 @@ export function setupEquipmentCategoriesRoutes(app, authenticateToken, requireAd
 // ============ ÉQUIPEMENTS ============
 
 export function setupEquipmentRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Les écritures du parc (équipement, temps d'utilisation, assignations,
+  // demandes SAV, listes et photos) portent `requireNotReadOnly` : un compte en
+  // lecture seule est refusé (403). Catégories, suppression/sérialisation
+  // d'équipement, photos (suppression/renommage) et zones de dépôt restent
+  // réservées aux administrateurs ; les tickets SAV restent derrière
+  // `requireEquipmentMaintenanceAccess`.
+  //
+  // Reste ouverte, volontairement : `POST /api/equipment/report`, qui renvoie
+  // les détails groupés de la sélection (lecture seule, aucune écriture).
+
   // POST /api/equipment/report — détails groupés des équipements sélectionnés
   app.post('/api/equipment/report', authenticateToken, (req, res) => {
     try {
@@ -296,7 +308,7 @@ export function setupEquipmentRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/equipment/:id/usage-time — enregistrer un relevé manuel
-  app.post('/api/equipment/:id/usage-time', authenticateToken, (req, res) => {
+  app.post('/api/equipment/:id/usage-time', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const equipment = db
         .prepare('SELECT id, is_serialized, serial_number FROM equipment WHERE id = ?')
@@ -529,6 +541,7 @@ export function setupEquipmentRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/equipment',
     authenticateToken,
+    requireNotReadOnly,
     validate(equipmentSchema),
     invalidateOnSuccess(equipmentListCache),
     (req, res) => {
@@ -617,6 +630,7 @@ export function setupEquipmentRoutes(app, authenticateToken, requireAdmin) {
   app.put(
     '/api/equipment/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(equipmentSchema),
     invalidateOnSuccess(equipmentListCache),
     (req, res) => {
@@ -721,6 +735,7 @@ export function setupEquipmentRoutes(app, authenticateToken, requireAdmin) {
   app.patch(
     '/api/equipment/:id/photo',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(equipmentListCache),
     (req, res) => {
       try {
@@ -1015,6 +1030,7 @@ export function setupEquipmentAssignmentsRoutes(app, authenticateToken) {
   app.post(
     '/api/equipment-assignments',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(equipmentListCache),
     (req, res) => {
       try {
@@ -1067,6 +1083,7 @@ export function setupEquipmentAssignmentsRoutes(app, authenticateToken) {
   app.put(
     '/api/equipment-assignments/:id/return',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(equipmentListCache),
     (req, res) => {
       try {
@@ -1263,7 +1280,7 @@ export function setupSavTicketsRoutes(
   };
 
   // POST /api/sav-tickets/request — Demande SAV (tous utilisateurs authentifiés)
-  app.post('/api/sav-tickets/request', authenticateToken, (req, res) => {
+  app.post('/api/sav-tickets/request', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { equipment_id, title, description, type, priority } = req.body;
       const equipmentId = Number.parseInt(equipment_id, 10);
@@ -1823,7 +1840,7 @@ export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) 
   });
 
   // POST /api/equipment-lists — Ajouter à une liste
-  app.post('/api/equipment-lists', authenticateToken, (req, res) => {
+  app.post('/api/equipment-lists', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { equipment_id, list_type } = req.body;
       if (!equipment_id || !list_type)
@@ -1844,7 +1861,7 @@ export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) 
   });
 
   // DELETE /api/equipment-lists — Retirer d'une liste
-  app.delete('/api/equipment-lists', authenticateToken, (req, res) => {
+  app.delete('/api/equipment-lists', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { equipment_id, list_type } = req.body;
       if (!equipment_id || !list_type)
@@ -2009,6 +2026,7 @@ export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) 
   app.post(
     '/api/equipment-photos/upload',
     authenticateToken,
+    requireNotReadOnly,
     uploadPhoto.array('photos', 20),
     validateFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif']),
     (req, res) => {

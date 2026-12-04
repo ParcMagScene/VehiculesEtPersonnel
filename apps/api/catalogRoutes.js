@@ -2,6 +2,12 @@
 // MODULE CATALOGUE + FLIGHT-CASES + MODÈLES CAMIONS — eM@g
 // Routes REST : catalog, flightcases, truck-models, reservation-equipment
 // Intégration avec l'application Chargement 3D
+//
+// ⚠️ Seul `setupReservationEquipmentRoutes` est monté (apps/api/server.js).
+// `setupCatalogRoutes`, `setupFlightcasesRoutes` et `setupTruckModelsRoutes`
+// sont définis mais jamais montés : leurs routes ne sont pas servies. Si elles
+// le deviennent un jour, passer `requireNotReadOnly` (ou `requireCatalogAccess`)
+// en `requireWriteAccess` pour garder leurs écritures.
 // ============================================================
 
 import crypto from 'crypto';
@@ -11,6 +17,7 @@ import { fileURLToPath } from 'url';
 
 import db, { addToHistory } from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import {
   catalogEquipmentSchema,
   catalogEquipmentUpdateSchema,
@@ -847,6 +854,7 @@ export function setupReservationEquipmentRoutes(app, authenticateToken) {
   app.post(
     '/api/reservations/:id/equipment',
     authenticateToken,
+    requireNotReadOnly,
     validate(reservationEquipmentSchema),
     (req, res) => {
       try {
@@ -925,6 +933,7 @@ export function setupReservationEquipmentRoutes(app, authenticateToken) {
   app.delete(
     '/api/reservations/:reservationId/equipment/:linkId',
     authenticateToken,
+    requireNotReadOnly,
     (req, res) => {
       try {
         const existing = db

@@ -11,6 +11,7 @@
 import { cacheMiddleware, invalidateOnSuccess, suiviPersonnelCache } from './cache.js';
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { validate } from './schemas/imports.js';
 import {
   entryPatchSchema,
@@ -43,6 +44,18 @@ import {
 } from './suiviRoutes/_pdf.js';
 
 export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Les écritures Suivi (récurrences, fiches, entrées, reports, tickets
+  // d'incidents) portent `requireNotReadOnly` après `authenticateToken` : un
+  // compte en lecture seule est refusé (403), les contrôles de propriété par
+  // personne (canManagePerson) restent inchangés pour les autres profils.
+  //
+  // Restent ouvertes, volontairement :
+  //   - `POST /api/suivi/batch/pdf` et `POST /api/suivi/batch/print` : exports
+  //     PDF de fiches (aucune écriture en base) ;
+  //   - `POST /api/suivi/personal-auth` : échange de PIN pour ouvrir une fiche
+  //     de suivi, ce n'est pas une écriture métier.
+
   const trackingIncidentColumns = db
     .prepare('PRAGMA table_info(tracking_incident_entries)')
     .all()
@@ -210,6 +223,7 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/suivi/recurring/:personnelId',
     authenticateToken,
+    requireNotReadOnly,
     validate(suiviRecurringTaskCreateSchema),
     (req, res) => {
       try {
@@ -272,6 +286,7 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   app.put(
     '/api/suivi/recurring/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(suiviRecurringTaskUpdateSchema),
     (req, res) => {
       try {
@@ -327,7 +342,7 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // ─── DELETE /api/suivi/recurring/:id ─── Supprimer une récurrence Suivi
-  app.delete('/api/suivi/recurring/:id', authenticateToken, (req, res) => {
+  app.delete('/api/suivi/recurring/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const recurring = db
         .prepare('SELECT id, person_id FROM tracking_recurring_tasks WHERE id = ?')
@@ -358,6 +373,7 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   app.patch(
     '/api/suivi/tache/:tacheId',
     authenticateToken,
+    requireNotReadOnly,
     validate(entryPatchSchema),
     (req, res) => {
       try {
@@ -515,6 +531,7 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/suivi/incidents/tickets',
     authenticateToken,
+    requireNotReadOnly,
     validate(incidentTicketUpsertSchema),
     (req, res) => {
       try {
@@ -806,22 +823,27 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // ─── DELETE /api/suivi/incidents/tickets/:ticketId ─── Supprimer un ticket incident
-  app.delete('/api/suivi/incidents/tickets/:ticketId', authenticateToken, (req, res) => {
-    try {
-      const ticketId = String(req.params.ticketId || '').trim();
-      const existing = db
-        .prepare('SELECT id FROM tracking_incident_tickets WHERE id = ?')
-        .get(ticketId);
-      if (!existing) {
-        return res.status(404).json({ success: false, error: 'Ticket introuvable' });
+  app.delete(
+    '/api/suivi/incidents/tickets/:ticketId',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const ticketId = String(req.params.ticketId || '').trim();
+        const existing = db
+          .prepare('SELECT id FROM tracking_incident_tickets WHERE id = ?')
+          .get(ticketId);
+        if (!existing) {
+          return res.status(404).json({ success: false, error: 'Ticket introuvable' });
+        }
+        db.prepare('DELETE FROM tracking_incident_tickets WHERE id = ?').run(ticketId);
+        res.json({ success: true });
+      } catch (error) {
+        logger.error('DELETE /api/suivi/incidents/tickets/:ticketId error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
-      db.prepare('DELETE FROM tracking_incident_tickets WHERE id = ?').run(ticketId);
-      res.json({ success: true });
-    } catch (error) {
-      logger.error('DELETE /api/suivi/incidents/tickets/:ticketId error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+    },
+  );
 
   // ─── GET /api/suivi/incidents/synthese/semaine/:week ─── Synthèse incidents hebdomadaire
   app.get('/api/suivi/incidents/synthese/semaine/:week', authenticateToken, (req, res) => {
@@ -1077,6 +1099,7 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/suivi/entries/:entryId/postpone',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(suiviPersonnelCache),
     (req, res) => {
       try {
@@ -1176,6 +1199,7 @@ export function setupSuiviRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/suivi/:personnelId/:date',
     authenticateToken,
+    requireNotReadOnly,
     validate(sheetUpdateSchema),
     (req, res) => {
       try {

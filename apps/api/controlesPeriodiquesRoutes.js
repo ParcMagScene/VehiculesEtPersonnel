@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import {
   controlPerformSchema,
   controlTypeSchema,
@@ -49,6 +50,10 @@ function listControlsForEntity(entityType, entityId) {
 }
 
 export function setupControlesPeriodiquesRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Création, mise à jour d'un contrôle et enregistrement d'une réalisation
+  // portent `requireNotReadOnly`. Le référentiel de types, la suppression d'un
+  // contrôle et le recalcul global restent réservés aux administrateurs.
   // ───────────────────────────────────────────────
   // GET /api/controls/types — référentiel
   // ───────────────────────────────────────────────
@@ -164,6 +169,7 @@ export function setupControlesPeriodiquesRoutes(app, authenticateToken, requireA
   app.post(
     '/api/controls',
     authenticateToken,
+    requireNotReadOnly,
     validate(equipmentControlCreateSchema),
     safe((req, res) => {
       const b = req.body;
@@ -203,6 +209,7 @@ export function setupControlesPeriodiquesRoutes(app, authenticateToken, requireA
   app.put(
     '/api/controls/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(equipmentControlUpdateSchema),
     safe((req, res) => {
       const id = Number(req.params.id);
@@ -257,6 +264,7 @@ export function setupControlesPeriodiquesRoutes(app, authenticateToken, requireA
   app.post(
     '/api/controls/perform/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(controlPerformSchema),
     safe((req, res) => {
       const id = Number(req.params.id);

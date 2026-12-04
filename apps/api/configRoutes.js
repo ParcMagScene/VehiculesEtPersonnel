@@ -2,8 +2,14 @@
 
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 
 export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Les cinq écritures de `trip-details` (création, mise à jour, suppression,
+  // liens et déliens) portent `requireNotReadOnly` : un compte en lecture seule
+  // reçoit 403. La configuration (`/api/config/*`) reste réservée aux
+  // administrateurs.
   app.get('/api/config/:key', authenticateToken, (req, res) => {
     try {
       const stmt = db.prepare('SELECT value FROM config WHERE key = ?');
@@ -132,7 +138,7 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
-  app.post('/api/trip-details', authenticateToken, (req, res) => {
+  app.post('/api/trip-details', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const detail = req.body;
 
@@ -227,7 +233,7 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
-  app.put('/api/trip-details/:id', authenticateToken, (req, res) => {
+  app.put('/api/trip-details/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
       const exists = db.prepare('SELECT id FROM trip_details WHERE id = ?').get(req.params.id);
@@ -299,7 +305,7 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
-  app.delete('/api/trip-details/:id', authenticateToken, (req, res) => {
+  app.delete('/api/trip-details/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const stmt = db.prepare('DELETE FROM trip_details WHERE id = ?');
       stmt.run(req.params.id);
@@ -311,7 +317,7 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Lier les trajets de deux événements (leur donner le même trip_group_id)
-  app.post('/api/trip-details/link', authenticateToken, (req, res) => {
+  app.post('/api/trip-details/link', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { reservationId, eventId1, eventId2 } = req.body;
 
@@ -406,7 +412,7 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Délier un événement de son groupe de trajets
-  app.post('/api/trip-details/unlink', authenticateToken, (req, res) => {
+  app.post('/api/trip-details/unlink', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { reservationId, eventId } = req.body;
 

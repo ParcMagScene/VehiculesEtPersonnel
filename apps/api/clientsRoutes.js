@@ -49,6 +49,10 @@ export function setupClientsRoutes(app, authenticateToken, _requireAdmin) {
     },
   );
 
+  // Écritures clients déplacées vers l'annuaire : ces routes répondent 410 Gone
+  // (`gone(...)`) et ne touchent plus la base. Elles restent ouvertes à
+  // l'authentification seule : aucune écriture n'est possible, et un compte
+  // lecture seule reçoit la même redirection que les autres.
   app.post('/api/clients', authenticateToken, gone('/api/annuaire/clients'));
   app.put('/api/clients/:id', authenticateToken, gone('/api/annuaire/clients/:id'));
   app.delete('/api/clients/:id', authenticateToken, gone('/api/annuaire/clients/:id'));

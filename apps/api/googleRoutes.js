@@ -170,6 +170,10 @@ export function setupGoogleRoutes(app, authenticateToken) {
   );
 
   // ── Endpoints OAuth utilisateur supprimés ──
+  // Ces six routes POST/PATCH/DELETE ne font plus rien : elles répondent 410 Gone
+  // (`oauthRemovedResponse`), le flux OAuth utilisateur ayant été remplacé par le
+  // Service Account. Elles restent donc sans `requireNotReadOnly` : aucune écriture
+  // n'est possible, et un compte lecture seule reçoit le même 410 que les autres.
   app.get('/api/google/auth', authenticateToken, (_req, res) => oauthRemovedResponse(res));
   app.get('/api/google/callback', (_req, res) => oauthRemovedResponse(res));
   app.delete('/api/google/disconnect', authenticateToken, (_req, res) => oauthRemovedResponse(res));

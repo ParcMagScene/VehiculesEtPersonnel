@@ -94,29 +94,141 @@ function escapeHtml(str) {
 //  ALARME SONORE — SNCF.wav à l'échéance
 // ===============================================
 const alarmTriggered = new Set();   // IDs des événements déjà signalés aujourd'hui
-let alarmAudio = null;              // Instance Audio réutilisable
 let lastAlarmDay = new Date().toDateString();
 let lastAlarmTestTs = 0;            // Dernier timestamp d'alarme test reçu du serveur
 
-function getAlarmAudio() {
-  if (!alarmAudio) {
-    alarmAudio = new Audio('/SNCF.wav');
-    alarmAudio.volume = 1.0;
+// ===============================================
+//  MOTEUR AUDIO + DÉVERROUILLAGE (kiosk)
+// ===============================================
+// Sur un écran kiosk personne ne clique : Chromium considère qu'il n'y a
+// aucune activation utilisateur et refuse `audio.play()` (NotAllowedError),
+// ce qui laissait l'écran totalement muet. Ici :
+//   • chaque son refusé reste en attente et est rejoué automatiquement
+//     (backoff 5 s / 15 s / 60 s) ;
+//   • le premier geste réel (clic, toucher, touche clavier), le focus ou le
+//     retour au premier plan rejoue immédiatement les sons en attente ;
+//   • le lanceur `scripts/kiosk-dashboard-pi.sh` autorise l'autoplay à la
+//     source (--autoplay-policy=no-user-gesture-required), seule solution
+//     fiable sur un écran sans interaction.
+const AUDIO_RETRY_DELAYS = [5000, 15000, 60000];
+let lastUnlockFlush = 0;
+const pendingSounds = new Map();   // clé -> { audio, label, attempts, timer, stopped }
+
+function attemptSound(entry) {
+  if (entry.stopped) {
+    pendingSounds.delete(entry.key);
+    return;
   }
-  return alarmAudio;
+  if (entry.done) return;
+
+  try { entry.audio.currentTime = 0; } catch { /* flux non seekable */ }
+
+  let playPromise;
+  try {
+    playPromise = entry.audio.play();
+  } catch (e) {
+    playPromise = Promise.reject(e);
+  }
+
+  // Anciens navigateurs : play() renvoie undefined quand la lecture démarre.
+  if (!playPromise || typeof playPromise.then !== 'function') {
+    pendingSounds.delete(entry.key);
+    return;
+  }
+
+  playPromise
+    .then(() => {
+      // Succès : on garde l'entrée (mais plus de rejeu) pour pouvoir arrêter
+      // l'audio à l'acquittement de l'alerte.
+      entry.done = true;
+      clearTimeout(entry.timer);
+      entry.timer = null;
+      console.log(`🔊 Son joué : ${entry.label}`);
+    })
+    .catch((err) => {
+      const attemptIndex = entry.attempts;
+      entry.attempts += 1;
+      if (attemptIndex === 0) {
+        console.warn(
+          `⚠️ Son « ${entry.label} » refusé par le navigateur (${err.name}). ` +
+          'Rejeu automatique et au premier geste ; lancer le kiosk avec ' +
+          '--autoplay-policy=no-user-gesture-required.',
+        );
+      }
+      if (attemptIndex < AUDIO_RETRY_DELAYS.length && !entry.stopped) {
+        clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => attemptSound(entry), AUDIO_RETRY_DELAYS[attemptIndex]);
+      }
+    });
+}
+
+/** Joue un son et le garde en attente tant que le navigateur le refuse. */
+function playSound(key, src, label) {
+  if (!src) return null;
+  if (pendingSounds.has(key)) stopSound(key);
+
+  const entry = {
+    key,
+    label,
+    audio: new Audio(src),
+    attempts: 0,
+    timer: null,
+    stopped: false,
+    done: false,
+  };
+  entry.audio.volume = 1.0;
+  pendingSounds.set(key, entry);
+  attemptSound(entry);
+  return entry;
+}
+
+/** Arrête et oublie un son (acquittement d'alerte, nouvelle alarme). */
+function stopSound(key) {
+  const entry = pendingSounds.get(key);
+  if (!entry) return;
+  entry.stopped = true;
+  clearTimeout(entry.timer);
+  try {
+    entry.audio.pause();
+    entry.audio.currentTime = 0;
+  } catch { /* ignore */ }
+  pendingSounds.delete(key);
+}
+
+/** Rejoue tout ce qui est en attente (geste utilisateur, focus, retour au premier plan). */
+function flushPendingSounds() {
+  const now = Date.now();
+  if (now - lastUnlockFlush < 1000) return;   // évite le spam sur gestes répétés
+  lastUnlockFlush = now;
+
+  for (const entry of Array.from(pendingSounds.values())) {
+    if (entry.done) continue;
+    clearTimeout(entry.timer);
+    entry.timer = null;
+    attemptSound(entry);
+  }
+}
+
+function installAudioUnlock() {
+  const unlock = () => {
+    const hasBlocked = Array.from(pendingSounds.values()).some((entry) => !entry.done);
+    if (!hasBlocked) return;
+    flushPendingSounds();
+  };
+
+  ['pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach((evt) =>
+    window.addEventListener(evt, unlock, { passive: true }),
+  );
+  window.addEventListener('focus', unlock);
+  window.addEventListener('pageshow', unlock);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) unlock();
+  });
 }
 
 /** Joue le signal SNCF */
 function playAlarmSound() {
-  const audio = getAlarmAudio();
-  audio.currentTime = 0;
-  const playPromise = audio.play();
-  if (playPromise) {
-    playPromise.catch(err => {
-      console.warn('⚠️ Lecture audio bloquée (autoplay) :', err.message);
-    });
-  }
-
+  playSound('alarm-sncf', '/SNCF.wav', 'alarme SNCF');
 }
 
 /** Vérifie toutes les secondes si une tâche arrive à échéance */
@@ -258,38 +370,32 @@ function removeTaskAlertUI(taskId) {
   if (btn) btn.remove();
 }
 
+function taskAlertSoundKey(taskId) {
+  return `task-alert-${taskId}`;
+}
+
 function startTaskAlert(alert) {
   const taskId = String(alert.taskId);
   if (activeTaskAlerts.has(taskId)) return;
 
-  let audio = null;
-  try {
-    audio = new Audio(alert.soundPath);
-    audio.volume = 1.0;
-    const p = audio.play();
-    if (p) p.catch((err) => console.warn(`Son alerte ${taskId} bloque:`, err.message));
-  } catch (e) {
-    console.warn('Audio init alerte:', e.message);
-  }
+  const soundPath = alert.soundPath || '/alert-sounds/bell.wav';
+  // Son joué une fois ; s'il est refusé (kiosk sans geste) il reste en attente
+  // et est rejoué automatiquement par le moteur audio.
+  playSound(taskAlertSoundKey(taskId), soundPath, `alerte tâche ${taskId}`);
 
   // Le réglage de durée ne désactive pas l'alerte visuelle : elle reste rouge
   // et clignotante jusqu'à ce que le serveur confirme l'acquittement.
-  const state = { audio, soundPath: alert.soundPath };
+  const state = { soundPath };
 
   activeTaskAlerts.set(taskId, state);
   applyTaskAlertUI(taskId);
-  console.log(`\u{1F514} Alerte demarree : tache ${taskId} (son=${alert.soundPath})`);
+  console.log(`\u{1F514} Alerte demarree : tache ${taskId} (son=${soundPath})`);
 }
 
 function stopTaskAlert(taskId) {
   const state = activeTaskAlerts.get(taskId);
   if (!state) return;
-  if (state.audio) {
-    try {
-      state.audio.pause();
-      state.audio.currentTime = 0;
-    } catch { /* ignore */ }
-  }
+  stopSound(taskAlertSoundKey(taskId));
   removeTaskAlertUI(taskId);
   activeTaskAlerts.delete(taskId);
 }
@@ -879,6 +985,9 @@ async function init() {
       }
     });
   }
+
+  // Déverrouillage audio : à installer avant le premier play() (kiosk sans geste).
+  installAudioUnlock();
 
   // Charger l'état complet (config, events, rules, sonos, sneaky, welcome)
   await loadTVState();

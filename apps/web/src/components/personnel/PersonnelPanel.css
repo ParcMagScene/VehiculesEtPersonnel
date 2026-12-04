@@ -1473,12 +1473,9 @@
 
 .pp-headers-scroll {
   flex: 1;
-  /* Barre verticale réservée (transparente) comme dans .pp-scroll-area :
-     sinon la zone d'en-tête est plus large que le corps et les colonnes
-     divergent dès que 1fr dépasse la largeur minimale d'une piste.
-     Attention : scrollbar-gutter:stable ne convient pas ici sur la barre
-     verticale, il réduit la plage de défilement horizontale (décalage
-     résiduel en fin de défilement). */
+  /* Barre verticale réservée (transparente), comme .pp-scroll-area : sans elle
+     l'en-tête est plus large que le corps et les colonnes divergent. Ne pas
+     utiliser scrollbar-gutter:stable ici, il réduit la plage de défilement. */
   overflow: hidden scroll;
   pointer-events: none;
   scrollbar-width: thin;
@@ -1494,9 +1491,7 @@
 }
 
 /* Grille d'en-têtes — utilise subgrid comme Calendar.
-   min-width: 100% (et non max-content) : sinon en vue Mois/Année les colonnes
-   se dimensionnent sur le texte des libellés (« Mercredi 23 décembre ») et
-   deviennent plus larges que celles du corps, d'où un décalage cumulatif. */
+   min-width: 100% (pas max-content) : sinon les libellés élargissent les pistes. */
 .pp-headers-grid {
   display: grid;
   gap: 0;
@@ -1524,8 +1519,7 @@
   background: var(--theme-gradient);
   color: var(--theme-text-inverse);
   padding: 0.5rem;
-  /* Le contenu ne doit jamais élargir la piste de grille (cf. min-width ci-dessus) */
-  min-width: 0;
+  /* Clippé : le libellé ne doit jamais élargir la piste (cf. .pp-headers-grid) */
   overflow: hidden;
   font-weight: 600;
   text-align: center;
@@ -1607,23 +1601,23 @@
   font-size: var(--font-md);
 }
 
-.pp-day-name {
-  font-size: var(--font-base);
-  text-transform: capitalize;
-  font-weight: 600;
+.pp-day-name,
+.pp-day-number {
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.pp-day-name {
+  font-size: var(--font-base);
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
 .pp-day-number {
   font-size: 0.7rem;
   opacity: 0.9;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .pp-header-cell.day-header.today .pp-day-name,
@@ -1697,8 +1691,7 @@
 
 .pp-grid {
   display: grid;
-  /* Idem en-tête : les pistes suivent grid-template-columns, pas le contenu,
-     pour que l'en-tête et le corps aient exactement les mêmes largeurs. */
+  /* Comme l'en-tête : les pistes suivent grid-template-columns, pas le contenu. */
   min-width: 100%;
 }
 
@@ -2057,12 +2050,6 @@
     grid-template-columns: 1fr;
   }
 
-  /* Planning : colonnes réduites sur tablette */
-  .pp-column-header,
-  .pp-person-column {
-    width: 160px;
-  }
-
   /* Touch targets minimum 44px */
   .pp-section-toggle,
   .pp-leave-add-btn {
@@ -2082,11 +2069,7 @@
     padding: 0.5rem;
   }
 
-  .pp-column-header,
-  .pp-person-column {
-    width: 120px;
-  }
-
+  /* Largeur pilotée par personColumnWidth (styles inline, redimensionnable) */
   .pp-column-header {
     font-size: var(--font-sm);
     padding: 0 0.5rem;

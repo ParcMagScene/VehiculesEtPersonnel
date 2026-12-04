@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 
+import PrintPreviewContext from './printPreviewContext';
 import PrintPreviewModal from './PrintPreviewModal';
 
 /**
@@ -15,8 +16,6 @@ import PrintPreviewModal from './PrintPreviewModal';
  * Voir docs/03-Guides/print-preview.md pour la migration depuis
  * `window.open('', '_blank')`.
  */
-const PrintPreviewContext = createContext(null);
-
 export function PrintPreviewProvider({ children }) {
   const [config, setConfig] = useState(null);
 

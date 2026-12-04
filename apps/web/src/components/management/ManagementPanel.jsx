@@ -1,4 +1,5 @@
 import {
+  Boxes,
   Calendar,
   ChevronDown,
   ChevronUp,
@@ -11,6 +12,7 @@ import {
   Lock,
   Map,
   MapPin,
+  Package,
   Plus,
   RefreshCw,
   Settings,
@@ -20,6 +22,7 @@ import {
   Truck,
   Upload,
   UserCircle2,
+  Video,
 } from 'lucide-react';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 
@@ -45,7 +48,12 @@ import UserManagement from './UserManagement';
 const PersonnelPanel = React.lazy(() => import('../personnel/PersonnelPanel'));
 import './ManagementPanel.css';
 
-import { Button, Input, Modal, ModalBody, ModalHeader, Select } from '@/design-system';
+import { Button, Input, Modal, ModalBody, ModalHeader, Select, Spinner } from '@/design-system';
+
+// Écrans de gestion affichés dans les onglets de Paramètres (même fenêtre).
+const EquipmentManagement = React.lazy(() => import('../equipment/EquipmentManagement'));
+const StockManagement = React.lazy(() => import('../orders/StockManagement'));
+const VideoCamerasAdmin = React.lazy(() => import('../video/VideoCamerasAdmin'));
 
 import { ACCENT_COLORS, MANAGEMENT_PALETTE, STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -316,62 +324,124 @@ const ManagementPanel = ({
 
   // Les lieux utilisent maintenant LocationDialog avec PlaceAutocompleteElement
 
-  const tabs =
+  // ── Paramètres : navigation groupée (une seule source pour la colonne) ──
+  // Les entrées portant `module` n'ouvrent pas d'onglet : elles ferment les
+  // paramètres et ouvrent l'écran de gestion du module correspondant (véhicules,
+  // matériel, stocks, caméras vidéo), pour éviter de dupliquer ces écrans ici.
+  const settingsTabGroups =
     panelType === 'settings'
       ? [
-          { id: 'account', label: 'Mon compte', icon: Lock, color: 'var(--theme-text-gray)' },
+          {
+            id: 'compte',
+            label: 'Mon compte',
+            items: [
+              {
+                id: 'account',
+                label: 'Compte et mot de passe',
+                icon: Lock,
+                color: 'var(--theme-text-gray)',
+              },
+            ],
+          },
+          {
+            id: 'gestion',
+            label: 'Gestion',
+            items: [
+              // Gestion : chaque entrée affiche son écran dans cet onglet.
+              { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
+              {
+                id: 'manage-equipment',
+                label: 'Équipements',
+                icon: Package,
+                color: ACCENT_COLORS.cyanLight,
+              },
+              { id: 'manage-stock', label: 'Stocks', icon: Boxes, color: ACCENT_COLORS.orange },
+              {
+                id: 'manage-video',
+                label: 'Caméras vidéo',
+                icon: Video,
+                color: ACCENT_COLORS.violetLight,
+              },
+            ],
+          },
           ...(currentUser?.isAdmin
             ? [
-                { id: 'users', label: 'Utilisateurs', icon: Shield, color: STATUS_COLORS.danger },
-                { id: 'sync', label: 'Import/Export', icon: Cloud, color: ACCENT_COLORS.pink },
                 {
-                  id: 'google-config',
-                  label: 'Config Google',
-                  icon: Settings,
-                  color: ACCENT_COLORS.cyanLight,
+                  id: 'configuration',
+                  label: 'Configuration',
+                  items: [
+                    {
+                      id: 'google-config',
+                      label: 'Config Google',
+                      icon: Settings,
+                      color: ACCENT_COLORS.cyanLight,
+                    },
+                    {
+                      id: 'depot-map',
+                      label: 'Plan Dépôt',
+                      icon: MapPin,
+                      color: STATUS_COLORS.success,
+                    },
+                    {
+                      id: 'mobile',
+                      label: 'Accès Mobile',
+                      icon: Smartphone,
+                      color: ACCENT_COLORS.violetLight,
+                    },
+                    {
+                      id: 'sync',
+                      label: 'Import / Export',
+                      icon: Cloud,
+                      color: ACCENT_COLORS.pink,
+                    },
+                  ],
                 },
                 {
-                  id: 'mobile',
-                  label: 'Accès Mobile',
-                  icon: Smartphone,
-                  color: ACCENT_COLORS.violetLight,
+                  id: 'administration',
+                  label: 'Administration',
+                  items: [
+                    {
+                      id: 'users',
+                      label: 'Utilisateurs',
+                      icon: Shield,
+                      color: STATUS_COLORS.danger,
+                    },
+                    // T-P1-06c : onglet conditionné au flag VITE_FEATURE_V2_EQUIPMENT_UID.
+                    // Invisible en prod par défaut ; visible en dogfooding dev.
+                    ...(readEquipmentUidV2ClientFlag()
+                      ? [
+                          {
+                            id: 'diagnostics-uid',
+                            label: 'Diagnostics UID',
+                            icon: Fingerprint,
+                            color: ACCENT_COLORS.orange,
+                          },
+                        ]
+                      : []),
+                  ],
                 },
-                {
-                  id: 'depot-map',
-                  label: 'Plan Dépôt',
-                  icon: MapPin,
-                  color: STATUS_COLORS.success,
-                },
-                // T-P1-06c : onglet conditionne au flag VITE_FEATURE_V2_EQUIPMENT_UID.
-                // Invisible en prod par defaut ; visible en dogfooding dev.
-                ...(readEquipmentUidV2ClientFlag()
-                  ? [
-                      {
-                        id: 'diagnostics-uid',
-                        label: 'Diagnostics UID',
-                        icon: Fingerprint,
-                        color: ACCENT_COLORS.orange,
-                      },
-                    ]
-                  : []),
               ]
             : []),
         ]
-      : [
-          { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
-          { id: 'clients', label: 'Clients', icon: UserCircle2, color: ACCENT_COLORS.violet },
-          ...(currentUser?.isAdmin
-            ? [
-                { id: 'requests', label: 'Demandes', icon: Calendar, color: ACCENT_COLORS.orange },
-                {
-                  id: 'rental-reports',
-                  label: 'Rapports Locations',
-                  icon: Gauge,
-                  color: ACCENT_COLORS.cyan,
-                },
-              ]
-            : []),
-        ];
+      : null;
+
+  const tabs = settingsTabGroups
+    ? settingsTabGroups.flatMap((group) => group.items)
+    : [
+        { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
+        { id: 'clients', label: 'Clients', icon: UserCircle2, color: ACCENT_COLORS.violet },
+        ...(currentUser?.isAdmin
+          ? [
+              { id: 'requests', label: 'Demandes', icon: Calendar, color: ACCENT_COLORS.orange },
+              {
+                id: 'rental-reports',
+                label: 'Rapports Locations',
+                icon: Gauge,
+                color: ACCENT_COLORS.cyan,
+              },
+            ]
+          : []),
+      ];
 
   useEffect(() => {
     const validTabIds = tabs.map((t) => t.id);
@@ -1055,35 +1125,45 @@ const ManagementPanel = ({
     <Modal
       open={true}
       onClose={onClose}
-      size={panelType === 'settings' ? 'lg' : 'xl'}
+      size={
+        panelType === 'settings' && activeTab !== 'vehicles' && activeTab !== 'manage-video'
+          ? 'lg'
+          : 'xl'
+      }
       className={`management-panel${panelType === 'settings' ? ' management-panel--modal' : ''}`}
     >
       <ModalHeader onClose={onClose}>{panelTitle}</ModalHeader>
       <ModalBody className={panelType === 'settings' ? 'settings-body' : 'panel-body'}>
-        <div className="management-tabs">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <Button
-                variant="ghost"
-                key={tab.id}
-                className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
-                style={{ '--tab-color': tab.color }}
-              >
-                <div
-                  className="tab-icon"
-                  style={{ backgroundColor: activeTab === tab.id ? tab.color : 'transparent' }}
-                >
-                  <Icon size={20} style={{ color: activeTab === tab.id ? 'white' : tab.color }} />
-                </div>
-                <span className="tab-label">{tab.label}</span>
-                {tab.id === 'users' && pendingAccessCount > 0 && (
-                  <span className="tab-badge">{pendingAccessCount}</span>
-                )}
-              </Button>
-            );
-          })}
+        <div className={`management-tabs${settingsTabGroups ? ' management-tabs--grouped' : ''}`}>
+          {(settingsTabGroups || [{ id: '__single', label: null, items: tabs }]).map((group) => (
+            <div className="management-tab-group" key={group.id}>
+              {group.label && <div className="management-tab-group-title">{group.label}</div>}
+              {group.items.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <Button
+                    variant="ghost"
+                    key={tab.id}
+                    className={`tab-button ${isActive ? 'active' : ''}`}
+                    onClick={() => setActiveTab(tab.id)}
+                    style={{ '--tab-color': tab.color }}
+                  >
+                    <div
+                      className="tab-icon"
+                      style={{ backgroundColor: isActive ? tab.color : 'transparent' }}
+                    >
+                      <Icon size={20} style={{ color: isActive ? 'white' : tab.color }} />
+                    </div>
+                    <span className="tab-label">{tab.label}</span>
+                    {tab.id === 'users' && pendingAccessCount > 0 && (
+                      <span className="tab-badge">{pendingAccessCount}</span>
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <div className="management-content">
@@ -1094,7 +1174,10 @@ const ManagementPanel = ({
             activeTab !== 'google-config' &&
             activeTab !== 'mobile' &&
             activeTab !== 'requests' &&
-            activeTab !== 'depot-map' && (
+            activeTab !== 'depot-map' &&
+            activeTab !== 'manage-equipment' &&
+            activeTab !== 'manage-stock' &&
+            activeTab !== 'manage-video' && (
               <div className="add-section">
                 <div className="add-section-header">
                   <h3>
@@ -1358,6 +1441,19 @@ const ManagementPanel = ({
           {/* Mon compte */}
           {activeTab === 'account' && <ChangePassword currentUser={currentUser} />}
 
+          {/* Gestion — écrans rendus dans cette même fenêtre */}
+          {(activeTab === 'manage-equipment' ||
+            activeTab === 'manage-stock' ||
+            activeTab === 'manage-video') && (
+            <Suspense fallback={<Spinner size="lg" />}>
+              {activeTab === 'manage-equipment' && (
+                <EquipmentManagement currentUser={currentUser} />
+              )}
+              {activeTab === 'manage-stock' && <StockManagement />}
+              {activeTab === 'manage-video' && <VideoCamerasAdmin />}
+            </Suspense>
+          )}
+
           {/* Gestion des utilisateurs (Admin uniquement) */}
           {activeTab === 'users' && currentUser?.isAdmin && (
             <UserManagement
@@ -1466,7 +1562,10 @@ const ManagementPanel = ({
             activeTab !== 'mobile' &&
             activeTab !== 'requests' &&
             activeTab !== 'rental-reports' &&
-            activeTab !== 'depot-map' && (
+            activeTab !== 'depot-map' &&
+            activeTab !== 'manage-equipment' &&
+            activeTab !== 'manage-stock' &&
+            activeTab !== 'manage-video' && (
               <div className="items-section">
                 {activeTab === 'vehicles' ? (
                   <>

@@ -32,12 +32,8 @@ function ModuleHost({
   setCurrentDate,
   data,
   currentUser,
-  showEquipmentManagement,
-  setShowEquipmentManagement,
   stockSubTab,
   setStockSubTab,
-  showStockManagement,
-  setShowStockManagement,
   allGoogleEvents,
   handleNavigateToEntity,
   personnelRefreshKey,
@@ -117,7 +113,6 @@ function ModuleHost({
                     setView={setView}
                     currentDate={currentDate}
                     setCurrentDate={setCurrentDate}
-                    onOpenManagement={() => setShowManagement(true)}
                     vehicles={data.vehicles}
                     reservations={data.reservations}
                     maintenances={data.maintenances}
@@ -209,12 +204,7 @@ function ModuleHost({
       {activeModule === 'equipment' && (
         <ErrorBoundary moduleName="Équipement">
           <Suspense fallback={<LoadingOverlay label="Chargement du parc matériel..." />}>
-            <EquipmentPanel
-              currentUser={currentUser}
-              showManagement={showEquipmentManagement}
-              onOpenManagement={() => setShowEquipmentManagement(true)}
-              onCloseManagement={() => setShowEquipmentManagement(false)}
-            />
+            <EquipmentPanel currentUser={currentUser} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -255,13 +245,7 @@ function ModuleHost({
             </div>
             {(stockSubTab === 'vente' || stockSubTab === 'sav') && (
               <Suspense fallback={<LoadingOverlay label="Chargement du stock..." />}>
-                <StockPanel
-                  currentUser={currentUser}
-                  stockType={stockSubTab}
-                  showManagement={showStockManagement}
-                  onOpenManagement={() => setShowStockManagement(true)}
-                  onCloseManagement={() => setShowStockManagement(false)}
-                />
+                <StockPanel currentUser={currentUser} stockType={stockSubTab} />
               </Suspense>
             )}
             {stockSubTab === 'inventory' && (
@@ -308,7 +292,7 @@ function ModuleHost({
       {activeModule === 'video' && (
         <ErrorBoundary moduleName="Vidéo">
           <Suspense fallback={<LoadingOverlay label="Chargement de la surveillance vidéo..." />}>
-            <VideoPanel currentUser={currentUser} />
+            <VideoPanel />
           </Suspense>
         </ErrorBoundary>
       )}

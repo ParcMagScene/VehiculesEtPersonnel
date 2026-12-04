@@ -5,7 +5,6 @@
 import './VideoPanel.css';
 
 import {
-  Activity,
   ChevronLeft,
   ChevronRight,
   Film,
@@ -14,18 +13,14 @@ import {
   List,
   Maximize2,
   Monitor,
-  Plus,
   RefreshCw,
   Repeat,
-  Settings,
-  Shield,
   Video,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button, Divider, InlineAlert, LoadingOverlay, Table, Tooltip } from '@/design-system';
 
-import { ROLES } from '../../constants';
 import { useCameraList } from '../../hooks/useCameraList';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { usePTZ } from '../../hooks/usePTZ';
@@ -43,26 +38,11 @@ const GRID_LAYOUTS = [
   { id: 16, label: '16', cols: 4 },
 ];
 
-const CameraSettingsModal = lazy(() => import('./CameraSettingsModal'));
-
-const VideoPanel = ({ currentUser }) => {
+const VideoPanel = () => {
   const toast = useToast();
-  const {
-    cameras,
-    loading,
-    error,
-    refresh,
-    createCamera,
-    updateCamera,
-    deleteCamera,
-    testCamera,
-    testAll,
-  } = useCameraList();
+  const { cameras, loading, error, refresh } = useCameraList();
   const [viewMode, setViewMode] = useState('grid'); // grid | list | admin
   const [selectedCamera, setSelectedCamera] = useState(null);
-  const [showSettings, setShowSettings] = useState(false);
-  const [editingCamera, setEditingCamera] = useState(null);
-  const [testingAll, setTestingAll] = useState(false);
   const [proxyAvailable, setProxyAvailable] = useState(false);
   const [playbackCameraId, setPlaybackCameraId] = useState(null);
 
@@ -70,7 +50,7 @@ const VideoPanel = ({ currentUser }) => {
   const [gridSize, setGridSize] = useState(4);
   const [gridPage, setGridPage] = useState(0);
   const [isRotating, setIsRotating] = useState(false);
-  const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
+  const { ConfirmDialogRenderer } = useConfirmDialog();
   const rotateTimer = useRef(null);
   const detachedPresetWindowRef = useRef(null);
 
@@ -86,8 +66,8 @@ const VideoPanel = ({ currentUser }) => {
       .catch(() => setProxyAvailable(false));
   }, []);
 
-  const isAdmin = currentUser?.role === ROLES.ADMIN;
   const enabledCameras = cameras.filter((c) => c.enabled);
+
   const totalPages = Math.ceil(enabledCameras.length / gridSize);
 
   useEffect(() => {
@@ -162,45 +142,6 @@ const VideoPanel = ({ currentUser }) => {
     setPlaybackCameraId(String(cam.id));
     setViewMode('playback');
   }, []);
-
-  const handleSaveCamera = useCallback(
-    async (formData) => {
-      if (editingCamera?.id) {
-        await updateCamera(editingCamera.id, formData);
-      } else {
-        await createCamera(formData);
-      }
-      setEditingCamera(null);
-      setShowSettings(false);
-    },
-    [editingCamera, updateCamera, createCamera],
-  );
-
-  const handleDeleteCamera = useCallback(
-    (id) => {
-      confirm({
-        title: 'Supprimer',
-        message: 'Supprimer cette caméra ?',
-        variant: 'danger',
-        confirmLabel: 'Supprimer',
-        onConfirm: async () => {
-          await deleteCamera(id);
-          setEditingCamera(null);
-          setShowSettings(false);
-        },
-      });
-    },
-    [deleteCamera, confirm],
-  );
-
-  const handleTestAll = useCallback(async () => {
-    setTestingAll(true);
-    try {
-      await testAll();
-    } finally {
-      setTestingAll(false);
-    }
-  }, [testAll]);
 
   const handleDetachPreset = useCallback(
     (presetId) => {
@@ -302,18 +243,6 @@ const VideoPanel = ({ currentUser }) => {
                 <Monitor size={18} />
               </Button>
             </Tooltip>
-            {isAdmin && (
-              <Tooltip content="Administration" position="bottom">
-                <Button
-                  variant="ghost"
-                  className={viewMode === ROLES.ADMIN ? 'active' : ''}
-                  onClick={() => setViewMode('admin')}
-                  aria-label="Administration"
-                >
-                  <Settings size={18} />
-                </Button>
-              </Tooltip>
-            )}
           </div>
 
           {/* Layout grille (visible en mode grille) */}
@@ -391,18 +320,6 @@ const VideoPanel = ({ currentUser }) => {
               <RefreshCw size={16} />
             </Button>
           </Tooltip>
-          {isAdmin && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setEditingCamera({});
-                setShowSettings(true);
-              }}
-            >
-              <Plus size={16} /> Ajouter
-            </Button>
-          )}
         </div>
       </div>
 
@@ -423,17 +340,9 @@ const VideoPanel = ({ currentUser }) => {
             <div className="video-panel__empty">
               <Video size={48} style={{ opacity: 0.3 }} />
               <p>Aucune caméra configurée</p>
-              {isAdmin && (
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setEditingCamera({});
-                    setShowSettings(true);
-                  }}
-                >
-                  Ajouter une caméra
-                </Button>
-              )}
+              <p className="video-panel__empty-hint">
+                Ajoutez une caméra depuis Paramètres → Gestion → Caméras vidéo.
+              </p>
             </div>
           ) : (
             <>
@@ -482,7 +391,6 @@ const VideoPanel = ({ currentUser }) => {
                 <th>Emplacement</th>
                 <th>PTZ</th>
                 <th>Dernière vue</th>
-                {isAdmin && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -499,23 +407,6 @@ const VideoPanel = ({ currentUser }) => {
                   <td>{cam.location || '—'}</td>
                   <td>{cam.ptzSupported ? '✓' : '—'}</td>
                   <td>{cam.lastSeen ? new Date(cam.lastSeen).toLocaleString('fr-FR') : '—'}</td>
-                  {isAdmin && (
-                    <td>
-                      <Tooltip content="Configurer la caméra" position="bottom">
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          iconOnly
-                          onClick={() => {
-                            setEditingCamera(cam);
-                            setShowSettings(true);
-                          }}
-                        >
-                          <Settings size={14} />
-                        </Button>
-                      </Tooltip>
-                    </td>
-                  )}
                 </tr>
               ))}
             </tbody>
@@ -523,108 +414,6 @@ const VideoPanel = ({ currentUser }) => {
         </div>
       )}
 
-      {viewMode === ROLES.ADMIN && isAdmin && (
-        <div className="video-panel__admin">
-          <div className="video-panel__admin-section">
-            <h3>
-              <Shield size={18} /> Administration des caméras
-            </h3>
-            <div className="video-panel__admin-actions">
-              <Button variant="secondary" onClick={handleTestAll} disabled={testingAll}>
-                <Activity size={16} />{' '}
-                {testingAll ? 'Test en cours...' : 'Tester toutes les caméras'}
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setEditingCamera({});
-                  setShowSettings(true);
-                }}
-              >
-                <Plus size={16} /> Ajouter une caméra
-              </Button>
-            </div>
-          </div>
-          <Table className="video-panel__table">
-            <thead>
-              <tr>
-                <th>Statut</th>
-                <th>Nom</th>
-                <th>Marque / Modèle</th>
-                <th>IP</th>
-                <th>Port RTSP</th>
-                <th>Emplacement</th>
-                <th>Zone</th>
-                <th>PTZ</th>
-                <th>Flux</th>
-                <th>Activée</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cameras.map((cam) => (
-                <tr key={cam.id}>
-                  <td>
-                    <span className={`status-dot status-dot--${cam.status || 'offline'}`} />
-                  </td>
-                  <td>{cam.name}</td>
-                  <td>
-                    {cam.brand}
-                    {cam.model ? ` / ${cam.model}` : ''}
-                  </td>
-                  <td>
-                    <code>{cam.ip}</code>
-                  </td>
-                  <td>{cam.rtspPort || 554}</td>
-                  <td>{cam.location || '—'}</td>
-                  <td>{cam.zone || '—'}</td>
-                  <td>{cam.ptzSupported ? '✓' : '—'}</td>
-                  <td>{cam.streamProfile || 'main'}</td>
-                  <td>{cam.enabled ? '✅' : '❌'}</td>
-                  <td>
-                    <Tooltip content="Modifier">
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        iconOnly
-                        onClick={() => {
-                          setEditingCamera(cam);
-                          setShowSettings(true);
-                        }}
-                      >
-                        <Settings size={14} />
-                      </Button>
-                    </Tooltip>
-                  </td>
-                </tr>
-              ))}
-              {cameras.length === 0 && (
-                <tr>
-                  <td colSpan={11} style={{ textAlign: 'center', opacity: 0.5 }}>
-                    Aucune caméra
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </Table>
-        </div>
-      )}
-
-      {/* Modal paramètres */}
-      {showSettings && (
-        <Suspense fallback={null}>
-          <CameraSettingsModal
-            camera={editingCamera}
-            onSave={handleSaveCamera}
-            onDelete={isAdmin ? handleDeleteCamera : null}
-            onTest={isAdmin ? testCamera : null}
-            onClose={() => {
-              setShowSettings(false);
-              setEditingCamera(null);
-            }}
-          />
-        </Suspense>
-      )}
       {ConfirmDialogRenderer}
     </div>
   );

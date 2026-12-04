@@ -98,13 +98,7 @@ const CATEGORY_COLORS = [
 const CATEGORY_ICONS = ['📦', '🔧', '⚡', '🔩', '🛠️', '📐', '🧰', '💡', '🔌', '🧲', '🪛', '⛓️'];
 
 // ═══ Composant Principal ═══
-function StockPanel({
-  currentUser,
-  stockType = 'vente',
-  showManagement = false,
-  onOpenManagement,
-  onCloseManagement,
-}) {
+function StockPanel({ currentUser, stockType = 'vente' }) {
   const toast = useToast();
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const [items, setItems] = useState([]);
@@ -278,26 +272,6 @@ function StockPanel({
     }
   };
 
-  const handleDeleteCategory = (cat) => {
-    confirm({
-      title: 'Supprimer la catégorie',
-      message: `Supprimer la catégorie "${cat.name}" ? Elle ne doit contenir aucun article.`,
-      onConfirm: async () => {
-        try {
-          await api.deleteStockCategory(cat.id);
-          refreshBus.publish('stock');
-          loadData();
-        } catch (error) {
-          toast.error(
-            error?.message
-              ? `Impossible de supprimer la catégorie: ${error.message}`
-              : 'Impossible de supprimer la catégorie.',
-          );
-        }
-      },
-    });
-  };
-
   // ═══ Handler Mouvements ═══
   const handleCreateMovement = async (data) => {
     try {
@@ -364,7 +338,6 @@ function StockPanel({
                 onLowStockChange={setLowStockFilter}
                 selectedItemId={selectedItem?.id}
                 stats={stats}
-                onOpenManagement={onOpenManagement}
                 onSelect={(item) => {
                   clearTimeout(clickTimerRef.current);
                   clickTimerRef.current = setTimeout(() => {
@@ -462,32 +435,6 @@ function StockPanel({
           }}
           onClose={() => setShowImport(false)}
         />
-      )}
-
-      {/* Panneau Gestion Catégories (via bouton Gestion du header) */}
-      {showManagement && (
-        <ModalLayout
-          open
-          onClose={onCloseManagement}
-          size="lg"
-          className="stock-management-panel"
-          title="Gestion des catégories"
-          icon={<Layers size={20} />}
-        >
-          <CategoriesView
-            categories={categories}
-            onAdd={() => {
-              setEditingCategory(null);
-              setShowCategoryForm(true);
-            }}
-            onEdit={(cat) => {
-              setEditingCategory(cat);
-              setShowCategoryForm(true);
-            }}
-            onDelete={handleDeleteCategory}
-            isAdmin={isAdmin}
-          />
-        </ModalLayout>
       )}
     </div>
   );
@@ -791,7 +738,6 @@ function ItemsListView({
   onImport,
   _isAdmin,
   stats,
-  onOpenManagement,
 }) {
   const { getColProps, getResizerProps } = useResizableColumns('stock-items-list', STOCK_COLS);
   const { sorted, getThProps, getSortIndicator } = useSortableData(items, {
@@ -854,16 +800,6 @@ function ItemsListView({
           <Plus size={16} />
           <span>Nouvel article</span>
         </Button>
-        {onOpenManagement && (
-          <Button
-            variant="ghost"
-            className="stock-management-btn"
-            onClick={onOpenManagement}
-            aria-label="Ouvrir la gestion des catégories"
-          >
-            <Layers size={16} /> Gestion
-          </Button>
-        )}
       </div>
 
       {/* Table */}
@@ -1235,7 +1171,7 @@ function ItemDetailView({
 // ═══════════════════════════════════════════════════════════════
 // Vue Catégories
 // ═══════════════════════════════════════════════════════════════
-function CategoriesView({ categories, onAdd, onEdit, onDelete, isAdmin }) {
+export function CategoriesView({ categories, onAdd, onEdit, onDelete, isAdmin }) {
   return (
     <div className="stock-categories-view">
       <div className="stock-toolbar">
@@ -1589,7 +1525,7 @@ function ItemFormModal({
 // ═══════════════════════════════════════════════════════════════
 // Modal Formulaire Catégorie
 // ═══════════════════════════════════════════════════════════════
-function CategoryFormModal({ category, categories, onSave, onClose }) {
+export function CategoryFormModal({ category, categories, onSave, onClose }) {
   const toast = useToast();
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const [form, setForm] = useState({

@@ -29,6 +29,7 @@ function GlobalOverlays({
   showSettings,
   setShowSettings,
   setActiveModule,
+  onOpenModuleManagement,
   selectedVehicleForMaintenance,
   setSelectedVehicleForMaintenance,
   maintenanceToEdit,
@@ -126,6 +127,7 @@ function GlobalOverlays({
             currentUser={currentUser}
             panelType="settings"
             onClose={() => setShowSettings(false)}
+            onOpenModuleManagement={onOpenModuleManagement}
             onNavigateToPersonnel={(_person) => {
               setShowSettings(false);
               setActiveModule('planning');

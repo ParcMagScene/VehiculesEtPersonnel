@@ -18,6 +18,8 @@ import './AppBase.css';
 
 import LoginForm from './components/auth/LoginForm';
 import ErrorBoundary from './components/ErrorBoundary';
+import { PrintPreviewProvider } from './components/ui/PrintPreviewProvider';
+import UpdateAvailableBanner from './components/UpdateAvailableBanner';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { PersonalAuthProvider } from './contexts/PersonalAuthContext.jsx';
 import { useAppData } from './hooks/useAppData';
@@ -32,8 +34,6 @@ import { useSilentRefresh } from './hooks/useSilentRefresh';
 import { useTheme } from './hooks/useTheme';
 import { ToastProvider } from './hooks/useToast';
 import { useVSCodeTheme } from './hooks/useVSCodeTheme';
-import UpdateAvailableBanner from './components/UpdateAvailableBanner';
-import { PrintPreviewProvider } from './components/ui/PrintPreviewProvider';
 import { useSearchParamState } from './router/RouterCompat';
 import {
   ALLOWED_MODULES,
@@ -183,7 +183,6 @@ function AppContent() {
   }, [activeModule, isAuthenticated]);
   const [showManagement, setShowManagement] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [showEquipmentManagement, setShowEquipmentManagement] = useState(false);
   const [showMessaging, setShowMessaging] = useState(false);
   const [showMailing, setShowMailing] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
@@ -192,7 +191,6 @@ function AppContent() {
   const [stockSubTab, setStockSubTab] = useSearchParamState('tab', DEFAULT_STOCK_SUBTAB, {
     allowed: STOCK_SUBTABS,
   });
-  const [showStockManagement, setShowStockManagement] = useState(false);
   const [personnelRefreshKey, setPersonnelRefreshKey] = useState(0);
   const [navigateToPersonId, setNavigateToPersonId] = useState(null);
   const [quickReservationSlot, setQuickReservationSlot] = useState(null);
@@ -637,12 +635,8 @@ function AppContent() {
                 setCurrentDate={setCurrentDate}
                 data={data}
                 currentUser={currentUser}
-                showEquipmentManagement={showEquipmentManagement}
-                setShowEquipmentManagement={setShowEquipmentManagement}
                 stockSubTab={stockSubTab}
                 setStockSubTab={setStockSubTab}
-                showStockManagement={showStockManagement}
-                setShowStockManagement={setShowStockManagement}
                 allGoogleEvents={allGoogleEvents}
                 handleNavigateToEntity={handleNavigateToEntity}
                 personnelRefreshKey={personnelRefreshKey}

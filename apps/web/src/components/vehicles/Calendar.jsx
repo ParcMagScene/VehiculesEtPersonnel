@@ -2,7 +2,7 @@ import './Calendar.css';
 
 import { format, isSameDay, isSameMonth, isSameWeek, isSameYear, setMonth } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { Briefcase, ChevronLeft, ChevronRight, Link, Plus, Truck } from 'lucide-react';
+import { Briefcase, ChevronLeft, ChevronRight, Link, Plus } from 'lucide-react';
 import React, { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Button, EntityCombobox, Tooltip } from '@/design-system';
@@ -30,7 +30,6 @@ const Calendar = ({
   setView,
   currentDate,
   setCurrentDate,
-  onOpenManagement,
   vehicles,
   reservations,
   maintenances = [],
@@ -523,16 +522,6 @@ const Calendar = ({
             {getDateLabel()}
           </span>
         </div>
-        {onOpenManagement && (
-          <Button
-            variant="ghost"
-            className="cal-management-btn"
-            onClick={onOpenManagement}
-            aria-label="Ouvrir la gestion"
-          >
-            <Truck size={16} /> Gestion
-          </Button>
-        )}
       </div>
 
       {view === 'affaire' && (

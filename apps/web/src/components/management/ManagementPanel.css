@@ -74,6 +74,32 @@
   flex-shrink: 0;
 }
 
+/* ── Paramètres : colonne groupée ── */
+.management-tabs--grouped {
+  gap: 0.15rem;
+}
+
+.management-tabs--grouped .management-tab-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.management-tabs--grouped .management-tab-group + .management-tab-group {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--theme-border);
+}
+
+.management-tab-group-title {
+  padding: 0.3rem 1rem 0.25rem 1.1rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--theme-text-muted);
+}
+
 /* ── Settings body: sidebar + content ── */
 .settings-body {
   display: flex;

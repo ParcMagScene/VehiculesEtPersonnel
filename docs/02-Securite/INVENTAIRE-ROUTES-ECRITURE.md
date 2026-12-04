@@ -15,11 +15,12 @@
 | Permission de module (catalogue, SAV, maintenance) | 2 |
 | Jeton TV | 5 |
 | Planning (`requireNotReadOnly`) | 40 |
-| **Authentification seule (tout compte connecté)** | **176** |
+| Affaires (`requireNotReadOnly`) | 11 |
+| **Authentification seule (tout compte connecté)** | **167** |
 | Aucune authentification | 9 |
 
-Total des écritures analysées : **385** (382 au premier relevé, plus les 3 écritures
-planning oubliées puis gardées).
+Total des écritures analysées : **387** (382 au premier relevé, plus les 3 écritures
+planning et les 2 écritures `affaires` oubliées puis gardées).
 
 Les 9 écritures sans authentification sont volontaires : `POST /api/access-requests`
 (formulaire public de demande d’accès), les routes `auth` de connexion / mot de passe
@@ -33,7 +34,7 @@ sans authentification préalable).
 | Module | Routes ouvertes |
 |---|---|
 | `planning` | 1 (export PDF, lecture) |
-| `affaires` | 10 |
+| `affaires` | 1 (annotation BP, lecture) |
 | `suivi` | 10 |
 | `inventory` | 10 |
 | `display` | 9 |
@@ -109,20 +110,42 @@ Le premier relevé comptait 32 écritures planning ; trois manquaient et sont d�
 recensées et gardées : `DELETE /api/planning/bl-imports/:id`,
 `POST /api/planning/bl-imports/batch` et `POST /api/planning/tasks/:id/merge`.
 
-### `affaires` (10)
+### `affaires` (1)
+
+Le module a été gardé : `requireNotReadOnly` est posé sur ses 11 routes d'écriture
+(affaires, opérations, liaisons entre affaires, transitions de statut, templates d'étapes,
+synchro Google), couvertes par `tests/api-smoke/affaires-write-guard.test.js`. Seule la
+route suivante reste sans garde, volontairement :
 
 | Méthode | Route | Source |
 |---|---|---|
-| POST | `/api/affaires` | `apps/api/affairesRoutes.js:611` |
-| PUT | `/api/affaires/:id` | `apps/api/affairesRoutes.js:717` |
-| POST | `/api/affaires/:id/bp/annotate` | `apps/api/affairesRoutes.js:1318` |
-| POST | `/api/affaires/:id/links` | `apps/api/affairesRoutes.js:848` |
-| DELETE | `/api/affaires/:id/links/:linkId` | `apps/api/affairesRoutes.js:890` |
-| POST | `/api/affaires/:id/operations` | `apps/api/affairesRoutes.js:299` |
-| DELETE | `/api/affaires/:id/operations/:operationId` | `apps/api/affairesRoutes.js:408` |
-| PUT | `/api/affaires/:id/operations/:operationId` | `apps/api/affairesRoutes.js:350` |
-| POST | `/api/affaires/:id/operations/from-bls` | `apps/api/affairesRoutes.js:279` |
-| POST | `/api/affaires/sync-google-events` | `apps/api/affairesRoutes.js:905` |
+| POST | `/api/affaires/:id/bp/annotate` | `apps/api/affairesRoutes.js` |
+
+`bp/annotate` n'écrit rien : c'est un agrégat en lecture (BP, réservations, personnel,
+tâches) pour l'écran d'annotation, comme `export-pdf` côté planning. Le restreindre
+retirerait cette consultation aux comptes lecture seule sans rien protéger.
+
+Routes gardées :
+
+| Méthode | Route |
+|---|---|
+| POST | `/api/affaires` |
+| PUT | `/api/affaires/:id` |
+| PATCH | `/api/affaires/:id/status` |
+| POST | `/api/affaires/:id/apply-template` |
+| POST | `/api/affaires/:id/operations` |
+| PUT | `/api/affaires/:id/operations/:operationId` |
+| DELETE | `/api/affaires/:id/operations/:operationId` |
+| POST | `/api/affaires/:id/operations/from-bls` |
+| POST | `/api/affaires/:id/links` |
+| DELETE | `/api/affaires/:id/links/:linkId` |
+| POST | `/api/affaires/sync-google-events` |
+
+`DELETE /api/affaires/:id` reste réservé aux administrateurs (`requireAdmin`).
+
+Le premier relevé comptait 10 écritures `affaires` ; deux manquaient et sont désormais
+recensées et gardées : `PATCH /api/affaires/:id/status` et
+`POST /api/affaires/:id/apply-template`.
 
 ### `suivi` (10)
 
@@ -577,11 +600,12 @@ affaires planning) restent ouvertes à tout compte authentifié.
 
 ## Ordre de traitement suggéré
 
-1. **Planning** (40) : **fait** — `requireNotReadOnly` posé sur les écritures du module, v1
-   (34) et v2 (6), couvertes par `tests/api-smoke/planning-write-guard.test.js` et
-   `tests/api-smoke/v2/planning-write-guard.test.js` ; `export-pdf` reste ouvert (export en
-   lecture). **Affaires** (10) : données de production, utilisées par tous les
-   profils ; un `requireNotReadOnly` y est sans risque fonctionnel.
+1. **Planning** (40) et **Affaires** (11) : **fait** — `requireNotReadOnly` posé sur les
+   écritures de ces modules, planning v1 (34) + v2 (6) et affaires (11), couvertes par
+   `tests/api-smoke/planning-write-guard.test.js`,
+   `tests/api-smoke/v2/planning-write-guard.test.js` et
+   `tests/api-smoke/affaires-write-guard.test.js` ; `export-pdf` et `bp/annotate` restent
+   ouverts (lecture).
 2. **Personnel / Suivi** (19) : congés, fiches quotidiennes, synthèses ; écritures RH à
    réserver aux comptes non lecture seule.
 3. **Catalogue / Inventaire** (22) : stocks et prix ; `can_manage_catalog` existe déjà pour

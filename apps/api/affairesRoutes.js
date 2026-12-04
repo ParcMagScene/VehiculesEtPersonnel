@@ -8,6 +8,7 @@ import {
 import { cacheMiddleware, invalidateEntity, listCache } from './cache.js';
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { affaireSchema, validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
 import { ensureAffaireOperationsFromBLImports } from './services/affaires/operations.js';
@@ -71,6 +72,17 @@ function syncPrepTasksToAffaireType(numeroAffaire, newType, userId) {
 }
 
 export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Toutes les écritures du module portent `requireNotReadOnly` après
+  // `authenticateToken` : un compte en lecture seule est refusé (403), les
+  // autres profils sont inchangés. `DELETE /api/affaires/:id` reste, lui,
+  // réservé aux administrateurs.
+  //
+  // Seule exception : `POST /api/affaires/:id/bp/annotate` n'écrit rien (il
+  // agrège BP, réservations, personnel et tâches pour l'écran d'annotation).
+  // Le garder ouvert évite de retirer cette consultation aux comptes lecture
+  // seule sans rien protéger.
+
   // GET /api/affaires — Liste des affaires enrichies (DB + auto-détection depuis réservations) [PERF] Cache 30s
   app.get(
     '/api/affaires',
@@ -276,27 +288,32 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
-  app.post('/api/affaires/:id/operations/from-bls', authenticateToken, (req, res) => {
-    try {
-      const affaireId = Number(req.params.id);
-      if (!Number.isSafeInteger(affaireId) || affaireId <= 0) {
-        return res.status(400).json({ success: false, error: "Identifiant d'affaire invalide" });
-      }
+  app.post(
+    '/api/affaires/:id/operations/from-bls',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const affaireId = Number(req.params.id);
+        if (!Number.isSafeInteger(affaireId) || affaireId <= 0) {
+          return res.status(400).json({ success: false, error: "Identifiant d'affaire invalide" });
+        }
 
-      const result = ensureAffaireOperationsFromBLImports(db, affaireId);
-      if (!result) return res.status(404).json({ success: false, error: 'Affaire introuvable' });
-      if (result.createdCount > 0) {
-        invalidateEntity('affaires');
-        listCache.invalidatePattern(/^planning-affaires/);
+        const result = ensureAffaireOperationsFromBLImports(db, affaireId);
+        if (!result) return res.status(404).json({ success: false, error: 'Affaire introuvable' });
+        if (result.createdCount > 0) {
+          invalidateEntity('affaires');
+          listCache.invalidatePattern(/^planning-affaires/);
+        }
+        res.json(getAffaireOperations(affaireId));
+      } catch (error) {
+        logger.error('POST /api/affaires/:id/operations/from-bls error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
-      res.json(getAffaireOperations(affaireId));
-    } catch (error) {
-      logger.error('POST /api/affaires/:id/operations/from-bls error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+    },
+  );
 
-  app.post('/api/affaires/:id/operations', authenticateToken, (req, res) => {
+  app.post('/api/affaires/:id/operations', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const affaireId = Number(req.params.id);
       const affaire = Number.isSafeInteger(affaireId)
@@ -347,80 +364,91 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
-  app.put('/api/affaires/:id/operations/:operationId', authenticateToken, (req, res) => {
-    try {
-      const affaireId = Number(req.params.id);
-      const operationId = Number(req.params.operationId);
-      const affaire = Number.isSafeInteger(affaireId)
-        ? db.prepare('SELECT numero_affaire FROM affaires WHERE id = ?').get(affaireId)
-        : null;
-      if (!affaire) return res.status(404).json({ success: false, error: 'Affaire introuvable' });
-      const operation = db
-        .prepare('SELECT id FROM affaire_operations WHERE id = ? AND affaire_id = ?')
-        .get(operationId, affaireId);
-      if (!operation)
-        return res.status(404).json({ success: false, error: 'Opération introuvable' });
-      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-      if (!name || name.length > 160) {
-        return res
-          .status(400)
-          .json({ success: false, error: "Le nom de l'opération est requis (160 caractères max)" });
-      }
-      const blImportId = req.body?.blImportId || req.body?.bl_import_id || null;
-      if (blImportId) {
-        const linkedBl = db
-          .prepare(
-            `SELECT id FROM bl_imports
-             WHERE id = ? AND (affaire_id = ? OR affaire_ref_id = ?)`,
-          )
-          .get(String(blImportId), affaire.numero_affaire, affaireId);
-        if (!linkedBl) {
-          return res
-            .status(400)
-            .json({ success: false, error: "Le BL n'appartient pas à cette affaire" });
+  app.put(
+    '/api/affaires/:id/operations/:operationId',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const affaireId = Number(req.params.id);
+        const operationId = Number(req.params.operationId);
+        const affaire = Number.isSafeInteger(affaireId)
+          ? db.prepare('SELECT numero_affaire FROM affaires WHERE id = ?').get(affaireId)
+          : null;
+        if (!affaire) return res.status(404).json({ success: false, error: 'Affaire introuvable' });
+        const operation = db
+          .prepare('SELECT id FROM affaire_operations WHERE id = ? AND affaire_id = ?')
+          .get(operationId, affaireId);
+        if (!operation)
+          return res.status(404).json({ success: false, error: 'Opération introuvable' });
+        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+        if (!name || name.length > 160) {
+          return res.status(400).json({
+            success: false,
+            error: "Le nom de l'opération est requis (160 caractères max)",
+          });
         }
-      }
-      db.prepare(
-        `UPDATE affaire_operations
+        const blImportId = req.body?.blImportId || req.body?.bl_import_id || null;
+        if (blImportId) {
+          const linkedBl = db
+            .prepare(
+              `SELECT id FROM bl_imports
+             WHERE id = ? AND (affaire_id = ? OR affaire_ref_id = ?)`,
+            )
+            .get(String(blImportId), affaire.numero_affaire, affaireId);
+          if (!linkedBl) {
+            return res
+              .status(400)
+              .json({ success: false, error: "Le BL n'appartient pas à cette affaire" });
+          }
+        }
+        db.prepare(
+          `UPDATE affaire_operations
          SET name = ?, bl_import_id = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND affaire_id = ?`,
-      ).run(name, blImportId ? String(blImportId) : null, operationId, affaireId);
-      const updated = db
-        .prepare(
-          `SELECT o.*, b.filename AS bl_filename, b.parsed_data AS bl_parsed_data
+        ).run(name, blImportId ? String(blImportId) : null, operationId, affaireId);
+        const updated = db
+          .prepare(
+            `SELECT o.*, b.filename AS bl_filename, b.parsed_data AS bl_parsed_data
            FROM affaire_operations o LEFT JOIN bl_imports b ON b.id = o.bl_import_id
            WHERE o.id = ?`,
-        )
-        .get(operationId);
-      invalidateEntity('affaires');
-      listCache.invalidatePattern(/^planning-affaires/);
-      const { bl_parsed_data, ...operationData } = updated;
-      res.json({
-        ...operationData,
-        bl_location: getBlLocation(bl_parsed_data),
-      });
-    } catch (error) {
-      logger.error('PUT /api/affaires/:id/operations/:operationId error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+          )
+          .get(operationId);
+        invalidateEntity('affaires');
+        listCache.invalidatePattern(/^planning-affaires/);
+        const { bl_parsed_data, ...operationData } = updated;
+        res.json({
+          ...operationData,
+          bl_location: getBlLocation(bl_parsed_data),
+        });
+      } catch (error) {
+        logger.error('PUT /api/affaires/:id/operations/:operationId error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
-  app.delete('/api/affaires/:id/operations/:operationId', authenticateToken, (req, res) => {
-    try {
-      const result = db
-        .prepare('DELETE FROM affaire_operations WHERE id = ? AND affaire_id = ?')
-        .run(Number(req.params.operationId), Number(req.params.id));
-      if (!result.changes)
-        return res.status(404).json({ success: false, error: 'Opération introuvable' });
-      invalidateEntity('affaires');
-      invalidateEntity('reservations');
-      listCache.invalidatePattern(/^planning-affaires/);
-      res.json({ success: true });
-    } catch (error) {
-      logger.error('DELETE /api/affaires/:id/operations/:operationId error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+  app.delete(
+    '/api/affaires/:id/operations/:operationId',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const result = db
+          .prepare('DELETE FROM affaire_operations WHERE id = ? AND affaire_id = ?')
+          .run(Number(req.params.operationId), Number(req.params.id));
+        if (!result.changes)
+          return res.status(404).json({ success: false, error: 'Opération introuvable' });
+        invalidateEntity('affaires');
+        invalidateEntity('reservations');
+        listCache.invalidatePattern(/^planning-affaires/);
+        res.json({ success: true });
+      } catch (error) {
+        logger.error('DELETE /api/affaires/:id/operations/:operationId error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // GET /api/affaires/personnel-counts — Compter le personnel affecté par affaire (toutes les affaires)
   app.get('/api/affaires/personnel-counts', authenticateToken, (req, res) => {
@@ -608,20 +636,25 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/affaires — Créer ou mettre à jour une affaire (upsert par numero_affaire)
-  app.post('/api/affaires', authenticateToken, validate(affaireSchema), (req, res) => {
-    try {
-      const a = req.body;
+  app.post(
+    '/api/affaires',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(affaireSchema),
+    (req, res) => {
+      try {
+        const a = req.body;
 
-      // Vérifier si l'affaire existe déjà (et récupérer son type actuel pour
-      // détecter un changement et resynchroniser les tâches de préparation)
-      const existing = db
-        .prepare('SELECT id, type FROM affaires WHERE numero_affaire = ?')
-        .get(a.numero_affaire);
+        // Vérifier si l'affaire existe déjà (et récupérer son type actuel pour
+        // détecter un changement et resynchroniser les tâches de préparation)
+        const existing = db
+          .prepare('SELECT id, type FROM affaires WHERE numero_affaire = ?')
+          .get(a.numero_affaire);
 
-      if (existing) {
-        // Mise à jour
-        db.prepare(
-          `
+        if (existing) {
+          // Mise à jour
+          db.prepare(
+            `
         UPDATE affaires SET
           nom = ?, type = ?, client = ?, interlocuteur = ?, tel = ?, fax = ?,
           date_debut = ?, date_fin = ?, devis = ?, adresse_livraison = ?,
@@ -629,60 +662,7 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
           modified_by = ?, modified_at = CURRENT_TIMESTAMP
         WHERE numero_affaire = ?
       `,
-        ).run(
-          a.nom || '',
-          a.type || 'Prestation',
-          a.client || '',
-          a.interlocuteur || '',
-          a.tel || '',
-          a.fax || '',
-          a.date_debut || '',
-          a.date_fin || '',
-          a.devis || '',
-          a.adresse_livraison || '',
-          a.titre || '',
-          a.description || '',
-          a.google_event_id || '',
-          a.event_name || '',
-          req.user.id,
-          a.numero_affaire,
-        );
-        const updated = db
-          .prepare('SELECT * FROM affaires WHERE numero_affaire = ?')
-          .get(a.numero_affaire);
-        // Si le type a changé, resynchroniser la section des tâches de préparation
-        if (existing.type && updated.type && existing.type !== updated.type) {
-          const changed = syncPrepTasksToAffaireType(
-            updated.numero_affaire,
-            updated.type,
-            req.user.id,
-          );
-          if (changed > 0) {
-            logger.info(
-              `Affaire ${updated.numero_affaire}: type ${existing.type} -> ${updated.type}, ${changed} tâches de préparation resynchronisées`,
-            );
-          }
-        }
-        // [FIX prod 2026-07] Invalidation systématique après UPDATE, hors du
-        // IF changement de type. Sans cela, une modification (type ou autre)
-        // n'était pas reflétée par les GET /api/affaires suivants pendant
-        // 30 s (TTL cache), donnant l'impression d'une mise à jour ignorée.
-        invalidateEntity('affaires');
-        listCache.invalidatePattern(/^planning-affaires/);
-        res.json({ ...updated, id: updated.id });
-      } else {
-        // Création
-        const result = db
-          .prepare(
-            `
-        INSERT INTO affaires (numero_affaire, nom, type, client, interlocuteur, tel, fax,
-          date_debut, date_fin, devis, adresse_livraison, titre, description,
-          google_event_id, event_name, created_by, modified_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-          )
-          .run(
-            a.numero_affaire,
+          ).run(
             a.nom || '',
             a.type || 'Prestation',
             a.client || '',
@@ -698,25 +678,80 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
             a.google_event_id || '',
             a.event_name || '',
             req.user.id,
-            req.user.id,
+            a.numero_affaire,
           );
-        const created = db
-          .prepare('SELECT * FROM affaires WHERE id = ?')
-          .get(result.lastInsertRowid);
-        invalidateEntity('affaires');
-        listCache.invalidatePattern(/^planning-affaires/);
-        res.status(201).json(created);
+          const updated = db
+            .prepare('SELECT * FROM affaires WHERE numero_affaire = ?')
+            .get(a.numero_affaire);
+          // Si le type a changé, resynchroniser la section des tâches de préparation
+          if (existing.type && updated.type && existing.type !== updated.type) {
+            const changed = syncPrepTasksToAffaireType(
+              updated.numero_affaire,
+              updated.type,
+              req.user.id,
+            );
+            if (changed > 0) {
+              logger.info(
+                `Affaire ${updated.numero_affaire}: type ${existing.type} -> ${updated.type}, ${changed} tâches de préparation resynchronisées`,
+              );
+            }
+          }
+          // [FIX prod 2026-07] Invalidation systématique après UPDATE, hors du
+          // IF changement de type. Sans cela, une modification (type ou autre)
+          // n'était pas reflétée par les GET /api/affaires suivants pendant
+          // 30 s (TTL cache), donnant l'impression d'une mise à jour ignorée.
+          invalidateEntity('affaires');
+          listCache.invalidatePattern(/^planning-affaires/);
+          res.json({ ...updated, id: updated.id });
+        } else {
+          // Création
+          const result = db
+            .prepare(
+              `
+        INSERT INTO affaires (numero_affaire, nom, type, client, interlocuteur, tel, fax,
+          date_debut, date_fin, devis, adresse_livraison, titre, description,
+          google_event_id, event_name, created_by, modified_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+            )
+            .run(
+              a.numero_affaire,
+              a.nom || '',
+              a.type || 'Prestation',
+              a.client || '',
+              a.interlocuteur || '',
+              a.tel || '',
+              a.fax || '',
+              a.date_debut || '',
+              a.date_fin || '',
+              a.devis || '',
+              a.adresse_livraison || '',
+              a.titre || '',
+              a.description || '',
+              a.google_event_id || '',
+              a.event_name || '',
+              req.user.id,
+              req.user.id,
+            );
+          const created = db
+            .prepare('SELECT * FROM affaires WHERE id = ?')
+            .get(result.lastInsertRowid);
+          invalidateEntity('affaires');
+          listCache.invalidatePattern(/^planning-affaires/);
+          res.status(201).json(created);
+        }
+      } catch (error) {
+        logger.error('Erreur POST /api/affaires:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
-    } catch (error) {
-      logger.error('Erreur POST /api/affaires:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+    },
+  );
 
   // PUT /api/affaires/:id — Mettre à jour une affaire par ID
   app.put(
     '/api/affaires/:id',
     authenticateToken,
+    requireNotReadOnly,
     validateParams(numericIdSchema),
     validate(affaireSchema),
     (req, res) => {
@@ -845,7 +880,7 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/affaires/:id/links — Lier une affaire à une autre
-  app.post('/api/affaires/:id/links', authenticateToken, (req, res) => {
+  app.post('/api/affaires/:id/links', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const parentId = parseInt(req.params.id);
       const { childAffaireId } = req.body;
@@ -887,134 +922,144 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // DELETE /api/affaires/:id/links/:linkId — Supprimer un lien entre affaires
-  app.delete('/api/affaires/:id/links/:linkId', authenticateToken, (req, res) => {
-    try {
-      const { linkId } = req.params;
-      // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
-      const result = db.prepare('DELETE FROM affaire_links WHERE id = ?').run(linkId);
-      if (result.changes === 0)
-        return res.status(404).json({ success: false, error: 'Lien d’affaire non trouvé' });
-      res.json({ success: true });
-    } catch (error) {
-      logger.error('Erreur DELETE affaire link:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+  app.delete(
+    '/api/affaires/:id/links/:linkId',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const { linkId } = req.params;
+        // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
+        const result = db.prepare('DELETE FROM affaire_links WHERE id = ?').run(linkId);
+        if (result.changes === 0)
+          return res.status(404).json({ success: false, error: 'Lien d’affaire non trouvé' });
+        res.json({ success: true });
+      } catch (error) {
+        logger.error('Erreur DELETE affaire link:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // POST /api/affaires/sync-google-events — Détection auto : lier/créer affaires depuis événements Google
-  app.post('/api/affaires/sync-google-events', authenticateToken, (req, res) => {
-    try {
-      const { events } = req.body;
-      if (!Array.isArray(events) || events.length === 0) {
-        return res.json({ created: 0, linked: 0, results: [] });
-      }
+  app.post(
+    '/api/affaires/sync-google-events',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const { events } = req.body;
+        if (!Array.isArray(events) || events.length === 0) {
+          return res.json({ created: 0, linked: 0, results: [] });
+        }
 
-      const results = [];
-      const affaireRegex = /\baf\s*(\d{3,})\b/i;
+        const results = [];
+        const affaireRegex = /\baf\s*(\d{3,})\b/i;
 
-      const findAffaire = db.prepare('SELECT * FROM affaires WHERE numero_affaire = ?');
-      const findByGoogleEvent = db.prepare('SELECT * FROM affaires WHERE google_event_id = ?');
-      const insertAffaire = db.prepare(`
+        const findAffaire = db.prepare('SELECT * FROM affaires WHERE numero_affaire = ?');
+        const findByGoogleEvent = db.prepare('SELECT * FROM affaires WHERE google_event_id = ?');
+        const insertAffaire = db.prepare(`
       INSERT INTO affaires (numero_affaire, nom, type, client, titre, description,
         date_debut, date_fin, adresse_livraison, google_event_id, event_name,
         created_by, modified_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-      const linkAffaire = db.prepare(`
+        const linkAffaire = db.prepare(`
       UPDATE affaires SET google_event_id = ?, event_name = ?,
         modified_by = ?, modified_at = CURRENT_TIMESTAMP
       WHERE numero_affaire = ? AND (google_event_id IS NULL OR google_event_id = '')
     `);
 
-      let created = 0;
-      let linked = 0;
+        let created = 0;
+        let linked = 0;
 
-      for (const evt of events) {
-        const title = evt.summary || evt.title || '';
-        const match = title.match(affaireRegex);
-        if (!match) continue;
+        for (const evt of events) {
+          const title = evt.summary || evt.title || '';
+          const match = title.match(affaireRegex);
+          if (!match) continue;
 
-        const affaireNum = `AF${match[1]}`;
-        const googleEventId = evt.id || '';
-        if (!googleEventId) continue;
+          const affaireNum = `AF${match[1]}`;
+          const googleEventId = evt.id || '';
+          if (!googleEventId) continue;
 
-        // Vérifier si cet événement Google est déjà lié à une affaire
-        const alreadyLinked = findByGoogleEvent.get(googleEventId);
-        if (alreadyLinked) continue; // Déjà traité
+          // Vérifier si cet événement Google est déjà lié à une affaire
+          const alreadyLinked = findByGoogleEvent.get(googleEventId);
+          if (alreadyLinked) continue; // Déjà traité
 
-        // Extraire les informations de l'événement
-        const eventName = title;
-        const dateStart = evt.start?.date || (evt.start?.dateTime || '').slice(0, 10) || '';
-        const dateEnd = evt.end?.date || (evt.end?.dateTime || '').slice(0, 10) || '';
-        const location = evt.location || '';
-        const description = evt.description || '';
+          // Extraire les informations de l'événement
+          const eventName = title;
+          const dateStart = evt.start?.date || (evt.start?.dateTime || '').slice(0, 10) || '';
+          const dateEnd = evt.end?.date || (evt.end?.dateTime || '').slice(0, 10) || '';
+          const location = evt.location || '';
+          const description = evt.description || '';
 
-        // Vérifier si l'affaire existe dans la base
-        const existing = findAffaire.get(affaireNum);
+          // Vérifier si l'affaire existe dans la base
+          const existing = findAffaire.get(affaireNum);
 
-        if (existing) {
-          // L'affaire existe → la lier à l'événement Google (si pas déjà liée)
-          const changes = linkAffaire.run(googleEventId, eventName, req.user.id, affaireNum);
-          if (changes.changes > 0) {
-            linked++;
-            results.push({ affaire: affaireNum, action: 'linked', googleEventId });
-            logger.info(`🔗 Affaire ${affaireNum} liée à l'événement Google "${eventName}"`);
+          if (existing) {
+            // L'affaire existe → la lier à l'événement Google (si pas déjà liée)
+            const changes = linkAffaire.run(googleEventId, eventName, req.user.id, affaireNum);
+            if (changes.changes > 0) {
+              linked++;
+              results.push({ affaire: affaireNum, action: 'linked', googleEventId });
+              logger.info(`🔗 Affaire ${affaireNum} liée à l'événement Google "${eventName}"`);
+            }
+          } else {
+            // L'affaire n'existe pas → la créer
+            // Tenter de détecter le type depuis le titre
+            let type = 'Prestation';
+            const titleLower = title.toLowerCase();
+            if (/tourn[eé]e/i.test(titleLower)) type = 'Tournée';
+            else if (titleLower.includes('location') || titleLower.includes('loc '))
+              type = 'Location';
+            else if (titleLower.includes('vente') || titleLower.includes('achat')) type = 'Vente';
+            else if (titleLower.includes('install')) type = 'Installation';
+
+            // Tenter d'extraire le client (texte après le N° d'affaire, avant un séparateur)
+            let client = '';
+            const afterAffaire = title.slice(match.index + match[0].length).trim();
+            const clientMatch = afterAffaire.match(/^[\s\-–—:]+\s*(.+?)(?:\s*[-–—|/]|$)/);
+            if (clientMatch) {
+              client = clientMatch[1].trim();
+            } else if (afterAffaire && afterAffaire.length > 0 && afterAffaire.length < 60) {
+              client = afterAffaire.replace(/^[\s\-–—:]+/, '').trim();
+            }
+
+            insertAffaire.run(
+              affaireNum,
+              eventName || client || '',
+              type,
+              client,
+              eventName,
+              description,
+              dateStart,
+              dateEnd,
+              location,
+              googleEventId,
+              eventName,
+              req.user.id,
+              req.user.id,
+            );
+            created++;
+            results.push({ affaire: affaireNum, action: 'created', googleEventId, client, type });
+            logger.info(
+              `✨ Affaire ${affaireNum} créée automatiquement depuis l'événement Google "${eventName}"`,
+            );
           }
-        } else {
-          // L'affaire n'existe pas → la créer
-          // Tenter de détecter le type depuis le titre
-          let type = 'Prestation';
-          const titleLower = title.toLowerCase();
-          if (/tourn[eé]e/i.test(titleLower)) type = 'Tournée';
-          else if (titleLower.includes('location') || titleLower.includes('loc '))
-            type = 'Location';
-          else if (titleLower.includes('vente') || titleLower.includes('achat')) type = 'Vente';
-          else if (titleLower.includes('install')) type = 'Installation';
-
-          // Tenter d'extraire le client (texte après le N° d'affaire, avant un séparateur)
-          let client = '';
-          const afterAffaire = title.slice(match.index + match[0].length).trim();
-          const clientMatch = afterAffaire.match(/^[\s\-–—:]+\s*(.+?)(?:\s*[-–—|/]|$)/);
-          if (clientMatch) {
-            client = clientMatch[1].trim();
-          } else if (afterAffaire && afterAffaire.length > 0 && afterAffaire.length < 60) {
-            client = afterAffaire.replace(/^[\s\-–—:]+/, '').trim();
-          }
-
-          insertAffaire.run(
-            affaireNum,
-            eventName || client || '',
-            type,
-            client,
-            eventName,
-            description,
-            dateStart,
-            dateEnd,
-            location,
-            googleEventId,
-            eventName,
-            req.user.id,
-            req.user.id,
-          );
-          created++;
-          results.push({ affaire: affaireNum, action: 'created', googleEventId, client, type });
-          logger.info(
-            `✨ Affaire ${affaireNum} créée automatiquement depuis l'événement Google "${eventName}"`,
-          );
         }
-      }
 
-      res.json({ created, linked, results });
-    } catch (error) {
-      logger.error('Erreur POST /api/affaires/sync-google-events:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        res.json({ created, linked, results });
+      } catch (error) {
+        logger.error('Erreur POST /api/affaires/sync-google-events:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ═══ Phase 9 — Workflow affaires : statut, historique, templates, KPIs ═══
 
   // PATCH /api/affaires/:id/status — Transition de statut (machine à états)
-  app.patch('/api/affaires/:id/status', authenticateToken, (req, res) => {
+  app.patch('/api/affaires/:id/status', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { id } = req.params;
       const { status: toStatus, notes, force } = req.body;
@@ -1144,99 +1189,104 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/affaires/:id/apply-template — Appliquer template d'étapes selon le type
-  app.post('/api/affaires/:id/apply-template', authenticateToken, (req, res) => {
-    try {
-      const { id } = req.params;
-      const affaire = db.prepare('SELECT * FROM affaires WHERE id = ?').get(id);
-      if (!affaire) {
-        return res.status(404).json({ success: false, error: 'Affaire non trouvée' });
-      }
+  app.post(
+    '/api/affaires/:id/apply-template',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const { id } = req.params;
+        const affaire = db.prepare('SELECT * FROM affaires WHERE id = ?').get(id);
+        if (!affaire) {
+          return res.status(404).json({ success: false, error: 'Affaire non trouvée' });
+        }
 
-      const steps = STEP_TEMPLATES[affaire.type];
-      if (!steps || steps.length === 0) {
-        return res.status(400).json({
-          success: false,
-          error: `Pas de template pour le type "${affaire.type}"`,
-        });
-      }
+        const steps = STEP_TEMPLATES[affaire.type];
+        if (!steps || steps.length === 0) {
+          return res.status(400).json({
+            success: false,
+            error: `Pas de template pour le type "${affaire.type}"`,
+          });
+        }
 
-      // Vérifier s'il y a déjà des tâches
-      const existingCount =
-        db
-          .prepare(
-            'SELECT COUNT(*) as c FROM task_assignments WHERE affaire_num = ? AND deleted_at IS NULL',
-          )
-          .get(affaire.numero_affaire)?.c || 0;
+        // Vérifier s'il y a déjà des tâches
+        const existingCount =
+          db
+            .prepare(
+              'SELECT COUNT(*) as c FROM task_assignments WHERE affaire_num = ? AND deleted_at IS NULL',
+            )
+            .get(affaire.numero_affaire)?.c || 0;
 
-      if (existingCount > 0 && !req.body.replace) {
-        return res.status(409).json({
-          success: false,
-          error: `${existingCount} tâche(s) existante(s). Utilisez replace=true pour remplacer.`,
-          existingCount,
-        });
-      }
+        if (existingCount > 0 && !req.body.replace) {
+          return res.status(409).json({
+            success: false,
+            error: `${existingCount} tâche(s) existante(s). Utilisez replace=true pour remplacer.`,
+            existingCount,
+          });
+        }
 
-      if (req.body.replace && existingCount > 0) {
-        db.prepare(
-          "UPDATE task_assignments SET deleted_at = datetime('now') WHERE affaire_num = ? AND deleted_at IS NULL",
-        ).run(affaire.numero_affaire);
-      }
+        if (req.body.replace && existingCount > 0) {
+          db.prepare(
+            "UPDATE task_assignments SET deleted_at = datetime('now') WHERE affaire_num = ? AND deleted_at IS NULL",
+          ).run(affaire.numero_affaire);
+        }
 
-      const date = affaire.date_debut || new Date().toISOString().slice(0, 10);
-      const insertStmt = db.prepare(
-        `INSERT INTO task_assignments (id, date, section, title, affaire_num, source_type, source_id, status, created_by, created_at)
+        const date = affaire.date_debut || new Date().toISOString().slice(0, 10);
+        const insertStmt = db.prepare(
+          `INSERT INTO task_assignments (id, date, section, title, affaire_num, source_type, source_id, status, created_by, created_at)
          VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, 'affaire', ?, 'pending', ?, datetime('now'))`,
-      );
-
-      const SECTION_MAP = {
-        preparation: 'prep_locations',
-        chargement: 'chargement',
-        depart: 'depart',
-        livraison: 'courses',
-        enlevement: 'enlevement',
-        retour: 'retour',
-        recuperation: 'recuperation',
-        installation: 'installation',
-        montage: 'prep_prestations',
-        demontage: 'prep_prestations',
-      };
-      const LABEL_MAP = {
-        preparation: 'Préparation',
-        chargement: 'Chargement',
-        depart: 'Départ',
-        livraison: 'Livraison',
-        enlevement: 'Enlèvement',
-        retour: 'Retour',
-        recuperation: 'Récupération',
-        installation: 'Installation',
-        montage: 'Montage',
-        demontage: 'Démontage',
-      };
-
-      const created = [];
-      for (const stepKey of steps) {
-        const section = SECTION_MAP[stepKey] || 'manual';
-        const title = LABEL_MAP[stepKey] || stepKey;
-        insertStmt.run(
-          date,
-          section,
-          title,
-          affaire.numero_affaire,
-          String(affaire.id),
-          req.user.id,
         );
-        created.push({ step: stepKey, section, title });
-      }
 
-      logger.info(
-        `📋 Template "${affaire.type}" appliqué à ${affaire.numero_affaire}: ${steps.length} étapes`,
-      );
-      res.json({ success: true, steps: created, count: created.length });
-    } catch (error) {
-      logger.error('Erreur POST /api/affaires/:id/apply-template:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        const SECTION_MAP = {
+          preparation: 'prep_locations',
+          chargement: 'chargement',
+          depart: 'depart',
+          livraison: 'courses',
+          enlevement: 'enlevement',
+          retour: 'retour',
+          recuperation: 'recuperation',
+          installation: 'installation',
+          montage: 'prep_prestations',
+          demontage: 'prep_prestations',
+        };
+        const LABEL_MAP = {
+          preparation: 'Préparation',
+          chargement: 'Chargement',
+          depart: 'Départ',
+          livraison: 'Livraison',
+          enlevement: 'Enlèvement',
+          retour: 'Retour',
+          recuperation: 'Récupération',
+          installation: 'Installation',
+          montage: 'Montage',
+          demontage: 'Démontage',
+        };
+
+        const created = [];
+        for (const stepKey of steps) {
+          const section = SECTION_MAP[stepKey] || 'manual';
+          const title = LABEL_MAP[stepKey] || stepKey;
+          insertStmt.run(
+            date,
+            section,
+            title,
+            affaire.numero_affaire,
+            String(affaire.id),
+            req.user.id,
+          );
+          created.push({ step: stepKey, section, title });
+        }
+
+        logger.info(
+          `📋 Template "${affaire.type}" appliqué à ${affaire.numero_affaire}: ${steps.length} étapes`,
+        );
+        res.json({ success: true, steps: created, count: created.length });
+      } catch (error) {
+        logger.error('Erreur POST /api/affaires/:id/apply-template:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // GET /api/affaires/dashboard — KPIs affaires
   app.get(

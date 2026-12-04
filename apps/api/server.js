@@ -7,12 +7,19 @@ import { envFile, isDev } from './env.js';
 const __serverFile = _fileURLToPath(import.meta.url);
 const __serverDir = _dirname(__serverFile);
 
+// Port d'écoute effectif.
+// En DEV, `.env.development` contient `PORT=0` : Node écoutait alors sur un port
+// éphémère alors que le proxy Vite pointe sur 3003 → l'API était injoignable.
+// 0 (ou une valeur invalide) est donc traité comme « non défini » :
+//   3003 en développement, 3002 en production.
+const PORT = Number(process.env.PORT) || (isDev ? 3003 : 3002);
+
 if (isDev) {
   logger.info('');
   logger.info('═══════════════════════════════════════════');
   logger.info('  🔧 MODE DÉVELOPPEMENT — Serveur isolé');
   logger.info(`  📄 Env: ${envFile}`);
-  logger.info(`  🔌 Port: ${process.env.PORT || 3002}`);
+  logger.info(`  🔌 Port: ${PORT}`);
   logger.info(`  💾 DB: ${process.env.DB_PATH || 'vehicules-dev.db'}`);
   logger.info("  ⚠️  La production n'est PAS affectée");
   logger.info('═══════════════════════════════════════════');
@@ -154,7 +161,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.set('trust proxy', 1); // [AUDIT] Nécessaire pour rate limiter derrière reverse proxy
-const PORT = process.env.PORT || 3002;
+// PORT est résolu en tête de fichier (3003 en DEV, 3002 en PROD).
 // [SEC PHASE 1] JWT_SECRET : plus de fallback inline vers une valeur connue.
 // - Prod : exit si manquant/faible/par défaut.
 // - Dev  : génération d'un secret éphémère fort en mémoire (les tokens déjà

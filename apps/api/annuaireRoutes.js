@@ -1354,6 +1354,39 @@ export function setupAnnuaireSearchRoutes(app, authenticateToken) {
  * liée (annuaire_entity_links), contact rattaché (annuaire_contact_entity_links)
  * et lieu d'une entité (clients/suppliers/prestataires.location_id).
  */
+
+/** Minuscules + suppression des accents : « Saint-Étienne » → « saint-etienne ». */
+export function normalizeSearchText(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/** Échappe les jokers LIKE (`%`, `_`) et l'anti-slash d'échappement. */
+export function escapeLikePattern(value) {
+  return String(value ?? '').replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+let searchNormalizerReady = false;
+
+/**
+ * Enregistre `emag_normalize()` sur la connexion SQLite (idempotent).
+ * Permet de comparer les colonnes sans accents, SQLite n'ayant pas d'extension
+ * `unaccent`. Retourne false si la fonction n'a pas pu être enregistrée.
+ */
+function ensureSearchNormalizer() {
+  if (searchNormalizerReady) return true;
+  try {
+    db.function('emag_normalize', { deterministic: true }, (value) => normalizeSearchText(value));
+    searchNormalizerReady = true;
+  } catch (error) {
+    logger.warn('Annuaire global-search: normalisation SQL indisponible', error);
+  }
+  return searchNormalizerReady;
+}
+
 export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
   app.get('/api/annuaire/global-search', authenticateToken, (req, res) => {
     try {
@@ -1370,16 +1403,23 @@ export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
       };
       if (q.length < 2) return res.json(empty);
 
-      const pattern = `%${q}%`;
-      const like = [pattern, pattern, pattern, pattern, pattern, pattern];
+      // Recherche insensible aux accents et aux jokers : la saisie et les
+      // colonnes sont normalisées (emag_normalize) et `%`/`_` sont échappés.
+      const normalizedQuery = normalizeSearchText(q);
+      const likeValue = `%${escapeLikePattern(normalizedQuery)}%`;
+      const useNormalizer = ensureSearchNormalizer();
+      const column = (expression) => (useNormalizer ? `emag_normalize(${expression})` : expression);
+      // LIKE ... ESCAPE '\' — le motif contient donc des jokers littéraux.
+      const matches = (expression) => `${column(expression)} LIKE ? ESCAPE '\\'`;
+      const like = [likeValue, likeValue, likeValue, likeValue, likeValue, likeValue];
 
       const entitySelect = `id, name, code_libre, email, phone, city, address, type AS category, location_id`;
 
       const clients = db
         .prepare(
           `SELECT ${entitySelect}, 'client' AS entity_type FROM clients
-           WHERE name LIKE ? OR code_libre LIKE ? OR email LIKE ? OR phone LIKE ?
-              OR city LIKE ? OR address LIKE ?
+           WHERE ${matches('name')} OR ${matches('code_libre')} OR ${matches('email')}
+              OR ${matches('phone')} OR ${matches('city')} OR ${matches('address')}
            ORDER BY name COLLATE NOCASE LIMIT ?`,
         )
         .all(...like, limit);
@@ -1387,8 +1427,8 @@ export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
       const suppliers = db
         .prepare(
           `SELECT ${entitySelect}, 'supplier' AS entity_type FROM suppliers
-           WHERE name LIKE ? OR code_libre LIKE ? OR email LIKE ? OR phone LIKE ?
-              OR city LIKE ? OR address LIKE ?
+           WHERE ${matches('name')} OR ${matches('code_libre')} OR ${matches('email')}
+              OR ${matches('phone')} OR ${matches('city')} OR ${matches('address')}
            ORDER BY name COLLATE NOCASE LIMIT ?`,
         )
         .all(...like, limit);
@@ -1399,8 +1439,8 @@ export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
       const prestataires = db
         .prepare(
           `SELECT ${prestataireSelect}, 'prestataire' AS entity_type FROM prestataires
-           WHERE name LIKE ? OR code_libre LIKE ? OR email LIKE ? OR phone LIKE ?
-              OR city LIKE ? OR address LIKE ?
+           WHERE ${matches('name')} OR ${matches('code_libre')} OR ${matches('email')}
+              OR ${matches('phone')} OR ${matches('city')} OR ${matches('address')}
            ORDER BY name COLLATE NOCASE LIMIT ?`,
         )
         .all(...like, limit);
@@ -1421,8 +1461,9 @@ export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
            LEFT JOIN clients cl ON c.client_id = cl.id
            LEFT JOIN suppliers s ON c.supplier_id = s.id
            LEFT JOIN prestataires p ON c.prestataire_id = p.id
-           WHERE c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ?
-              OR c.phone LIKE ? OR c.job_title LIKE ? OR c.code_libre LIKE ?
+           WHERE ${matches('c.first_name')} OR ${matches('c.last_name')}
+              OR ${matches('c.email')} OR ${matches('c.phone')}
+              OR ${matches('c.job_title')} OR ${matches('c.code_libre')}
            ORDER BY c.last_name COLLATE NOCASE, c.first_name COLLATE NOCASE
            LIMIT ?`,
         )
@@ -1431,10 +1472,10 @@ export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
       const locations = db
         .prepare(
           `SELECT id, name, address, type, 'location' AS entity_type FROM locations
-           WHERE name LIKE ? OR address LIKE ? OR type LIKE ?
+           WHERE ${matches('name')} OR ${matches('address')} OR ${matches('type')}
            ORDER BY name COLLATE NOCASE LIMIT ?`,
         )
-        .all(pattern, pattern, pattern, limit);
+        .all(likeValue, likeValue, likeValue, limit);
 
       // ─── Liens entre les résultats trouvés ───
       const byType = {
@@ -1451,26 +1492,30 @@ export function setupAnnuaireGlobalSearchRoutes(app, authenticateToken) {
       }
 
       const links = [];
-      const seen = new Set();
-      const addLink = (aType, aId, bType, bId, relation) => {
-        if (!aId || !bId || !has(aType, aId) || !has(bType, bId)) return;
-        if (aType === bType && Number(aId) === Number(bId)) return;
-        const [from, to] =
-          `${aType}:${aId}` < `${bType}:${bId}`
-            ? [
-                { type: aType, id: aId },
-                { type: bType, id: bId },
-              ]
-            : [
-                { type: bType, id: bId },
-                { type: aType, id: aId },
-              ];
-        const key = `${from.type}:${from.id}|${to.type}:${to.id}|${relation}`;
-        if (seen.has(key)) return;
-        seen.add(key);
+      const seenPairs = new Set();
+      /** Clé de paire non ordonnée : une seule relation entre deux résultats. */
+      const pairKey = (aType, aId, bType, bId) => {
+        const a = `${aType}:${aId}`;
+        const b = `${bType}:${bId}`;
+        return a < b ? `${a}|${b}` : `${b}|${a}`;
+      };
+      // `from` est la source du lien (le contact pour `parent`, l'entité pour
+      // `location`) et `to` sa cible : le client en déduit des libellés
+      // directionnels. La déduplication se fait sur la paire, quelle que soit
+      // la relation, pour ne pas afficher deux fois le même rattachement.
+      const addLink = (fromType, fromId, toType, toId, relation) => {
+        if (!fromId || !toId || !has(fromType, fromId) || !has(toType, toId)) return;
+        if (fromType === toType && Number(fromId) === Number(toId)) return;
+        const key = pairKey(fromType, fromId, toType, toId);
+        if (seenPairs.has(key)) return;
+        seenPairs.add(key);
         links.push({
-          from: { ...from, name: names.get(`${from.type}:${from.id}`) },
-          to: { ...to, name: names.get(`${to.type}:${to.id}`) },
+          from: {
+            type: fromType,
+            id: fromId,
+            name: names.get(`${fromType}:${fromId}`),
+          },
+          to: { type: toType, id: toId, name: names.get(`${toType}:${toId}`) },
           relation,
         });
       };

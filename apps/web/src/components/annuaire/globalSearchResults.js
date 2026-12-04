@@ -16,12 +16,24 @@ const GROUP_META = {
   location: { label: 'Lieux', color: '#0ea5e9' },
 };
 
+/**
+ * Libellés directionnels : `from` décrit la source du lien (le contact
+ * « rattaché à » son client), `to` décrit la cible vue depuis la fiche
+ * courante (le lieu « accueille » l'entité). Sans cette distinction, le
+ * libellé se lit à l'envers sur la fiche de la cible.
+ */
 export const RELATION_LABELS = {
-  parent: 'rattaché à',
-  contact_link: 'contact de',
-  entity_link: 'lié à',
-  location: 'situé à',
+  parent: { from: 'rattaché à', to: 'contact' },
+  contact_link: { from: 'rattaché à', to: 'contact' },
+  entity_link: { from: 'lié à', to: 'lié à' },
+  location: { from: 'situé à', to: 'accueille' },
 };
+
+const DEFAULT_RELATION_LABELS = { from: 'lié à', to: 'lié à' };
+
+/** Supporte encore un libellé simple (chaîne) pour les anciennes charges. */
+const relationLabel = (labels, side) =>
+  typeof labels === 'string' ? labels : (labels?.[side] ?? DEFAULT_RELATION_LABELS[side]);
 
 export const resultKey = (type, id) => `${type}:${id}`;
 
@@ -92,9 +104,19 @@ export function buildSearchView(payload = {}) {
     if (!link?.from || !link?.to) continue;
     const fromKey = resultKey(link.from.type, link.from.id);
     const toKey = resultKey(link.to.type, link.to.id);
-    const label = RELATION_LABELS[link.relation] || 'lié à';
-    push(fromKey, { key: toKey, name: link.to.name, relation: label });
-    push(toKey, { key: fromKey, name: link.from.name, relation: label });
+    // `from` = source du lien côté API : chaque extrémité reçoit donc son
+    // propre libellé, et non le même vu des deux côtés.
+    const labels = RELATION_LABELS[link.relation] || DEFAULT_RELATION_LABELS;
+    push(fromKey, {
+      key: toKey,
+      name: link.to.name,
+      relation: relationLabel(labels, 'from'),
+    });
+    push(toKey, {
+      key: fromKey,
+      name: link.from.name,
+      relation: relationLabel(labels, 'to'),
+    });
   }
 
   return {

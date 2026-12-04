@@ -73,16 +73,31 @@ describe('buildSearchView', () => {
 
     expect(clientLinks).toEqual(
       expect.arrayContaining([
-        { key: 'contact:1', name: 'Ada Lovelace', relation: RELATION_LABELS.parent },
-        { key: 'location:9', name: 'Halle', relation: RELATION_LABELS.location },
+        { key: 'contact:1', name: 'Ada Lovelace', relation: RELATION_LABELS.parent.to },
+        { key: 'location:9', name: 'Halle', relation: RELATION_LABELS.location.from },
       ]),
     );
     // Le lien est symétrique : le lieu sait qu'il est relié au client.
     expect(locationLinks).toEqual(
       expect.arrayContaining([
-        { key: 'client:5', name: 'ACME', relation: RELATION_LABELS.location },
+        { key: 'client:5', name: 'ACME', relation: RELATION_LABELS.location.to },
       ]),
     );
+  });
+
+  it('adapte le libellé au sens du lien de chaque côté', () => {
+    const view = buildSearchView(payload);
+
+    const onContact = view.linksByKey.get(resultKey('contact', 1))[0];
+    const onClient = view.linksByKey.get(resultKey('client', 5));
+    const onLocation = view.linksByKey.get(resultKey('location', 9))[0];
+
+    // Le contact est « rattaché à » son client, le client voit « son contact ».
+    expect(onContact.relation).toBe('rattaché à');
+    expect(onClient.find((link) => link.key === 'contact:1').relation).toBe('contact');
+    // Le client est « situé à » son lieu, le lieu « accueille » le client.
+    expect(onClient.find((link) => link.key === 'location:9').relation).toBe('situé à');
+    expect(onLocation.relation).toBe('accueille');
   });
 
   it('normalise titres, ancres et lignes de contexte', () => {

@@ -34,6 +34,7 @@ import { fetchAffaires } from '../../utils/affairesLoader';
 import { AFFAIRE_STATUS_MAP } from '../../utils/affaireWorkflow';
 import api from '../../utils/api';
 import { capitalizeText } from '../../utils/dateUtils';
+import { fetchGoogleEvents } from '../../utils/googleEventsCache';
 import AffaireDashboard from './AffaireDashboard';
 import { AffaireDetailModal, AffaireSlidePanel } from './AffaireDetailPanel';
 import AffairesDateGrid from './AffairesDateGrid';
@@ -186,7 +187,10 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
       const timeMin = startOfMonth(subMonths(now, 6));
       const timeMax = endOfMonth(addMonths(now, 6));
 
-      const data = await api.getGoogleEventsV2({
+      // Chargement via le cache partagé : une seule requête réseau par
+      // fenêtre de 12 mois, les visites suivantes du module sont servies
+      // depuis le cache (mémoire puis IndexedDB).
+      const entry = await fetchGoogleEvents({
         timeMin: timeMin.toISOString(),
         timeMax: timeMax.toISOString(),
         singleEvents: true,
@@ -194,7 +198,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
         orderBy: 'startTime',
       });
 
-      const events = data.items || [];
+      const events = entry.events;
 
       // Extraire les affaires des événements
       const affaireMap = new Map(); // numeroAffaire → affaire data

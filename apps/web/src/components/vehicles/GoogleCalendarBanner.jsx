@@ -28,6 +28,7 @@ import { useToast } from '../../hooks/useToast';
 import useWindowWidth from '../../hooks/useWindowWidth';
 import api from '../../utils/api';
 import { capitalizeText } from '../../utils/dateUtils';
+import { invalidateGoogleEventsCache } from '../../utils/googleEventsCache';
 import { computeGridColumnsCss } from '../../utils/planningGridColumns';
 import AffaireBadge from '../AffaireBadge';
 import EventDetailsModal from '../planning/EventDetailsModal';
@@ -504,6 +505,7 @@ function GoogleCalendarBanner({
   const handleDeleteEvent = async (eventId) => {
     try {
       await api.deleteGoogleEventV2(eventId, googleCalendarId);
+      invalidateGoogleEventsCache();
       fetchNow();
       setEventDetailsOpen(false);
       setSelectedEvent(null);
@@ -516,6 +518,7 @@ function GoogleCalendarBanner({
   const handleEventCreated = async (newEventData) => {
     try {
       const createdEvent = await api.createGoogleEventV2(newEventData, googleCalendarId);
+      invalidateGoogleEventsCache();
       fetchNow();
       return createdEvent;
     } catch (error) {
@@ -530,6 +533,7 @@ function GoogleCalendarBanner({
       const eventToUpdate = events.find((e) => e.id === eventId);
       if (!eventToUpdate) return;
       await api.updateGoogleEventV2(eventId, updates, googleCalendarId);
+      invalidateGoogleEventsCache();
       fetchNow();
     } catch (error) {
       console.error('Erreur mise à jour événement:', error);

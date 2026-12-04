@@ -42,6 +42,7 @@ import {
 import { STATUS } from '../../constants';
 import usePersonalActionGuard from '../../hooks/usePersonalActionGuard';
 import api from '../../utils/api';
+import { invalidateGoogleEventsCache } from '../../utils/googleEventsCache';
 import PersonalActionDialog from '../auth/PersonalActionDialog';
 import { PERIOD_MENU_ITEMS } from '../personnel/PersonnelContextMenu';
 
@@ -210,6 +211,7 @@ const PeriodCalendarModal = ({
       };
 
       const created = await api.createGoogleEventV2(eventData);
+      invalidateGoogleEventsCache();
       return created.id; // google_event_id
     } catch (err) {
       console.warn('Google Calendar sync error:', err);

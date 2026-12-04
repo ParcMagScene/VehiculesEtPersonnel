@@ -72,6 +72,7 @@ import api, { getApiUrl } from '../../utils/api';
 import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
 import { capitalizeText } from '../../utils/dateUtils';
 import { formatDateSimple } from '../../utils/formatUtils';
+import { fetchGoogleEventsByIds } from '../../utils/googleEventsCache';
 import { refreshBus } from '../../utils/refresh-bus';
 import AddressAutocomplete from '../AddressAutocomplete';
 import AffaireBadge from '../AffaireBadge';
@@ -425,13 +426,13 @@ const AffaireDetailContent = ({
           setIsLoadingEvents(false);
           return;
         }
-        const events = [];
-        for (const eventId of googleEventIds) {
-          try {
-            const ev = await api.getGoogleEventV2(eventId);
-            ev.affaire = affaire.numeroAffaire;
-            events.push(ev);
-          } catch {}
+        // Cache partagé + concurrence bornée : plus un GET par événement à
+        // chaque ouverture du panneau (les events déjà chargés sont réutilisés).
+        // Les événements retournés sont des copies propres à cet appelant :
+        // l'annotation ci-dessous ne touche pas les objets du cache.
+        const events = await fetchGoogleEventsByIds(googleEventIds);
+        for (const ev of events) {
+          ev.affaire = affaire.numeroAffaire;
         }
         setGoogleEvents(events);
       } catch {

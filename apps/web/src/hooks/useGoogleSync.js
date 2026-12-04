@@ -1,68 +1,25 @@
 // ═══════════════════════════════════════════════════════════════
 // useGoogleSync.js — Synchronisation intelligente Google Calendar
-// Timer polling, BroadcastChannel multi-tab, IndexedDB cache, diff
-// Phase D du refactoring Google OAuth2
+// Timer polling, BroadcastChannel multi-tab, diff silencieux
+// Le cache (mémoire + IndexedDB + dédoublonnage) est mutualisé dans
+// utils/googleEventsCache.js pour être partagé avec les autres modules.
 // ═══════════════════════════════════════════════════════════════
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { endOfMonth, endOfWeek, endOfYear, startOfMonth, startOfWeek, startOfYear } from 'date-fns';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import api from '../utils/api';
+import {
+  buildGoogleEventsCacheKey,
+  fetchGoogleEvents,
+  getCachedGoogleEvents,
+  readGoogleEventsCache,
+} from '../utils/googleEventsCache';
 
 const CHANNEL_NAME = 'emag-google-sync';
 const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5 min entre chaque sync
 const LEADER_HEARTBEAT_MS = 15 * 1000; // 15s heartbeat leader
 const LEADER_TIMEOUT_MS = 30 * 1000; // 30s sans heartbeat → leader mort
-const IDB_STORE = 'googleEventsCache';
-const IDB_DB_NAME = 'emagGoogleSync';
-const IDB_VERSION = 1;
-
-// ── IndexedDB helpers (store dédié, indépendant de l'IDB principal) ──
-
-function openSyncDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_DB_NAME, IDB_VERSION);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve(req.result);
-    req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE);
-      }
-    };
-  });
-}
-
-async function idbGet(key) {
-  try {
-    const db = await openSyncDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(key);
-      req.onsuccess = () => resolve(req.result ?? null);
-      req.onerror = () => reject(req.error);
-      tx.oncomplete = () => db.close();
-    });
-  } catch {
-    return null;
-  }
-}
-
-async function idbSet(key, value) {
-  try {
-    const db = await openSyncDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(value, key);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch {
-    /* silencieux */
-  }
-}
+const INITIAL_FETCH_DEBOUNCE_MS = 300;
 
 // ── Diff engine ──
 
@@ -105,27 +62,40 @@ function diffEvents(oldEvents, newEvents) {
   return { added, removed, updated, unchanged };
 }
 
-// ── Cache key builder ──
+function getEventsRange(view, currentDate) {
+  if (!currentDate) return null;
 
-function buildCacheKey(view, dateStr, calendarId) {
-  return `${calendarId || 'primary'}:${view}:${dateStr}`;
+  if (view === 'week') {
+    return {
+      timeMin: startOfWeek(currentDate, { weekStartsOn: 1 }),
+      timeMax: endOfWeek(currentDate, { weekStartsOn: 1 }),
+    };
+  }
+  if (view === 'month') {
+    return { timeMin: startOfMonth(currentDate), timeMax: endOfMonth(currentDate) };
+  }
+  if (view === 'year') {
+    return { timeMin: startOfYear(currentDate), timeMax: endOfYear(currentDate) };
+  }
+  return null;
 }
 
 // ── Hook principal ──
 
 /**
  * useGoogleSync — gère la synchronisation Google Calendar
+ * - Lecture immédiate du cache partagé (pas d'écran vide à la navigation)
  * - Leader election multi-tab via BroadcastChannel
  * - Cache IndexedDB (survit aux reloads)
  * - Diff silencieux (pas de flash si pas de changement)
  * - Timer polling configurable
  *
  * @param {{ isSignedIn: boolean, view: string, currentDate: Date, calendarId: string }} opts
- * @returns {{ events: Event[], loading: boolean, fetchNow: () => void, lastSync: number|null, isLeader: boolean }}
+ * @returns {{ events: Event[], loading: boolean, fetchNow: () => void, lastSync: number|null, isLeader: boolean, fetchError: Error|null }}
  */
 export function useGoogleSync({ isSignedIn, view, currentDate, calendarId }) {
-  const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [snapshot, setSnapshot] = useState({ key: '', events: [] });
+  const [loadingKey, setLoadingKey] = useState('');
   const [lastSync, setLastSync] = useState(null);
   const [isLeader, setIsLeader] = useState(true);
   const [fetchError, setFetchError] = useState(null);
@@ -135,19 +105,61 @@ export function useGoogleSync({ isSignedIn, view, currentDate, calendarId }) {
   const heartbeatTimerRef = useRef(null);
   const lastLeaderHeartbeatRef = useRef(Date.now());
   const tabIdRef = useRef(
-    crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36),
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2) + Date.now().toString(36),
   );
-  const currentFetchRef = useRef(null); // guard against concurrent fetches
   const mountedRef = useRef(true);
-  const eventsRef = useRef([]); // stable ref pour le diff (évite de recréer fetchEvents)
-  const lastSyncRef = useRef(0);
-  const cachedTimestampRef = useRef(0);
+  const eventsRef = useRef({ key: '', events: [] });
 
-  // Cache key for the current view
-  const dateStr = currentDate ? currentDate.toISOString().slice(0, 10) : '';
-  const cacheKey = buildCacheKey(view, dateStr, calendarId);
+  const range = useMemo(() => getEventsRange(view, currentDate), [view, currentDate]);
+  const timeMin = range?.timeMin.toISOString() || '';
+  const timeMax = range?.timeMax.toISOString() || '';
+
+  const query = useMemo(
+    () =>
+      timeMin && timeMax
+        ? {
+            calendarId,
+            timeMin,
+            timeMax,
+            singleEvents: true,
+            maxResults: 2500,
+            orderBy: 'startTime',
+          }
+        : null,
+    [calendarId, timeMin, timeMax],
+  );
+
+  const cacheKey = query ? buildGoogleEventsCacheKey(query) : '';
+
+  const queryRef = useRef(query);
+  queryRef.current = query;
   const cacheKeyRef = useRef(cacheKey);
   cacheKeyRef.current = cacheKey;
+
+  // Événements affichés : snapshot courant, sinon cache partagé (navigation instantanée).
+  const events = useMemo(() => {
+    if (!cacheKey) return [];
+    if (snapshot.key === cacheKey) return snapshot.events;
+    return getCachedGoogleEvents(query)?.events || [];
+  }, [snapshot, cacheKey, query]);
+
+  const loading = cacheKey !== '' && loadingKey === cacheKey;
+
+  const applyEntry = useCallback((key, entry) => {
+    const baseline = eventsRef.current.key === key ? eventsRef.current.events : [];
+    const diff = diffEvents(baseline, entry.events);
+    const changed =
+      eventsRef.current.key !== key ||
+      diff.added.length > 0 ||
+      diff.removed.length > 0 ||
+      diff.updated.length > 0;
+
+    eventsRef.current = { key, events: entry.events };
+    if (changed) setSnapshot({ key, events: entry.events });
+    if (entry.timestamp) setLastSync(entry.timestamp);
+  }, []);
 
   // ── BroadcastChannel setup ──
 
@@ -169,22 +181,19 @@ export function useGoogleSync({ isSignedIn, view, currentDate, calendarId }) {
           break;
 
         case 'events-updated':
-          // Another tab fetched events — apply if same cache key
+          // Un autre onglet a rechargé les événements — relire le cache partagé
           if (
             tabId !== tabIdRef.current &&
             payload?.cacheKey === cacheKeyRef.current &&
             payload?.timestamp
           ) {
-            // Ignore stale messages and avoid heavy payload cloning over BroadcastChannel.
-            if (payload.timestamp <= lastSyncRef.current) break;
-            lastSyncRef.current = payload.timestamp;
-
+            const activeQuery = queryRef.current;
+            if (!activeQuery) break;
             (async () => {
-              const cached = await idbGet(cacheKeyRef.current);
+              const cached = await readGoogleEventsCache(activeQuery, { skipMemory: true });
               if (!mountedRef.current || !cached?.events) return;
-              setEvents(cached.events);
-              eventsRef.current = cached.events;
-              setLastSync(payload.timestamp);
+              if (cacheKeyRef.current !== payload.cacheKey) return;
+              applyEntry(payload.cacheKey, cached);
             })();
           }
           break;
@@ -206,7 +215,7 @@ export function useGoogleSync({ isSignedIn, view, currentDate, calendarId }) {
       channel.close();
       channelRef.current = null;
     };
-  }, []);
+  }, [applyEntry]);
 
   // ── Leader heartbeat ──
 
@@ -252,140 +261,83 @@ export function useGoogleSync({ isSignedIn, view, currentDate, calendarId }) {
 
   // ── Core fetch function ──
 
-  const fetchEvents = useCallback(
-    async (silent = false) => {
-      if (!isSignedIn || !view || !currentDate) return;
-      if (currentFetchRef.current) return; // already fetching
+  const loadEvents = useCallback(
+    async ({ silent = false, force = false } = {}) => {
+      const activeQuery = queryRef.current;
+      const activeKey = cacheKeyRef.current;
+      if (!isSignedIn || !activeQuery || !activeKey) return;
 
-      currentFetchRef.current = true;
-      if (!silent) setLoading(true);
+      if (!silent) setLoadingKey(activeKey);
 
       try {
-        const {
-          startOfWeek: sow,
-          endOfWeek: eow,
-          startOfMonth: som,
-          endOfMonth: eom,
-          startOfYear: soy,
-          endOfYear: eoy,
-        } = await import('date-fns');
+        const entry = await fetchGoogleEvents(activeQuery, { force });
+        if (!mountedRef.current || cacheKeyRef.current !== activeKey) return;
 
-        let timeMin, timeMax;
-        if (view === 'week') {
-          timeMin = sow(currentDate, { weekStartsOn: 1 });
-          timeMax = eow(currentDate, { weekStartsOn: 1 });
-        } else if (view === 'month') {
-          timeMin = som(currentDate);
-          timeMax = eom(currentDate);
-        } else if (view === 'year') {
-          timeMin = soy(currentDate);
-          timeMax = eoy(currentDate);
-        } else {
-          currentFetchRef.current = null;
-          if (!silent) setLoading(false);
-          return;
-        }
-
-        const data = await api.getGoogleEventsV2({
-          calendarId: calendarId || 'primary',
-          timeMin: timeMin.toISOString(),
-          timeMax: timeMax.toISOString(),
-          singleEvents: true,
-          maxResults: 2500,
-          orderBy: 'startTime',
-        });
-
-        const freshEvents = data.items || [];
-
-        if (!mountedRef.current) return;
-
-        // Diff against current state (via ref pour stabilité)
-        const diff = diffEvents(eventsRef.current, freshEvents);
-        const hasChanges =
-          diff.added.length > 0 || diff.removed.length > 0 || diff.updated.length > 0;
-
-        if (hasChanges) {
-          setEvents(freshEvents);
-          eventsRef.current = freshEvents;
-
-          // Persist to IndexedDB
-          await idbSet(cacheKey, { events: freshEvents, timestamp: Date.now() });
-
-          // Broadcast to other tabs
-          channelRef.current?.postMessage({
-            type: 'events-updated',
-            tabId: tabIdRef.current,
-            payload: { cacheKey, timestamp: Date.now() },
-          });
-        }
-
-        const now = Date.now();
-        setLastSync(now);
-        lastSyncRef.current = now;
+        applyEntry(activeKey, entry);
         setFetchError(null);
+
+        // Prévenir les autres onglets (ils reliront le cache partagé)
+        channelRef.current?.postMessage({
+          type: 'events-updated',
+          tabId: tabIdRef.current,
+          payload: { cacheKey: activeKey, timestamp: entry.timestamp },
+        });
       } catch (err) {
-        if (!silent) {
-          setFetchError(err);
-        }
+        if (mountedRef.current && !silent) setFetchError(err);
       } finally {
-        currentFetchRef.current = null;
-        if (!silent) setLoading(false);
+        if (mountedRef.current) {
+          setLoadingKey((prev) => (prev === activeKey ? '' : prev));
+        }
       }
     },
-    [isSignedIn, view, currentDate, calendarId, cacheKey],
+    [applyEntry, isSignedIn],
   );
 
-  // ── Load from IndexedDB cache on mount / view change ──
+  // ── Hydratation + fetch initial à chaque changement de plage ──
 
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isSignedIn || !query || !cacheKey) {
+      setSnapshot({ key: '', events: [] });
+      return;
+    }
 
     let cancelled = false;
+
+    // 1. Mémoire : affichage immédiat, sans spinner.
+    const memory = getCachedGoogleEvents(query);
+    if (memory) applyEntry(cacheKey, memory);
+
+    // 2. IndexedDB : couvre les reloads et les nouveaux onglets.
     (async () => {
-      const cached = await idbGet(cacheKey);
-      if (cached?.events && !cancelled) {
-        setEvents(cached.events);
-        setLastSync(cached.timestamp || null);
-        lastSyncRef.current = cached.timestamp || 0;
-        cachedTimestampRef.current = cached.timestamp || 0;
-      }
+      const persisted = memory || (await readGoogleEventsCache(query));
+      if (cancelled || !persisted || cacheKeyRef.current !== cacheKey) return;
+      applyEntry(cacheKey, persisted);
     })();
+
+    // 3. Réseau : seulement si le cache n'est pas frais (géré par fetchGoogleEvents).
+    const timer = setTimeout(() => {
+      loadEvents({ silent: Boolean(memory) });
+    }, INITIAL_FETCH_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [isSignedIn, cacheKey]);
+  }, [isSignedIn, query, cacheKey, applyEntry, loadEvents]);
 
   // ── Cleanup quand déconnecté ──
 
   useEffect(() => {
     if (!isSignedIn) {
-      setEvents([]);
-      eventsRef.current = [];
+      setSnapshot({ key: '', events: [] });
+      eventsRef.current = { key: '', events: [] };
       setLastSync(null);
-      lastSyncRef.current = 0;
       setFetchError(null);
+      setLoadingKey('');
     }
   }, [isSignedIn]);
 
-  // ── Initial fetch + polling timer (leader only) ──
-
-  useEffect(() => {
-    if (!isSignedIn || !view) return;
-
-    // Skip the startup network hit when the IndexedDB cache is still fresh.
-    const cachedTimestamp = cachedTimestampRef.current || 0;
-    if (cachedTimestamp && Date.now() - cachedTimestamp < SYNC_INTERVAL_MS) {
-      return;
-    }
-
-    // Otherwise do a fresh fetch on view/date change (leader or not for first load).
-    const initialTimer = setTimeout(() => {
-      fetchEvents(false);
-    }, 300); // small debounce
-
-    return () => clearTimeout(initialTimer);
-  }, [isSignedIn, view, dateStr, calendarId, fetchEvents]);
+  // ── Polling périodique (leader only) ──
 
   useEffect(() => {
     if (!isLeader || !isSignedIn) {
@@ -393,15 +345,14 @@ export function useGoogleSync({ isSignedIn, view, currentDate, calendarId }) {
       return;
     }
 
-    // Periodic sync — leader only
     timerRef.current = setInterval(() => {
-      fetchEvents(true); // silent
+      loadEvents({ silent: true, force: true });
     }, SYNC_INTERVAL_MS);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isLeader, isSignedIn, fetchEvents]);
+  }, [isLeader, isSignedIn, loadEvents]);
 
   // ── Cleanup ──
 
@@ -415,8 +366,8 @@ export function useGoogleSync({ isSignedIn, view, currentDate, calendarId }) {
   // ── Public API ──
 
   const fetchNow = useCallback(() => {
-    fetchEvents(false);
-  }, [fetchEvents]);
+    loadEvents({ force: true });
+  }, [loadEvents]);
 
   return {
     events,

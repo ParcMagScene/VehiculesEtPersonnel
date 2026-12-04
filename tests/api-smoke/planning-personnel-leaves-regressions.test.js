@@ -41,9 +41,10 @@ const app = new Proxy(
 
 let testUserId;
 let apprenticeId;
+let authenticatedUserId;
 const taskId = `multi-assigned-${randomUUID()}`;
 const authenticateToken = (req, _res, next) => {
-  req.user = { id: testUserId, name: 'Test utilisateur' };
+  req.user = { id: authenticatedUserId ?? testUserId, name: 'Test utilisateur' };
   next();
 };
 
@@ -118,6 +119,161 @@ it('auto-valide une demande de congé d’un apprenti et déduit son solde', () 
       .days_taken,
     3,
   );
+});
+
+it('autorise un salarié à accepter uniquement sa propre demande en attente', () => {
+  const pendingRequestId = db
+    .prepare(
+      `INSERT INTO leave_requests
+        (person_id, user_id, leave_type, start_date, end_date, working_days, status)
+       VALUES (?, ?, 'conge_paye', '2099-01-12', '2099-01-13', 2, 'pending')`,
+    )
+    .run(apprenticeId, testUserId).lastInsertRowid;
+  db.prepare(
+    `INSERT INTO availabilities (person_id, start_date, end_date, type, source, status, created_by)
+     VALUES (?, '2099-01-12', '2099-01-13', 'conge_paye', 'leave_request', 'pending', ?)`,
+  ).run(apprenticeId, testUserId);
+
+  const handlers = routes.get('PUT /api/leaves/:id/decision');
+  assert.ok(handlers, 'la route de décision des congés doit être enregistrée');
+  const req = {
+    params: { id: String(pendingRequestId) },
+    body: { status: 'accepted' },
+  };
+  const res = response();
+  const run = (index) => {
+    const handler = handlers[index];
+    if (handler) handler(req, res, () => run(index + 1));
+  };
+  run(0);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.status, 'accepted');
+  assert.equal(res.payload.decision_by, testUserId);
+  assert.equal(res.payload.admin_comment, null);
+  assert.equal(
+    db
+      .prepare(
+        'SELECT status, approved_by FROM availabilities WHERE person_id = ? AND start_date = ?',
+      )
+      .get(apprenticeId, '2099-01-12').status,
+    'approved',
+  );
+  assert.equal(
+    db
+      .prepare('SELECT approved_by FROM availabilities WHERE person_id = ? AND start_date = ?')
+      .get(apprenticeId, '2099-01-12').approved_by,
+    testUserId,
+  );
+  assert.equal(
+    db
+      .prepare('SELECT days_taken FROM leave_balances WHERE person_id = ? AND year = 2099')
+      .get(apprenticeId).days_taken,
+    5,
+  );
+  const history = db
+    .prepare(
+      `SELECT new_value FROM leave_request_history
+       WHERE leave_request_id = ? AND action = 'status_changed' ORDER BY id DESC LIMIT 1`,
+    )
+    .get(pendingRequestId);
+  assert.equal(JSON.parse(history.new_value).selfApproval, true);
+});
+
+it('empêche un salarié de refuser lui-même sa demande', () => {
+  const pendingRequestId = db
+    .prepare(
+      `INSERT INTO leave_requests
+        (person_id, user_id, leave_type, start_date, end_date, working_days, status)
+       VALUES (?, ?, 'conge_paye', '2099-02-10', '2099-02-10', 1, 'pending')`,
+    )
+    .run(apprenticeId, testUserId).lastInsertRowid;
+  const handlers = routes.get('PUT /api/leaves/:id/decision');
+  const req = {
+    params: { id: String(pendingRequestId) },
+    body: { status: 'refused', adminComment: 'Motif de test' },
+  };
+  const res = response();
+  const run = (index) => {
+    const handler = handlers[index];
+    if (handler) handler(req, res, () => run(index + 1));
+  };
+  run(0);
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(
+    db.prepare('SELECT status FROM leave_requests WHERE id = ?').get(pendingRequestId).status,
+    'pending',
+  );
+});
+
+it('refuse à un salarié de décider de la demande d’un autre salarié', () => {
+  const otherUserId = db
+    .prepare('INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)')
+    .run(
+      `other-${process.pid}@example.test`,
+      'Autre utilisateur',
+      'not-a-real-password',
+    ).lastInsertRowid;
+  const otherPersonId = db
+    .prepare('INSERT INTO persons (first_name, last_name, user_id) VALUES (?, ?, ?)')
+    .run('Autre', 'Salarié', otherUserId).lastInsertRowid;
+  const pendingRequestId = db
+    .prepare(
+      `INSERT INTO leave_requests
+        (person_id, user_id, leave_type, start_date, end_date, working_days, status)
+       VALUES (?, ?, 'conge_paye', '2099-02-02', '2099-02-02', 1, 'pending')`,
+    )
+    .run(otherPersonId, otherUserId).lastInsertRowid;
+
+  const handlers = routes.get('PUT /api/leaves/:id/decision');
+  const req = {
+    params: { id: String(pendingRequestId) },
+    body: { status: 'accepted' },
+  };
+  const res = response();
+  const run = (index) => {
+    const handler = handlers[index];
+    if (handler) handler(req, res, () => run(index + 1));
+  };
+  run(0);
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(
+    db.prepare('SELECT status FROM leave_requests WHERE id = ?').get(pendingRequestId).status,
+    'pending',
+  );
+});
+
+it('conserve la validation des demandes par un administrateur', () => {
+  const adminUserId = db
+    .prepare('INSERT INTO users (email, name, password_hash, is_admin) VALUES (?, ?, ?, 1)')
+    .run(`admin-${process.pid}@example.test`, 'Admin test', 'not-a-real-password').lastInsertRowid;
+  const pendingRequestId = db
+    .prepare(
+      `INSERT INTO leave_requests
+        (person_id, user_id, leave_type, start_date, end_date, working_days, status)
+       VALUES (?, ?, 'conge_paye', '2099-03-02', '2099-03-02', 1, 'pending')`,
+    )
+    .run(apprenticeId, testUserId).lastInsertRowid;
+  authenticatedUserId = adminUserId;
+  const handlers = routes.get('PUT /api/leaves/:id/decision');
+  const req = {
+    params: { id: String(pendingRequestId) },
+    body: { status: 'accepted', adminComment: 'Validée par l’administrateur' },
+  };
+  const res = response();
+  const run = (index) => {
+    const handler = handlers[index];
+    if (handler) handler(req, res, () => run(index + 1));
+  };
+  run(0);
+  authenticatedUserId = undefined;
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.status, 'accepted');
+  assert.equal(res.payload.admin_comment, 'Validée par l’administrateur');
+  assert.equal(res.payload.decision_by, adminUserId);
 });
 
 it('inclut les tâches multi-assignées au personnel dans son planning', () => {

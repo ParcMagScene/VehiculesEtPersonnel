@@ -30,13 +30,13 @@
 | Méthode | Endpoint | Auth | Description |
 |---------|----------|:----:|-------------|
 | POST | `/api/leaves/calculate` | ✅ | Calcul acquisition (2,5j/mois = 30j/an, période ref 1 juin→31 mai) |
-| POST | `/api/leaves` | ✅ | Crée demande (min 12j consécutifs, deadline 28 fév, préavis 30j) |
+| POST | `/api/leaves` | ✅ | Crée et accepte automatiquement une demande (min 12j consécutifs, deadline 28 fév, préavis 30j) |
 | GET | `/api/leaves/mine` | ✅ | Mes congés |
 | GET | `/api/leaves` | ✅🔑 | Admin : tous les congés |
 | GET | `/api/leaves/pending` | ✅🔑 | Demandes en attente |
 | GET | `/api/leaves/pending/count` | ✅🔑 | Compteur en attente |
 | GET | `/api/leaves/:id` | ✅ | Détail + historique + signatures |
-| PUT | `/api/leaves/:id/decision` | ✅🔑 | Admin approuve/rejette (interdit auto-approbation — Phase 1) |
+| PUT | `/api/leaves/:id/decision` | ✅ | Admin : accepte, refuse ou modifie. Salarié : accepte uniquement sa propre demande en attente |
 | PUT | `/api/leaves/:id/sign` | ✅ | Signature salarié |
 | PUT | `/api/leaves/:id/cancel` | ✅ | Annulation (>30j avant) |
 | POST | `/api/leaves/:id/justification` | ✅ | Certificat médical / justificatif |
@@ -63,7 +63,7 @@
 - **Congé principal** : Min 12 jours ouvrables consécutifs (1er mai → 31 octobre)
 - **Demande** : Préavis minimum 30 jours
 - **Date limite** : Solde doit être pris avant le 28 février suivant
-- **Auto-approbation** : Bloquée (CRIT-4 Phase 1 sécurité)
+- **Validation** : Les nouvelles demandes sont acceptées automatiquement. Pour une demande en attente, le salarié concerné peut l'accepter lui-même; seuls les administrateurs peuvent la refuser ou modifier ses dates.
 - **Fractionnement** : Application IDCC 3252
 
 ---

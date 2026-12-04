@@ -87,7 +87,10 @@ function MobileLeaves({ currentUser, onBack }) {
 
   const handleDecision = async (leaveId, decision, reason = '') => {
     try {
-      await api.makeLeaveDecision(leaveId, { decision, reason });
+      await api.makeLeaveDecision(leaveId, {
+        status: decision,
+        adminComment: reason || undefined,
+      });
       loadData();
       if (view === 'detail') setView(isAdmin ? 'admin' : 'list');
     } catch (e) {
@@ -684,9 +687,12 @@ function LeaveDetail({ leave, isAdmin, onDecision, onCancel }) {
         </div>
       )}
 
-      {/* Annulation */}
+      {/* Actions salarié */}
       {leave.status === STATUS.PENDING && !isAdmin && (
         <div className="ml-detail-actions">
+          <Button variant="success" onClick={() => onDecision(leave.id, 'accepted')}>
+            <CheckCircle size={16} /> Valider ma demande
+          </Button>
           <Button variant="danger" onClick={onCancel}>
             <Trash2 size={16} /> Annuler ma demande
           </Button>

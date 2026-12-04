@@ -776,7 +776,7 @@ Format pour chaque module : rôle, flux, composants, endpoints, tables, interact
 - Auth : `login`, `logout`, `refresh`, `change-password`, `set-new-password`.
 - Réservations : `POST /api/reservations`, `POST /api/google/sync/pull-reservations`.
 - Personnel : `POST /api/persons`, `POST /api/assignments`, `PUT /api/availabilities/:id/approve`.
-- Congés : `POST /api/leaves`, `PUT /api/leaves/:id/decision` (auto-approbation bloquée).
+- Congés : `POST /api/leaves` (acceptation automatique), `PUT /api/leaves/:id/decision` (le propriétaire peut accepter sa demande en attente; refus et modification réservés aux administrateurs).
 - Affaires : `GET /api/affaires`, `POST /api/planning/bl-imports/batch`.
 - Équipements : `POST /api/import/locmat/confirm`, `POST /api/equipment-assignments`, `PUT /api/sav-tickets/:id`.
 - Stock : `POST /api/stock/movements`.

@@ -218,6 +218,26 @@ const LeavesTab = ({ persons = [], currentUser }) => {
     });
   };
 
+  const handleSelfValidate = (id) => {
+    confirm({
+      title: 'Valider ma demande',
+      message: 'Confirmer vous-même l’acceptation de cette demande de congé ?',
+      variant: 'confirm',
+      confirmLabel: 'Valider',
+      onConfirm: async () => {
+        try {
+          await api.makeLeaveDecision(id, { status: STATUS.ACCEPTED });
+          refreshBus.publish('leaves');
+          toast.success('Votre demande de congé a été validée.');
+        } catch (err) {
+          const message = err.error || err.message || 'Impossible de valider cette demande.';
+          setError(message);
+          toast.error(message);
+        }
+      },
+    });
+  };
+
   const handleDownloadPdf = async (id) => {
     try {
       const data = await api.getLeavePdf(id);
@@ -388,6 +408,8 @@ const LeavesTab = ({ persons = [], currentUser }) => {
           setCancellingId={setCancellingId}
           onDownloadPdf={handleDownloadPdf}
           onCancel={handleCancel}
+          canSelfValidate={!isAdmin || adminView === 'mine'}
+          onSelfValidate={handleSelfValidate}
           onNewRequest={() => setShowRequestForm(true)}
         />
       )}

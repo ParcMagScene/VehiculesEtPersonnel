@@ -51,6 +51,8 @@ export const LeaveRequestsList = ({
   setCancellingId,
   onDownloadPdf,
   onCancel,
+  canSelfValidate = false,
+  onSelfValidate,
   onNewRequest,
 }) => {
   return (
@@ -203,6 +205,15 @@ export const LeaveRequestsList = ({
                       >
                         <Download size={14} /> PDF
                       </Button>
+                      {canSelfValidate && req.status === STATUS.PENDING && onSelfValidate && (
+                        <Button
+                          variant="success"
+                          className="lt-action-btn validate"
+                          onClick={() => onSelfValidate(req.id)}
+                        >
+                          <CheckCircle size={14} /> Valider ma demande
+                        </Button>
+                      )}
                       {(req.status === STATUS.PENDING || req.status === STATUS.ACCEPTED) &&
                         (cancellingId === req.id ? (
                           <div className="lt-cancel-confirm">

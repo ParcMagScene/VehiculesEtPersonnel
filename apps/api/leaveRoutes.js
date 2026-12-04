@@ -795,29 +795,48 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ──────────────────────────────────────
-  // DÉCISION (VALIDATION HIÉRARCHIQUE)
+  // DÉCISION (ADMIN, OU ACCEPTATION PAR LE SALARIÉ POUR SA DEMANDE)
   // ──────────────────────────────────────
 
-  // PUT /api/leaves/:id/decision — Accepter, refuser ou modifier une demande (admin)
+  // PUT /api/leaves/:id/decision — Admin: décider; salarié: accepter sa propre demande
   app.put(
     '/api/leaves/:id/decision',
     authenticateToken,
-    requireAdmin,
     validate(leaveDecisionSchema),
     (req, res) => {
       try {
         const { status, adminComment, modifiedStartDate, modifiedEndDate, signatureAdmin } =
           req.body;
 
-        const existing = db.prepare('SELECT * FROM leave_requests WHERE id = ?').get(req.params.id);
+        const existing = db
+          .prepare(
+            `SELECT lr.*, p.user_id AS owner_user_id
+             FROM leave_requests lr
+             JOIN persons p ON p.id = lr.person_id
+             WHERE lr.id = ?`,
+          )
+          .get(req.params.id);
         if (!existing)
           return res.status(404).json({ success: false, error: 'Demande non trouvée' });
 
-        // Empêcher un admin d'approuver/modifier sa propre demande
-        if (existing.user_id === req.user.id) {
+        const currentUser = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(req.user.id);
+        const isAdmin = currentUser?.is_admin === 1;
+        const isOwner =
+          existing.owner_user_id != null && Number(existing.owner_user_id) === Number(req.user.id);
+        const isSelfApproval = isOwner && status === 'accepted';
+
+        if (!isAdmin && !isOwner) {
           return res.status(403).json({
             success: false,
-            error: 'Vous ne pouvez pas traiter votre propre demande de congé',
+            error: 'Vous ne pouvez traiter que vos propres demandes de congé',
+          });
+        }
+
+        // Un salarié (y compris un administrateur) ne peut pas refuser ou modifier sa demande.
+        if (isOwner && status !== 'accepted') {
+          return res.status(403).json({
+            success: false,
+            error: 'Vous pouvez uniquement accepter votre propre demande de congé',
           });
         }
 
@@ -872,13 +891,13 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
         `,
           ).run(
             status,
-            adminComment || null,
+            isSelfApproval ? null : adminComment || null,
             req.user.id,
             modifiedStartDate || null,
             modifiedEndDate || null,
             modifiedWorkingDays,
-            signatureAdmin || null,
-            signatureAdmin ? new Date().toISOString() : null,
+            isSelfApproval ? null : signatureAdmin || null,
+            !isSelfApproval && signatureAdmin ? new Date().toISOString() : null,
             req.params.id,
           );
 
@@ -937,7 +956,13 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
           ).run(
             req.params.id,
             JSON.stringify({ status: 'pending' }),
-            JSON.stringify({ status, adminComment, modifiedStartDate, modifiedEndDate }),
+            JSON.stringify({
+              status,
+              adminComment: isSelfApproval ? undefined : adminComment,
+              modifiedStartDate,
+              modifiedEndDate,
+              selfApproval: isSelfApproval,
+            }),
             req.user.id,
           );
         })();
@@ -946,7 +971,11 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
           'leave_request',
           req.params.id,
           `decision_${status}`,
-          { adminComment, modifiedStartDate, modifiedEndDate },
+          {
+            adminComment: isSelfApproval ? undefined : adminComment,
+            modifiedStartDate,
+            modifiedEndDate,
+          },
           req.user.id,
           req.user.name,
         );

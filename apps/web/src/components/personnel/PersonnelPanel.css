@@ -1473,26 +1473,35 @@
 
 .pp-headers-scroll {
   flex: 1;
-  overflow: hidden auto;
+  /* Barre verticale réservée (transparente) comme dans .pp-scroll-area :
+     sinon la zone d'en-tête est plus large que le corps et les colonnes
+     divergent dès que 1fr dépasse la largeur minimale d'une piste.
+     Attention : scrollbar-gutter:stable ne convient pas ici sur la barre
+     verticale, il réduit la plage de défilement horizontale (décalage
+     résiduel en fin de défilement). */
+  overflow: hidden scroll;
   pointer-events: none;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 
-.pp-headers-scroll::-webkit-scrollbar {
-  display: none;
+.pp-headers-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
 }
 
 .pp-headers-scroll > * {
   pointer-events: auto;
 }
 
-/* Grille d'en-têtes — utilise subgrid comme Calendar */
+/* Grille d'en-têtes — utilise subgrid comme Calendar.
+   min-width: 100% (et non max-content) : sinon en vue Mois/Année les colonnes
+   se dimensionnent sur le texte des libellés (« Mercredi 23 décembre ») et
+   deviennent plus larges que celles du corps, d'où un décalage cumulatif. */
 .pp-headers-grid {
   display: grid;
   gap: 0;
   background: var(--theme-bg-card);
-  min-width: max-content;
+  min-width: 100%;
 }
 
 /* Ligne des jours — subgrid */
@@ -1515,6 +1524,9 @@
   background: var(--theme-gradient);
   color: var(--theme-text-inverse);
   padding: 0.5rem;
+  /* Le contenu ne doit jamais élargir la piste de grille (cf. min-width ci-dessus) */
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
   text-align: center;
   border-right: 1px solid var(--glass-light);
@@ -1599,11 +1611,19 @@
   font-size: var(--font-base);
   text-transform: capitalize;
   font-weight: 600;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pp-day-number {
   font-size: 0.7rem;
   opacity: 0.9;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pp-header-cell.day-header.today .pp-day-name,
@@ -1663,8 +1683,9 @@
 }
 
 /* ── Scroll area + grid ──
-   Pas de scrollbar-gutter:stable : alignement visuel edge-to-edge avec
-   le banner Google Calendar (qui n'a pas de gutter non plus). */
+   Barre de défilement verticale fin (thin), identique à celle réservée par
+   .pp-headers-scroll : les deux grilles ont ainsi exactement la même largeur
+   utile et la même plage de défilement horizontal. */
 .pp-scroll-area {
   flex: 1;
   overflow: auto;
@@ -1676,7 +1697,9 @@
 
 .pp-grid {
   display: grid;
-  min-width: max-content;
+  /* Idem en-tête : les pistes suivent grid-template-columns, pas le contenu,
+     pour que l'en-tête et le corps aient exactement les mêmes largeurs. */
+  min-width: 100%;
 }
 
 .pp-person-row {

@@ -1107,7 +1107,7 @@ export const PlanningTab = ({
               </div>
             </div>
             <div className="pp-headers-row">
-              <div className="pp-column-header">
+              <div className="pp-column-header" style={{ width: personColumnWidth }}>
                 <span>Permanents</span>
                 <div className="pp-column-header-actions">
                   {pendingLeaveCount > 0 && (
@@ -1156,9 +1156,13 @@ export const PlanningTab = ({
                           key={i}
                           className={`pp-header-cell day-header${isWeekendFn(day) ? ' weekend' : ''}${isToday(day) ? ' today' : ''}`}
                         >
-                          <div className="pp-day-name">{format(day, 'EEEE', { locale: fr })}</div>
+                          {/* Vue mois : libellés abrégés pour tenir dans la largeur réelle
+                              d'une colonne (le mois est déjà affiché dans la barre d'outils). */}
+                          <div className="pp-day-name">
+                            {format(day, view === 'month' ? 'EEE' : 'EEEE', { locale: fr })}
+                          </div>
                           <div className="pp-day-number">
-                            {format(day, 'd MMMM', { locale: fr })}
+                            {format(day, view === 'month' ? 'd' : 'd MMMM', { locale: fr })}
                           </div>
                         </div>
                       ))}

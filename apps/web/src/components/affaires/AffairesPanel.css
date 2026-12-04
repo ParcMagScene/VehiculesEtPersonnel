@@ -852,6 +852,25 @@
 }
 
 /* Indicateur de statut (pastille) */
+/* Impression par lot : ligne sélectionnée */
+.affaire-row.print-selected {
+  background: var(--theme-bg-indigo-light) !important;
+  box-shadow: inset 3px 0 0 var(--theme-primary);
+}
+
+.ar-print-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--theme-text-gray);
+  cursor: pointer;
+}
+
+.ar-print-check[aria-checked='true'] {
+  color: var(--theme-primary);
+}
+
 .ar-status {
   width: 20px;
   flex-shrink: 0;

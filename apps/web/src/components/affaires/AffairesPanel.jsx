@@ -5,12 +5,15 @@ import { fr } from 'date-fns/locale';
 import {
   Briefcase,
   Calendar,
+  CheckCircle2,
+  Circle,
   DollarSign,
   FileText,
   LinkIcon,
   PackagePlus,
   Paperclip,
   Plus,
+  Printer,
 } from 'lucide-react';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -35,9 +38,11 @@ import { AFFAIRE_STATUS_MAP } from '../../utils/affaireWorkflow';
 import api from '../../utils/api';
 import { capitalizeText } from '../../utils/dateUtils';
 import { fetchGoogleEvents } from '../../utils/googleEventsCache';
+import { usePrintPreview } from '../ui/PrintPreviewProvider';
 import AffaireDashboard from './AffaireDashboard';
 import { AffaireDetailModal, AffaireSlidePanel } from './AffaireDetailPanel';
 import AffairesDateGrid from './AffairesDateGrid';
+import { buildAffairesBatchHtml } from './buildAffairesBatchHtml';
 
 const BLBatchAnalysis = lazy(() => import('./BLBatchAnalysis'));
 const BLImportModal = lazy(() => import('./BLImportModal'));
@@ -102,6 +107,10 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     return d.toISOString().slice(0, 10);
   });
   const [showArchived, setShowArchived] = useState(false);
+  // Impression par lot : sélection d'affaires → un document unique.
+  const [printMode, setPrintMode] = useState(false);
+  const [printSelection, setPrintSelection] = useState(() => new Set());
+  const printPreview = usePrintPreview();
   const [gridMode, setGridMode] = useState('week'); // 'week' | 'month' | 'year'
   const [gridAnchor, setGridAnchor] = useState(() => new Date());
   const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
@@ -612,6 +621,29 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     tasksByAffaire,
   ]);
 
+  // Impression par lot — une affaire par page dans un document unique
+  const togglePrintSelection = useCallback((key) => {
+    setPrintSelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const handlePrintSelection = useCallback(() => {
+    const chosen = filteredAffaires.filter((a) => printSelection.has(a.id || a.numeroAffaire));
+    const html = buildAffairesBatchHtml(chosen);
+    if (!html) return;
+    printPreview.showHtml(html, {
+      title: `Affaires — ${chosen.length} sélectionnée(s)`,
+      filename: 'affaires-selection.html',
+      documentType: 'affaires-lot',
+    });
+    setPrintSelection(new Set());
+    setPrintMode(false);
+  }, [filteredAffaires, printSelection, printPreview]);
+
   // Scroll initial vers la première affaire active (aujourd'hui) au chargement
   const hasScrolledInitRef = useRef(false);
   useEffect(() => {
@@ -804,6 +836,37 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
             </Button>
           </Tooltip>
 
+          {/* Impression par lot : une affaire par page */}
+          <Tooltip
+            content={
+              printMode
+                ? 'Quitter la sélection'
+                : 'Sélectionner des affaires à imprimer dans un même document'
+            }
+            position="bottom"
+          >
+            <Button
+              variant="ghost"
+              className="affaires-tb-print-btn u-gap-1"
+              onClick={() => {
+                setPrintMode((prev) => !prev);
+                setPrintSelection(new Set());
+              }}
+            >
+              <Printer size={14} /> {printMode ? 'Annuler' : 'Imprimer par lot'}
+            </Button>
+          </Tooltip>
+
+          {printMode && (
+            <Button
+              variant="primary"
+              disabled={printSelection.size === 0}
+              onClick={handlePrintSelection}
+            >
+              <Printer size={14} /> Imprimer ({printSelection.size})
+            </Button>
+          )}
+
           <Divider orientation="vertical" />
 
           <span
@@ -977,8 +1040,12 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                   <div
                     key={affaireKey}
                     data-affaire-id={affaireKey}
-                    className={`affaire-row status-${status}${affaire.isArchived ? ' archived' : ''}${selectedAffaire && (selectedAffaire.id || selectedAffaire.numeroAffaire) === affaireKey ? ' selected' : ''}`}
+                    className={`affaire-row status-${status}${affaire.isArchived ? ' archived' : ''}${selectedAffaire && (selectedAffaire.id || selectedAffaire.numeroAffaire) === affaireKey ? ' selected' : ''}${printSelection.has(affaireKey) ? ' print-selected' : ''}`}
                     onClick={() => {
+                      if (printMode) {
+                        togglePrintSelection(affaireKey);
+                        return;
+                      }
                       clearTimeout(clickTimerRef.current);
                       clickTimerRef.current = setTimeout(() => {
                         setSelectedAffaire((prev) =>
@@ -992,36 +1059,55 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                     }}
                   >
                     <span className="ar-status" style={colStyle('status')}>
-                      {(() => {
-                        const wfStatus = AFFAIRE_STATUS_MAP[affaire.status || 'brouillon'];
-                        if (wfStatus) {
-                          return (
-                            <Tooltip content={wfStatus.label} position="bottom">
-                              <span
-                                className="status-dot"
-                                style={{ background: wfStatus.color }}
-                                title={wfStatus.label}
-                              />
+                      {printMode ? (
+                        <span
+                          className="ar-print-check"
+                          role="checkbox"
+                          aria-checked={printSelection.has(affaireKey)}
+                          aria-label={`Sélectionner l'affaire ${affaire.numeroAffaire || ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            togglePrintSelection(affaireKey);
+                          }}
+                        >
+                          {printSelection.has(affaireKey) ? (
+                            <CheckCircle2 size={15} />
+                          ) : (
+                            <Circle size={15} />
+                          )}
+                        </span>
+                      ) : (
+                        (() => {
+                          const wfStatus = AFFAIRE_STATUS_MAP[affaire.status || 'brouillon'];
+                          if (wfStatus) {
+                            return (
+                              <Tooltip content={wfStatus.label} position="bottom">
+                                <span
+                                  className="status-dot"
+                                  style={{ background: wfStatus.color }}
+                                  title={wfStatus.label}
+                                />
+                              </Tooltip>
+                            );
+                          }
+                          return affaire.isArchived ? (
+                            <Tooltip content="Archivée" position="bottom">
+                              <span className="status-dot archived" />
                             </Tooltip>
+                          ) : (
+                            <span
+                              className={`status-dot ${status}`}
+                              title={
+                                status === STATUS.ACTIVE
+                                  ? 'En cours'
+                                  : status === 'upcoming'
+                                    ? 'À venir'
+                                    : 'Terminée'
+                              }
+                            />
                           );
-                        }
-                        return affaire.isArchived ? (
-                          <Tooltip content="Archivée" position="bottom">
-                            <span className="status-dot archived" />
-                          </Tooltip>
-                        ) : (
-                          <span
-                            className={`status-dot ${status}`}
-                            title={
-                              status === STATUS.ACTIVE
-                                ? 'En cours'
-                                : status === 'upcoming'
-                                  ? 'À venir'
-                                  : 'Terminée'
-                            }
-                          />
-                        );
-                      })()}
+                        })()
+                      )}
                     </span>
                     <span className="ar-numero" style={colStyle('numero')}>
                       {affaire.numeroAffaire || '—'}

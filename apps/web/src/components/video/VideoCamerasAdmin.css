@@ -1,0 +1,255 @@
+/* ═══════════════════════════════════════════════════════════════
+   VideoCamerasAdmin — administration des caméras dans Paramètres
+   (onglet Gestion → Caméras vidéo, même fenêtre).
+   ═══════════════════════════════════════════════════════════════ */
+
+.cam-admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* ── En-tête ── */
+.cam-admin__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--theme-bg-secondary, var(--theme-bg-soft));
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-lg);
+}
+
+.cam-admin__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cam-admin__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.cam-admin__title svg {
+  color: var(--theme-primary, var(--accent-violet));
+}
+
+.cam-admin__sub {
+  margin: 0;
+  font-size: var(--font-xs);
+  color: var(--theme-text-muted);
+}
+
+.cam-admin__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cam-admin__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--theme-text-secondary);
+  background: var(--theme-bg);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-full);
+}
+
+.cam-admin__chip--ok {
+  color: var(--status-success, #1a7f4b);
+  border-color: color-mix(in srgb, var(--status-success, #1a7f4b) 35%, transparent);
+  background: color-mix(in srgb, var(--status-success, #1a7f4b) 10%, transparent);
+}
+
+.cam-admin__chip--off {
+  color: var(--status-danger, #c62828);
+  border-color: color-mix(in srgb, var(--status-danger, #c62828) 35%, transparent);
+  background: color-mix(in srgb, var(--status-danger, #c62828) 10%, transparent);
+}
+
+.cam-admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ── Recherche ── */
+.cam-admin__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--theme-bg-secondary, var(--theme-bg-soft));
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+}
+
+.cam-admin__search svg {
+  flex-shrink: 0;
+  color: var(--theme-text-muted);
+}
+
+.cam-admin__search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-size: var(--font-sm);
+  color: var(--theme-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.cam-admin__search input::placeholder {
+  color: var(--theme-text-muted);
+}
+
+/* ── Tableau ── */
+.cam-admin__table-wrap {
+  overflow: auto;
+  max-height: min(58vh, 560px);
+  background: var(--theme-bg);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-lg);
+}
+
+.cam-admin__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-sm);
+}
+
+.cam-admin__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--theme-text-muted);
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background: var(--theme-bg-secondary, var(--theme-bg-soft));
+  border-bottom: 1px solid var(--theme-border);
+}
+
+.cam-admin__table tbody td {
+  padding: 10px 12px;
+  color: var(--theme-text-secondary);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--theme-border-subtle, var(--theme-border));
+}
+
+.cam-admin__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cam-admin__table tbody tr:hover td {
+  background: var(--theme-bg-hover, var(--theme-bg-soft));
+}
+
+.cam-admin__row--off td {
+  opacity: 0.62;
+}
+
+.cam-admin__name {
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.cam-admin__muted {
+  font-size: var(--font-xs);
+  color: var(--theme-text-muted);
+}
+
+.cam-admin__ip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-family: var(--font-mono, ui-monospace);
+  font-size: var(--font-xs);
+  color: var(--theme-text);
+  background: var(--theme-bg-secondary, var(--theme-bg-soft));
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.cam-admin__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--radius-full);
+}
+
+.cam-admin__badge--on {
+  color: var(--status-success, #1a7f4b);
+  background: color-mix(in srgb, var(--status-success, #1a7f4b) 14%, transparent);
+}
+
+.cam-admin__badge--off {
+  color: var(--theme-text-muted);
+  background: var(--theme-bg-secondary, var(--theme-bg-soft));
+}
+
+.cam-admin__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--theme-text-muted);
+}
+
+.cam-admin__dot--online {
+  background: var(--status-success, #1a7f4b);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-success, #1a7f4b) 20%, transparent);
+}
+
+.cam-admin__dot--offline {
+  background: var(--status-danger, #c62828);
+}
+
+.cam-admin__actions-cell {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cam-admin__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  color: var(--theme-text-muted);
+  text-align: center;
+}
+
+.cam-admin__loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6);
+}

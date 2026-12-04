@@ -566,10 +566,6 @@
   background: var(--theme-border-light);
 }
 
-.msg-user-option.selected {
-  background: var(--theme-bg-hover);
-}
-
 .msg-user-option-avatar {
   width: 32px;
   height: 32px;

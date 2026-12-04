@@ -32,7 +32,6 @@ import { fileURLToPath } from 'url';
 
 import { setupAdminRoutes } from './adminRoutes.js';
 import { setupAffairesRoutes } from './affairesRoutes.js';
-import { setupPrintJournalRoutes } from './printJournalRoutes.js';
 import {
   setupAnnuaireClientsRoutes,
   setupAnnuaireContactsRoutes,
@@ -117,6 +116,7 @@ import {
 import { setupPhotoThumbRoutes } from './photoThumbRoutes.js';
 import { setupPlanningRoutes } from './planningRoutes.js';
 import { stopPlanningRolloverCron } from './planningRoutes.js';
+import { setupPrintJournalRoutes } from './printJournalRoutes.js';
 import { setupProfileRoutes } from './profileRoutes.js';
 import { setupPvImportRoutes } from './pvImportRoutes.js';
 import { setupSavRoutes } from './savRoutes.js';

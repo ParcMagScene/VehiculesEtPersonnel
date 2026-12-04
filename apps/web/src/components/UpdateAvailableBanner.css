@@ -10,7 +10,7 @@
   color: var(--theme-text-inverse, #fff);
   border-radius: var(--radius-lg, 12px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  z-index: 9999;
+  z-index: var(--z-tooltip);
   font-size: var(--font-sm, 14px);
   font-weight: 500;
   animation: emag-update-banner-in 0.3s ease-out;

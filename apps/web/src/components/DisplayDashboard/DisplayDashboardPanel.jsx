@@ -56,17 +56,44 @@ function DisplayDashboardPanel({ currentUser }) {
   const isDragging = useRef(false);
   const draggingTarget = useRef(null); // 'preview' | 'sidebar'
   const bodyRef = useRef(null);
+  const [resizing, setResizing] = useState(null); // 'preview' | 'sidebar' | null
 
-  // Generic drag handler for resizable dividers
-  const handleDividerMouseDown = useCallback(
+  // Nettoyage si le panneau démonte pendant un glisser (évite un curseur bloqué).
+  useEffect(
+    () => () => {
+      isDragging.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    },
+    [],
+  );
+
+  // Generic drag handler for resizable dividers.
+  //
+  // Pointer Events + capture : le séparateur garde la main même quand le curseur
+  // passe au-dessus des iframes Direct/Preview. Avec l'ancien `mousedown` +
+  // écouteurs `mousemove` sur `document`, l'iframe avalait les événements et le
+  // glisser se figeait ; le `mouseup` émis dans l'iframe ne relâchait plus rien.
+  const handleDividerPointerDown = useCallback(
     (target) => (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
+
+      const divider = e.currentTarget;
       isDragging.current = true;
       draggingTarget.current = target;
+      setResizing(target);
       document.body.style.cursor = 'col-resize';
       document.body.style.userSelect = 'none';
 
-      const onMouseMove = (ev) => {
+      try {
+        divider.setPointerCapture(e.pointerId);
+      } catch {
+        // Capture indisponible (navigateur ancien) : les iframes restent
+        // neutralisées par `pointer-events: none` pendant le glisser.
+      }
+
+      const onPointerMove = (ev) => {
         if (!isDragging.current || !bodyRef.current) return;
         const rect = bodyRef.current.getBoundingClientRect();
         if (draggingTarget.current === 'preview') {
@@ -80,12 +107,21 @@ function DisplayDashboardPanel({ currentUser }) {
         }
       };
 
-      const onMouseUp = () => {
+      const stopDragging = () => {
+        if (!isDragging.current) return;
         isDragging.current = false;
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
-        document.removeEventListener('mousemove', onMouseMove);
-        document.removeEventListener('mouseup', onMouseUp);
+        setResizing(null);
+        divider.removeEventListener('pointermove', onPointerMove);
+        divider.removeEventListener('pointerup', stopDragging);
+        divider.removeEventListener('pointercancel', stopDragging);
+        divider.removeEventListener('lostpointercapture', stopDragging);
+        try {
+          divider.releasePointerCapture(e.pointerId);
+        } catch {
+          // Déjà relâchée.
+        }
         if (draggingTarget.current === 'preview') {
           setPreviewWidth((w) => {
             localStorage.setItem('ddp-preview-width', w);
@@ -100,8 +136,10 @@ function DisplayDashboardPanel({ currentUser }) {
         draggingTarget.current = null;
       };
 
-      document.addEventListener('mousemove', onMouseMove);
-      document.addEventListener('mouseup', onMouseUp);
+      divider.addEventListener('pointermove', onPointerMove);
+      divider.addEventListener('pointerup', stopDragging);
+      divider.addEventListener('pointercancel', stopDragging);
+      divider.addEventListener('lostpointercapture', stopDragging);
     },
     [],
   );
@@ -143,7 +181,7 @@ function DisplayDashboardPanel({ currentUser }) {
       {/* Sous-onglets Configuration TV */}
       <Tabs value={activeTab} onChange={handleTabChange} className="display-dashboard-tabs">
         {/* Corps — split layout : tâches | config | divider | aperçu TV */}
-        <div className="display-body split" ref={bodyRef}>
+        <div className={`display-body split${resizing ? ' is-resizing' : ''}`} ref={bodyRef}>
           {/* Sidebar tâches du jour + Sonos */}
           <Suspense fallback={<div className="display-loading">Chargement…</div>}>
             <DashboardTasksSidebar refreshKey={refreshKey} style={{ width: sidebarWidth }} />
@@ -152,7 +190,9 @@ function DisplayDashboardPanel({ currentUser }) {
           {/* Divider sidebar ↔ config */}
           <div
             className="display-split-divider"
-            onMouseDown={handleDividerMouseDown('sidebar')}
+            onPointerDown={handleDividerPointerDown('sidebar')}
+            role="separator"
+            aria-orientation="vertical"
             title="Glisser pour redimensionner"
           />
 
@@ -223,7 +263,9 @@ function DisplayDashboardPanel({ currentUser }) {
           {/* Divider config ↔ aperçu TV */}
           <div
             className="display-split-divider"
-            onMouseDown={handleDividerMouseDown('preview')}
+            onPointerDown={handleDividerPointerDown('preview')}
+            role="separator"
+            aria-orientation="vertical"
             title="Glisser pour redimensionner"
           />
 

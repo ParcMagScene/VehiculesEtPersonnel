@@ -2434,6 +2434,28 @@
   position: relative;
   transition: background 0.15s;
   z-index: var(--z-base);
+  /* Glisser au pointeur : pas de scroll/zoom tactile qui interrompe le drag */
+  touch-action: none;
+}
+
+/* Zone de préhension élargie : le séparateur ne fait que quelques pixels, on
+   ajoute 5px de chaque côté sans modifier la mise en page. */
+.display-split-divider::before {
+  content: '';
+  position: absolute;
+  inset: 0 -5px;
+  cursor: col-resize;
+}
+
+/* Pendant un redimensionnement, les iframes Direct/Preview ne doivent recevoir
+   aucun événement : sinon elles capturent le pointeur, le glisser se fige et le
+   relâchement n'est plus reçu. */
+.display-body.is-resizing iframe,
+.display-body.is-resizing .tv-preview-frame {
+  pointer-events: none;
+}
+.display-body.is-resizing {
+  user-select: none;
 }
 .display-split-divider::after {
   content: '';

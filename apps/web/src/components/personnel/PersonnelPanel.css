@@ -1682,7 +1682,10 @@
    utile et la même plage de défilement horizontal. */
 .pp-scroll-area {
   flex: 1;
-  overflow: auto;
+  /* overflow-y: scroll (et non auto) : réserve toujours la barre verticale,
+     comme .pp-headers-scroll, sinon les deux grilles divergent de sa largeur
+     quand aucune barre n'est nécessaire (vue Année par exemple). */
+  overflow: auto scroll;
   min-width: 0;
   scrollbar-width: thin;
   isolation: isolate;

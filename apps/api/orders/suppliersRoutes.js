@@ -1,8 +1,13 @@
 // [S2-1] Routes Fournisseurs - extrait de ordersRoutes.js (L44-178)
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 
 export function setupSuppliersRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Création et mise à jour d'un fournisseur portent `requireNotReadOnly` ; la
+  // suppression reste `requireAdmin`.
+
   // Liste des fournisseurs
   app.get('/api/suppliers', authenticateToken, (req, res) => {
     try {
@@ -24,7 +29,7 @@ export function setupSuppliersRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Créer un fournisseur
-  app.post('/api/suppliers', authenticateToken, (req, res) => {
+  app.post('/api/suppliers', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const {
         name,
@@ -69,7 +74,7 @@ export function setupSuppliersRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Modifier un fournisseur
-  app.put('/api/suppliers/:id', authenticateToken, (req, res) => {
+  app.put('/api/suppliers/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const {
         name,

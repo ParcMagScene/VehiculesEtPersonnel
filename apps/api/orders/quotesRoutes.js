@@ -2,9 +2,15 @@
 import { resolveBrand } from '../brandHelpers.js';
 import db, { addToHistory } from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { generateReference, QUOTE_TRANSITIONS, validateStatusTransition } from './_helpers.js';
 
 export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Devis (création, mise à jour, conversion en commande) et commandes dérivées
+  // (`prepare-from-affaire`, `generate-from-bl`, `add-items`) portent
+  // `requireNotReadOnly`. La suppression d'un devis reste `requireAdmin`.
+
   function generateQuoteReference() {
     const year = new Date().getFullYear();
     const last = db
@@ -81,7 +87,7 @@ export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Créer un devis
-  app.post('/api/quotes', authenticateToken, (req, res) => {
+  app.post('/api/quotes', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const {
         affaire_id,
@@ -179,7 +185,7 @@ export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Modifier un devis
-  app.put('/api/quotes/:id', authenticateToken, (req, res) => {
+  app.put('/api/quotes/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const {
         affaire_id,
@@ -293,7 +299,7 @@ export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Convertir un devis en commande
-  app.post('/api/quotes/:id/convert', authenticateToken, (req, res) => {
+  app.post('/api/quotes/:id/convert', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(req.params.id);
       if (!quote) return res.status(404).json({ success: false, error: 'Devis non trouvé' });
@@ -420,145 +426,151 @@ export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
   // Préparer la génération de commandes depuis une affaire
   // Retourne les articles groupés par fournisseur + commandes existantes
   // ═══════════════════════════════════════════════════════════════
-  app.post('/api/orders/prepare-from-affaire', authenticateToken, (req, res) => {
-    try {
-      const { affaire_id } = req.body;
-      if (!affaire_id) return res.status(400).json({ success: false, error: 'affaire_id requis' });
+  app.post(
+    '/api/orders/prepare-from-affaire',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const { affaire_id } = req.body;
+        if (!affaire_id)
+          return res.status(400).json({ success: false, error: 'affaire_id requis' });
 
-      // 1) Récupérer tous les BL de l'affaire
-      const bls = db
-        .prepare('SELECT * FROM bl_imports WHERE affaire_id = ? AND status != ?')
-        .all(affaire_id, 'rejected');
-      const allItems = [];
-      const seen = new Set();
-      for (const bl of bls) {
-        let pd = bl.parsed_data;
-        if (typeof pd === 'string') {
-          try {
-            pd = JSON.parse(pd);
-          } catch {
-            continue;
+        // 1) Récupérer tous les BL de l'affaire
+        const bls = db
+          .prepare('SELECT * FROM bl_imports WHERE affaire_id = ? AND status != ?')
+          .all(affaire_id, 'rejected');
+        const allItems = [];
+        const seen = new Set();
+        for (const bl of bls) {
+          let pd = bl.parsed_data;
+          if (typeof pd === 'string') {
+            try {
+              pd = JSON.parse(pd);
+            } catch {
+              continue;
+            }
           }
-        }
-        if (pd?.items && Array.isArray(pd.items)) {
-          for (const item of pd.items) {
-            // Ne prendre que les articles de la section VENTE/VTE (item_type = 'article')
-            const sectionUpper = (item.section || '').toUpperCase();
-            if (sectionUpper !== 'VENTE' && sectionUpper !== 'VTE') continue;
+          if (pd?.items && Array.isArray(pd.items)) {
+            for (const item of pd.items) {
+              // Ne prendre que les articles de la section VENTE/VTE (item_type = 'article')
+              const sectionUpper = (item.section || '').toUpperCase();
+              if (sectionUpper !== 'VENTE' && sectionUpper !== 'VTE') continue;
 
-            const ref = (item.code || item.reference || '').trim();
-            const desc = (item.description || '').trim();
-            const key = `${ref}|${desc}|${item.quantity || ''}`;
-            if (!seen.has(key)) {
-              seen.add(key);
-              allItems.push({ ...item, code: ref, blFilename: bl.filename, blId: bl.id });
+              const ref = (item.code || item.reference || '').trim();
+              const desc = (item.description || '').trim();
+              const key = `${ref}|${desc}|${item.quantity || ''}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                allItems.push({ ...item, code: ref, blFilename: bl.filename, blId: bl.id });
+              }
             }
           }
         }
-      }
 
-      // 2) Enrichir les items sans fournisseur (BP Location/Prestation)
-      //    a) via bp_items → equipment.brand (canonique via brands table)
-      //    b) via extraction marque dans la description (après •)
-      const brandIndex = {};
-      try {
-        db.prepare(
-          `
+        // 2) Enrichir les items sans fournisseur (BP Location/Prestation)
+        //    a) via bp_items → equipment.brand (canonique via brands table)
+        //    b) via extraction marque dans la description (après •)
+        const brandIndex = {};
+        try {
+          db.prepare(
+            `
           SELECT bp.reference, COALESCE(b.name, e.brand) as brand FROM bp_items bp
           JOIN equipment e ON e.id = bp.equipment_id
           LEFT JOIN brands b ON e.brand_id = b.id
           WHERE bp.bl_import_id IN (SELECT id FROM bl_imports WHERE affaire_id = ?)
             AND (e.brand IS NOT NULL AND e.brand != '')
         `,
-        )
-          .all(affaire_id)
-          .forEach((r) => {
-            if (r.reference && r.brand) brandIndex[r.reference.toUpperCase()] = r.brand;
-          });
-      } catch {
-        /* bp_items may not exist */
-      }
-
-      for (const item of allItems) {
-        if (item.fournisseur) continue;
-        const ref = (item.code || '').toUpperCase();
-        // a) Match via equipment brand
-        if (ref && brandIndex[ref]) {
-          item.fournisseur = brandIndex[ref];
-          continue;
+          )
+            .all(affaire_id)
+            .forEach((r) => {
+              if (r.reference && r.brand) brandIndex[r.reference.toUpperCase()] = r.brand;
+            });
+        } catch {
+          /* bp_items may not exist */
         }
-        // b) Extraire marque avant ou après • dans la description, puis normaliser
-        const desc = item.description || '';
-        const beforeBullet = desc.match(/^([A-ZÀ-Ÿ][A-ZÀ-Ÿ0-9\s&'./-]{0,30}?)\s*[•·]/);
-        if (beforeBullet) {
-          const resolved = resolveBrand(beforeBullet[1].trim());
-          item.fournisseur = resolved ? resolved.name : beforeBullet[1].trim().toUpperCase();
-        } else {
-          const afterBullet = desc.match(/[•·]\s*([A-ZÀ-Ÿ][A-ZÀ-Ÿ0-9\s&'./-]{1,30})\s*$/);
-          if (afterBullet) {
-            const resolved = resolveBrand(afterBullet[1].trim());
-            item.fournisseur = resolved ? resolved.name : afterBullet[1].trim().toUpperCase();
+
+        for (const item of allItems) {
+          if (item.fournisseur) continue;
+          const ref = (item.code || '').toUpperCase();
+          // a) Match via equipment brand
+          if (ref && brandIndex[ref]) {
+            item.fournisseur = brandIndex[ref];
+            continue;
+          }
+          // b) Extraire marque avant ou après • dans la description, puis normaliser
+          const desc = item.description || '';
+          const beforeBullet = desc.match(/^([A-ZÀ-Ÿ][A-ZÀ-Ÿ0-9\s&'./-]{0,30}?)\s*[•·]/);
+          if (beforeBullet) {
+            const resolved = resolveBrand(beforeBullet[1].trim());
+            item.fournisseur = resolved ? resolved.name : beforeBullet[1].trim().toUpperCase();
+          } else {
+            const afterBullet = desc.match(/[•·]\s*([A-ZÀ-Ÿ][A-ZÀ-Ÿ0-9\s&'./-]{1,30})\s*$/);
+            if (afterBullet) {
+              const resolved = resolveBrand(afterBullet[1].trim());
+              item.fournisseur = resolved ? resolved.name : afterBullet[1].trim().toUpperCase();
+            }
           }
         }
-      }
 
-      // 3) Grouper par fournisseur
-      const bySupplier = {};
-      for (const item of allItems) {
-        const fournisseur = (item.fournisseur || '').trim().toUpperCase();
-        if (!fournisseur) continue;
-        if (!bySupplier[fournisseur]) bySupplier[fournisseur] = [];
-        bySupplier[fournisseur].push(item);
-      }
+        // 3) Grouper par fournisseur
+        const bySupplier = {};
+        for (const item of allItems) {
+          const fournisseur = (item.fournisseur || '').trim().toUpperCase();
+          if (!fournisseur) continue;
+          if (!bySupplier[fournisseur]) bySupplier[fournisseur] = [];
+          bySupplier[fournisseur].push(item);
+        }
 
-      // 4) Pour chaque fournisseur, chercher commandes existantes sur cette affaire
-      const suppliers = [];
-      for (const [name, items] of Object.entries(bySupplier)) {
-        const supplier = db
-          .prepare('SELECT id, name FROM suppliers WHERE UPPER(name) = ?')
-          .get(name);
-        const existingOrders = supplier
-          ? db
-              .prepare(
-                `
+        // 4) Pour chaque fournisseur, chercher commandes existantes sur cette affaire
+        const suppliers = [];
+        for (const [name, items] of Object.entries(bySupplier)) {
+          const supplier = db
+            .prepare('SELECT id, name FROM suppliers WHERE UPPER(name) = ?')
+            .get(name);
+          const existingOrders = supplier
+            ? db
+                .prepare(
+                  `
               SELECT o.id, o.reference, o.status, o.order_date, o.total_ht,
                 (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) as item_count
               FROM orders o
               WHERE o.supplier_id = ? AND o.affaire_id = ? AND o.status NOT IN ('cancelled')
               ORDER BY o.created_at DESC
             `,
-              )
-              .all(supplier.id, affaire_id)
-          : [];
+                )
+                .all(supplier.id, affaire_id)
+            : [];
 
-        suppliers.push({
-          name,
-          supplier_id: supplier?.id || null,
-          items,
-          existing_orders: existingOrders,
+          suppliers.push({
+            name,
+            supplier_id: supplier?.id || null,
+            items,
+            existing_orders: existingOrders,
+          });
+        }
+
+        // 5) Articles sans fournisseur
+        const noSupplierItems = allItems.filter((it) => !(it.fournisseur || '').trim());
+
+        res.json({
+          affaire_id,
+          suppliers: suppliers.sort((a, b) => a.name.localeCompare(b.name)),
+          no_supplier_items: noSupplierItems,
+          total_items: allItems.length,
         });
+      } catch (error) {
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
-
-      // 5) Articles sans fournisseur
-      const noSupplierItems = allItems.filter((it) => !(it.fournisseur || '').trim());
-
-      res.json({
-        affaire_id,
-        suppliers: suppliers.sort((a, b) => a.name.localeCompare(b.name)),
-        no_supplier_items: noSupplierItems,
-        total_items: allItems.length,
-      });
-    } catch (error) {
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+    },
+  );
 
   // ═══════════════════════════════════════════════════════════════
   // Générer des commandes groupées depuis les articles BL d'une affaire
   // Les articles sont répartis par fournisseur → 1 commande par fournisseur
   // ═══════════════════════════════════════════════════════════════
-  app.post('/api/orders/generate-from-bl', authenticateToken, (req, res) => {
+  app.post('/api/orders/generate-from-bl', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { affaire_id, affaire_reference, items = [] } = req.body;
       if (!affaire_id || !items || items.length === 0) {
@@ -683,7 +695,7 @@ export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
   // Ajouter des articles à une commande existante (commande groupée)
   // Permet d'enrichir une commande avec des items d'autres affaires ou demandeurs
   // ═══════════════════════════════════════════════════════════════
-  app.post('/api/orders/:id/add-items', authenticateToken, (req, res) => {
+  app.post('/api/orders/:id/add-items', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { items = [] } = req.body;
       const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id);

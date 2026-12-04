@@ -21,6 +21,7 @@ import { fileURLToPath } from 'url';
 
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { uploadMedia } from './middleware/upload.js';
 import { validateFileType } from './middleware/validateFileType.js';
 import {
@@ -238,6 +239,14 @@ import { computeActiveAlerts } from './taskAlertRoutes.js';
 
 // ════════════════════════════════════════════════════════════════
 export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Écrans, playlists, templates et configuration d'affichage sont réservés aux
+  // administrateurs (`requireAdmin`). Les médias, messages et l'alarme de test
+  // portent `requireNotReadOnly` : un compte en lecture seule ne peut pas les
+  // modifier. Restent ouverts, volontairement, le heartbeat d'écran (télémétrie
+  // `last_seen`) et `POST /api/display/sonos-config` (route dépréciée qui répond
+  // 410 sans rien écrire).
+
   // ─────────────────────────── ÉCRANS ───────────────────────────
 
   // GET /api/display/screens — Lister les écrans
@@ -687,6 +696,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/display/media',
     authenticateToken,
+    requireNotReadOnly,
     uploadMedia.single('file'),
     validateFileType(DISPLAY_MEDIA_MIMES),
     (req, res) => {
@@ -740,7 +750,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // DELETE /api/display/media/:id
-  app.delete('/api/display/media/:id', authenticateToken, (req, res) => {
+  app.delete('/api/display/media/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const media = db.prepare('SELECT * FROM display_media WHERE id = ?').get(req.params.id);
       if (!media) return res.status(404).json({ success: false, error: 'Média introuvable' });
@@ -792,44 +802,51 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/display/messages
-  app.post('/api/display/messages', authenticateToken, validate(messageSchema), (req, res) => {
-    try {
-      const { title, body, priority, style, templateId, dateStart, dateEnd } = req.body;
+  app.post(
+    '/api/display/messages',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(messageSchema),
+    (req, res) => {
+      try {
+        const { title, body, priority, style, templateId, dateStart, dateEnd } = req.body;
 
-      const result = db
-        .prepare(
-          `
+        const result = db
+          .prepare(
+            `
         INSERT INTO display_messages (title, body, priority, style, template_id, date_start, date_end, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
-        )
-        .run(
-          title,
-          body || null,
-          priority || 'normal',
-          JSON.stringify(style || {}),
-          templateId || null,
-          dateStart || null,
-          dateEnd || null,
-          req.user.id,
-        );
+          )
+          .run(
+            title,
+            body || null,
+            priority || 'normal',
+            JSON.stringify(style || {}),
+            templateId || null,
+            dateStart || null,
+            dateEnd || null,
+            req.user.id,
+          );
 
-      logAction(null, 'message_created', { id: result.lastInsertRowid, title }, req.user.id);
+        logAction(null, 'message_created', { id: result.lastInsertRowid, title }, req.user.id);
 
-      const message = db
-        .prepare('SELECT * FROM display_messages WHERE id = ?')
-        .get(result.lastInsertRowid);
-      res.status(201).json(message);
-    } catch (error) {
-      logger.error('Display message create:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+        const message = db
+          .prepare('SELECT * FROM display_messages WHERE id = ?')
+          .get(result.lastInsertRowid);
+        res.status(201).json(message);
+      } catch (error) {
+        logger.error('Display message create:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // PUT /api/display/messages/:id
   app.put(
     '/api/display/messages/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(messageUpdateSchema),
     (req, res) => {
       try {
@@ -880,7 +897,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // DELETE /api/display/messages/:id
-  app.delete('/api/display/messages/:id', authenticateToken, (req, res) => {
+  app.delete('/api/display/messages/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const existing = db.prepare('SELECT * FROM display_messages WHERE id = ?').get(req.params.id);
       if (!existing) return res.status(404).json({ success: false, error: 'Message introuvable' });
@@ -2348,7 +2365,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/display/tv/test-alarm — Déclencher l'alarme sonore sur l'écran TV distant
-  app.post('/api/display/tv/test-alarm', authenticateToken, (_req, res) => {
+  app.post('/api/display/tv/test-alarm', authenticateToken, requireNotReadOnly, (_req, res) => {
     alarmTestTimestamp = Date.now();
     logger.info("🔔 Alarme test déclenchée depuis l'admin");
     res.json({ success: true, timestamp: alarmTestTimestamp });
@@ -2370,6 +2387,13 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
       res.status(500).json({ success: false, error: 'Erreur serveur' });
     }
   });
+
+  // ── Écritures pilotées par un écran TV (sans `requireNotReadOnly`) ──
+  // `complete-event` et `uncomplete-event` insèrent/suppriment une ligne dans
+  // `display_completed_events`, mais leur appelant est un écran, authentifié par
+  // `verifyTvToken` : il n'y a pas de compte utilisateur auquel appliquer la
+  // permission `read_only`. Les deux routes restent donc protégées par le jeton TV
+  // et par `tvWriteLimiter` (débit limité), pas par un rôle.
 
   // POST /api/display/tv/complete-event — Marquer une tâche comme terminée
   app.post(

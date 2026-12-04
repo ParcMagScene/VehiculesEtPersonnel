@@ -5,6 +5,7 @@
 
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { verifyTvToken } from './middleware/tvAuth.js';
 import { validate } from './schemas/imports.js';
 import {
@@ -116,6 +117,13 @@ export function maskRtspUri(uri) {
 }
 
 export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Les presets de caméras portent `requireNotReadOnly` (création, édition,
+  // suppression). Restent ouvertes, volontairement, les routes de flux :
+  // `POST /api/video/cameras/:id/whep` ouvre une session de visionnage et
+  // `POST /api/video/sessions/:token/close` la referme — c'est le cycle de vie
+  // d'un flux en lecture, pas une écriture métier (rate limit par utilisateur).
+
   // ════════════════════════════════════════
   // CAMERAS CRUD
   // ════════════════════════════════════════
@@ -709,6 +717,12 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     })();
   });
 
+  // ── Flux vidéo (sans `requireNotReadOnly`) ──
+  // `playback` et `tv/cameras/:id/whep` ouvrent un flux (WHEP) : elles ne
+  // modifient aucune donnée métier, et la variante TV s'authentifie par jeton
+  // d'écran, sans compte utilisateur. Même raisonnement que `cameras/:id/whep` et
+  // `sessions/:token/close`, laissées ouvertes.
+
   // POST /api/video/cameras/:id/playback — Démarrer la relecture (WHEP)
   app.post(
     '/api/video/cameras/:id/playback',
@@ -887,68 +901,80 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/video/presets — Créer un preset
-  app.post('/api/video/presets', authenticateToken, validate(presetCreateSchema), (req, res) => {
-    try {
-      const { name, camera_ids } = req.body;
-      if (!name?.trim()) return res.status(400).json({ success: false, error: 'Nom requis' });
-      if (!Array.isArray(camera_ids) || camera_ids.length === 0 || camera_ids.length > 4) {
-        return res.status(400).json({ success: false, error: 'Sélectionnez 1 à 4 caméras' });
-      }
-      const result = db
-        .prepare(
-          `
+  app.post(
+    '/api/video/presets',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(presetCreateSchema),
+    (req, res) => {
+      try {
+        const { name, camera_ids } = req.body;
+        if (!name?.trim()) return res.status(400).json({ success: false, error: 'Nom requis' });
+        if (!Array.isArray(camera_ids) || camera_ids.length === 0 || camera_ids.length > 4) {
+          return res.status(400).json({ success: false, error: 'Sélectionnez 1 à 4 caméras' });
+        }
+        const result = db
+          .prepare(
+            `
         INSERT INTO camera_presets (name, camera_ids, user_id, is_shared)
         VALUES (?, ?, ?, 1)
       `,
-        )
-        .run(name.trim(), JSON.stringify(camera_ids), req.user.id);
-      const preset = db
-        .prepare('SELECT * FROM camera_presets WHERE id = ?')
-        .get(result.lastInsertRowid);
-      res.status(201).json({ ...preset, camera_ids: JSON.parse(preset.camera_ids) });
-    } catch (error) {
-      logger.error('POST /api/video/presets:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+          )
+          .run(name.trim(), JSON.stringify(camera_ids), req.user.id);
+        const preset = db
+          .prepare('SELECT * FROM camera_presets WHERE id = ?')
+          .get(result.lastInsertRowid);
+        res.status(201).json({ ...preset, camera_ids: JSON.parse(preset.camera_ids) });
+      } catch (error) {
+        logger.error('POST /api/video/presets:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // PUT /api/video/presets/:id — Modifier un preset
   // [AUDIT FIX V2] Vérifier propriétaire ou admin
-  app.put('/api/video/presets/:id', authenticateToken, validate(presetUpdateSchema), (req, res) => {
-    try {
-      const id = parseInt(req.params.id, 10);
-      if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
-      const existing = db.prepare('SELECT * FROM camera_presets WHERE id = ?').get(id);
-      if (!existing) return res.status(404).json({ success: false, error: 'Preset introuvable' });
-      if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
-        return res
-          .status(403)
-          .json({ success: false, error: 'Vous ne pouvez modifier que vos propres presets' });
-      }
-      const { name, camera_ids } = req.body;
-      if (camera_ids && (!Array.isArray(camera_ids) || camera_ids.length > 4)) {
-        return res.status(400).json({ success: false, error: 'Maximum 4 caméras' });
-      }
-      db.prepare(
-        `
+  app.put(
+    '/api/video/presets/:id',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(presetUpdateSchema),
+    (req, res) => {
+      try {
+        const id = parseInt(req.params.id, 10);
+        if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+        const existing = db.prepare('SELECT * FROM camera_presets WHERE id = ?').get(id);
+        if (!existing) return res.status(404).json({ success: false, error: 'Preset introuvable' });
+        if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
+          return res
+            .status(403)
+            .json({ success: false, error: 'Vous ne pouvez modifier que vos propres presets' });
+        }
+        const { name, camera_ids } = req.body;
+        if (camera_ids && (!Array.isArray(camera_ids) || camera_ids.length > 4)) {
+          return res.status(400).json({ success: false, error: 'Maximum 4 caméras' });
+        }
+        db.prepare(
+          `
         UPDATE camera_presets SET name = ?, camera_ids = ?, updated_at = datetime('now') WHERE id = ?
       `,
-      ).run(
-        name?.trim() || existing.name,
-        camera_ids ? JSON.stringify(camera_ids) : existing.camera_ids,
-        id,
-      );
-      const updated = db.prepare('SELECT * FROM camera_presets WHERE id = ?').get(id);
-      res.json({ ...updated, camera_ids: JSON.parse(updated.camera_ids) });
-    } catch (error) {
-      logger.error('PUT /api/video/presets/:id:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+        ).run(
+          name?.trim() || existing.name,
+          camera_ids ? JSON.stringify(camera_ids) : existing.camera_ids,
+          id,
+        );
+        const updated = db.prepare('SELECT * FROM camera_presets WHERE id = ?').get(id);
+        res.json({ ...updated, camera_ids: JSON.parse(updated.camera_ids) });
+      } catch (error) {
+        logger.error('PUT /api/video/presets/:id:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // DELETE /api/video/presets/:id — Supprimer un preset
   // [AUDIT FIX V2] Vérifier propriétaire ou admin
-  app.delete('/api/video/presets/:id', authenticateToken, (req, res) => {
+  app.delete('/api/video/presets/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });

@@ -1,8 +1,13 @@
 // [S2-1] Routes Demandes de materiel - extrait de ordersRoutes.js (L1367-2221)
 import db, { addToHistory } from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 
 export function setupMaterialRequestsRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Création, mise à jour et suppression d'une demande de matériel portent
+  // `requireNotReadOnly` ; détachement et validation restent `requireAdmin`.
+
   // Liste des demandes (avec filtres) — chaque demande inclut un tableau lines
   app.get('/api/material-requests', authenticateToken, (req, res) => {
     try {
@@ -89,7 +94,7 @@ export function setupMaterialRequestsRoutes(app, authenticateToken, requireAdmin
   });
 
   // Créer une demande (tout utilisateur authentifié) — supporte multi-références
-  app.post('/api/material-requests', authenticateToken, (req, res) => {
+  app.post('/api/material-requests', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const {
         article,
@@ -213,7 +218,7 @@ export function setupMaterialRequestsRoutes(app, authenticateToken, requireAdmin
   });
 
   // Modifier une demande (méta + lignes)
-  app.put('/api/material-requests/:id', authenticateToken, (req, res) => {
+  app.put('/api/material-requests/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const existing = db
         .prepare('SELECT * FROM material_requests WHERE id = ?')
@@ -440,7 +445,7 @@ export function setupMaterialRequestsRoutes(app, authenticateToken, requireAdmin
   });
 
   // Supprimer une demande
-  app.delete('/api/material-requests/:id', authenticateToken, (req, res) => {
+  app.delete('/api/material-requests/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const existing = db
         .prepare('SELECT * FROM material_requests WHERE id = ?')

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { messageSchema } from './schemas/crud.js';
 import { validate } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
@@ -121,6 +122,13 @@ const UPLOADS_DIR = join(__dirname, '..', '..', 'public', 'messaging-uploads');
 if (!existsSync(UPLOADS_DIR)) mkdirSync(UPLOADS_DIR, { recursive: true });
 
 export function setupMessagingRoutes(app, authenticateToken) {
+  // ═══ Garde d'écriture ═══
+  // Les écritures de messagerie (création de conversation, envoi de message ou
+  // de fichier, ajout de participants, édition et suppression de message)
+  // portent `requireNotReadOnly` : un compte en lecture seule ne peut pas
+  // écrire. Reste ouverte, volontairement : `POST /conversations/:id/read`, qui
+  // ne fait que marquer la conversation comme lue pour soi-même.
+
   // ═══════════════════════════════════════
   // SSE ENDPOINT
   // ═══════════════════════════════════════
@@ -300,7 +308,7 @@ export function setupMessagingRoutes(app, authenticateToken) {
   });
 
   // POST /api/messaging/conversations — Créer une conversation
-  app.post('/api/messaging/conversations', authenticateToken, (req, res) => {
+  app.post('/api/messaging/conversations', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { type = 'direct', title, participantIds = [] } = req.body;
 
@@ -440,6 +448,7 @@ export function setupMessagingRoutes(app, authenticateToken) {
   app.post(
     '/api/messaging/conversations/:id/messages',
     authenticateToken,
+    requireNotReadOnly,
     validate(messageSchema),
     (req, res) => {
       try {
@@ -521,134 +530,114 @@ export function setupMessagingRoutes(app, authenticateToken) {
   );
 
   // POST /api/messaging/conversations/:id/messages/file — Envoyer un fichier
-  app.post('/api/messaging/conversations/:id/messages/file', authenticateToken, (req, res) => {
-    try {
-      const convId = req.params.id;
+  app.post(
+    '/api/messaging/conversations/:id/messages/file',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const convId = req.params.id;
 
-      // Vérifier participation
-      const isParticipant = db
-        .prepare(
-          'SELECT 1 FROM conversation_participants WHERE conversation_id = ? AND user_id = ?',
-        )
-        .get(convId, req.user.id);
+        // Vérifier participation
+        const isParticipant = db
+          .prepare(
+            'SELECT 1 FROM conversation_participants WHERE conversation_id = ? AND user_id = ?',
+          )
+          .get(convId, req.user.id);
 
-      if (!isParticipant) {
-        return res.status(403).json({ success: false, error: 'Non autorisé' });
-      }
+        if (!isParticipant) {
+          return res.status(403).json({ success: false, error: 'Non autorisé' });
+        }
 
-      // Traiter le multipart form data (le fichier est dans req.body en base64 ou via multer)
-      const { filename, data, mimeType } = req.body;
-      if (!filename || !data) {
-        return res.status(400).json({ success: false, error: 'Fichier manquant' });
-      }
+        // Traiter le multipart form data (le fichier est dans req.body en base64 ou via multer)
+        const { filename, data, mimeType } = req.body;
+        if (!filename || !data) {
+          return res.status(400).json({ success: false, error: 'Fichier manquant' });
+        }
 
-      // [AUDIT Phase 4] Valider le type MIME
-      if (!mimeType || !MESSAGING_ALLOWED_MIMES.has(mimeType)) {
-        return res.status(400).json({
-          success: false,
-          error: `Type de fichier non autorisé: ${mimeType || 'inconnu'}`,
-        });
-      }
+        // [AUDIT Phase 4] Valider le type MIME
+        if (!mimeType || !MESSAGING_ALLOWED_MIMES.has(mimeType)) {
+          return res.status(400).json({
+            success: false,
+            error: `Type de fichier non autorisé: ${mimeType || 'inconnu'}`,
+          });
+        }
 
-      // [SECURITY] Vérifier aussi l'extension du fichier (le MIME client est spoofable)
-      const ALLOWED_MSG_EXTS = [
-        '.jpg',
-        '.jpeg',
-        '.png',
-        '.gif',
-        '.webp',
-        '.pdf',
-        '.doc',
-        '.docx',
-        '.xls',
-        '.xlsx',
-        '.csv',
-        '.txt',
-        '.mp4',
-        '.webm',
-        '.mov',
-      ];
-      const fileExt = extname(filename).toLowerCase();
-      if (!ALLOWED_MSG_EXTS.includes(fileExt)) {
-        return res.status(400).json({
-          success: false,
-          error: `Extension de fichier non autorisée: ${fileExt || 'aucune'}`,
-        });
-      }
+        // [SECURITY] Vérifier aussi l'extension du fichier (le MIME client est spoofable)
+        const ALLOWED_MSG_EXTS = [
+          '.jpg',
+          '.jpeg',
+          '.png',
+          '.gif',
+          '.webp',
+          '.pdf',
+          '.doc',
+          '.docx',
+          '.xls',
+          '.xlsx',
+          '.csv',
+          '.txt',
+          '.mp4',
+          '.webm',
+          '.mov',
+        ];
+        const fileExt = extname(filename).toLowerCase();
+        if (!ALLOWED_MSG_EXTS.includes(fileExt)) {
+          return res.status(400).json({
+            success: false,
+            error: `Extension de fichier non autorisée: ${fileExt || 'aucune'}`,
+          });
+        }
 
-      // [AUDIT Phase 4] Décoder et vérifier la taille
-      const buffer = Buffer.from(data, 'base64');
-      if (buffer.length > MESSAGING_MAX_FILE_SIZE) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Fichier trop volumineux (max 25 Mo)' });
-      }
+        // [AUDIT Phase 4] Décoder et vérifier la taille
+        const buffer = Buffer.from(data, 'base64');
+        if (buffer.length > MESSAGING_MAX_FILE_SIZE) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Fichier trop volumineux (max 25 Mo)' });
+        }
 
-      // Déterminer le type de message
-      let msgType = 'file';
-      if (mimeType.startsWith('image/')) msgType = 'image';
-      else if (mimeType.startsWith('video/')) msgType = 'video';
+        // Déterminer le type de message
+        let msgType = 'file';
+        if (mimeType.startsWith('image/')) msgType = 'image';
+        else if (mimeType.startsWith('video/')) msgType = 'video';
 
-      // [AUDIT Phase 4] Sanitize filename — basename pour éviter le path traversal
-      const safeName = basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
-      const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
-      const filePath = join(UPLOADS_DIR, uniqueName);
-      writeFileSync(filePath, buffer);
+        // [AUDIT Phase 4] Sanitize filename — basename pour éviter le path traversal
+        const safeName = basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+        const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+        const filePath = join(UPLOADS_DIR, uniqueName);
+        writeFileSync(filePath, buffer);
 
-      // Créer le message
-      const msgResult = db
-        .prepare(
-          'INSERT INTO messages (conversation_id, sender_id, content, type) VALUES (?, ?, ?, ?)',
-        )
-        .run(convId, req.user.id, filename, msgType);
+        // Créer le message
+        const msgResult = db
+          .prepare(
+            'INSERT INTO messages (conversation_id, sender_id, content, type) VALUES (?, ?, ?, ?)',
+          )
+          .run(convId, req.user.id, filename, msgType);
 
-      const messageId = msgResult.lastInsertRowid;
-      const createdAt = new Date().toISOString();
+        const messageId = msgResult.lastInsertRowid;
+        const createdAt = new Date().toISOString();
 
-      // Créer l'attachement
-      db.prepare(
-        'INSERT INTO message_attachments (message_id, filename, original_name, mime_type, size) VALUES (?, ?, ?, ?, ?)',
-      ).run(messageId, uniqueName, filename, mimeType || 'application/octet-stream', buffer.length);
+        // Créer l'attachement
+        db.prepare(
+          'INSERT INTO message_attachments (message_id, filename, original_name, mime_type, size) VALUES (?, ?, ?, ?, ?)',
+        ).run(
+          messageId,
+          uniqueName,
+          filename,
+          mimeType || 'application/octet-stream',
+          buffer.length,
+        );
 
-      // Mettre à jour la conversation
-      db.prepare('UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
-        convId,
-      );
-      db.prepare(
-        'UPDATE conversation_participants SET last_read_at = CURRENT_TIMESTAMP WHERE conversation_id = ? AND user_id = ?',
-      ).run(convId, req.user.id);
+        // Mettre à jour la conversation
+        db.prepare('UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+          convId,
+        );
+        db.prepare(
+          'UPDATE conversation_participants SET last_read_at = CURRENT_TIMESTAMP WHERE conversation_id = ? AND user_id = ?',
+        ).run(convId, req.user.id);
 
-      res.json({
-        id: messageId,
-        conversation_id: parseInt(convId),
-        sender_id: req.user.id,
-        sender_name: req.user.name,
-        content: filename,
-        type: msgType,
-        created_at: createdAt,
-        attachments: [
-          {
-            id: null,
-            filename: uniqueName,
-            original_name: filename,
-            mime_type: mimeType || 'application/octet-stream',
-            size: buffer.length,
-          },
-        ],
-      });
-
-      // SSE — notifier les autres participants
-      const participants = getConversationParticipantIds(convId).filter(
-        (pid) => pid !== req.user.id,
-      );
-      const unreadStatsByUser = getUnreadStatsForUsers(convId, participants);
-      for (const pid of participants) {
-        const stats = unreadStatsByUser.get(pid) || {
-          totalUnread: getUnreadCountForUser(pid),
-          conversationUnread: 0,
-        };
-        const unread = stats.totalUnread;
-        notifyUser(pid, 'new_message', {
+        res.json({
           id: messageId,
           conversation_id: parseInt(convId),
           sender_id: req.user.id,
@@ -666,17 +655,48 @@ export function setupMessagingRoutes(app, authenticateToken) {
             },
           ],
         });
-        notifyUser(pid, 'unread_update', {
-          unread,
-          conversation_id: Number(convId),
-          conversation_unread: stats.conversationUnread,
-        });
+
+        // SSE — notifier les autres participants
+        const participants = getConversationParticipantIds(convId).filter(
+          (pid) => pid !== req.user.id,
+        );
+        const unreadStatsByUser = getUnreadStatsForUsers(convId, participants);
+        for (const pid of participants) {
+          const stats = unreadStatsByUser.get(pid) || {
+            totalUnread: getUnreadCountForUser(pid),
+            conversationUnread: 0,
+          };
+          const unread = stats.totalUnread;
+          notifyUser(pid, 'new_message', {
+            id: messageId,
+            conversation_id: parseInt(convId),
+            sender_id: req.user.id,
+            sender_name: req.user.name,
+            content: filename,
+            type: msgType,
+            created_at: createdAt,
+            attachments: [
+              {
+                id: null,
+                filename: uniqueName,
+                original_name: filename,
+                mime_type: mimeType || 'application/octet-stream',
+                size: buffer.length,
+              },
+            ],
+          });
+          notifyUser(pid, 'unread_update', {
+            unread,
+            conversation_id: Number(convId),
+            conversation_unread: stats.conversationUnread,
+          });
+        }
+      } catch (error) {
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
-    } catch (error) {
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+    },
+  );
 
   // POST /api/messaging/conversations/:id/read — Marquer comme lu
   app.post('/api/messaging/conversations/:id/read', authenticateToken, (req, res) => {
@@ -693,98 +713,107 @@ export function setupMessagingRoutes(app, authenticateToken) {
 
   // POST /api/messaging/conversations/:id/participants — Ajouter des participants
   // Réservé aux participants actuels. Une conversation 'direct' devient 'group' auto.
-  app.post('/api/messaging/conversations/:id/participants', authenticateToken, (req, res) => {
-    try {
-      const convId = Number(req.params.id);
-      const { userIds } = req.body || {};
-      if (!Number.isFinite(convId)) {
-        return res.status(400).json({ success: false, error: 'ID conversation invalide' });
-      }
-      if (!Array.isArray(userIds) || userIds.length === 0) {
-        return res.status(400).json({ success: false, error: 'userIds requis (array non vide)' });
-      }
-
-      const conv = db.prepare('SELECT id, type, title FROM conversations WHERE id = ?').get(convId);
-      if (!conv) return res.status(404).json({ success: false, error: 'Conversation introuvable' });
-
-      const isParticipant = db
-        .prepare(
-          'SELECT 1 FROM conversation_participants WHERE conversation_id = ? AND user_id = ?',
-        )
-        .get(convId, req.user.id);
-      if (!isParticipant) {
-        return res.status(403).json({ success: false, error: 'Non autorisé' });
-      }
-
-      const validUserIds = userIds
-        .map((n) => Number(n))
-        .filter((n) => Number.isFinite(n) && n > 0 && n !== req.user.id);
-
-      const existing = new Set(
-        db
-          .prepare('SELECT user_id FROM conversation_participants WHERE conversation_id = ?')
-          .all(convId)
-          .map((r) => r.user_id),
-      );
-      const toAdd = validUserIds.filter((id) => !existing.has(id));
-
-      const usersFound = db
-        .prepare(
-          `SELECT id, name FROM users WHERE id IN (${toAdd.map(() => '?').join(',') || 'NULL'})`,
-        )
-        .all(...toAdd);
-      const foundIds = new Set(usersFound.map((u) => u.id));
-      const validToAdd = toAdd.filter((id) => foundIds.has(id));
-
-      if (validToAdd.length === 0) {
-        return res.json({ success: true, added: 0, conversation: conv });
-      }
-
-      const insertStmt = db.prepare(
-        'INSERT INTO conversation_participants (conversation_id, user_id) VALUES (?, ?)',
-      );
-      const totalParticipants = existing.size + validToAdd.length;
-      const shouldUpgradeToGroup = conv.type === 'direct' && totalParticipants > 2;
-
-      const tx = db.transaction((ids) => {
-        for (const uid of ids) insertStmt.run(convId, uid);
-        if (shouldUpgradeToGroup) {
-          db.prepare(
-            "UPDATE conversations SET type = 'group', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-          ).run(convId);
-        } else {
-          db.prepare('UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
-            convId,
-          );
+  app.post(
+    '/api/messaging/conversations/:id/participants',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const convId = Number(req.params.id);
+        const { userIds } = req.body || {};
+        if (!Number.isFinite(convId)) {
+          return res.status(400).json({ success: false, error: 'ID conversation invalide' });
         }
-      });
-      tx(validToAdd);
+        if (!Array.isArray(userIds) || userIds.length === 0) {
+          return res.status(400).json({ success: false, error: 'userIds requis (array non vide)' });
+        }
 
-      logger.info(
-        `👥 ${req.user.email} a ajouté ${validToAdd.length} participant(s) à la conversation ${convId}`,
-      );
+        const conv = db
+          .prepare('SELECT id, type, title FROM conversations WHERE id = ?')
+          .get(convId);
+        if (!conv)
+          return res.status(404).json({ success: false, error: 'Conversation introuvable' });
 
-      const refreshed = db
-        .prepare('SELECT id, type, title FROM conversations WHERE id = ?')
-        .get(convId);
+        const isParticipant = db
+          .prepare(
+            'SELECT 1 FROM conversation_participants WHERE conversation_id = ? AND user_id = ?',
+          )
+          .get(convId, req.user.id);
+        if (!isParticipant) {
+          return res.status(403).json({ success: false, error: 'Non autorisé' });
+        }
 
-      res.status(201).json({
-        success: true,
-        added: validToAdd.length,
-        addedUserIds: validToAdd,
-        conversation: refreshed,
-        upgradedToGroup: shouldUpgradeToGroup,
-      });
-    } catch (error) {
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        const validUserIds = userIds
+          .map((n) => Number(n))
+          .filter((n) => Number.isFinite(n) && n > 0 && n !== req.user.id);
+
+        const existing = new Set(
+          db
+            .prepare('SELECT user_id FROM conversation_participants WHERE conversation_id = ?')
+            .all(convId)
+            .map((r) => r.user_id),
+        );
+        const toAdd = validUserIds.filter((id) => !existing.has(id));
+
+        const usersFound = db
+          .prepare(
+            `SELECT id, name FROM users WHERE id IN (${toAdd.map(() => '?').join(',') || 'NULL'})`,
+          )
+          .all(...toAdd);
+        const foundIds = new Set(usersFound.map((u) => u.id));
+        const validToAdd = toAdd.filter((id) => foundIds.has(id));
+
+        if (validToAdd.length === 0) {
+          return res.json({ success: true, added: 0, conversation: conv });
+        }
+
+        const insertStmt = db.prepare(
+          'INSERT INTO conversation_participants (conversation_id, user_id) VALUES (?, ?)',
+        );
+        const totalParticipants = existing.size + validToAdd.length;
+        const shouldUpgradeToGroup = conv.type === 'direct' && totalParticipants > 2;
+
+        const tx = db.transaction((ids) => {
+          for (const uid of ids) insertStmt.run(convId, uid);
+          if (shouldUpgradeToGroup) {
+            db.prepare(
+              "UPDATE conversations SET type = 'group', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            ).run(convId);
+          } else {
+            db.prepare('UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+              convId,
+            );
+          }
+        });
+        tx(validToAdd);
+
+        logger.info(
+          `👥 ${req.user.email} a ajouté ${validToAdd.length} participant(s) à la conversation ${convId}`,
+        );
+
+        const refreshed = db
+          .prepare('SELECT id, type, title FROM conversations WHERE id = ?')
+          .get(convId);
+
+        res.status(201).json({
+          success: true,
+          added: validToAdd.length,
+          addedUserIds: validToAdd,
+          conversation: refreshed,
+          upgradedToGroup: shouldUpgradeToGroup,
+        });
+      } catch (error) {
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // PUT /api/messaging/messages/:id — Modifier un message (auteur uniquement)
   app.put(
     '/api/messaging/messages/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(numericIdSchema),
     validate(messageSchema),
     (req, res) => {
@@ -823,6 +852,7 @@ export function setupMessagingRoutes(app, authenticateToken) {
   app.delete(
     '/api/messaging/messages/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(numericIdSchema),
     (req, res) => {
       try {

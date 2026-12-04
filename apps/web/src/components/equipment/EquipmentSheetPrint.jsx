@@ -278,25 +278,3 @@ export async function buildEquipmentSheetHtml(eq, photosList = [], logosList = [
     filename: `fiche-${(eq.reference || eq.uid || 'equipement').toString().replace(/[^a-z0-9-_]/gi, '_')}.html`,
   };
 }
-
-/**
- * @deprecated — Utiliser `buildEquipmentSheetHtml` + `usePrintPreview().showHtml(...)`.
- *   Cette fonction reste pour compat mais ouvre une popup browser.
- */
-export async function printEquipmentSheet(eq, photosList = [], logosList = []) {
-  const result = await buildEquipmentSheetHtml(eq, photosList, logosList);
-  if (!result) return;
-  const printWindow = window.open('', '_blank');
-  if (printWindow) {
-    printWindow.document.write(
-      result.html.replace(
-        '</body>',
-        `<script>window.onload = function() { setTimeout(function() { window.print(); }, 300); };
-         window.onafterprint = function() { window.close(); };</script></body>`,
-      ),
-    );
-    printWindow.document.close();
-  }
-}
-
-export default printEquipmentSheet;

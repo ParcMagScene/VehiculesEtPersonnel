@@ -21,6 +21,7 @@ import { Button, Modal, ModalBody, ModalFooter, ModalHeader, Tooltip } from '@/d
 
 import { AVATAR_COLORS } from '../../constants/colors';
 import { FAMILY_COLORS } from '../../utils/bpAnnotationEngine';
+import { usePrintPreview } from '../ui/PrintPreviewProvider';
 
 let pdfjsLibRef = null;
 let pdfjsLibPromise = null;
@@ -469,6 +470,7 @@ function PdfPage({ pageNum, pdfDoc, scale, data, showInfo, affaire, infoLines, o
 // Composant principal
 // ═══════════════════════════════════════════════════════════════
 export default function BPAnnotationViewer({ annotationResult, pdfUrl, onClose }) {
+  const printPreview = usePrintPreview();
   const containerRef = useRef(null);
   const scrollRef = useRef(null);
   const pageRefsRef = useRef(new Map());
@@ -644,32 +646,22 @@ export default function BPAnnotationViewer({ annotationResult, pdfUrl, onClose }
 
     if (images.length === 0) return;
 
-    const win = window.open('', '_blank');
-    if (win) {
-      const imgsHtml = images
-        .map(
-          (src, i) =>
-            '<img src="' +
-            src +
-            '" alt="BP annoté page ' +
-            (i + 1) +
-            '" style="width:100%;height:auto;display:block;' +
-            (i < images.length - 1 ? 'page-break-after:always;' : '') +
-            '" />',
-        )
-        .join('');
+    const imgsHtml = images
+      .map(
+        (src, i) =>
+          `<img src="${src}" alt="BP annoté page ${i + 1}" style="width:100%;height:auto;display:block;${
+            i < images.length - 1 ? 'page-break-after:always;' : ''
+          }" />`,
+      )
+      .join('');
 
-      win.document.write(
-        '<html><head><title>BP Annoté</title>' +
-          '<style>@media print { body { margin: 0; } } body { margin: 0; }</style>' +
-          '</head><body>' +
-          imgsHtml +
-          '<script>window.onload=function(){window.print();window.close();}</scr' +
-          'ipt></body></html>',
-      );
-      win.document.close();
-    }
-  }, [pdfDoc, numPages, effectiveScale, renderPageToCanvas]);
+    printPreview.showHtml(
+      `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>BP Annoté</title>
+<style>@page { size: A4; margin: 0; } body { margin: 0; }</style>
+</head><body>${imgsHtml}</body></html>`,
+      { title: 'BP annoté', filename: 'bp-annote.html' },
+    );
+  }, [pdfDoc, numPages, effectiveScale, renderPageToCanvas, printPreview]);
 
   // ─── Téléchargement (page courante avec annotations) ───
   const handleDownload = useCallback(async () => {

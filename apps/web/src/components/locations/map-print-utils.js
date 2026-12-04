@@ -113,23 +113,6 @@ export async function buildMapPrintHtml(
 }
 
 /**
- * @deprecated — Utiliser `buildMapPrintHtml` + `usePrintPreview().showHtml(...)`.
- *   Conservé pour compat ; ouvre une popup browser.
- */
-export async function printMap(mapContainer, options = {}) {
-  const result = await buildMapPrintHtml(mapContainer, options);
-  if (!result) return;
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) return;
-  printWindow.document.write(result.html);
-  printWindow.document.close();
-  printWindow.onload = () => {
-    printWindow.focus();
-    printWindow.print();
-  };
-}
-
-/**
  * Capture les tiles Leaflet rendues (non-canvas) en convertissant en image
  */
 async function captureLeafletTiles(container) {

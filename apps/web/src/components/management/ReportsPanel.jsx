@@ -36,6 +36,7 @@ import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import api from '../../utils/api';
+import { usePrintPreview } from '../ui/PrintPreviewProvider';
 
 // ═══════════════════════════════════════
 // Helpers
@@ -76,10 +77,9 @@ const downloadCSV = (headers, rows, filename) => {
   URL.revokeObjectURL(url);
 };
 
-// Print helper
-const openPrintWindow = (title, htmlContent) => {
-  const win = window.open('', '_blank');
-  win.document.write(`<!DOCTYPE html><html><head>
+// Document HTML complet consommé par le modal d'aperçu unifié
+const buildReportDocument = (title, htmlContent) => `<!DOCTYPE html><html lang="fr"><head>
+    <meta charset="UTF-8">
     <title>${title}</title>
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -99,13 +99,7 @@ const openPrintWindow = (title, htmlContent) => {
     </style>
   </head><body>${htmlContent}
     <div class="footer">Généré le ${format(new Date(), 'dd/MM/yyyy à HH:mm', { locale: fr })} — eM@g</div>
-  </body></html>`);
-  win.document.close();
-  setTimeout(() => {
-    win.focus();
-    win.print();
-  }, 400);
-};
+  </body></html>`;
 
 // ═══════════════════════════════════════
 // Navigation reports
@@ -125,6 +119,7 @@ const REPORT_SECTIONS = [
 // ═══════════════════════════════════════
 
 const ReportsPanel = ({ _currentUser }) => {
+  const printPreview = usePrintPreview();
   const [section, setSection] = useState('fleet');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -538,7 +533,10 @@ const ReportsPanel = ({ _currentUser }) => {
           .join('')}
       </Table>
     `;
-    openPrintWindow('Rapport Parc Véhicules', html);
+    printPreview.showHtml(buildReportDocument('Rapport Parc Véhicules', html), {
+      title: 'Rapport Parc Véhicules',
+      filename: `rapport-parc-${format(new Date(), 'yyyy-MM-dd')}.html`,
+    });
   };
 
   const printMaintenanceReport = () => {
@@ -572,7 +570,10 @@ const ReportsPanel = ({ _currentUser }) => {
           .join('')}
       </Table>
     `;
-    openPrintWindow('Rapport Maintenances', html);
+    printPreview.showHtml(buildReportDocument('Rapport Maintenances', html), {
+      title: 'Rapport Maintenances',
+      filename: `rapport-maintenances-${format(new Date(), 'yyyy-MM-dd')}.html`,
+    });
   };
 
   const printPersonnelReport = () => {
@@ -610,7 +611,10 @@ const ReportsPanel = ({ _currentUser }) => {
           .join('')}
       </Table>
     `;
-    openPrintWindow('Rapport Personnel', html);
+    printPreview.showHtml(buildReportDocument('Rapport Personnel', html), {
+      title: 'Rapport Personnel',
+      filename: `rapport-personnel-${format(new Date(), 'yyyy-MM-dd')}.html`,
+    });
   };
 
   // ═══════════════════════════════════════

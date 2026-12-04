@@ -1,0 +1,133 @@
+/* ═══════════════════════════════════════════════════════════
+   TaskAlertPill — pastille d'alertes d'échéance + panneau déroulant
+   ═══════════════════════════════════════════════════════════ */
+
+/* Pastille dans la toolbar : même gabarit que les autres .notification-badge,
+   en rouge pour signaler l'échéance. */
+.notification-badge.has-task-alert {
+  background: var(--theme-danger);
+  color: #fff;
+  border-color: var(--theme-danger);
+  cursor: pointer;
+}
+
+.notification-badge.has-task-alert:hover {
+  background: var(--theme-danger-dark, var(--theme-danger));
+}
+
+/* Panneau déroulant, portalisé sur #emag-modal-root (position fixed) */
+.task-alert-popup {
+  position: fixed;
+  z-index: calc(var(--z-header-menu) + 1);
+  width: 380px;
+  max-width: calc(100vw - 16px);
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.task-alert-popup-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--theme-border);
+  color: var(--theme-danger);
+  font-size: var(--font-sm, 0.85rem);
+  flex-shrink: 0;
+}
+
+.task-alert-popup-header strong {
+  flex: 1;
+  color: var(--theme-text);
+}
+
+.task-alert-popup-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+}
+
+.task-alert-popup-close:hover {
+  background: var(--theme-bg-hover);
+}
+
+.task-alert-popup-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.task-alert-popup-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.task-alert-popup-item:hover {
+  background: var(--theme-bg-hover);
+}
+
+.task-alert-popup-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  color: var(--theme-text-gray);
+}
+
+.task-alert-popup-time {
+  font-weight: 700;
+  color: var(--theme-danger);
+}
+
+.task-alert-popup-section {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--theme-bg-secondary);
+  color: var(--theme-text-secondary);
+}
+
+.task-alert-popup-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--theme-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-alert-popup-ack {
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-sm);
+  background: var(--theme-bg-card);
+  color: var(--theme-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.task-alert-popup-ack:hover {
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+}

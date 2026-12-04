@@ -276,7 +276,7 @@ function DashboardTasksSidebar({ refreshKey, style }) {
 
   // Auto-refresh quand le planning change ailleurs (TaskPlanning, EventTaskModal, mobile, etc.).
   useRefreshSubscription('planning', loadTasks);
-  // Rafraîchir les alertes quand l'utilisateur acquitte depuis TaskAlertBanner.
+  // Rafraîchir les alertes quand l'utilisateur acquitte depuis TaskAlertPill.
   useRefreshSubscription('display', loadActiveAlerts);
 
   // Refresh affaires : géré automatiquement par useAffairesList (bus 'affaires' + 'reservations').

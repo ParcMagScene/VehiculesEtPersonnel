@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { Avatar, Button, Tooltip } from '@/design-system';
 
 import { STATUS_COLORS } from '../../constants/colors';
+import TaskAlertPill from '../alerts/TaskAlertPill';
 import { getModalRoot } from '../../utils/modalManager';
 import ProfileEditModal from '../auth/ProfileEditModal';
 
@@ -87,6 +88,8 @@ const HeaderActions = ({
       <div className="header-controls">
         <div className="header-right-actions">
           <div className="header-notification-badges">
+            {/* Pastille : tâches en alerte d'échéance (remplace l'ancien bandeau) */}
+            <TaskAlertPill />
             {/* Badge 1: Pannes signalées (reported) */}
             {currentUser?.isAdmin && reportedMaintenances.length > 0 && (
               <div

@@ -4,6 +4,8 @@ import { ArrowLeft, Home, MessageSquare } from 'lucide-react';
 
 import { Button } from '@/design-system';
 
+import TaskAlertPill from '../alerts/TaskAlertPill';
+
 const SCREEN_TITLES = {
   home: 'Accueil',
   'parc-dashboard': 'Parc',
@@ -54,6 +56,7 @@ function MobileHeader({
       <span className="mh-title">{title}</span>
 
       <div className="mh-right">
+        <TaskAlertPill variant="mobile" />
         <Button
           variant="ghost"
           className="mh-btn mh-msg"

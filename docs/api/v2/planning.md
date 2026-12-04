@@ -63,6 +63,12 @@ adossées à des tables `_ref` créées par T-P0-02 pour cohérence DB ↔ code.
 | POST | `/api/v2/planning/tasks/clear-completed` | ✅ **Implémenté (T-P0-04 étendu)**. Filtres date / date_before / section. |
 | POST | `/api/v2/planning/tasks/rollover` | ✅ **Implémenté (T-P0-04 étendu)**. from_date, to_date optionnel = J+1. |
 
+**Auth des écritures** : `POST`, `PUT`, `DELETE`, `batch`, `clear-completed` et `rollover`
+ajoutent `requireNotReadOnly` après `authenticateToken` (comme les écritures v1). Un compte
+dont la permission `read_only` est actif reçoit `403` avec le corps
+`{ "error": "Accès en écriture refusé (compte lecture seule)" }` — hors enveloppe v2, ce
+refus étant produit par le middleware partagé. Les lectures ne sont pas concernées.
+
 #### `GET /api/v2/planning/tasks`
 
 **Auth** : JWT cookie httpOnly (comme v1).

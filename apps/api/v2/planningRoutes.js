@@ -9,9 +9,12 @@
 //      serveur est off. Placé AVANT `authenticateToken` pour ne
 //      jamais exposer l'existence de la route derrière le flag.
 //   2. `authenticateToken` — JWT httpOnly + session DB.
+//   3. `requireNotReadOnly` — sur les seules écritures (POST/PUT/DELETE),
+//      comme sur les écritures v1 : un compte en lecture seule est refusé
+//      (403), les autres profils sont inchangés. Les lectures restent
+//      ouvertes à tout compte authentifié.
 //
-// À ce stade (T-P0-03), seule la lecture est exposée. Les mutations
-// arriveront avec T-P0-04.
+// La lecture a été exposée en T-P0-03, les mutations en T-P0-04.
 //
 // La v1 (`/api/planning/*` via `planningRoutes.js`) n'est jamais
 // modifiée ni contournée. Coexistence stricte v1 / v2.
@@ -19,6 +22,7 @@
 
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { createFeatureFlagGuard } from '../middleware/featureFlag.js';
 import {
   clearCompletedTasksSchema,
@@ -163,211 +167,247 @@ export function setupPlanningV2Routes(app, authenticateToken) {
 
   // ─── POST /api/v2/planning/tasks ───
   // Création d'une tâche. L'id est généré côté SQLite (UUID hex).
-  app.post('/api/v2/planning/tasks', flagGuard, authenticateToken, (req, res) => {
-    const parsed = createTaskSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((issue) => ({
-        field: issue.path.join('.') || 'root',
-        message: issue.message,
-      }));
-      return sendV2Error(res, 'Payload invalide', {
-        status: 400,
-        code: 'VALIDATION_ERROR',
-        meta: { issues },
-      });
-    }
-    try {
-      const created = createTask({
-        db,
-        data: parsed.data,
-        createdBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
-      });
-      return sendV2Success(res, created, { status: 201 });
-    } catch (error) {
-      if (error instanceof PlanningV2ValidationError) {
-        return sendV2Error(res, error.message, {
+  app.post(
+    '/api/v2/planning/tasks',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      const parsed = createTaskSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || 'root',
+          message: issue.message,
+        }));
+        return sendV2Error(res, 'Payload invalide', {
           status: 400,
-          code: error.code,
-          meta: { field: error.field },
+          code: 'VALIDATION_ERROR',
+          meta: { issues },
         });
       }
-      logger.error('POST /api/v2/planning/tasks error:', error);
-      return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
-    }
-  });
+      try {
+        const created = createTask({
+          db,
+          data: parsed.data,
+          createdBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
+        });
+        return sendV2Success(res, created, { status: 201 });
+      } catch (error) {
+        if (error instanceof PlanningV2ValidationError) {
+          return sendV2Error(res, error.message, {
+            status: 400,
+            code: error.code,
+            meta: { field: error.field },
+          });
+        }
+        logger.error('POST /api/v2/planning/tasks error:', error);
+        return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
+      }
+    },
+  );
 
   // ─── PUT /api/v2/planning/tasks/:id ───
   // Mise à jour partielle. Rejette les transitions de statut invalides (400).
-  app.put('/api/v2/planning/tasks/:id', flagGuard, authenticateToken, (req, res) => {
-    const parsed = updateTaskSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((issue) => ({
-        field: issue.path.join('.') || 'root',
-        message: issue.message,
-      }));
-      return sendV2Error(res, 'Payload invalide', {
-        status: 400,
-        code: 'VALIDATION_ERROR',
-        meta: { issues },
-      });
-    }
-    try {
-      const updated = updateTask({
-        db,
-        id: req.params.id,
-        data: parsed.data,
-        modifiedBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
-      });
-      if (!updated) {
-        return sendV2Error(res, 'Tâche introuvable', { status: 404, code: 'NOT_FOUND' });
-      }
-      return sendV2Success(res, updated);
-    } catch (error) {
-      if (error instanceof PlanningV2ValidationError) {
-        return sendV2Error(res, error.message, {
+  app.put(
+    '/api/v2/planning/tasks/:id',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      const parsed = updateTaskSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || 'root',
+          message: issue.message,
+        }));
+        return sendV2Error(res, 'Payload invalide', {
           status: 400,
-          code: error.code,
-          meta: { field: error.field },
+          code: 'VALIDATION_ERROR',
+          meta: { issues },
         });
       }
-      logger.error('PUT /api/v2/planning/tasks/:id error:', error);
-      return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
-    }
-  });
+      try {
+        const updated = updateTask({
+          db,
+          id: req.params.id,
+          data: parsed.data,
+          modifiedBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
+        });
+        if (!updated) {
+          return sendV2Error(res, 'Tâche introuvable', { status: 404, code: 'NOT_FOUND' });
+        }
+        return sendV2Success(res, updated);
+      } catch (error) {
+        if (error instanceof PlanningV2ValidationError) {
+          return sendV2Error(res, error.message, {
+            status: 400,
+            code: error.code,
+            meta: { field: error.field },
+          });
+        }
+        logger.error('PUT /api/v2/planning/tasks/:id error:', error);
+        return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
+      }
+    },
+  );
 
   // ─── DELETE /api/v2/planning/tasks/:id ───
-  app.delete('/api/v2/planning/tasks/:id', flagGuard, authenticateToken, (req, res) => {
-    try {
-      const deleted = deleteTask({ db, id: req.params.id });
-      if (!deleted) {
-        return sendV2Error(res, 'Tâche introuvable', { status: 404, code: 'NOT_FOUND' });
+  app.delete(
+    '/api/v2/planning/tasks/:id',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const deleted = deleteTask({ db, id: req.params.id });
+        if (!deleted) {
+          return sendV2Error(res, 'Tâche introuvable', { status: 404, code: 'NOT_FOUND' });
+        }
+        return sendV2Success(res, { id: req.params.id, deleted: true });
+      } catch (error) {
+        if (error instanceof PlanningV2ValidationError) {
+          return sendV2Error(res, error.message, {
+            status: 400,
+            code: error.code,
+            meta: { field: error.field },
+          });
+        }
+        logger.error('DELETE /api/v2/planning/tasks/:id error:', error);
+        return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
       }
-      return sendV2Success(res, { id: req.params.id, deleted: true });
-    } catch (error) {
-      if (error instanceof PlanningV2ValidationError) {
-        return sendV2Error(res, error.message, {
-          status: 400,
-          code: error.code,
-          meta: { field: error.field },
-        });
-      }
-      logger.error('DELETE /api/v2/planning/tasks/:id error:', error);
-      return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
-    }
-  });
+    },
+  );
 
   // ─── POST /api/v2/planning/tasks/batch ───
   // Création en lot (1..100 items). Transaction atomique : rollback si un
   // item invalide est détecté par le service.
-  app.post('/api/v2/planning/tasks/batch', flagGuard, authenticateToken, (req, res) => {
-    const parsed = createTasksBatchSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((issue) => ({
-        field: issue.path.join('.') || 'root',
-        message: issue.message,
-      }));
-      return sendV2Error(res, 'Payload invalide', {
-        status: 400,
-        code: 'VALIDATION_ERROR',
-        meta: { issues },
-      });
-    }
-    try {
-      const result = createTasksBatch({
-        db,
-        items: parsed.data.items,
-        createdBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
-      });
-      return sendV2Success(res, result, { status: 201 });
-    } catch (error) {
-      if (error instanceof PlanningV2ValidationError) {
-        return sendV2Error(res, error.message, {
+  app.post(
+    '/api/v2/planning/tasks/batch',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      const parsed = createTasksBatchSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || 'root',
+          message: issue.message,
+        }));
+        return sendV2Error(res, 'Payload invalide', {
           status: 400,
-          code: error.code,
-          meta: { field: error.field },
+          code: 'VALIDATION_ERROR',
+          meta: { issues },
         });
       }
-      logger.error('POST /api/v2/planning/tasks/batch error:', error);
-      return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
-    }
-  });
+      try {
+        const result = createTasksBatch({
+          db,
+          items: parsed.data.items,
+          createdBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
+        });
+        return sendV2Success(res, result, { status: 201 });
+      } catch (error) {
+        if (error instanceof PlanningV2ValidationError) {
+          return sendV2Error(res, error.message, {
+            status: 400,
+            code: error.code,
+            meta: { field: error.field },
+          });
+        }
+        logger.error('POST /api/v2/planning/tasks/batch error:', error);
+        return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
+      }
+    },
+  );
 
   // ─── POST /api/v2/planning/tasks/clear-completed ───
   // Archive/supprime les tâches terminées (status='done'). Filtres
   // optionnels (date, date_before, section). Sans filtre = purge globale
   // des tâches done (opération d'administration).
-  app.post('/api/v2/planning/tasks/clear-completed', flagGuard, authenticateToken, (req, res) => {
-    const parsed = clearCompletedTasksSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((issue) => ({
-        field: issue.path.join('.') || 'root',
-        message: issue.message,
-      }));
-      return sendV2Error(res, 'Payload invalide', {
-        status: 400,
-        code: 'VALIDATION_ERROR',
-        meta: { issues },
-      });
-    }
-    try {
-      const result = clearCompletedTasks({
-        db,
-        date: parsed.data.date,
-        dateBefore: parsed.data.date_before,
-        section: parsed.data.section,
-      });
-      return sendV2Success(res, result);
-    } catch (error) {
-      if (error instanceof PlanningV2ValidationError) {
-        return sendV2Error(res, error.message, {
+  app.post(
+    '/api/v2/planning/tasks/clear-completed',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      const parsed = clearCompletedTasksSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || 'root',
+          message: issue.message,
+        }));
+        return sendV2Error(res, 'Payload invalide', {
           status: 400,
-          code: error.code,
-          meta: { field: error.field },
+          code: 'VALIDATION_ERROR',
+          meta: { issues },
         });
       }
-      logger.error('POST /api/v2/planning/tasks/clear-completed error:', error);
-      return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
-    }
-  });
+      try {
+        const result = clearCompletedTasks({
+          db,
+          date: parsed.data.date,
+          dateBefore: parsed.data.date_before,
+          section: parsed.data.section,
+        });
+        return sendV2Success(res, result);
+      } catch (error) {
+        if (error instanceof PlanningV2ValidationError) {
+          return sendV2Error(res, error.message, {
+            status: 400,
+            code: error.code,
+            meta: { field: error.field },
+          });
+        }
+        logger.error('POST /api/v2/planning/tasks/clear-completed error:', error);
+        return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
+      }
+    },
+  );
 
   // ─── POST /api/v2/planning/tasks/rollover ───
   // Rollover : déplace les tâches non-terminées (pending, in_progress)
   // d'une date source vers J+1 (ou une date cible explicite). Réutilise
   // addOneDayToDateStr (services/planningRolloverHelpers.js) via le service.
-  app.post('/api/v2/planning/tasks/rollover', flagGuard, authenticateToken, (req, res) => {
-    const parsed = rolloverTasksSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((issue) => ({
-        field: issue.path.join('.') || 'root',
-        message: issue.message,
-      }));
-      return sendV2Error(res, 'Payload invalide', {
-        status: 400,
-        code: 'VALIDATION_ERROR',
-        meta: { issues },
-      });
-    }
-    try {
-      const result = rolloverIncompleteTasks({
-        db,
-        fromDate: parsed.data.from_date,
-        toDate: parsed.data.to_date,
-        eligibleStatuses: parsed.data.eligible_statuses,
-        modifiedBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
-      });
-      return sendV2Success(res, result);
-    } catch (error) {
-      if (error instanceof PlanningV2ValidationError) {
-        return sendV2Error(res, error.message, {
+  app.post(
+    '/api/v2/planning/tasks/rollover',
+    flagGuard,
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      const parsed = rolloverTasksSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const issues = parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || 'root',
+          message: issue.message,
+        }));
+        return sendV2Error(res, 'Payload invalide', {
           status: 400,
-          code: error.code,
-          meta: { field: error.field },
+          code: 'VALIDATION_ERROR',
+          meta: { issues },
         });
       }
-      logger.error('POST /api/v2/planning/tasks/rollover error:', error);
-      return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
-    }
-  });
+      try {
+        const result = rolloverIncompleteTasks({
+          db,
+          fromDate: parsed.data.from_date,
+          toDate: parsed.data.to_date,
+          eligibleStatuses: parsed.data.eligible_statuses,
+          modifiedBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
+        });
+        return sendV2Success(res, result);
+      } catch (error) {
+        if (error instanceof PlanningV2ValidationError) {
+          return sendV2Error(res, error.message, {
+            status: 400,
+            code: error.code,
+            meta: { field: error.field },
+          });
+        }
+        logger.error('POST /api/v2/planning/tasks/rollover error:', error);
+        return sendV2Error(res, 'Erreur serveur interne', { status: 500, code: 'INTERNAL_ERROR' });
+      }
+    },
+  );
 
   // ─── GET /api/v2/planning/events ───
   // Lecture cursor-based des événements d'affichage dynamique

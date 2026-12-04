@@ -14,8 +14,8 @@
 | Annuaire (`requireAnnuaireWrite`) | 8 |
 | Permission de module (catalogue, SAV, maintenance) | 2 |
 | Jeton TV | 5 |
-| Planning (`requireNotReadOnly`) | 34 |
-| **Authentification seule (tout compte connecté)** | **182** |
+| Planning (`requireNotReadOnly`) | 40 |
+| **Authentification seule (tout compte connecté)** | **176** |
 | Aucune authentification | 9 |
 
 Total des écritures analysées : **385** (382 au premier relevé, plus les 3 écritures
@@ -41,7 +41,6 @@ sans authentification préalable).
 | `supplier-articles` | 7 |
 | `auth` | 6 |
 | `google` | 6 |
-| `v2/planning` | 6 |
 | `equipment` | 5 |
 | `orders` | 5 |
 | `video` | 5 |
@@ -215,16 +214,21 @@ recensées et gardées : `DELETE /api/planning/bl-imports/:id`,
 | PATCH | `/api/google/events/:eventId` | `apps/api/googleRoutes.js:179` |
 | POST | `/api/google/sync/pull-reservations` | `apps/api/googleRoutes.js:185` |
 
-### `v2/planning` (6)
+### `v2/planning` (0)
 
-| Méthode | Route | Source |
+Même traitement que la v1 : les 6 écritures du namespace sont gardées par
+`requireNotReadOnly` (`apps/api/v2/planningRoutes.js`) et couvertes par
+`tests/api-smoke/v2/planning-write-guard.test.js`. Les lectures (tâches, événements,
+affaires planning) restent ouvertes à tout compte authentifié.
+
+| Méthode | Route | Garde |
 |---|---|---|
-| POST | `/api/v2/planning/tasks` | `apps/api/v2/planningRoutes.js:166` |
-| DELETE | `/api/v2/planning/tasks/:id` | `apps/api/v2/planningRoutes.js:239` |
-| PUT | `/api/v2/planning/tasks/:id` | `apps/api/v2/planningRoutes.js:201` |
-| POST | `/api/v2/planning/tasks/batch` | `apps/api/v2/planningRoutes.js:262` |
-| POST | `/api/v2/planning/tasks/clear-completed` | `apps/api/v2/planningRoutes.js:299` |
-| POST | `/api/v2/planning/tasks/rollover` | `apps/api/v2/planningRoutes.js:337` |
+| POST | `/api/v2/planning/tasks` | `requireNotReadOnly` |
+| PUT | `/api/v2/planning/tasks/:id` | `requireNotReadOnly` |
+| DELETE | `/api/v2/planning/tasks/:id` | `requireNotReadOnly` |
+| POST | `/api/v2/planning/tasks/batch` | `requireNotReadOnly` |
+| POST | `/api/v2/planning/tasks/clear-completed` | `requireNotReadOnly` |
+| POST | `/api/v2/planning/tasks/rollover` | `requireNotReadOnly` |
 
 ### `equipment` (5)
 
@@ -573,9 +577,10 @@ recensées et gardées : `DELETE /api/planning/bl-imports/:id`,
 
 ## Ordre de traitement suggéré
 
-1. **Planning** (34) : **fait** — `requireNotReadOnly` posé sur les écritures du module,
-   couvertes par `tests/api-smoke/planning-write-guard.test.js` ; `export-pdf` reste ouvert
-   (export en lecture). **Affaires** (10) : données de production, utilisées par tous les
+1. **Planning** (40) : **fait** — `requireNotReadOnly` posé sur les écritures du module, v1
+   (34) et v2 (6), couvertes par `tests/api-smoke/planning-write-guard.test.js` et
+   `tests/api-smoke/v2/planning-write-guard.test.js` ; `export-pdf` reste ouvert (export en
+   lecture). **Affaires** (10) : données de production, utilisées par tous les
    profils ; un `requireNotReadOnly` y est sans risque fonctionnel.
 2. **Personnel / Suivi** (19) : congés, fiches quotidiennes, synthèses ; écritures RH à
    réserver aux comptes non lecture seule.

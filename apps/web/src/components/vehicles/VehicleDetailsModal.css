@@ -32,7 +32,9 @@
     0 2px 8px var(--shadow-xl),
     inset 0 1px 0 var(--close-btn-hover-bg);
   border: 1px solid var(--shadow-sm);
-  transition: transform 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .vehicle-details-modal .vehicle-color-indicator:hover {
@@ -340,7 +342,10 @@
   border: 1px solid var(--theme-border-medium);
   border-radius: var(--radius-md-lg);
   padding: var(--space-4);
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
   border-left: 4px solid var(--theme-border-medium);
   box-shadow: 0 1px 3px var(--shadow-xs);
 }
@@ -554,7 +559,9 @@
   border: 1px solid var(--theme-border-medium);
   border-radius: var(--radius-md-lg);
   padding: var(--space-4);
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
   box-shadow: 0 1px 3px var(--shadow-xs);
 }
 

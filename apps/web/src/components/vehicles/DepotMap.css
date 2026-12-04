@@ -63,7 +63,10 @@
   background: transparent;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .depot-floor-btn:hover {
@@ -147,7 +150,10 @@
   background: transparent;
   color: var(--theme-text-secondary, var(--theme-text-muted));
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .depot-edit-btn:hover {
@@ -177,7 +183,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .depot-zoom-controls button:hover:not(:disabled) {
@@ -400,7 +408,10 @@
   background: transparent;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .legend-chip:hover,

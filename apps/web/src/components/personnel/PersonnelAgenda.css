@@ -184,7 +184,9 @@
   align-items: center;
   justify-content: center;
   color: var(--text-body);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 
 .agenda-nav-btn:hover {
@@ -209,7 +211,10 @@
   font-size: var(--font-base);
   cursor: pointer;
   color: var(--text-muted);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .agenda-today-btn:hover {
@@ -239,7 +244,10 @@
   font-weight: 500;
   cursor: pointer;
   color: var(--text-muted);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
 }
 
 .agenda-view-toggle button.active {

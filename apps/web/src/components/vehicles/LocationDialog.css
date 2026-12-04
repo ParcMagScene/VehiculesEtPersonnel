@@ -43,7 +43,10 @@
   border: 2px solid var(--theme-border);
   border-radius: var(--radius-md);
   font-size: var(--font-md);
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    outline-color 0.2s;
   font-family: inherit;
 }
 
@@ -141,7 +144,9 @@
   padding: 0.5rem;
   cursor: pointer;
   color: var(--close-btn-color);
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
   display: flex;
   align-items: center;
   justify-content: center;

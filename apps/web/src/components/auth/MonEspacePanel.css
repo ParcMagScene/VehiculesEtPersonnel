@@ -98,7 +98,9 @@
   align-items: center;
   gap: 6px;
   border-bottom: 2px solid transparent;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .mep-nav-btn:hover {
@@ -345,7 +347,10 @@
   font-size: var(--font-xs);
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .mep-filter-btn:hover {
@@ -542,7 +547,12 @@
   font-size: var(--font-sm);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
   background: var(--theme-bg-card);
   color: var(--theme-text-primary);
 }

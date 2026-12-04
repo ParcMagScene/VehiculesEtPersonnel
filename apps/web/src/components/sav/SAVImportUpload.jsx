@@ -79,7 +79,7 @@ export default function SAVImportUpload({ onPreviewReady }) {
           textAlign: 'center',
           cursor: 'pointer',
           background: dragOver ? '#eff6ff' : '#f9fafb',
-          transition: 'all 0.15s',
+          transition: 'border-color 0.15s, background-color 0.15s',
         }}
       >
         <Upload size={32} color="#6b7280" style={{ marginBottom: 8 }} />

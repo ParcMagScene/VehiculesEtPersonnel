@@ -127,7 +127,9 @@
   opacity: 0.7;
   transition:
     opacity 0.15s,
-    transform 0.1s;
+    transform 0.1s,
+    background-color 0.15s,
+    box-shadow 0.15s;
   min-width: 3px;
 }
 .playback-panel__timeline-segment:hover {
@@ -159,7 +161,10 @@
   color: var(--text-primary, var(--theme-text-primary));
   font-size: var(--font-sm);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .playback-panel__segment-btn:hover {
   background: var(--bg-accent, var(--theme-bg-selected));

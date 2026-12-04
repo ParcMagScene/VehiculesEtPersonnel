@@ -63,7 +63,9 @@
   justify-content: center;
   color: var(--theme-info);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s;
   flex-shrink: 0;
   padding: 0;
   font-size: inherit;
@@ -110,7 +112,9 @@
   font-weight: 600;
   font-size: var(--font-base);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s;
 }
 
 .today-button:active {
@@ -194,7 +198,9 @@
   gap: var(--space-4);
   box-shadow: 0 2px 8px var(--shadow-inner);
   border: 1px solid var(--theme-border);
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .vehicle-card:active {
@@ -294,7 +300,9 @@
   align-items: center;
   gap: var(--space-1-5);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s;
   flex-shrink: 0;
 }
 

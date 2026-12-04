@@ -24,7 +24,8 @@
     ],
 
     "declaration-property-value-disallowed-list": {
-      "z-index": ["/^\\d{3,}/"]
+      "z-index": ["/^\\d{3,}/"],
+      "transition": ["/\\ball\\b/"]
     }
   },
 
@@ -34,8 +35,11 @@
       "rules": {
         "color-no-hex": null,
         "function-disallowed-list": null,
-        "declaration-property-value-disallowed-list": null,
-        "no-duplicate-selectors": null
+        "no-duplicate-selectors": null,
+        "declaration-property-value-disallowed-list": {
+          "z-index": [],
+          "transition": ["/\\ball\\b/"]
+        }
       }
     }
   ]

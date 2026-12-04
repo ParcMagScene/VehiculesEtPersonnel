@@ -69,7 +69,9 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--close-btn-radius);
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .close-button:hover {
@@ -240,7 +242,9 @@
   font-size: var(--font-base);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
   display: flex;
   align-items: center;
   box-sizing: border-box;

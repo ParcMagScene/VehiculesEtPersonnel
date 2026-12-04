@@ -165,7 +165,7 @@
   inset: 0;
   background-color: var(--theme-border);
   border-radius: 22px;
-  transition: 0.3s;
+  transition: background-color 0.3s;
 }
 
 .event-form-slider::before {
@@ -177,7 +177,7 @@
   bottom: 3px;
   background-color: var(--theme-bg-card);
   border-radius: var(--radius-full);
-  transition: 0.3s;
+  transition: transform 0.3s;
 }
 
 .event-form-switch input:checked + .event-form-slider {
@@ -205,7 +205,10 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   font-size: var(--font-base);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .event-form-footer .btn-secondary:hover {
@@ -224,7 +227,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    opacity 0.2s;
 }
 
 .event-form-footer .btn-primary:hover:not(:disabled) {

@@ -51,7 +51,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .display-dialog .dialog-close:hover {
@@ -137,7 +139,9 @@
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .display-dialog .type-chip:hover {
@@ -165,7 +169,9 @@
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .display-dialog .cat-pill:hover {
@@ -197,7 +203,10 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .display-dialog .period-btn:hover {
@@ -270,7 +279,7 @@
   font-weight: 600;
   font-size: var(--font-base);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .display-dialog .btn-cancel:hover {
@@ -289,7 +298,7 @@
   font-weight: 600;
   font-size: var(--font-base);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: filter 0.15s;
 }
 
 .display-dialog .btn-save:hover:not(:disabled) {

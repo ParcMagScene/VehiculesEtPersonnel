@@ -263,7 +263,10 @@
   font-weight: 500;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .poster-format-btn:hover {
@@ -307,7 +310,9 @@
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .poster-print-btn:hover {

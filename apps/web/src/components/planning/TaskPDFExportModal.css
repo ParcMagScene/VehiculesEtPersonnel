@@ -121,7 +121,7 @@
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .select-all-btn:hover {
@@ -168,7 +168,10 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .section-cb-emoji {
@@ -222,7 +225,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    opacity 0.15s,
+    color 0.15s;
   color: var(--text-inverse);
 }
 
@@ -458,7 +463,7 @@
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .pdf-export-footer .btn-cancel:hover {
@@ -477,7 +482,9 @@
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    filter 0.15s;
 }
 
 .pdf-export-footer .btn-download:hover {

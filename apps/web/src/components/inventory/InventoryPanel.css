@@ -40,7 +40,9 @@
   cursor: pointer;
   font-size: var(--font-base);
   border-radius: var(--radius-sm);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   position: relative;
 }
 .inv-tab:hover {
@@ -124,7 +126,10 @@
   cursor: pointer;
   font-size: 0.82rem;
   border-radius: var(--radius-sm);
-  transition: all 0.15s;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s,
+    color 0.15s;
 }
 .inv-btn:hover {
   background: var(--surface-hover, var(--surface-tertiary));

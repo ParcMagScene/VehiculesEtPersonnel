@@ -146,7 +146,10 @@
   background: var(--theme-bg-secondary);
   display: flex;
   align-items: center;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .elp-label-content {
@@ -238,7 +241,10 @@
   font-weight: 500;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .elp-format-btn:hover {
@@ -305,7 +311,7 @@
   font-weight: 600;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .elp-btn-cancel:hover {
@@ -324,7 +330,7 @@
   font-weight: 700;
   color: var(--theme-text-inverse);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .elp-btn-print:hover {
@@ -348,7 +354,9 @@
   font-weight: 600;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   border-right: 1px solid var(--theme-border);
 }
 
@@ -378,7 +386,7 @@
   font-weight: 700;
   color: var(--theme-primary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .elp-btn-export:hover {

@@ -35,7 +35,10 @@
   border-radius: var(--radius-sm);
   background: var(--theme-bg-card);
   color: var(--theme-text-inverse);
-  transition: all var(--duration-fast);
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
   flex-shrink: 0;
 }
 

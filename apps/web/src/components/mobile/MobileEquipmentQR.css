@@ -216,7 +216,9 @@
   color: var(--theme-text-primary);
   cursor: pointer;
   text-align: left;
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
   box-shadow: 0 2px 8px var(--shadow-xs);
   -webkit-tap-highlight-color: transparent;
 }
@@ -583,7 +585,9 @@
   cursor: pointer;
   color: var(--theme-text-inverse);
   background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
   box-shadow: 0 6px 20px var(--btn-primary-shadow);
   -webkit-tap-highlight-color: transparent;
   letter-spacing: 0.01em;

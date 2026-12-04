@@ -322,7 +322,10 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .task-planning-panel .task-status-btn.done {
@@ -442,7 +445,9 @@
   color: var(--text-muted);
   font-size: 0.82rem;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .task-planning-panel .add-task-inline:hover {
@@ -769,7 +774,9 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .task-planning-panel .tp-view-toggle button + button {
@@ -1290,7 +1297,10 @@
   background: var(--surface-primary);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .task-planning-panel .btn-rdv-view:hover {
@@ -1370,7 +1380,10 @@
   background: transparent;
   color: var(--text-tertiary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .task-planning-panel .btn-assign:hover {
@@ -1506,7 +1519,10 @@
   border-radius: var(--radius-xs);
   border: 1.5px solid var(--border-default);
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .task-planning-panel .assign-check.on {
@@ -2089,7 +2105,10 @@
   font-weight: 600;
   font-size: var(--font-sm);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .task-planning-panel .btn-toolbar-action:hover {
   background: var(--surface-tertiary);
@@ -2613,7 +2632,10 @@
   align-items: center;
   gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
   font-size: 0.78rem;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .task-planning-panel .btn-link-affaire:hover,
 .task-planning-panel .btn-link-affaire.active {

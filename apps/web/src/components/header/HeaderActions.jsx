@@ -252,7 +252,7 @@ const HeaderActions = ({
                   height: '40px',
                   border: '2px solid rgba(255, 255, 255, 0.3)',
                   boxShadow: '0 2px 6px rgba(0, 0, 0, 0.2)',
-                  transition: 'all 0.2s',
+                  transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
                   padding: 0,
                   background: 'transparent',
                 }}

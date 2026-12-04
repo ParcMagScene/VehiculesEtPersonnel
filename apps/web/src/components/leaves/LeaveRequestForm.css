@@ -179,7 +179,10 @@
   border-radius: var(--radius-md);
   background: var(--theme-bg-card);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
   font-size: var(--font-sm);
   color: var(--theme-text-subtle);
 }
@@ -255,7 +258,10 @@
   cursor: pointer;
   font-size: var(--font-xs);
   color: var(--theme-text-secondary);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .lrf-period-btn:hover {

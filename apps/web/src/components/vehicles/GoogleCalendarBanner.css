@@ -7,7 +7,7 @@
   top: var(--planning-sticky-top);
   z-index: var(--z-sticky);
   background: var(--theme-bg-card);
-  transition: all 0.3s ease;
+  transition: background-color 0.3s ease;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -179,7 +179,11 @@
   font-size: var(--font-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -216,7 +220,11 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .banner-search-toggle:hover {
@@ -240,7 +248,9 @@
   border-radius: var(--radius-sm);
   padding: 0.2rem 0.4rem;
   width: 100%;
-  transition: border-color 0.2s;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
 }
 
 .banner-search-bar:focus-within {
@@ -320,7 +330,10 @@
   font-size: 0.65rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    border-color 0.2s;
   text-transform: none;
   letter-spacing: normal;
   white-space: nowrap;
@@ -353,7 +366,9 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s;
 }
 
 .signout-button-small:hover {
@@ -478,7 +493,10 @@
   gap: var(--space-2);
   min-height: 20px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    opacity 0.2s,
+    box-shadow 0.2s;
   white-space: nowrap;
   overflow: hidden;
   align-self: stretch;
@@ -639,7 +657,9 @@
   font-size: 0.95rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
   box-shadow: 0 2px 4px var(--btn-primary-shadow);
 }
 

@@ -77,7 +77,10 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--close-btn-radius);
-  transition: all var(--transition-normal);
+  transition:
+    background-color var(--transition-normal),
+    color var(--transition-normal),
+    border-color var(--transition-normal);
 }
 
 .close-button:hover {
@@ -127,7 +130,10 @@
   padding: 60px var(--space-10);
   text-align: center;
   background: var(--theme-bg-page);
-  transition: all 0.3s;
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    border-color 0.3s;
   cursor: pointer;
 }
 
@@ -516,7 +522,9 @@
   font-size: var(--font-base);
   cursor: pointer;
   color: var(--theme-text-secondary);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .btn-reset-batch:hover {
@@ -541,7 +549,10 @@
   border: 1px solid var(--theme-border);
   background: var(--theme-bg-card);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
   gap: 10px;
 }
 

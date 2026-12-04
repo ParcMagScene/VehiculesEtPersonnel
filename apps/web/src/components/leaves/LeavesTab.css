@@ -95,7 +95,7 @@
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 .lt-btn:hover {
   background: var(--surface-hover, var(--border-subtle));
@@ -164,7 +164,9 @@
 }
 .lt-kpi-card.clickable {
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .lt-kpi-card.clickable:hover {
   border-color: var(--feedback-info);
@@ -247,7 +249,10 @@
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
 }
 .lt-nav-btn:hover {
   color: var(--text-body, var(--text-body));
@@ -506,7 +511,10 @@
   font-size: 0.78rem;
   color: var(--text-muted, var(--text-muted));
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .lt-filter-btn:hover {
   background: var(--surface-hover, var(--border-subtle));
@@ -538,7 +546,9 @@
   border-radius: var(--radius-md-lg);
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .lt-request-card:hover {
   border-color: var(--border-strong);
@@ -660,7 +670,10 @@
   border-radius: var(--radius-sm);
   font-size: var(--font-sm);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .lt-action-btn.pdf:hover {
   background: var(--theme-info-bg-strong);

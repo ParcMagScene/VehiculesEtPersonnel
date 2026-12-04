@@ -217,7 +217,10 @@
   color: var(--text-body);
   text-decoration: none;
   font-weight: 500;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .pdp-contact-item:hover {
@@ -315,7 +318,9 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .pdp-slide-edit-btn:hover {
@@ -336,7 +341,10 @@
   justify-content: center;
   cursor: pointer;
   color: var(--interactive-primary);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .pdp-absence-add-btn:hover {

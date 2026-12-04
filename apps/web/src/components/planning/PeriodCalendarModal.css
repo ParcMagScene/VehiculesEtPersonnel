@@ -121,7 +121,9 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   color: var(--text-primary);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .pcm-nav-btn:hover {
@@ -157,7 +159,7 @@
   font-size: var(--font-base);
   font-weight: 500;
   color: var(--text-body);
-  transition: all 0.12s;
+  transition: background-color 0.12s;
   position: relative;
 }
 
@@ -271,7 +273,9 @@
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .pcm-period-toggle button.active {
@@ -391,7 +395,9 @@
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .pcm-btn-cancel:hover {
@@ -410,7 +416,7 @@
   font-weight: 700;
   color: var(--text-inverse);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: filter 0.15s;
 }
 
 .pcm-btn-submit:hover:not(:disabled) {
@@ -492,7 +498,10 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .pcm-cat-btn:hover {

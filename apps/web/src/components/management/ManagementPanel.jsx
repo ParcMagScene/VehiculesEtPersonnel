@@ -1495,7 +1495,7 @@ const ManagementPanel = ({
                     color: activeDepot === 1 ? STATUS_COLORS.success : 'var(--theme-text-muted)',
                     fontWeight: activeDepot === 1 ? 600 : 400,
                     fontSize: '0.9rem',
-                    transition: 'all 0.2s',
+                    transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
                   }}
                 >
                   Dépôt 1 — Événementiel
@@ -1513,7 +1513,7 @@ const ManagementPanel = ({
                     color: activeDepot === 2 ? STATUS_COLORS.info : 'var(--theme-text-muted)',
                     fontWeight: activeDepot === 2 ? 600 : 400,
                     fontSize: '0.9rem',
-                    transition: 'all 0.2s',
+                    transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
                   }}
                 >
                   Dépôt 2 — Structure

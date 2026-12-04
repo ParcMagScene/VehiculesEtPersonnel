@@ -173,7 +173,9 @@
   border-radius: var(--radius-sm);
   padding: var(--space-2);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
   display: flex;
   align-items: start;
   gap: var(--space-2);
@@ -216,7 +218,9 @@
   border-radius: var(--radius-sm);
   padding: var(--space-2);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
   display: flex;
   align-items: start;
   gap: var(--space-2);
@@ -344,7 +348,10 @@
   font-size: var(--font-base);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
 }
 
 .planning-mode-btn:hover {
@@ -384,7 +391,9 @@
   border-radius: var(--radius-sm);
   padding: var(--space-2);
   cursor: default;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
   display: flex;
   align-items: start;
   gap: var(--space-2);

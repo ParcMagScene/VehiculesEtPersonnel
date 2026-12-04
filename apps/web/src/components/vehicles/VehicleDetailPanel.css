@@ -23,7 +23,10 @@
   background: var(--close-btn-bg);
   color: var(--close-btn-color);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
   flex-shrink: 0;
   padding: 0;
 }
@@ -250,7 +253,7 @@
   font-size: var(--font-xs);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: transform 0.2s;
   color: var(--theme-text-inverse);
 }
 
@@ -373,7 +376,10 @@
   border-radius: var(--radius-md-lg);
   padding: 10px var(--space-3);
   border-left: 3px solid var(--theme-border);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .vdp-intervention-item.status-planned,
@@ -537,7 +543,9 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .vdp-slide-open-btn:hover {

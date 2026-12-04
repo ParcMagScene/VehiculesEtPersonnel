@@ -95,7 +95,10 @@
   color: var(--theme-text-secondary);
   font-size: 0.82rem;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .mobile-tasks-toggle button.active {
   background: var(--theme-primary, var(--theme-info));
@@ -203,7 +206,10 @@
   border-radius: var(--radius-full);
   background: var(--theme-bg-tertiary, var(--theme-border-light));
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    background-color 0.15s,
+    color 0.15s;
   padding: 0;
 }
 .mobile-task-status-btn:active {

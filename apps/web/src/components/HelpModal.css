@@ -77,7 +77,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .help-header-actions button:hover {
@@ -118,7 +120,10 @@
   font-size: 0.82rem;
   font-weight: 500;
   color: var(--theme-text-secondary);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
   flex: 1;
   justify-content: center;
 }
@@ -144,7 +149,10 @@
   border: 1px solid var(--theme-border);
   border-radius: var(--radius-md-lg);
   background: var(--theme-bg-card);
-  transition: border-color 0.15s;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
   flex-shrink: 0;
 }
 
@@ -178,7 +186,9 @@
   background: var(--theme-border-light);
   color: var(--theme-text-muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   flex-shrink: 0;
 }
 
@@ -260,7 +270,9 @@
   padding: var(--space-3) var(--space-4);
   margin-bottom: 6px;
   border-left: 3px solid var(--theme-border);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .help-card:hover {
@@ -346,7 +358,10 @@
   border: 1px solid var(--theme-border);
   border-radius: var(--radius-md-lg);
   overflow: hidden;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .faq-item.open {
@@ -367,7 +382,7 @@
   font-weight: 500;
   color: var(--theme-text-primary);
   text-align: left;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
   gap: var(--space-3);
 }
 

@@ -113,7 +113,11 @@
   min-width: 140px;
   max-width: 220px;
   flex: 1;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .affaires-tb-search:focus-within {
@@ -149,7 +153,9 @@
   display: flex;
   align-items: center;
   border-radius: var(--radius-full);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 
 .affaires-tb-search-clear:hover {
@@ -178,7 +184,10 @@
   font-weight: 600;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
   white-space: nowrap;
 }
 
@@ -227,7 +236,10 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
   white-space: nowrap;
 }
 
@@ -256,7 +268,9 @@
   font-size: var(--font-sm);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -280,7 +294,9 @@
   white-space: nowrap;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
   flex-shrink: 0;
 }
 
@@ -340,7 +356,9 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .affaires-tb-bl-import-btn:hover {
@@ -1256,7 +1274,9 @@
   align-items: center;
   justify-content: center;
   box-shadow: 0 4px 16px var(--accent-tint-bold);
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
   z-index: var(--z-dropdown);
 }
 

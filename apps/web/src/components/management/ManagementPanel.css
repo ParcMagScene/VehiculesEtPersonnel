@@ -213,7 +213,12 @@
   cursor: pointer;
   font-weight: 500;
   color: var(--theme-text-gray);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -260,7 +265,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   z-index: var(--z-base);
 }
@@ -392,7 +400,10 @@
   border: 2px solid var(--theme-border-medium);
   border-radius: var(--radius-md);
   font-size: var(--font-md);
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    outline-color 0.2s;
 }
 
 .add-form input:focus {
@@ -406,7 +417,10 @@
   border: 2px solid var(--theme-border-medium);
   border-radius: var(--radius-md);
   font-size: var(--font-md);
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    outline-color 0.2s;
   flex: 1;
 }
 
@@ -499,7 +513,10 @@
   border-radius: var(--radius-md);
   border: 3px solid transparent;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
   box-shadow: 0 2px 4px var(--shadow-sm);
 }
 
@@ -559,7 +576,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
   cursor: grab;
   min-height: 70px;
 }
@@ -1176,7 +1195,9 @@
   font-size: var(--font-md);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .export-button {

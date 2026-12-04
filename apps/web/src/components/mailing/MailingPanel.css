@@ -40,7 +40,9 @@
   cursor: pointer;
   padding: var(--space-1);
   border-radius: var(--radius-sm);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .mailing-close:hover {
   color: var(--theme-text-inverse);
@@ -67,7 +69,7 @@
   cursor: pointer;
   white-space: nowrap;
   border-bottom: 2px solid transparent;
-  transition: all 0.15s;
+  transition: color 0.15s;
 }
 .mailing-tab:hover {
   color: var(--theme-primary);
@@ -344,7 +346,9 @@
   font-family: var(--font-mono);
   font-size: var(--font-sm);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 .mailing-var-btn:hover {
   background: var(--theme-purple-bg);
@@ -371,7 +375,7 @@
   font-weight: 500;
   cursor: pointer;
   border: none;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 .mailing-btn.primary {
   background: var(--theme-primary);
@@ -532,7 +536,9 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--theme-text-subtle);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .mailing-tpl-actions button:hover {
   background: var(--theme-border);

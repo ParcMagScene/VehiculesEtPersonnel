@@ -123,7 +123,9 @@
   font-size: var(--font-base);
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
   width: 100%;
 }
 
@@ -140,7 +142,9 @@
   border-radius: var(--radius-xl);
   font-size: var(--font-base);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -163,7 +167,9 @@
   border-radius: var(--radius-xl);
   font-size: var(--font-base);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
   display: flex;
   align-items: center;
   justify-content: center;

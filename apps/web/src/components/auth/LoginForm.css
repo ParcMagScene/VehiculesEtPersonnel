@@ -59,7 +59,10 @@
   border: 2px solid var(--theme-border-medium);
   border-radius: var(--radius-md);
   font-size: var(--font-md);
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    outline-color 0.2s;
 }
 
 .login-form .form-group input:focus {

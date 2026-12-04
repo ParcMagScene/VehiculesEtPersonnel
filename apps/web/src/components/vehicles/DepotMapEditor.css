@@ -88,7 +88,10 @@
   background: transparent;
   color: var(--theme-text-secondary, var(--theme-text-muted));
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .dep-ed-btn:hover:not(:disabled) {
@@ -165,7 +168,10 @@
   background: transparent;
   color: var(--theme-text-secondary, var(--theme-text-muted));
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .dep-ed-floor-btn:hover {
@@ -196,7 +202,10 @@
   background: transparent;
   color: var(--theme-text-secondary, var(--theme-text-muted));
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .dep-ed-btn-sm:hover {
@@ -348,7 +357,8 @@
   cursor: pointer;
   transition:
     border-color 0.15s,
-    transform 0.1s;
+    transform 0.1s,
+    box-shadow 0.15s;
   padding: 0;
 }
 
@@ -446,7 +456,10 @@
   color: var(--theme-text-secondary, var(--theme-text-muted));
   cursor: pointer;
   text-align: left;
-  transition: all 0.1s;
+  transition:
+    background-color 0.1s,
+    color 0.1s,
+    border-color 0.1s;
 }
 
 .dep-ed-zone-item:hover {

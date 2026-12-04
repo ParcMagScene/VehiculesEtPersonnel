@@ -578,7 +578,10 @@
   font-size: 0.72rem;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .map-radius-preset:hover {
@@ -758,7 +761,10 @@
   color: var(--theme-text-secondary);
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .map-route-toggle-btn:hover,
@@ -854,7 +860,10 @@
   background: var(--theme-bg-secondary);
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .map-route-swap:hover {
@@ -1138,7 +1147,9 @@
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s;
   border: none;
 }
 

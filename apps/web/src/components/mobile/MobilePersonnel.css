@@ -52,7 +52,9 @@
   font-weight: 600;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .mpers-view-toggle button.active {

@@ -115,7 +115,9 @@
   cursor: pointer;
   font-size: var(--font-base);
   color: var(--theme-text-secondary);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 
 .lvp-tab:hover {
@@ -385,7 +387,7 @@
   cursor: pointer;
   font-size: var(--font-base);
   font-weight: 600;
-  transition: all 0.2s;
+  transition: background-color 0.2s;
 }
 
 .lvp-decision-btn.accept {
@@ -540,7 +542,7 @@
   cursor: pointer;
   font-size: var(--font-sm);
   color: var(--theme-text-subtle);
-  transition: all 0.2s;
+  transition: background-color 0.2s;
 }
 
 .lvp-action-btn:hover {

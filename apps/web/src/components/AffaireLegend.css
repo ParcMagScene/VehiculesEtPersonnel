@@ -12,7 +12,10 @@
   color: var(--theme-text-secondary);
   cursor: help;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    outline-color 0.15s;
 }
 
 .affaire-legend-trigger:hover,

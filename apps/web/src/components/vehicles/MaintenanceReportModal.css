@@ -88,7 +88,10 @@
   font-size: var(--font-sm);
   font-weight: 500;
   color: var(--theme-text-gray);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
 }
 
 .mr-period-btn.active {
@@ -114,7 +117,9 @@
   display: flex;
   align-items: center;
   color: var(--theme-text-body);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .mr-nav-btn:hover {
@@ -131,7 +136,10 @@
   font-size: var(--font-xs);
   font-weight: 500;
   color: var(--theme-text-body);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .mr-today-btn:hover {
@@ -175,7 +183,10 @@
   font-size: var(--font-sm);
   font-weight: 500;
   color: var(--theme-text-body);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    filter 0.15s;
 }
 
 .mr-action-btn:hover {

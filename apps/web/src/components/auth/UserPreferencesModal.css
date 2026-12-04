@@ -47,7 +47,9 @@
   color: var(--close-btn-color);
   cursor: pointer;
   padding: 0;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .prefs-header button:hover {
@@ -142,7 +144,9 @@
   inset: 0;
   background: var(--theme-bg-muted);
   border-radius: var(--radius-lg);
-  transition: all 0.25s;
+  transition:
+    transform 0.25s,
+    background-color 0.25s;
 }
 
 .prefs-toggle-slider::after {
@@ -252,7 +256,7 @@
   justify-content: space-between;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .prefs-tab-row:hover {
@@ -299,7 +303,9 @@
   border-radius: var(--radius-sm);
   color: var(--theme-text-muted);
   cursor: pointer;
-  transition: all 0.12s;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
   padding: 0;
 }
 
@@ -327,7 +333,10 @@
   font-size: var(--font-sm);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    border-color 0.2s;
   width: 100%;
   justify-content: center;
 }
@@ -408,7 +417,11 @@
   font-size: 0.7rem;
   color: var(--theme-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
   min-width: 52px;
 }
 .prefs-sound-btn:hover {
@@ -446,7 +459,10 @@
   overflow: hidden;
   background: var(--theme-bg-card);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
   padding: 0;
 }
 

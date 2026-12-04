@@ -69,7 +69,10 @@
   font-weight: 500;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
   white-space: nowrap;
 }
 
@@ -404,7 +407,9 @@
   background: transparent;
   color: var(--text-secondary, var(--theme-text-secondary));
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .actions-cell button:hover {
@@ -1008,7 +1013,10 @@
   border: 1px solid var(--border-color, var(--theme-border-muted));
   background: var(--bg-primary, var(--theme-bg-card));
   color: var(--text-secondary, var(--theme-text-secondary));
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
   user-select: none;
 }
 
@@ -1100,7 +1108,10 @@
   color: var(--text-secondary, var(--theme-text-secondary));
   font-size: 0.78rem;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .ref-tab.active {

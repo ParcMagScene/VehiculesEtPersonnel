@@ -193,7 +193,10 @@
   color: var(--text-muted);
   cursor: pointer;
   text-align: center;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .mloc-floor-btn.active {
@@ -266,7 +269,9 @@
   background: var(--surface-primary);
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
   box-shadow: 0 1px 4px var(--shadow-xs);
 }
 

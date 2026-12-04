@@ -23,7 +23,10 @@
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
-  transition: all var(--duration-fast);
+  transition:
+    background-color var(--duration-fast),
+    color var(--duration-fast),
+    border-color var(--duration-fast);
 }
 .ui-filter-btn:hover:not(:disabled) {
   border-color: var(--theme-border-medium);

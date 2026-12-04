@@ -425,7 +425,9 @@
   background: transparent;
   color: var(--theme-text-muted);
   border-bottom: 2px solid transparent;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 [data-palette^='vscode'] .vsc-tab:hover {
   color: var(--theme-text-primary);
@@ -603,7 +605,9 @@
   /* Boutons plats (pas de gradient) */
   --btn-primary-bg: var(--theme-primary);
   --btn-primary-color: #fff;
-  --btn-transition: all 0.1s ease;
+  --btn-transition:
+    transform 0.1s ease, opacity 0.1s ease, background-color 0.1s ease, color 0.1s ease,
+    border-color 0.1s ease, box-shadow 0.1s ease;
   --transition-fast: 0.1s ease;
   --transition-normal: 0.1s ease;
   --transition-smooth: 0.15s ease;

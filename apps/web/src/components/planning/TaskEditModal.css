@@ -58,7 +58,9 @@
   cursor: pointer;
   padding: var(--space-1);
   border-radius: var(--radius-sm);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .tem-close:hover {
   background: var(--surface-hover);
@@ -189,7 +191,9 @@
   color: var(--text-subtle);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .tem-affaire-clear:hover {
   background: var(--theme-danger, var(--theme-danger));
@@ -401,7 +405,9 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    filter 0.15s;
 }
 .tem-btn.primary {
   background: var(--interactive-primary);

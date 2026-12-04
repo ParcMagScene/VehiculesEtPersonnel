@@ -655,7 +655,7 @@ export function setupSupplierCatalogRoutes(app, authenticateToken, requireWriteA
   app.get('/api/catalog-imports', authenticateToken, (req, res) => {
     try {
       const { supplier_id } = req.query;
-      let query = `SELECT ci.*, s.name as supplier_name, u.username as imported_by_name
+      let query = `SELECT ci.*, s.name as supplier_name, u.name as imported_by_name
         FROM catalog_imports ci
         LEFT JOIN suppliers s ON ci.supplier_id = s.id
         LEFT JOIN users u ON ci.imported_by = u.id`;

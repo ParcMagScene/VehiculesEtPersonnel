@@ -62,3 +62,52 @@
 
 Le client TV (`apps/tv-client/`) s'authentifie via un token spécifique (`TV_ACCESS_TOKEN`).  
 Les endpoints publics pour le client TV sont protégés par le middleware `verifyTvToken` (Phase 1 sécurité).
+
+### Alertes sonores : autoplay et déverrouillage
+
+Le client TV joue deux sons avec `new Audio()` : `/SNCF.wav` (fin de tâche, `checkAlarms`
+chaque seconde) et le `soundPath` des alertes par section (`/alert-sounds/<fichier>.wav`,
+règles `task_alert_rules`, joué une fois puis arrêté à l'acquittement).
+
+Un écran kiosk n'a **aucune interaction** : Chromium considère qu'il n'y a pas d'activation
+utilisateur et refuse `audio.play()` (`NotAllowedError`) → écran muet. Deux protections :
+
+1. **Lanceur kiosk** (`scripts/kiosk-dashboard-pi.sh`) : `--autoplay-policy=no-user-gesture-required`
+   autorise le son dès le chargement (solution de fond).
+2. **Rejeu côté client** (`apps/tv-client/main.js`, moteur `playSound` / `flushPendingSounds`) :
+   un son refusé reste en attente et est rejoué automatiquement (backoff 5 s / 15 s / 60 s),
+   ainsi qu'au premier geste réel (clic, toucher, clavier), au focus et au retour au premier plan.
+
+### Lanceur kiosk Raspberry Pi
+
+```bash
+./scripts/kiosk-dashboard-pi.sh "https://magsav.duckdns.org:3443/tv-client/index.html"
+# ou via TV_URL=… / TV_USER_DATA_DIR=…
+```
+
+Le script détecte `chromium-browser`/`chromium`, force `DISPLAY=:0` si absent et lance
+Chromium en `--kiosk` avec l'autoplay autorisé. Pour un démarrage automatique, unité
+systemd utilisateur :
+
+```ini
+# ~/.config/systemd/user/kiosk-tv.service
+[Unit]
+Description=Kiosk Dashboard TV
+After=graphical-session.target
+
+[Service]
+Environment=TV_URL=https://magsav.duckdns.org:3443/tv-client/index.html
+ExecStart=/home/pi/eMag/scripts/kiosk-dashboard-pi.sh
+Restart=always
+
+[Install]
+WantedBy=graphical-session.target
+```
+
+```bash
+systemctl --user enable --now kiosk-tv.service
+```
+
+Si l'image est figée alors que le son fonctionne ailleurs, contrôler la sortie audio du Pi :
+`aplay -l`, `amixer -c 0 sset PCM unmute && amixer -c 0 sset PCM 90%`, puis HDMI vs jack
+dans `sudo raspi-config` (System Options → Audio).

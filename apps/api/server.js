@@ -382,6 +382,13 @@ app.use(
   '/sonos-logos',
   express.static(path.join(__dirname, '..', '..', 'public', 'sonos-logos'), staticCacheOpts),
 );
+// Sons d'alerte des tâches (règles d'alerte du Dashboard Écrans) : le client TV
+// est aussi servi par cette origine (/tv-client), donc les `soundPath`
+// `/alert-sounds/<fichier>` doivent y répondre.
+app.use(
+  '/alert-sounds',
+  express.static(path.join(__dirname, '..', '..', 'public', 'alert-sounds'), staticCacheOpts),
+);
 app.get('/SNCF.wav', (_req, res) => {
   res.sendFile(path.join(__dirname, '..', '..', 'public', 'SNCF.wav'));
 });

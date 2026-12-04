@@ -41,7 +41,39 @@ edid[90:108] = (
     + b"\x0a\x20\x20\x20\x20\x20\x20"
 )
 edid[108:126] = b"\x00\x00\x00\xfe\x00" + b"DashTV kiosk\n"
-edid[126] = 0
+edid[126] = 1
 edid[127] = (256 - (sum(edid[:127]) % 256)) % 256
 
-sys.stdout.buffer.write(bytes(edid))
+# ── Extension CEA-861 avec audio ──
+# Sans bloc audio dans l'EDID, le noyau n'annonce aucun PCM sur le HDMI :
+# `amixer -c 0` → HDMI Jack=off, ELD invalide, aplay échoue et PipeWire
+# retombe sur « Dummy Output » (aucun son). D'où l'extension ci-dessous :
+#   • Audio Data Block : LPCM 2 canaux, 32/44,1/48 kHz, 16/20/24 bits ;
+#   • Speaker Allocation : front left/right.
+ext = bytearray(128)
+ext[0] = 0x02   # tag CEA-861
+ext[1] = 0x03   # révision 3
+
+audio_sad = bytes([0x09, 0x07, 0x07])
+audio_block = bytes([0x20 | len(audio_sad)]) + audio_sad
+speaker_block = bytes([0x80 | 3, 0x01, 0x00, 0x00])
+
+# Bloc vendor HDMI (OUI 00-0C-03). Indispensable : sans lui le noyau classe
+# l'écran comme DVI (`drm_detect_hdmi_monitor()`), et `vc4_hdmi_audio_startup()`
+# refuse alors d'ouvrir le PCM (`-ENOTSUPP`, erreur ALSA 524) même avec un SAD
+# audio valide. C'est ce bloc qui dit « cette sortie transporte de l'audio ».
+hdmi_vsdb = bytes([
+    0x60 | 6,           # tag 3 (Vendor Specific), longueur 6
+    0x03, 0x0C, 0x00,   # OUI HDMI Licensing LLC (00-0C-03, little-endian)
+    0x10, 0x00,         # adresse physique HDMI 1.0.0.0
+    0x00,               # flags (aucune fonctionnalité optionnelle)
+])
+
+blocks = audio_block + speaker_block + hdmi_vsdb
+
+ext[2] = 4 + len(blocks)   # offset des DTD : aucun DTD additionnel
+ext[3] = 0x70              # basic audio + YCbCr 4:4:4 / 4:2:2
+ext[4:4 + len(blocks)] = blocks
+ext[127] = (256 - (sum(ext[:127]) % 256)) % 256
+
+sys.stdout.buffer.write(bytes(edid) + bytes(ext))

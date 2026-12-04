@@ -7,6 +7,7 @@
 
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { validate } from './schemas/imports.js';
 import {
   anomalyUpdateSchema,
@@ -132,6 +133,13 @@ function analyzePrices(priceEntries) {
 // ═══════════════════════════════════════════════════════════════
 
 export function setupInventoryRoutes(app, authenticate) {
+  // ═══ Garde d'écriture ═══
+  // Toutes les écritures de l'inventaire (emplacements, prix, moteur de prix,
+  // anomalies, comptages, cache de stats, classification ABC) portent
+  // `requireNotReadOnly` après l'authentification : un compte en lecture seule
+  // est refusé (403), les autres profils sont inchangés. Les lectures et les
+  // stats restent ouvertes à tout compte authentifié.
+
   // ────────────────────────────────────────
   // EMPLACEMENTS (LOCATIONS MULTI-DÉPÔTS)
   // ────────────────────────────────────────
@@ -163,34 +171,18 @@ export function setupInventoryRoutes(app, authenticate) {
   });
 
   // POST /api/inventory/locations — Créer un emplacement
-  app.post('/api/inventory/locations', authenticate, validate(locationSchema), (req, res) => {
-    try {
-      const {
-        name,
-        code,
-        depot_number,
-        type,
-        zone,
-        floor,
-        capacity,
-        address,
-        gps_lat,
-        gps_lon,
-        parent_id,
-      } = req.body;
-
-      const result = db
-        .prepare(
-          `
-        INSERT INTO inventory_locations (name, code, depot_number, type, zone, floor, capacity, address, gps_lat, gps_lon, parent_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-        )
-        .run(
+  app.post(
+    '/api/inventory/locations',
+    authenticate,
+    requireNotReadOnly,
+    validate(locationSchema),
+    (req, res) => {
+      try {
+        const {
           name,
           code,
-          depot_number || 1,
-          type || 'storage',
+          depot_number,
+          type,
           zone,
           floor,
           capacity,
@@ -198,24 +190,47 @@ export function setupInventoryRoutes(app, authenticate) {
           gps_lat,
           gps_lon,
           parent_id,
-        );
+        } = req.body;
 
-      const loc = db
-        .prepare('SELECT * FROM inventory_locations WHERE id = ?')
-        .get(result.lastInsertRowid);
-      res.status(201).json(loc);
-    } catch (err) {
-      if (err.message.includes('UNIQUE'))
-        return res.status(409).json({ success: false, error: 'Code emplacement déjà utilisé' });
-      logger.error('POST /api/inventory/locations:', err.message);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+        const result = db
+          .prepare(
+            `
+        INSERT INTO inventory_locations (name, code, depot_number, type, zone, floor, capacity, address, gps_lat, gps_lon, parent_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+          )
+          .run(
+            name,
+            code,
+            depot_number || 1,
+            type || 'storage',
+            zone,
+            floor,
+            capacity,
+            address,
+            gps_lat,
+            gps_lon,
+            parent_id,
+          );
+
+        const loc = db
+          .prepare('SELECT * FROM inventory_locations WHERE id = ?')
+          .get(result.lastInsertRowid);
+        res.status(201).json(loc);
+      } catch (err) {
+        if (err.message.includes('UNIQUE'))
+          return res.status(409).json({ success: false, error: 'Code emplacement déjà utilisé' });
+        logger.error('POST /api/inventory/locations:', err.message);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // PUT /api/inventory/locations/:id — Modifier un emplacement
   app.put(
     '/api/inventory/locations/:id',
     authenticate,
+    requireNotReadOnly,
     validate(locationUpdateSchema),
     (req, res) => {
       try {
@@ -269,7 +284,7 @@ export function setupInventoryRoutes(app, authenticate) {
   );
 
   // DELETE /api/inventory/locations/:id
-  app.delete('/api/inventory/locations/:id', authenticate, (req, res) => {
+  app.delete('/api/inventory/locations/:id', authenticate, requireNotReadOnly, (req, res) => {
     try {
       const usage = db
         .prepare('SELECT COUNT(*) as c FROM stock_items WHERE depot_id = ?')
@@ -314,51 +329,57 @@ export function setupInventoryRoutes(app, authenticate) {
   });
 
   // POST /api/inventory/prices — Ajouter un prix
-  app.post('/api/inventory/prices', authenticate, validate(priceSchema), (req, res) => {
-    try {
-      const {
-        stock_item_id,
-        supplier_id,
-        source,
-        price_ht,
-        currency,
-        quantity_break,
-        valid_from,
-        valid_to,
-        reference,
-      } = req.body;
-
-      const result = db
-        .prepare(
-          `
-        INSERT INTO inventory_price_history (stock_item_id, supplier_id, source, price_ht, currency, quantity_break, valid_from, valid_to, reference)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-        )
-        .run(
+  app.post(
+    '/api/inventory/prices',
+    authenticate,
+    requireNotReadOnly,
+    validate(priceSchema),
+    (req, res) => {
+      try {
+        const {
           stock_item_id,
           supplier_id,
-          source || 'manual',
+          source,
           price_ht,
-          currency || 'EUR',
-          quantity_break || 1,
+          currency,
+          quantity_break,
           valid_from,
           valid_to,
           reference,
-        );
+        } = req.body;
 
-      res
-        .status(201)
-        .json(
-          db
-            .prepare('SELECT * FROM inventory_price_history WHERE id = ?')
-            .get(result.lastInsertRowid),
-        );
-    } catch (err) {
-      logger.error('POST /api/inventory/prices:', err.message);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+        const result = db
+          .prepare(
+            `
+        INSERT INTO inventory_price_history (stock_item_id, supplier_id, source, price_ht, currency, quantity_break, valid_from, valid_to, reference)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+          )
+          .run(
+            stock_item_id,
+            supplier_id,
+            source || 'manual',
+            price_ht,
+            currency || 'EUR',
+            quantity_break || 1,
+            valid_from,
+            valid_to,
+            reference,
+          );
+
+        res
+          .status(201)
+          .json(
+            db
+              .prepare('SELECT * FROM inventory_price_history WHERE id = ?')
+              .get(result.lastInsertRowid),
+          );
+      } catch (err) {
+        logger.error('POST /api/inventory/prices:', err.message);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // ────────────────────────────────────────
   // MOTEUR DE PRIX INTELLIGENT
@@ -403,6 +424,7 @@ export function setupInventoryRoutes(app, authenticate) {
   app.post(
     '/api/inventory/price-engine/batch',
     authenticate,
+    requireNotReadOnly,
     validate(priceBatchSchema),
     (req, res) => {
       try {
@@ -445,6 +467,7 @@ export function setupInventoryRoutes(app, authenticate) {
   app.post(
     '/api/inventory/price-engine/fusion',
     authenticate,
+    requireNotReadOnly,
     validate(priceFusionSchema),
     (req, res) => {
       try {
@@ -529,6 +552,7 @@ export function setupInventoryRoutes(app, authenticate) {
   app.put(
     '/api/inventory/anomalies/:id',
     authenticate,
+    requireNotReadOnly,
     validate(anomalyUpdateSchema),
     (req, res) => {
       try {
@@ -552,7 +576,7 @@ export function setupInventoryRoutes(app, authenticate) {
   );
 
   // POST /api/inventory/anomalies/detect — Lancer la détection automatique
-  app.post('/api/inventory/anomalies/detect', authenticate, (req, res) => {
+  app.post('/api/inventory/anomalies/detect', authenticate, requireNotReadOnly, (req, res) => {
     try {
       const detected = [];
       const insertAnomaly = db.prepare(`
@@ -652,94 +676,100 @@ export function setupInventoryRoutes(app, authenticate) {
   // ────────────────────────────────────────
 
   // POST /api/inventory/count — Enregistrer un comptage
-  app.post('/api/inventory/count', authenticate, validate(inventoryCountSchema), (req, res) => {
-    try {
-      const { items } = req.body;
-      // items = [{ stock_item_id, counted_qty }, ...]
+  app.post(
+    '/api/inventory/count',
+    authenticate,
+    requireNotReadOnly,
+    validate(inventoryCountSchema),
+    (req, res) => {
+      try {
+        const { items } = req.body;
+        // items = [{ stock_item_id, counted_qty }, ...]
 
-      const updateItem = db.prepare(`
+        const updateItem = db.prepare(`
         UPDATE stock_items SET last_counted_at = datetime('now'), last_counted_qty = ? WHERE id = ?
       `);
-      const insertMovement = db.prepare(`
+        const insertMovement = db.prepare(`
         INSERT INTO stock_movements (stock_item_id, type, quantity, previous_quantity, new_quantity, reason, user_id, user_name)
         VALUES (?, 'adjustment', ?, ?, ?, ?, ?, ?)
       `);
-      const insertAnomaly = db.prepare(`
+        const insertAnomaly = db.prepare(`
         INSERT INTO inventory_anomalies (stock_item_id, type, severity, description, expected_value, actual_value, deviation_pct)
         VALUES (?, 'stock_drift', ?, ?, ?, ?, ?)
       `);
 
-      const doCount = db.transaction((entries) => {
-        const results = [];
-        for (const { stock_item_id, counted_qty } of entries) {
-          const item = db
-            .prepare('SELECT id, name, quantity FROM stock_items WHERE id = ?')
-            .get(stock_item_id);
-          if (!item) continue;
+        const doCount = db.transaction((entries) => {
+          const results = [];
+          for (const { stock_item_id, counted_qty } of entries) {
+            const item = db
+              .prepare('SELECT id, name, quantity FROM stock_items WHERE id = ?')
+              .get(stock_item_id);
+            if (!item) continue;
 
-          const diff = counted_qty - item.quantity;
-          updateItem.run(counted_qty, stock_item_id);
+            const diff = counted_qty - item.quantity;
+            updateItem.run(counted_qty, stock_item_id);
 
-          if (diff !== 0) {
-            // Ajuster le stock
-            db.prepare(
-              'UPDATE stock_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            ).run(counted_qty, stock_item_id);
+            if (diff !== 0) {
+              // Ajuster le stock
+              db.prepare(
+                'UPDATE stock_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+              ).run(counted_qty, stock_item_id);
 
-            insertMovement.run(
-              stock_item_id,
-              diff,
-              item.quantity,
-              counted_qty,
-              `Comptage inventaire (écart: ${diff > 0 ? '+' : ''}${diff})`,
-              req.user?.id,
-              req.user?.name || 'Système',
-            );
-
-            // Si écart > 10%, créer une anomalie
-            const pct = item.quantity > 0 ? Math.abs((diff / item.quantity) * 100) : 100;
-            if (pct > 10) {
-              insertAnomaly.run(
+              insertMovement.run(
                 stock_item_id,
-                pct > 50 ? 'critical' : pct > 25 ? 'high' : 'medium',
-                `Écart inventaire: attendu ${item.quantity}, compté ${counted_qty} (${diff > 0 ? '+' : ''}${diff})`,
+                diff,
                 item.quantity,
                 counted_qty,
-                Math.round(pct * 100) / 100,
+                `Comptage inventaire (écart: ${diff > 0 ? '+' : ''}${diff})`,
+                req.user?.id,
+                req.user?.name || 'Système',
               );
+
+              // Si écart > 10%, créer une anomalie
+              const pct = item.quantity > 0 ? Math.abs((diff / item.quantity) * 100) : 100;
+              if (pct > 10) {
+                insertAnomaly.run(
+                  stock_item_id,
+                  pct > 50 ? 'critical' : pct > 25 ? 'high' : 'medium',
+                  `Écart inventaire: attendu ${item.quantity}, compté ${counted_qty} (${diff > 0 ? '+' : ''}${diff})`,
+                  item.quantity,
+                  counted_qty,
+                  Math.round(pct * 100) / 100,
+                );
+              }
+
+              results.push({
+                id: stock_item_id,
+                name: item.name,
+                previous: item.quantity,
+                counted: counted_qty,
+                diff,
+              });
+            } else {
+              results.push({
+                id: stock_item_id,
+                name: item.name,
+                previous: item.quantity,
+                counted: counted_qty,
+                diff: 0,
+              });
             }
-
-            results.push({
-              id: stock_item_id,
-              name: item.name,
-              previous: item.quantity,
-              counted: counted_qty,
-              diff,
-            });
-          } else {
-            results.push({
-              id: stock_item_id,
-              name: item.name,
-              previous: item.quantity,
-              counted: counted_qty,
-              diff: 0,
-            });
           }
-        }
-        return results;
-      });
+          return results;
+        });
 
-      const results = doCount(items);
-      res.json({
-        counted: results.length,
-        adjustments: results.filter((r) => r.diff !== 0).length,
-        details: results,
-      });
-    } catch (err) {
-      logger.error('POST /api/inventory/count:', err.message);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+        const results = doCount(items);
+        res.json({
+          counted: results.length,
+          adjustments: results.filter((r) => r.diff !== 0).length,
+          details: results,
+        });
+      } catch (err) {
+        logger.error('POST /api/inventory/count:', err.message);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // ────────────────────────────────────────
   // ALERTES STOCK BAS
@@ -901,7 +931,7 @@ export function setupInventoryRoutes(app, authenticate) {
   });
 
   // POST /api/inventory/stats/refresh — Forcer le recalcul
-  app.post('/api/inventory/stats/refresh', authenticate, (req, res) => {
+  app.post('/api/inventory/stats/refresh', authenticate, requireNotReadOnly, (req, res) => {
     try {
       db.prepare("DELETE FROM inventory_stats_cache WHERE cache_key = 'global_stats'").run();
       res.json({ success: true, message: 'Cache invalidé' });
@@ -915,7 +945,7 @@ export function setupInventoryRoutes(app, authenticate) {
   // ────────────────────────────────────────
 
   // POST /api/inventory/abc-classify — Recalculer classification ABC
-  app.post('/api/inventory/abc-classify', authenticate, (req, res) => {
+  app.post('/api/inventory/abc-classify', authenticate, requireNotReadOnly, (req, res) => {
     try {
       const items = db
         .prepare(

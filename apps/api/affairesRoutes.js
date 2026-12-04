@@ -1173,7 +1173,7 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
       const { id } = req.params;
       const history = db
         .prepare(
-          `SELECT ash.*, u.username as changed_by_name
+          `SELECT ash.*, u.name as changed_by_name
            FROM affaire_status_history ash
            LEFT JOIN users u ON ash.changed_by = u.id
            WHERE ash.affaire_id = ?
@@ -1336,7 +1336,7 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
 
         const recentTransitions = db
           .prepare(
-            `SELECT ash.*, a.numero_affaire, a.nom, u.username as changed_by_name
+            `SELECT ash.*, a.numero_affaire, a.nom, u.name as changed_by_name
              FROM affaire_status_history ash
              JOIN affaires a ON ash.affaire_id = a.id
              LEFT JOIN users u ON ash.changed_by = u.id

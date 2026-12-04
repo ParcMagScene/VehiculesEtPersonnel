@@ -12,6 +12,12 @@ import {
 } from './services/printJournal.js';
 
 export function setupPrintJournalRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Journal d'audit (sans `requireNotReadOnly`) ═══
+  // `POST /api/prints` ne fait qu'ajouter une ligne d'audit « document imprimé ».
+  // Le fermer rendrait les impressions des comptes en lecture seule invisibles
+  // dans le journal, alors qu'ils peuvent légitimement générer des PDF (routes
+  // d'export et d'étiquettes laissées ouvertes). La consultation reste
+  // `requireAdmin`.
   ensurePrintJournalTable();
 
   app.post('/api/prints', authenticateToken, (req, res) => {

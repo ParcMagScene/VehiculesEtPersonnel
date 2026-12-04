@@ -13,6 +13,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export function setupProfileRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Écritures libre-service (sans `requireNotReadOnly`) ═══
+  // Les quatre écritures de `/api/users/me*` (nom, avatar, suppression d'avatar,
+  // préférences) ne touchent que la fiche du compte connecté : un compte en
+  // lecture seule doit pouvoir régler son nom, sa photo et ses préférences
+  // d'affichage. Aucun effet métier, aucun accès aux autres comptes.
+  //
+  // Les écritures sur un autre utilisateur (`/api/users/:id/*`) restent
+  // `requireAdmin`.
   // Multer pour upload d'avatars
   const avatarStorage = multer.diskStorage({
     destination: function (req, file, cb) {

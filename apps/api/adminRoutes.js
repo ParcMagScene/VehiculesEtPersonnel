@@ -76,6 +76,9 @@ export function setupAdminRoutes(
   });
 
   // Changer son propre mot de passe
+  // Écriture libre-service sur ses propres identifiants : pas de
+  // `requireNotReadOnly`, un compte en lecture seule doit pouvoir changer son mot
+  // de passe (voir le commentaire de `setupAuthRoutes`).
   app.post(
     '/api/auth/change-password',
     authenticateToken,

@@ -3,6 +3,7 @@
 import { browserRevalidate, cacheMiddleware, listCache } from './cache.js';
 import db, { addToHistory } from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { locationSchema, validate } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
 
@@ -58,6 +59,9 @@ function findExistingLocationDuplicate(location, excludedId = null) {
 }
 
 export function setupLocationsRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Création et mise à jour d'un lieu portent `requireNotReadOnly` : un compte en
+  // lecture seule est refusé (403).
   app.get(
     '/api/locations',
     authenticateToken,
@@ -75,62 +79,69 @@ export function setupLocationsRoutes(app, authenticateToken, requireAdmin) {
     },
   );
 
-  app.post('/api/locations', authenticateToken, validate(locationSchema), (req, res) => {
-    try {
-      const location = normalizeLocationPayload(req.body);
+  app.post(
+    '/api/locations',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(locationSchema),
+    (req, res) => {
+      try {
+        const location = normalizeLocationPayload(req.body);
 
-      const existing = findExistingLocationDuplicate(location);
-      if (existing) {
-        return res.status(409).json({ success: false, error: 'Un lieu équivalent existe déjà' });
-      }
+        const existing = findExistingLocationDuplicate(location);
+        if (existing) {
+          return res.status(409).json({ success: false, error: 'Un lieu équivalent existe déjà' });
+        }
 
-      const stmt = db.prepare(`
+        const stmt = db.prepare(`
         INSERT INTO locations (name, address, lat, lng, place_id, type, created_by, modified_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
-      const result = stmt.run(
-        location.name,
-        location.address,
-        location.lat,
-        location.lng,
-        location.place_id,
-        location.type || 'Salle de spectacle',
-        req.user.id,
-        req.user.id,
-      );
+        const result = stmt.run(
+          location.name,
+          location.address,
+          location.lat,
+          location.lng,
+          location.place_id,
+          location.type || 'Salle de spectacle',
+          req.user.id,
+          req.user.id,
+        );
 
-      listCache.invalidate('locations');
-      addToHistory(
-        'location',
-        result.lastInsertRowid,
-        'created',
-        location,
-        req.user.id,
-        req.user.name,
-      );
+        listCache.invalidate('locations');
+        addToHistory(
+          'location',
+          result.lastInsertRowid,
+          'created',
+          location,
+          req.user.id,
+          req.user.name,
+        );
 
-      // Renvoyer l'objet complet
-      const createdLocation = {
-        id: result.lastInsertRowid,
-        name: location.name,
-        address: location.address,
-        lat: location.lat,
-        lng: location.lng,
-        place_id: location.place_id,
-        type: location.type || 'Salle de spectacle',
-      };
+        // Renvoyer l'objet complet
+        const createdLocation = {
+          id: result.lastInsertRowid,
+          name: location.name,
+          address: location.address,
+          lat: location.lat,
+          lng: location.lng,
+          place_id: location.place_id,
+          type: location.type || 'Salle de spectacle',
+        };
 
-      res.status(201).json(createdLocation);
-    } catch (error) {
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        res.status(201).json(createdLocation);
+      } catch (error) {
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   app.put(
     '/api/locations/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(numericIdSchema),
     validate(locationSchema),
     (req, res) => {

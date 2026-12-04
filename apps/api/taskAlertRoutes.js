@@ -421,6 +421,11 @@ export function setupTaskAlertRoutes(app, authenticateToken, requireAdmin) {
   // ── POST /api/display/alerts/ack/:taskId — acquitte une alerte (jeton TV valide ou JWT) ──
   // `optionalTvToken || authenticateToken` ne protégeait rien : l'opérateur `||`
   // renvoyait le premier middleware (optionnel), le second n'était jamais monté.
+  // Sans `requireNotReadOnly` : cette route accepte *soit* un jeton TV (écran,
+  // sans compte utilisateur) *soit* un JWT. Elle n'écrit qu'un acquittement
+  // personnel (`task_alert_acks`, avec `acked_by`), pas une donnée métier ;
+  // l'acquittement reste donc possible pour un compte en lecture seule, comme le
+  // marquage lu d'une conversation ou d'une alerte de complétion.
   app.post('/api/display/alerts/ack/:taskId', tvTokenOrUser(authenticateToken), (req, res) => {
     try {
       const taskId = String(req.params.taskId).slice(0, 64);

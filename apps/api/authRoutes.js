@@ -27,6 +27,12 @@ import { verifyPersonalCredentials } from './services/personalAuth.js';
 const COOKIE_NAME = process.env.COOKIE_NAME || 'auth_token';
 
 export function setupAuthRoutes(app, authenticateToken, { JWT_SECRET, JWT_EXPIRY_DAYS, isDev }) {
+  // ═══ Routes d'authentification (sans `requireNotReadOnly`) ═══
+  // `login`, `logout`, `refresh`, `change-password`, `PUT/DELETE /auth/me/pin` et
+  // `POST /auth/2fa/verify` ne touchent que la session ou les identifiants du
+  // compte connecté. Les fermer empêcherait un compte en lecture seule de se
+  // connecter, de changer son mot de passe ou de retirer son PIN — sans rien
+  // protéger côté données métier.
   // Options cookie httpOnly pour les tokens JWT
   // secure=true seulement si les clients accèdent via HTTPS
   // Détection via COOKIE_SECURE env (défaut: false car le frontend Vite preview sert en HTTP)

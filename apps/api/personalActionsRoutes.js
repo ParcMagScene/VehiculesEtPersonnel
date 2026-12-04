@@ -101,6 +101,12 @@ function logAttempt(entry) {
 }
 
 export function setupPersonalActionsRoutes(app, authenticateToken) {
+  // ═══ Contrôle d'écriture ═══
+  // `requireNotReadOnly` n'est pas applicable ici : la route vérifie déjà, après
+  // l'authentification personnelle (PIN/mot de passe), que le compte lié n'est pas
+  // en lecture seule et répond alors 403 « Compte en lecture seule — action
+  // impossible ». C'est le seul cas où le refus dépend du compte *personnel*
+  // (équipe → personne) et non du compte de session.
   app.post(
     '/api/personal-actions/perform',
     authenticateToken,

@@ -475,6 +475,40 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
+  // GET /api/affaires/task-counts — Tâches groupées par affaire
+  // [PERF] Remplace api.getTasks() sans filtre côté front (~907 Ko) par un payload
+  // réduit aux 4 champs utiles à la colonne « Tâches » du panneau Affaires.
+  app.get('/api/affaires/task-counts', authenticateToken, (req, res) => {
+    try {
+      const rows = db
+        .prepare(
+          `
+      SELECT UPPER(TRIM(affaire_num)) AS affaire, section, title, status
+      FROM task_assignments
+      WHERE deleted_at IS NULL
+        AND affaire_num IS NOT NULL
+        AND TRIM(affaire_num) <> ''
+      ORDER BY affaire_num, date, time
+    `,
+        )
+        .all();
+
+      const tasksByAffaire = {};
+      for (const row of rows) {
+        if (!tasksByAffaire[row.affaire]) tasksByAffaire[row.affaire] = [];
+        tasksByAffaire[row.affaire].push({
+          section: row.section,
+          title: row.title || '',
+          status: row.status,
+        });
+      }
+      res.json(tasksByAffaire);
+    } catch (error) {
+      logger.error('Erreur GET /api/affaires/task-counts:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+    }
+  });
+
   // GET /api/affaires/mobile/:numero/detail — Détail agrégé pour mobile (réduit le fan-out)
   app.get('/api/affaires/mobile/:numero/detail', authenticateToken, (req, res) => {
     try {

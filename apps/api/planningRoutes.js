@@ -53,6 +53,51 @@ const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 // S3-1/S3-2 — Singleton timer du cron rollover (clearable au shutdown).
 let rolloverCronTimer = null;
 
+// ── iCal : cache du flux brut par calendrier ──
+// Le fetch distant (Google/Outlook) coûte à lui seul ~3,4 s. Le texte ICS est
+// indépendant de la plage de dates demandée : on le garde 5 min pour que la
+// navigation semaine/mois ne repaie pas le réseau à chaque changement de plage.
+const ICAL_SOURCE_TTL_MS = 5 * 60_000;
+const icalSourceCache = new Map();
+
+async function getIcalSourceText(cal) {
+  const cached = icalSourceCache.get(cal.url);
+  if (cached?.text && Date.now() - cached.at < ICAL_SOURCE_TTL_MS) return cached.text;
+  if (cached?.promise) return cached.promise;
+
+  const promise = (async () => {
+    const response = await fetch(cal.url, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const text = await response.text();
+    icalSourceCache.set(cal.url, { text, at: Date.now() });
+    return text;
+  })();
+
+  icalSourceCache.set(cal.url, { text: cached?.text, at: cached?.at || 0, promise });
+  try {
+    return await promise;
+  } catch (error) {
+    // On conserve l'ancien flux s'il existe (mieux qu'une page vide), sinon on purge.
+    if (cached?.text) icalSourceCache.set(cal.url, { text: cached.text, at: cached.at || 0 });
+    else icalSourceCache.delete(cal.url);
+    throw error;
+  }
+}
+
+/** Préchauffe le cache des flux iCal (démarrage + toutes les 4 min, en tâche de fond). */
+function warmIcalSources() {
+  try {
+    const calendars = db.prepare('SELECT * FROM ical_calendars WHERE enabled = 1').all();
+    for (const cal of calendars) {
+      getIcalSourceText(cal).catch((error) =>
+        logger.warn(`iCal préchauffage ${cal.name}:`, error?.message),
+      );
+    }
+  } catch {
+    /* DB pas encore prête : le prochain tick réessaiera */
+  }
+}
+
 export function stopPlanningRolloverCron() {
   if (rolloverCronTimer) {
     clearInterval(rolloverCronTimer);
@@ -85,6 +130,14 @@ function findOperationForAffaire(operationId, affaireNum) {
 // ═══════════════════════════════════════════════
 
 export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
+  // Préchauffage iCal : évite que le premier utilisateur paie les ~3,4 s du fetch distant.
+  {
+    const initial = setTimeout(warmIcalSources, 1500);
+    initial.unref?.();
+    const recurring = setInterval(warmIcalSources, 4 * 60_000);
+    recurring.unref?.();
+  }
+
   // ─── GET /api/planning/display-events ───
   // Liste avec filtres optionnels : date, dateFrom, dateTo, type, category, affaire_id
   // Enrichit chaque événement avec nom/client de l'affaire liée (LEFT JOIN)
@@ -1067,60 +1120,61 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
         if (!dateFrom || !dateTo)
           return res.status(400).json({ success: false, error: 'dateFrom et dateTo requis' });
 
-        const calendars = db.prepare('SELECT * FROM ical_calendars WHERE enabled = 1').all();
-        const allEvents = [];
-        const syncErrors = [];
-
-        for (const cal of calendars) {
-          try {
-            const response = await fetch(cal.url, { signal: AbortSignal.timeout(10000) });
-            if (!response.ok) {
-              const msg = `${cal.name}: HTTP ${response.status}`;
-              logger.warn(`iCal fetch failed — ${msg}`);
-              syncErrors.push(msg);
-              db.prepare('UPDATE ical_calendars SET last_sync_error = ? WHERE id = ?').run(
-                `HTTP ${response.status}`,
-                cal.id,
-              );
-              continue;
-            }
-            const icalData = await response.text();
-            const events = parseICalData(icalData, dateFrom, dateTo);
-            events.forEach((ev) => {
-              ev.calendarId = cal.id;
-              ev.calendarName = cal.name;
-              ev.calendarColor = cal.color;
-            });
-            allEvents.push(...events);
-
-            // Mettre à jour last_sync + reset erreur
-            db.prepare(
-              "UPDATE ical_calendars SET last_sync = datetime('now'), last_sync_error = NULL WHERE id = ?",
-            ).run(cal.id);
-          } catch (fetchErr) {
-            const msg = `${cal.name}: ${fetchErr.message}`;
-            logger.warn(`iCal sync error — ${msg}`);
-            syncErrors.push(msg);
-            try {
-              db.prepare('UPDATE ical_calendars SET last_sync_error = ? WHERE id = ?').run(
-                fetchErr.message,
-                cal.id,
-              );
-            } catch {
-              /* ignored */
-            }
-          }
-        }
-
-        // Trier par date de début
-        allEvents.sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-        res.json({ events: allEvents, syncErrors: syncErrors.length ? syncErrors : undefined });
+        const payload = await fetchIcalEventsForRange(dateFrom, dateTo);
+        res.json(payload);
       } catch (error) {
         logger.error('GET ical-events error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
     },
   );
+
+  /**
+   * Construit la réponse iCal pour une plage de dates.
+   * [PERF] Calendriers interrogés en parallèle (avant : séquentiel, 3,5 s mesurés en prod).
+   */
+  async function fetchIcalEventsForRange(dateFrom, dateTo) {
+    const calendars = db.prepare('SELECT * FROM ical_calendars WHERE enabled = 1').all();
+    const syncErrors = [];
+
+    const results = await Promise.allSettled(
+      calendars.map(async (cal) => {
+        try {
+          const icalData = await getIcalSourceText(cal);
+          const events = parseICalData(icalData, dateFrom, dateTo);
+          events.forEach((ev) => {
+            ev.calendarId = cal.id;
+            ev.calendarName = cal.name;
+            ev.calendarColor = cal.color;
+          });
+
+          // Mettre à jour last_sync + reset erreur
+          db.prepare(
+            "UPDATE ical_calendars SET last_sync = datetime('now'), last_sync_error = NULL WHERE id = ?",
+          ).run(cal.id);
+          return events;
+        } catch (fetchErr) {
+          const msg = `${cal.name}: ${fetchErr.message}`;
+          logger.warn(`iCal sync error — ${msg}`);
+          syncErrors.push(msg);
+          try {
+            db.prepare('UPDATE ical_calendars SET last_sync_error = ? WHERE id = ?').run(
+              fetchErr.message,
+              cal.id,
+            );
+          } catch {
+            /* ignored */
+          }
+          return [];
+        }
+      }),
+    );
+
+    const allEvents = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+    // Trier par date de début
+    allEvents.sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+    return { events: allEvents, syncErrors: syncErrors.length ? syncErrors : undefined };
+  }
 
   // ── Parser iCal simplifié ──
   function parseICalData(icalData, dateFrom, dateTo) {

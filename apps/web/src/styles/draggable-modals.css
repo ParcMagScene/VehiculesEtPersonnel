@@ -8,6 +8,8 @@
 .modal-drag-handle {
   cursor: grab !important;
   user-select: none;
+  /* Le glissement tactile ne doit pas faire défiler la page. */
+  touch-action: none;
 }
 .modal-drag-handle:active,
 .modal-dragging .modal-drag-handle {
@@ -55,6 +57,7 @@
 .modal-resize-handle {
   position: absolute;
   z-index: var(--z-dropdown);
+  touch-action: none;
   /* Invisible par défaut, visible au hover du modal */
   opacity: 0;
   transition: opacity 0.2s ease;

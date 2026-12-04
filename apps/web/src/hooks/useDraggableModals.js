@@ -36,6 +36,12 @@ const HEADER_SELECTORS = ['[class*="-header"]', '.modal-header', '.dialog-header
 // Classes à NE PAS traiter (ex: notification toasts, tooltips, etc.)
 const IGNORE_CLASSES = ['toast', 'tooltip', 'popover', 'dropdown', 'snackbar'];
 
+// Fenêtres qui ne sont pas déplaçables par nature : tiroirs latéraux et
+// feuilles mobiles, dont l'animation d'entrée porte le sens (Drawer,
+// BottomSheet, panneau de messagerie, notifications).
+const NON_DRAGGABLE_RE =
+  /(^|[-_ ])(drawer|bottom-sheet|sheet-panel|messaging-panel|notifications-popover)/;
+
 // Classes de sous-éléments d'un modal qui matchent MODAL_SELECTORS par accident
 // (ex: "ui-modal-body", "dialog-body", "task-step-header") — il faut les ignorer
 // dans le walk pour ne JAMAIS prendre un sous-élément comme container draggable.
@@ -57,6 +63,167 @@ function isModalContainer(el) {
   if (!el?.dataset?.draggableEnhanced) return false;
   if (el.parentElement?.matches?.(OVERLAY_SELECTORS)) return true;
   return !isModalSubpart(el);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Géométrie mémorisée (position / taille par fenêtre)                */
+/* ------------------------------------------------------------------ */
+
+const GEOMETRY_PREFIX = 'emag:modal-geometry:v1:';
+const TRANSIENT_CLASSES = new Set(['modal-draggable-enhanced', 'modal-dragging', 'modal-resizing']);
+
+/** Clé stable : classes du modal hors classes d'état, triées. */
+function geometryKey(modal) {
+  const raw = typeof modal.className === 'string' ? modal.className : '';
+  const base = raw
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((c) => !TRANSIENT_CLASSES.has(c))
+    .sort()
+    .join('.');
+  return base || 'modal';
+}
+
+function readGeometry(modal) {
+  try {
+    const raw = window.localStorage.getItem(GEOMETRY_PREFIX + geometryKey(modal));
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveGeometry(modal, position = null) {
+  if (!modal || !modal.dataset.dragInitialized) return;
+  try {
+    const rect = modal.getBoundingClientRect();
+    window.localStorage.setItem(
+      GEOMETRY_PREFIX + geometryKey(modal),
+      JSON.stringify({
+        // `position` évite de relire un rect encore animé par une transition CSS.
+        left: position?.left ?? rect.left,
+        top: position?.top ?? rect.top,
+        width: modal.style.width ? rect.width : null,
+        height: modal.style.height ? rect.height : null,
+      }),
+    );
+  } catch {
+    /* stockage indisponible : la fenêtre reste déplaçable, sans mémoire */
+  }
+}
+
+function clearGeometry(modal) {
+  try {
+    window.localStorage.removeItem(GEOMETRY_PREFIX + geometryKey(modal));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Ramène une position dans le viewport en gardant 40 px visibles. */
+function clampPosition(left, top, width) {
+  const minVisible = 40;
+  return {
+    left: Math.max(-width + minVisible, Math.min(window.innerWidth - minVisible, left)),
+    top: Math.max(0, Math.min(window.innerHeight - minVisible, top)),
+  };
+}
+
+/** Fait passer le modal en position fixe (une seule fois) et renvoie son rect. */
+function ensureFloating(modal) {
+  const rect = modal.getBoundingClientRect();
+  if (!modal.dataset.dragInitialized) {
+    modal.dataset.dragOrigWidth = rect.width + 'px';
+    modal.dataset.dragOrigHeight = rect.height + 'px';
+    modal.dataset.dragInitialized = '1';
+  }
+  modal.style.position = 'fixed';
+  modal.style.left = rect.left + 'px';
+  modal.style.top = rect.top + 'px';
+  modal.style.margin = '0';
+  modal.style.transform = 'none';
+  if (!modal.style.width || modal.style.width === 'auto') {
+    modal.style.width = rect.width + 'px';
+  }
+  if (!modal.style.height || modal.style.height === 'auto') {
+    modal.style.height = rect.height + 'px';
+  }
+  return rect;
+}
+
+/** Réapplique la géométrie mémorisée à l'ouverture d'une fenêtre. */
+function applyStoredGeometry(modal) {
+  const saved = readGeometry(modal);
+  if (!saved) return;
+
+  const rect = modal.getBoundingClientRect();
+  const width = saved.width || rect.width;
+  const { left, top } = clampPosition(saved.left, saved.top, width);
+
+  if (!modal.dataset.dragInitialized) {
+    modal.dataset.dragOrigWidth = rect.width + 'px';
+    modal.dataset.dragOrigHeight = rect.height + 'px';
+  }
+  modal.dataset.dragInitialized = '1';
+  modal.style.position = 'fixed';
+  modal.style.left = left + 'px';
+  modal.style.top = top + 'px';
+  modal.style.margin = '0';
+  modal.style.transform = 'none';
+  if (saved.width) {
+    modal.style.width = width + 'px';
+    modal.style.maxWidth = 'none';
+  }
+  if (saved.height && !modal.matches?.('.no-resize')) {
+    modal.style.height = saved.height + 'px';
+    modal.style.maxHeight = 'none';
+  }
+}
+
+/** Ramène dans le viewport toutes les fenêtres déplacées (resize / rotation). */
+function reclampVisibleModals() {
+  document.querySelectorAll('[data-draggable-enhanced]').forEach((modal) => {
+    if (!modal.style.left && !modal.style.top) return;
+    const rect = modal.getBoundingClientRect();
+    const { left, top } = clampPosition(rect.left, rect.top, rect.width);
+    modal.style.left = left + 'px';
+    modal.style.top = top + 'px';
+  });
+}
+
+/** Déplacement au clavier (flèches sur l'en-tête focalisé). */
+function onKeyDown(e) {
+  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+  const header = e.target.closest?.('.modal-drag-handle');
+  if (!header) return;
+
+  let modal = null;
+  let candidate = header.parentElement;
+  while (candidate) {
+    if (isModalContainer(candidate)) {
+      modal = candidate;
+      break;
+    }
+    if (candidate.matches?.(OVERLAY_SELECTORS)) break;
+    candidate = candidate.parentElement;
+  }
+  if (!modal) return;
+
+  e.preventDefault();
+  const rect = ensureFloating(modal);
+  // La position courante vient du style inline : le rect peut être encore
+  // animé par une transition CSS sur left/top.
+  const baseLeft = parseFloat(modal.style.left) || rect.left;
+  const baseTop = parseFloat(modal.style.top) || rect.top;
+  const step = e.shiftKey ? 1 : 10;
+  const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+  const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+  const { left, top } = clampPosition(baseLeft + dx, baseTop + dy, rect.width);
+  modal.style.left = left + 'px';
+  modal.style.top = top + 'px';
+  saveGeometry(modal, { left, top });
 }
 
 /* ------------------------------------------------------------------ */
@@ -136,45 +303,10 @@ function onDragStart(e) {
 
   e.preventDefault();
 
-  // Initialiser le positionnement si pas encore fait
-  const rect = modal.getBoundingClientRect();
-  const computedStyle = window.getComputedStyle(modal);
-
-  if (!modal.dataset.dragInitialized) {
-    // Première fois : fixer la position pour permettre le déplacement
-    // Sauvegarder les dimensions originales
-    modal.dataset.dragOrigWidth = rect.width + 'px';
-    modal.dataset.dragOrigHeight = rect.height + 'px';
-    modal.dataset.dragInitialized = '1';
-  }
-
-  // Calculer la position actuelle effective
-  let currentLeft, currentTop;
-  if (computedStyle.position === 'fixed' || computedStyle.position === 'absolute') {
-    currentLeft = rect.left;
-    currentTop = rect.top;
-  } else {
-    currentLeft = rect.left;
-    currentTop = rect.top;
-  }
-
-  // Appliquer position fixed pour le drag
-  if (computedStyle.position !== 'fixed' && computedStyle.position !== 'absolute') {
-    modal.style.position = 'fixed';
-  }
-  // Forcer position fixe
-  modal.style.position = 'fixed';
-  modal.style.left = currentLeft + 'px';
-  modal.style.top = currentTop + 'px';
-  modal.style.margin = '0';
-  modal.style.transform = 'none';
-  // Conserver les dimensions si le modal utilisait des largeurs relatives
-  if (!modal.style.width || modal.style.width === 'auto') {
-    modal.style.width = rect.width + 'px';
-  }
-  if (!modal.style.height || modal.style.height === 'auto') {
-    modal.style.height = rect.height + 'px';
-  }
+  // Passer en position fixe (et mémoriser les dimensions d'origine)
+  const rect = ensureFloating(modal);
+  const currentLeft = rect.left;
+  const currentTop = rect.top;
 
   dragState.active = true;
   dragState.modal = modal;
@@ -214,6 +346,7 @@ function onDragEnd() {
 
   if (dragState.modal) {
     dragState.modal.classList.remove('modal-dragging');
+    saveGeometry(dragState.modal);
   }
 
   dragState.active = false;
@@ -332,6 +465,7 @@ function onResizeEnd() {
 
   if (resizeState.modal) {
     resizeState.modal.classList.remove('modal-resizing');
+    saveGeometry(resizeState.modal);
   }
 
   resizeState.active = false;
@@ -378,6 +512,9 @@ function enhanceModal(modal) {
   ).toLowerCase();
   if (IGNORE_CLASSES.some((c) => classes.includes(c))) return;
 
+  // Tiroirs et feuilles mobiles : non déplaçables par nature.
+  if (NON_DRAGGABLE_RE.test(classes)) return;
+
   // Exclure les sous-parties (body, footer, close, actions, title, name), sauf si
   // l'élément est l'enfant direct de l'overlay : c'est alors la fenêtre elle-même
   // (ex. .affaire-modal-content, .task-actions-modal).
@@ -405,6 +542,13 @@ function enhanceModal(modal) {
     // Insérer au tout début du modal
     modal.insertBefore(gripBar, modal.firstChild);
   }
+
+  // L'en-tête devient focusable pour le déplacement au clavier.
+  const handle = modal.querySelector('.modal-drag-handle');
+  if (handle && !handle.hasAttribute('tabindex')) handle.setAttribute('tabindex', '0');
+
+  // Restaurer la position/taille mémorisées de cette fenêtre.
+  applyStoredGeometry(modal);
 }
 
 /* ------------------------------------------------------------------ */
@@ -480,6 +624,7 @@ function onDblClick(e) {
   modal.style.maxWidth = '';
   modal.style.maxHeight = '';
   delete modal.dataset.dragInitialized;
+  clearGeometry(modal);
 }
 
 /* ------------------------------------------------------------------ */
@@ -488,12 +633,16 @@ function onDblClick(e) {
 
 export function useDraggableModals() {
   useEffect(() => {
-    // Event listeners globaux
-    document.addEventListener('mousedown', onDragStart, true);
-    document.addEventListener('mousedown', onResizeStart, true);
-    document.addEventListener('mousemove', onMouseMove, true);
-    document.addEventListener('mouseup', onMouseUp, true);
+    // Event listeners globaux — Pointer Events : souris, tactile et stylet.
+    document.addEventListener('pointerdown', onDragStart, true);
+    document.addEventListener('pointerdown', onResizeStart, true);
+    document.addEventListener('pointermove', onMouseMove, true);
+    document.addEventListener('pointerup', onMouseUp, true);
+    document.addEventListener('pointercancel', onMouseUp, true);
     document.addEventListener('dblclick', onDblClick, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('resize', reclampVisibleModals);
+    window.addEventListener('orientationchange', reclampVisibleModals);
 
     // Scan initial
     scanAndEnhance();
@@ -529,11 +678,15 @@ export function useDraggableModals() {
     observer.observe(document.body, { childList: true, subtree: true });
 
     return () => {
-      document.removeEventListener('mousedown', onDragStart, true);
-      document.removeEventListener('mousedown', onResizeStart, true);
-      document.removeEventListener('mousemove', onMouseMove, true);
-      document.removeEventListener('mouseup', onMouseUp, true);
+      document.removeEventListener('pointerdown', onDragStart, true);
+      document.removeEventListener('pointerdown', onResizeStart, true);
+      document.removeEventListener('pointermove', onMouseMove, true);
+      document.removeEventListener('pointerup', onMouseUp, true);
+      document.removeEventListener('pointercancel', onMouseUp, true);
       document.removeEventListener('dblclick', onDblClick, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('resize', reclampVisibleModals);
+      window.removeEventListener('orientationchange', reclampVisibleModals);
       observer.disconnect();
     };
   }, []);

@@ -36,6 +36,7 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:migrate:status": "node scripts/migrate.mjs --status",
     "audit:routes": "node scripts/audit-routes.mjs",
+    "audit:modals": "node scripts/audit-modals.mjs",
     "audit:bundle": "node scripts/check-bundle-budget.mjs",
     "audit:bundle:strict": "node scripts/check-bundle-budget.mjs --strict",
     "docs:check": "node scripts/check-doc-coherence.mjs",

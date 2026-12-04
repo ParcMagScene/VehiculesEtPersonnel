@@ -43,6 +43,8 @@ jobs:
         run: npm run lint
       - name: Prettier
         run: npm run format:check
+      - name: Fenêtres déplaçables
+        run: npm run audit:modals
 
   # ─── Tests backend ────────────────────────────────────────────
   # Bloquant : check syntaxique + smoke boot + node:test.

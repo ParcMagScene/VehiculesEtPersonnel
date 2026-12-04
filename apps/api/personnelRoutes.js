@@ -7,6 +7,7 @@ import { cacheMiddleware, invalidateOnSuccess, personnelPlanningCache } from './
 import db, { addToHistory } from './database.js';
 import { alertAssignmentCreated } from './emailService.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { personSchema } from './schemas/crud.js';
 import { personnelImportSchema, validate } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
@@ -27,6 +28,12 @@ const stripSensitive = (person) => {
 
 const isAdminUser = (user) => user?.role === 'admin';
 
+// ═══ Garde d'écriture ═══
+// Toutes les écritures de ce module (personnes, disponibilités, missions,
+// affectations) portent `requireNotReadOnly` après `authenticateToken` : un
+// compte en lecture seule est refusé (403), les autres profils sont inchangés.
+// Les suppressions de personnes/missions restent réservées aux administrateurs
+// (`requireAdmin`), comme les compétences et les postes.
 export function setupPersonsRoutes(app, authenticateToken, requireAdmin) {
   // GET /api/persons — Liste tout le personnel (avec compétences)
   app.get('/api/persons', authenticateToken, (req, res) => {
@@ -130,17 +137,22 @@ export function setupPersonsRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // POST /api/persons — Créer une personne
-  app.post('/api/persons', authenticateToken, validate(personSchema), (req, res) => {
-    try {
-      const p = req.body;
-      if (!p.first_name || !p.last_name) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'first_name et last_name sont requis' });
-      }
+  app.post(
+    '/api/persons',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(personSchema),
+    (req, res) => {
+      try {
+        const p = req.body;
+        if (!p.first_name || !p.last_name) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'first_name et last_name sont requis' });
+        }
 
-      const admin = isAdminUser(req.user);
-      const stmt = db.prepare(`
+        const admin = isAdminUser(req.user);
+        const stmt = db.prepare(`
         INSERT INTO persons (first_name, last_name, email, phone, type, status,
           user_id, driver_id, license_types, certifications, contract_type, default_positions, notes, photo,
           address, postal_code, city, country,
@@ -152,79 +164,81 @@ export function setupPersonsRoutes(app, authenticateToken, requireAdmin) {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
-      const result = stmt.run(
-        p.first_name,
-        p.last_name,
-        p.email || null,
-        p.phone || null,
-        p.type || 'permanent',
-        p.status || 'active',
-        p.user_id || null,
-        p.driver_id || null,
-        JSON.stringify(p.license_types || []),
-        JSON.stringify(p.certifications || []),
-        p.contract_type || null,
-        p.default_positions || '[]',
-        p.notes || null,
-        p.photo || null,
-        p.address || null,
-        p.postal_code || null,
-        p.city || null,
-        p.country || null,
-        p.phone_personal || null,
-        p.personal_email || null,
-        p.birth_date || null,
-        p.emergency_contact_name || null,
-        p.emergency_contact_phone || null,
-        p.emergency_contact_relation || null,
-        p.linkedin_url || null,
-        admin ? p.social_security_number || null : null,
-        admin ? p.iban || null : null,
-        admin ? p.hr_notes || null : null,
-        req.user.id,
-        req.user.id,
-      );
-
-      // Ajouter les compétences si fournies
-      if (p.skills && p.skills.length > 0) {
-        const skillStmt = db.prepare(
-          'INSERT OR IGNORE INTO person_skills (person_id, skill_id, level) VALUES (?, ?, ?)',
+        const result = stmt.run(
+          p.first_name,
+          p.last_name,
+          p.email || null,
+          p.phone || null,
+          p.type || 'permanent',
+          p.status || 'active',
+          p.user_id || null,
+          p.driver_id || null,
+          JSON.stringify(p.license_types || []),
+          JSON.stringify(p.certifications || []),
+          p.contract_type || null,
+          p.default_positions || '[]',
+          p.notes || null,
+          p.photo || null,
+          p.address || null,
+          p.postal_code || null,
+          p.city || null,
+          p.country || null,
+          p.phone_personal || null,
+          p.personal_email || null,
+          p.birth_date || null,
+          p.emergency_contact_name || null,
+          p.emergency_contact_phone || null,
+          p.emergency_contact_relation || null,
+          p.linkedin_url || null,
+          admin ? p.social_security_number || null : null,
+          admin ? p.iban || null : null,
+          admin ? p.hr_notes || null : null,
+          req.user.id,
+          req.user.id,
         );
-        for (const skill of p.skills) {
-          skillStmt.run(
-            result.lastInsertRowid,
-            skill.skill_id || skill.id,
-            skill.level || 'intermédiaire',
+
+        // Ajouter les compétences si fournies
+        if (p.skills && p.skills.length > 0) {
+          const skillStmt = db.prepare(
+            'INSERT OR IGNORE INTO person_skills (person_id, skill_id, level) VALUES (?, ?, ?)',
           );
+          for (const skill of p.skills) {
+            skillStmt.run(
+              result.lastInsertRowid,
+              skill.skill_id || skill.id,
+              skill.level || 'intermédiaire',
+            );
+          }
         }
-      }
 
-      addToHistory('person', result.lastInsertRowid, 'created', p, req.user.id, req.user.name);
+        addToHistory('person', result.lastInsertRowid, 'created', p, req.user.id, req.user.name);
 
-      // Renvoyer l'objet complet
-      let created = db.prepare('SELECT * FROM persons WHERE id = ?').get(result.lastInsertRowid);
-      if (!admin) created = stripSensitive(created);
-      created.skills = db
-        .prepare(
-          `
+        // Renvoyer l'objet complet
+        let created = db.prepare('SELECT * FROM persons WHERE id = ?').get(result.lastInsertRowid);
+        if (!admin) created = stripSensitive(created);
+        created.skills = db
+          .prepare(
+            `
         SELECT ps.skill_id, ps.level, s.name, s.category
         FROM person_skills ps JOIN skills s ON s.id = ps.skill_id
         WHERE ps.person_id = ?
       `,
-        )
-        .all(created.id);
+          )
+          .all(created.id);
 
-      res.status(201).json(created);
-    } catch (error) {
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        res.status(201).json(created);
+      } catch (error) {
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // PUT /api/persons/:id — Modifier une personne
   app.put(
     '/api/persons/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate({ params: numericIdSchema, body: personSchema }),
     (req, res) => {
       try {
@@ -839,6 +853,7 @@ export function setupAvailabilitiesRoutes(app, authenticateToken, requireAdmin) 
   app.post(
     '/api/availabilities',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {
@@ -935,6 +950,7 @@ export function setupAvailabilitiesRoutes(app, authenticateToken, requireAdmin) 
   app.put(
     '/api/availabilities/:id',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {
@@ -1101,6 +1117,7 @@ export function setupAvailabilitiesRoutes(app, authenticateToken, requireAdmin) 
   app.delete(
     '/api/availabilities/:id',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {
@@ -1263,6 +1280,7 @@ export function setupMissionsRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/missions',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {
@@ -1330,6 +1348,7 @@ export function setupMissionsRoutes(app, authenticateToken, requireAdmin) {
   app.put(
     '/api/missions/:id',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {
@@ -1467,7 +1486,7 @@ export function setupAssignmentsRoutes(app, authenticateToken) {
   });
 
   // POST /api/assignments — Créer une affectation
-  app.post('/api/assignments', authenticateToken, (req, res) => {
+  app.post('/api/assignments', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const a = req.body;
       if (!a.mission_id || !a.person_id) {
@@ -1579,7 +1598,7 @@ export function setupAssignmentsRoutes(app, authenticateToken) {
   });
 
   // PUT /api/assignments/:id — Modifier une affectation (statut, commentaire)
-  app.put('/api/assignments/:id', authenticateToken, (req, res) => {
+  app.put('/api/assignments/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const a = req.body;
       const existing = db
@@ -1664,7 +1683,7 @@ export function setupAssignmentsRoutes(app, authenticateToken) {
   });
 
   // DELETE /api/assignments/:id — Supprimer une affectation
-  app.delete('/api/assignments/:id', authenticateToken, (req, res) => {
+  app.delete('/api/assignments/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const existing = db
         .prepare('SELECT * FROM mission_assignments WHERE id = ?')

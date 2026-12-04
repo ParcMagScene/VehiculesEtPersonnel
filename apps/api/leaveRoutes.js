@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import db, { addToHistory } from './database.js';
 import { alertLeaveDecision } from './emailService.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { setCacheControl } from './middleware/cacheControl.js';
 import { validate } from './schemas/imports.js';
 import {
@@ -250,6 +251,16 @@ function calculatePriorityScore(personId) {
 // ═══════════════════════════════════════
 
 export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
+  // ═══ Garde d'écriture ═══
+  // Les écritures congés (demande, décision, signature, annulation,
+  // justification) portent `requireNotReadOnly` après `authenticateToken` : un
+  // compte en lecture seule est refusé (403). Les contrôles de propriété et le
+  // rôle restent inchangés pour les autres profils ; les jours fériés et les
+  // soldes restent réservés aux administrateurs (`requireAdmin`).
+  //
+  // Reste ouverte, volontairement : `POST /api/leaves/calculate`, un calcul de
+  // période de congé qui n'écrit rien en base.
+
   // ──────────────────────────────────────
   // CONSTANTES ET TYPES DE CONGÉS
   // ──────────────────────────────────────
@@ -407,113 +418,118 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
   // ──────────────────────────────────────
 
   // POST /api/leaves — Créer une demande de congé
-  app.post('/api/leaves', authenticateToken, validate(leaveCreateSchema), (req, res) => {
-    try {
-      const {
-        personId,
-        leaveType,
-        exceptionalType,
-        startDate,
-        endDate,
-        startPeriod,
-        endPeriod,
-        employeeComment,
-        signatureEmployee,
-      } = req.body;
+  app.post(
+    '/api/leaves',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(leaveCreateSchema),
+    (req, res) => {
+      try {
+        const {
+          personId,
+          leaveType,
+          exceptionalType,
+          startDate,
+          endDate,
+          startPeriod,
+          endPeriod,
+          employeeComment,
+          signatureEmployee,
+        } = req.body;
 
-      // Validations de base
-      if (!personId || !startDate || !endDate) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'person_id, start_date et end_date sont requis' });
-      }
-      if (!leaveType || !LEAVE_TYPES[leaveType]) {
-        return res.status(400).json({ success: false, error: 'Type de congé invalide' });
-      }
+        // Validations de base
+        if (!personId || !startDate || !endDate) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'person_id, start_date et end_date sont requis' });
+        }
+        if (!leaveType || !LEAVE_TYPES[leaveType]) {
+          return res.status(400).json({ success: false, error: 'Type de congé invalide' });
+        }
 
-      // Vérifier que la personne existe
-      const person = db.prepare('SELECT * FROM persons WHERE id = ?').get(personId);
-      if (!person) return res.status(404).json({ success: false, error: 'Personne non trouvée' });
+        // Vérifier que la personne existe
+        const person = db.prepare('SELECT * FROM persons WHERE id = ?').get(personId);
+        if (!person) return res.status(404).json({ success: false, error: 'Personne non trouvée' });
 
-      // Vérifier les dates
-      if (new Date(endDate) < new Date(startDate)) {
-        return res.status(400).json({
-          success: false,
-          error: 'La date de fin doit être postérieure à la date de début',
-        });
-      }
+        // Vérifier les dates
+        if (new Date(endDate) < new Date(startDate)) {
+          return res.status(400).json({
+            success: false,
+            error: 'La date de fin doit être postérieure à la date de début',
+          });
+        }
 
-      // Calculer les jours ouvrables
-      let workingDays;
-      if (
-        leaveType === 'exceptionnel' &&
-        exceptionalType &&
-        EXCEPTIONAL_LEAVE_DURATIONS[exceptionalType]
-      ) {
-        workingDays = EXCEPTIONAL_LEAVE_DURATIONS[exceptionalType].days;
-      } else {
-        workingDays = calcWorkingDays(startDate, endDate, startPeriod || 'AM', endPeriod || 'PM');
-      }
+        // Calculer les jours ouvrables
+        let workingDays;
+        if (
+          leaveType === 'exceptionnel' &&
+          exceptionalType &&
+          EXCEPTIONAL_LEAVE_DURATIONS[exceptionalType]
+        ) {
+          workingDays = EXCEPTIONAL_LEAVE_DURATIONS[exceptionalType].days;
+        } else {
+          workingDays = calcWorkingDays(startDate, endDate, startPeriod || 'AM', endPeriod || 'PM');
+        }
 
-      if (workingDays <= 0) {
-        return res.status(400).json({
-          success: false,
-          error: 'La période sélectionnée ne contient aucun jour ouvrable',
-        });
-      }
+        if (workingDays <= 0) {
+          return res.status(400).json({
+            success: false,
+            error: 'La période sélectionnée ne contient aucun jour ouvrable',
+          });
+        }
 
-      // Vérifier le justificatif pour congé maladie et certains congés exceptionnels
-      const typeConfig = LEAVE_TYPES[leaveType];
-      if (typeConfig.requiresJustification && leaveType === 'maladie') {
-        // Le justificatif sera uploadé en pièce jointe séparément
-      }
+        // Vérifier le justificatif pour congé maladie et certains congés exceptionnels
+        const typeConfig = LEAVE_TYPES[leaveType];
+        if (typeConfig.requiresJustification && leaveType === 'maladie') {
+          // Le justificatif sera uploadé en pièce jointe séparément
+        }
 
-      // Vérifier le solde pour les congés déductibles.
-      if (LEAVE_TYPES[leaveType]?.deductsBalance) {
-        const year = new Date(startDate).getFullYear();
-        const balance = db
-          .prepare('SELECT * FROM leave_balances WHERE person_id = ? AND year = ? AND type = ?')
-          .get(personId, year, leaveType);
+        // Vérifier le solde pour les congés déductibles.
+        if (LEAVE_TYPES[leaveType]?.deductsBalance) {
+          const year = new Date(startDate).getFullYear();
+          const balance = db
+            .prepare('SELECT * FROM leave_balances WHERE person_id = ? AND year = ? AND type = ?')
+            .get(personId, year, leaveType);
 
-        if (balance) {
-          const remaining = balance.days_entitled - balance.days_taken;
-          if (workingDays > remaining) {
-            return res.status(400).json({
-              error: `Solde insuffisant. Restant : ${remaining} jours, demandé : ${workingDays} jours`,
-              balance: { entitled: balance.days_entitled, taken: balance.days_taken, remaining },
-            });
+          if (balance) {
+            const remaining = balance.days_entitled - balance.days_taken;
+            if (workingDays > remaining) {
+              return res.status(400).json({
+                error: `Solde insuffisant. Restant : ${remaining} jours, demandé : ${workingDays} jours`,
+                balance: { entitled: balance.days_entitled, taken: balance.days_taken, remaining },
+              });
+            }
           }
         }
-      }
 
-      // Vérifier les chevauchements avec d'autres demandes acceptées
-      const overlapping = db
-        .prepare(
-          `
+        // Vérifier les chevauchements avec d'autres demandes acceptées
+        const overlapping = db
+          .prepare(
+            `
         SELECT * FROM leave_requests 
         WHERE person_id = ? AND status IN ('pending', 'accepted')
         AND start_date <= ? AND end_date >= ?
       `,
-        )
-        .all(personId, endDate, startDate);
+          )
+          .all(personId, endDate, startDate);
 
-      if (overlapping.length > 0) {
-        return res.status(409).json({
-          error: 'Une demande de congé existe déjà pour cette période',
-          existing: overlapping,
-        });
-      }
+        if (overlapping.length > 0) {
+          return res.status(409).json({
+            error: 'Une demande de congé existe déjà pour cette période',
+            existing: overlapping,
+          });
+        }
 
-      // Calculer le score de priorité
-      const priorityScore = calculatePriorityScore(personId);
+        // Calculer le score de priorité
+        const priorityScore = calculatePriorityScore(personId);
 
-      // Trouver le user_id associé à cette personne
-      const userId = person.user_id || null;
+        // Trouver le user_id associé à cette personne
+        const userId = person.user_id || null;
 
-      const result = db.transaction(() => {
-        const inserted = db
-          .prepare(
-            `
+        const result = db.transaction(() => {
+          const inserted = db
+            .prepare(
+              `
           INSERT INTO leave_requests (
             person_id, user_id, request_date, leave_type, exceptional_type,
             start_date, end_date, start_period, end_period, working_days,
@@ -522,104 +538,109 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
           ) VALUES (?, ?, date('now'), ?, ?, ?, ?, ?, ?, ?, ?, 'accepted',
             'Validée automatiquement', datetime('now'), ?, ?, ?)
         `,
-          )
-          .run(
-            personId,
-            userId,
-            leaveType,
-            exceptionalType || null,
-            startDate,
-            endDate,
-            startPeriod || 'AM',
-            endPeriod || 'PM',
-            workingDays,
-            employeeComment || null,
-            signatureEmployee || null,
-            signatureEmployee ? new Date().toISOString() : null,
-            priorityScore,
-          );
-        const leaveId = inserted.lastInsertRowid;
+            )
+            .run(
+              personId,
+              userId,
+              leaveType,
+              exceptionalType || null,
+              startDate,
+              endDate,
+              startPeriod || 'AM',
+              endPeriod || 'PM',
+              workingDays,
+              employeeComment || null,
+              signatureEmployee || null,
+              signatureEmployee ? new Date().toISOString() : null,
+              priorityScore,
+            );
+          const leaveId = inserted.lastInsertRowid;
 
-        db.prepare(
-          `
+          db.prepare(
+            `
           INSERT INTO leave_request_history (leave_request_id, action, new_value, performed_by)
           VALUES (?, 'created', ?, ?)
         `,
-        ).run(leaveId, JSON.stringify({ leaveType, startDate, endDate, workingDays }), req.user.id);
-        db.prepare(
-          `
+          ).run(
+            leaveId,
+            JSON.stringify({ leaveType, startDate, endDate, workingDays }),
+            req.user.id,
+          );
+          db.prepare(
+            `
           INSERT INTO leave_request_history (leave_request_id, action, old_value, new_value, performed_by)
           VALUES (?, 'status_changed', ?, ?, ?)
         `,
-        ).run(
-          leaveId,
-          JSON.stringify({ status: 'pending' }),
-          JSON.stringify({ status: 'accepted', automatic: true }),
-          req.user.id,
-        );
+          ).run(
+            leaveId,
+            JSON.stringify({ status: 'pending' }),
+            JSON.stringify({ status: 'accepted', automatic: true }),
+            req.user.id,
+          );
 
-        db.prepare(
-          `
+          db.prepare(
+            `
           INSERT INTO availabilities (person_id, start_date, end_date, start_period, end_period,
             type, reason, source, status, approved_at, created_by)
           VALUES (?, ?, ?, ?, ?, ?, ?, 'leave_request', 'approved', datetime('now'), ?)
         `,
-        ).run(
-          personId,
-          startDate,
-          endDate,
-          startPeriod || 'AM',
-          endPeriod || 'PM',
-          leaveType,
-          employeeComment || `Demande de ${LEAVE_TYPES[leaveType]?.label || leaveType}`,
+          ).run(
+            personId,
+            startDate,
+            endDate,
+            startPeriod || 'AM',
+            endPeriod || 'PM',
+            leaveType,
+            employeeComment || `Demande de ${LEAVE_TYPES[leaveType]?.label || leaveType}`,
+            req.user.id,
+          );
+
+          if (LEAVE_TYPES[leaveType]?.deductsBalance) {
+            const year = new Date(startDate).getFullYear();
+            const existingBalance = db
+              .prepare('SELECT * FROM leave_balances WHERE person_id = ? AND year = ? AND type = ?')
+              .get(personId, year, leaveType);
+            if (existingBalance) {
+              db.prepare('UPDATE leave_balances SET days_taken = days_taken + ? WHERE id = ?').run(
+                workingDays,
+                existingBalance.id,
+              );
+            } else {
+              db.prepare(
+                'INSERT INTO leave_balances (person_id, year, type, days_entitled, days_taken) VALUES (?, ?, ?, ?, ?)',
+              ).run(personId, year, leaveType, DAYS_PER_YEAR, workingDays);
+            }
+          }
+
+          return inserted;
+        })();
+
+        const created = db
+          .prepare('SELECT * FROM leave_requests WHERE id = ?')
+          .get(result.lastInsertRowid);
+
+        addToHistory(
+          'leave_request',
+          result.lastInsertRowid,
+          'created',
+          { leaveType, startDate, endDate, workingDays },
           req.user.id,
+          req.user.name,
         );
 
-        if (LEAVE_TYPES[leaveType]?.deductsBalance) {
-          const year = new Date(startDate).getFullYear();
-          const existingBalance = db
-            .prepare('SELECT * FROM leave_balances WHERE person_id = ? AND year = ? AND type = ?')
-            .get(personId, year, leaveType);
-          if (existingBalance) {
-            db.prepare('UPDATE leave_balances SET days_taken = days_taken + ? WHERE id = ?').run(
-              workingDays,
-              existingBalance.id,
-            );
-          } else {
-            db.prepare(
-              'INSERT INTO leave_balances (person_id, year, type, days_entitled, days_taken) VALUES (?, ?, ?, ?, ?)',
-            ).run(personId, year, leaveType, DAYS_PER_YEAR, workingDays);
-          }
-        }
+        // Notifier le salarié de la validation automatique.
+        alertLeaveDecision(db, created, 'Validation automatique').catch((emailErr) => {
+          logger.warn('Alerte email validation automatique congé:', emailErr.message);
+        });
 
-        return inserted;
-      })();
-
-      const created = db
-        .prepare('SELECT * FROM leave_requests WHERE id = ?')
-        .get(result.lastInsertRowid);
-
-      addToHistory(
-        'leave_request',
-        result.lastInsertRowid,
-        'created',
-        { leaveType, startDate, endDate, workingDays },
-        req.user.id,
-        req.user.name,
-      );
-
-      // Notifier le salarié de la validation automatique.
-      alertLeaveDecision(db, created, 'Validation automatique').catch((emailErr) => {
-        logger.warn('Alerte email validation automatique congé:', emailErr.message);
-      });
-
-      res.status(201).json(created);
-    } catch (error) {
-      logger.error('Erreur POST /api/leaves:', error);
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        res.status(201).json(created);
+      } catch (error) {
+        logger.error('Erreur POST /api/leaves:', error);
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ──────────────────────────────────────
   // CONSULTATION
@@ -802,6 +823,7 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
   app.put(
     '/api/leaves/:id/decision',
     authenticateToken,
+    requireNotReadOnly,
     validate(leaveDecisionSchema),
     (req, res) => {
       try {
@@ -1013,74 +1035,81 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
   // ──────────────────────────────────────
 
   // PUT /api/leaves/:id/sign — Ajouter une signature (salarié ou admin)
-  app.put('/api/leaves/:id/sign', authenticateToken, validate(leaveSignSchema), (req, res) => {
-    try {
-      const { signature, role } = req.body; // role = 'employee' ou 'admin'
+  app.put(
+    '/api/leaves/:id/sign',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(leaveSignSchema),
+    (req, res) => {
+      try {
+        const { signature, role } = req.body; // role = 'employee' ou 'admin'
 
-      const existing = db
-        .prepare(
-          'SELECT lr.*, p.user_id as owner_user_id FROM leave_requests lr JOIN persons p ON p.id = lr.person_id WHERE lr.id = ?',
-        )
-        .get(req.params.id);
-      if (!existing) return res.status(404).json({ success: false, error: 'Demande non trouvée' });
+        const existing = db
+          .prepare(
+            'SELECT lr.*, p.user_id as owner_user_id FROM leave_requests lr JOIN persons p ON p.id = lr.person_id WHERE lr.id = ?',
+          )
+          .get(req.params.id);
+        if (!existing)
+          return res.status(404).json({ success: false, error: 'Demande non trouvée' });
 
-      // Vérifier propriété pour signature employee, ou admin pour signature admin
-      const currentUser = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(req.user.id);
-      if (role === 'employee' && existing.owner_user_id !== req.user.id) {
-        return res
-          .status(403)
-          .json({ success: false, error: 'Vous ne pouvez signer que vos propres demandes' });
-      }
-      if (role === 'admin' && currentUser?.is_admin !== 1) {
-        return res.status(403).json({ success: false, error: 'Accès admin requis' });
-      }
+        // Vérifier propriété pour signature employee, ou admin pour signature admin
+        const currentUser = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(req.user.id);
+        if (role === 'employee' && existing.owner_user_id !== req.user.id) {
+          return res
+            .status(403)
+            .json({ success: false, error: 'Vous ne pouvez signer que vos propres demandes' });
+        }
+        if (role === 'admin' && currentUser?.is_admin !== 1) {
+          return res.status(403).json({ success: false, error: 'Accès admin requis' });
+        }
 
-      if (role !== 'employee' && role !== 'admin') {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Rôle invalide. Valeurs : employee, admin' });
-      }
+        if (role !== 'employee' && role !== 'admin') {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Rôle invalide. Valeurs : employee, admin' });
+        }
 
-      db.transaction(() => {
-        if (role === 'employee') {
-          db.prepare(
-            `
+        db.transaction(() => {
+          if (role === 'employee') {
+            db.prepare(
+              `
             UPDATE leave_requests SET signature_employee = ?, signature_employee_date = datetime('now'), updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
           `,
-          ).run(signature, req.params.id);
-        } else {
-          db.prepare(
-            `
+            ).run(signature, req.params.id);
+          } else {
+            db.prepare(
+              `
             UPDATE leave_requests SET signature_admin = ?, signature_admin_date = datetime('now'), updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
           `,
-          ).run(signature, req.params.id);
-        }
+            ).run(signature, req.params.id);
+          }
 
-        // Historiser
-        db.prepare(
-          `
+          // Historiser
+          db.prepare(
+            `
           INSERT INTO leave_request_history (leave_request_id, action, new_value, performed_by)
           VALUES (?, 'signed', ?, ?)
         `,
-        ).run(req.params.id, JSON.stringify({ role }), req.user.id);
-      })();
+          ).run(req.params.id, JSON.stringify({ role }), req.user.id);
+        })();
 
-      const updated = db.prepare('SELECT * FROM leave_requests WHERE id = ?').get(req.params.id);
-      res.json(updated);
-    } catch (error) {
-      logger.error(error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        const updated = db.prepare('SELECT * FROM leave_requests WHERE id = ?').get(req.params.id);
+        res.json(updated);
+      } catch (error) {
+        logger.error(error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ──────────────────────────────────────
   // ANNULATION
   // ──────────────────────────────────────
 
   // PUT /api/leaves/:id/cancel — Annuler une demande (salarié, si délai respecté)
-  app.put('/api/leaves/:id/cancel', authenticateToken, (req, res) => {
+  app.put('/api/leaves/:id/cancel', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const existing = db
         .prepare(
@@ -1163,6 +1192,7 @@ export function setupLeaveRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/leaves/:id/justification',
     authenticateToken,
+    requireNotReadOnly,
     validate(justificationSchema),
     (req, res) => {
       try {

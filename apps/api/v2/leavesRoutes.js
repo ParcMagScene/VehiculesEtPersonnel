@@ -88,6 +88,8 @@ export function setupLeavesV2Routes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── POST /api/v2/leaves/calculate ───
+  // Calcul de période en lecture seule (comme `POST /api/leaves/calculate`) :
+  // aucune écriture, donc pas de `requireNotReadOnly` ici.
   app.post('/api/v2/leaves/calculate', flagGuard, authenticateToken, (req, res) => {
     try {
       const body = req.body || {};

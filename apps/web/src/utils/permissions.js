@@ -12,6 +12,7 @@ export const PERMISSION_KEYS = {
   ],
   canManageCatalog: ['canManageCatalog', 'can_manage_catalog'],
   canManageTrucks: ['canManageTrucks', 'can_manage_trucks'],
+  canManageAnnuaire: ['canManageAnnuaire', 'can_manage_annuaire'],
 };
 
 export function userIsAdmin(user) {

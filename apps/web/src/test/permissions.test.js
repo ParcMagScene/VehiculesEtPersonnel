@@ -48,6 +48,15 @@ describe('permissions helpers', () => {
     expect(userIsReadOnly(adminNotReadOnly)).toBe(false);
   });
 
+  it('gère la permission annuaire dans les deux formats', () => {
+    expect(hasPermissionFlag({ can_manage_annuaire: true }, 'canManageAnnuaire')).toBe(true);
+    expect(hasPermissionFlag({ canManageAnnuaire: true }, 'canManageAnnuaire')).toBe(true);
+    expect(hasPermissionFlag({}, 'canManageAnnuaire')).toBe(false);
+
+    const next = setPermissionFlag({}, 'canManageAnnuaire', true);
+    expect(next).toEqual({ canManageAnnuaire: true, can_manage_annuaire: true });
+  });
+
   it('hasPermissionFlag lit les aliases sur un objet permissions brut', () => {
     const permissions = { can_manage_catalog: true };
 

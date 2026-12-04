@@ -486,6 +486,9 @@ export function setupAdminRoutes(
       if (readOnly) {
         permissions = { read_only: true };
       } else if (rawPermissions && typeof rawPermissions === 'object') {
+        // Les clés camelCase du client (`canManageAnnuaire`, …) sont converties
+        // en snake_case par normalizePermissions avant la liste blanche.
+        const normalized = normalizePermissions(rawPermissions);
         const allowedKeys = [
           'can_manage_vehicle_maintenance',
           'can_manage_equipment_maintenance',
@@ -495,7 +498,7 @@ export function setupAdminRoutes(
           'read_only',
         ];
         for (const key of allowedKeys) {
-          if (rawPermissions[key]) permissions[key] = true;
+          if (normalized[key]) permissions[key] = true;
         }
       }
       const permissionsJson = JSON.stringify(permissions);
@@ -538,6 +541,7 @@ export function setupAdminRoutes(
     canManageEquipmentMaintenance: 'can_manage_equipment_maintenance',
     canManageCatalog: 'can_manage_catalog',
     canManageTrucks: 'can_manage_trucks',
+    canManageAnnuaire: 'can_manage_annuaire',
     readOnly: 'read_only',
   };
   function normalizePermissions(raw) {

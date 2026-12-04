@@ -62,6 +62,7 @@ const UserManagement = ({ onAccessRequestChange, onNavigateToPersonnel }) => {
     canManageEquipmentMaintenance: false,
     canManageCatalog: false,
     canManageTrucks: false,
+    canManageAnnuaire: false,
   });
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
 
@@ -370,6 +371,7 @@ const UserManagement = ({ onAccessRequestChange, onNavigateToPersonnel }) => {
         permissions.canManageEquipmentMaintenance = true;
       if (createForm.canManageCatalog) permissions.canManageCatalog = true;
       if (createForm.canManageTrucks) permissions.canManageTrucks = true;
+      if (createForm.canManageAnnuaire) permissions.canManageAnnuaire = true;
 
       await api.createUser(createForm.email, createForm.name, createForm.password, {
         isAdmin: createForm.isAdmin,
@@ -388,6 +390,7 @@ const UserManagement = ({ onAccessRequestChange, onNavigateToPersonnel }) => {
         canManageEquipmentMaintenance: false,
         canManageCatalog: false,
         canManageTrucks: false,
+        canManageAnnuaire: false,
       });
       loadData(true);
       loadPersonsMap();
@@ -485,6 +488,13 @@ const UserManagement = ({ onAccessRequestChange, onNavigateToPersonnel }) => {
                       setCreateForm((prev) => ({ ...prev, canManageTrucks: e.target.checked }))
                     }
                     label="🚛 Camions"
+                  />
+                  <Checkbox
+                    checked={createForm.canManageAnnuaire}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({ ...prev, canManageAnnuaire: e.target.checked }))
+                    }
+                    label="📇 Annuaire"
                   />
                 </div>
               )}
@@ -628,6 +638,24 @@ const UserManagement = ({ onAccessRequestChange, onNavigateToPersonnel }) => {
                                 }
                               />
                               <span className="checkbox-label">🚛 Camions</span>
+                            </label>
+                          </Tooltip>
+                          <Tooltip
+                            content="Autoriser la gestion de l'annuaire (clients, fournisseurs, contacts)"
+                            position="bottom"
+                          >
+                            <label className="permission-checkbox">
+                              <Checkbox
+                                checked={hasPermissionFlag(user.permissions, 'canManageAnnuaire')}
+                                onChange={() =>
+                                  handleTogglePermission(
+                                    user.id,
+                                    'canManageAnnuaire',
+                                    user.permissions,
+                                  )
+                                }
+                              />
+                              <span className="checkbox-label">📇 Annuaire</span>
                             </label>
                           </Tooltip>
                           <Tooltip

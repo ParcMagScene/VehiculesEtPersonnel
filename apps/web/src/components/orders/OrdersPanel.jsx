@@ -188,7 +188,7 @@ function OrdersPanel({ currentUser, isMobile: _isMobile }) {
         if (activeTab === 'orders' || !orders.length) promises.push(api.getOrders(params));
         if (activeTab === 'quotes' || !quotes.length) promises.push(api.getQuotes(params));
         promises.push(api.getOrdersStats());
-        if (!clients.length) promises.push(api.getClients());
+        if (!clients.length) promises.push(api.getAllClients());
         if (activeTab === 'requests') promises.push(api.getMaterialRequests(params));
         if (shouldFetchRequestStats) promises.push(api.getMaterialRequestsStats());
         if (activeTab === 'suppliers')

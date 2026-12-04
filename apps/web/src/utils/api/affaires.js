@@ -22,6 +22,9 @@ export function registerAffairesMethods(ApiClient) {
     async getAffairesPersonnelCounts() {
       return this.request('/affaires/personnel-counts');
     },
+    async getAffaireTaskCounts() {
+      return this.request('/affaires/task-counts');
+    },
     async getAffaireMobileDetail(numeroAffaire) {
       return this.request(`/affaires/mobile/${encodeURIComponent(numeroAffaire)}/detail`);
     },

@@ -112,10 +112,24 @@ export function registerVehicleMethods(ApiClient) {
       return this.request(`/history/${entityType}/${entityId}`);
     },
 
-    // Clients — unifié vers annuaire
-    async getClients() {
-      const result = await this.request('/annuaire/clients?limit=9999');
+    // Clients — unifié vers annuaire, paginé côté serveur (évite un payload de 1,6 Mo)
+    async getClients({ page = 1, limit = 500 } = {}) {
+      const result = await this.request(`/annuaire/clients?page=${page}&limit=${limit}`);
       return result.data || result;
+    },
+    /**
+     * Récupère l'intégralité des clients en enchaînant les pages (500 par requête).
+     * À réserver aux sélecteurs qui ont besoin de la liste complète ; ne plus appeler au boot.
+     */
+    async getAllClients({ pageSize = 500, maxPages = 20 } = {}) {
+      const all = [];
+      for (let page = 1; page <= maxPages; page++) {
+        const rows = await this.getClients({ page, limit: pageSize });
+        if (!Array.isArray(rows) || rows.length === 0) break;
+        all.push(...rows);
+        if (rows.length < pageSize) break;
+      }
+      return all;
     },
     async createClient(client) {
       return this.request('/annuaire/clients', { method: 'POST', body: JSON.stringify(client) });

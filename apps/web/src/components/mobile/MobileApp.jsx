@@ -184,7 +184,7 @@ function MobileApp({ onSwitchToDesktop }) {
         const tasks = [];
         if (needClients) {
           tasks.push(
-            api.getClients().then((data) => {
+            api.getAllClients().then((data) => {
               setClients(data);
             }),
           );

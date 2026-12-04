@@ -90,7 +90,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
   const [googleEventIdsMap, setGoogleEventIdsMap] = useState({}); // { AF32844: ['eventId1', 'eventId2', ...] }
   const [attachmentsIndex, setAttachmentsIndex] = useState({ affaires: [], counts: {} }); // index des pièces jointes locales
   const [personnelCountsMap, setPersonnelCountsMap] = useState({}); // { AF32512: 2, AF32854: 1, ... }
-  const [allTasks, setAllTasks] = useState([]); // Toutes les tâches pour afficher par affaire
+  const [tasksByAffaire, setTasksByAffaire] = useState({}); // Tâches groupées par affaire
   const [isLoading, setIsLoading] = useState(true);
 
   // Filtres internes (anciennement dans App.jsx / Header)
@@ -309,13 +309,13 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     }
   }, []);
 
-  // Charger toutes les tâches (pour colonne Tâches)
-  const loadAllTasks = useCallback(async () => {
+  // Charger les tâches groupées par affaire — endpoint dédié et léger
+  // (remplace api.getTasks() sans filtre, qui renvoyait ~907 Ko de payload complet).
+  const loadTaskCounts = useCallback(async () => {
     try {
-      const data = await api.getTasks();
-      setAllTasks(Array.isArray(data) ? data : []);
+      setTasksByAffaire((await api.getAffaireTaskCounts()) || {});
     } catch {
-      setAllTasks([]);
+      setTasksByAffaire({});
     }
   }, []);
 
@@ -329,7 +329,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
         loadGoogleAffaires(),
         loadAttachmentsIndex(),
         loadPersonnelCounts(),
-        loadAllTasks(),
+        loadTaskCounts(),
       ]);
 
       if (results[0]?.status === 'rejected') {
@@ -338,7 +338,13 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
       setIsLoading(false);
     };
     loadAll();
-  }, [loadDbAffaires, loadGoogleAffaires, loadAttachmentsIndex, loadPersonnelCounts, loadAllTasks]);
+  }, [
+    loadDbAffaires,
+    loadGoogleAffaires,
+    loadAttachmentsIndex,
+    loadPersonnelCounts,
+    loadTaskCounts,
+  ]);
 
   // Refresh automatique quand une mutation cross-module invalide les affaires
   // (ex. création/modif/suppression de réservation publiée via refreshBus depuis useAppData).
@@ -455,23 +461,6 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
       };
     });
   }, [affaires, googleEventIdsMap, attachmentsIndex, reservations, personnelCountsMap]);
-
-  // Map tâches groupées par numéro d'affaire : { AF32844: [{ section, title, status }, ...] }
-  const tasksByAffaire = useMemo(() => {
-    const map = {};
-    for (const t of allTasks) {
-      const num = t.affaireNum || t.eventAffaireId;
-      if (!num) continue;
-      const key = num.toUpperCase();
-      if (!map[key]) map[key] = [];
-      map[key].push({
-        section: t.section,
-        title: t.title || t.googleEventTitle || '',
-        status: t.status,
-      });
-    }
-    return map;
-  }, [allTasks]);
 
   // Aujourd'hui au format YYYY-MM-DD
   const today = useMemo(() => {
@@ -682,7 +671,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
       const results = await Promise.allSettled([
         loadDbAffaires(),
         loadGoogleAffaires(),
-        loadAllTasks(),
+        loadTaskCounts(),
       ]);
       if (results[0]?.status === 'rejected') {
         setError('Impossible de charger les affaires depuis le serveur');
@@ -1309,7 +1298,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
             // puis rafraîchit la liste et les tâches.
             if (updatedAffaire) setSelectedAffaire(updatedAffaire);
             loadDbAffaires();
-            loadAllTasks();
+            loadTaskCounts();
           }}
           currentUser={currentUser}
         />
@@ -1324,7 +1313,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
         onDataChanged={(updatedAffaire) => {
           if (updatedAffaire) setDialogAffaire(updatedAffaire);
           loadDbAffaires();
-          loadAllTasks();
+          loadTaskCounts();
         }}
         onNavigateToEntity={onNavigateToEntity}
         currentUser={currentUser}

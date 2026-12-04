@@ -45,6 +45,7 @@ import {
 } from './router/routes.config';
 import api from './utils/api';
 import { getApiNetworkStatus, subscribeApiNetworkStatus } from './utils/api/base';
+import { dataNeedsForModule, OVERLAY_DATA_NEEDS } from './utils/moduleDataNeeds';
 
 const PresetDetachedView = lazy(() => import('./components/video/PresetDetachedView'));
 
@@ -523,6 +524,32 @@ function AppContent() {
       openEventDetailsModalRef,
       toast,
     });
+
+  // ── Chargement des datasets lourds au changement de module ──
+  // clients / persons / réservations ne sont plus chargés au démarrage (cf. moduleDataNeeds.js)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    data.ensureData(dataNeedsForModule(activeModule));
+  }, [isAuthenticated, activeModule, data.ensureData]);
+
+  // Les panneaux globaux (gestion, réservation, maintenance) ont besoin des réservations
+  // et des clients quel que soit le module courant : on les garantit à l'ouverture.
+  const overlayNeedsData = Boolean(
+    showManagement ||
+    showSettings ||
+    vehicleForDialog ||
+    vehicleForManagementEdit ||
+    selectedVehicleForMaintenance ||
+    selectedVehicleForKilometrageControl ||
+    quickReservationSlot ||
+    reservationToEdit ||
+    globalAffaireDialog,
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated || !overlayNeedsData) return;
+    data.ensureData(OVERLAY_DATA_NEEDS);
+  }, [isAuthenticated, overlayNeedsData, data.ensureData]);
 
   // ═══ Render ═══
 

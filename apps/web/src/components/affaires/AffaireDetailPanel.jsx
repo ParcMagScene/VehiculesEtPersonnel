@@ -449,7 +449,7 @@ const AffaireDetailContent = ({
     try {
       const promises = [];
       if (what === 'reservation') {
-        promises.push(api.getVehicles(), api.getClients(), api.getLocations());
+        promises.push(api.getVehicles(), api.getAllClients(), api.getLocations());
         const [vehicles, clients, locations] = await Promise.all(promises);
         setActionData((prev) => ({ ...prev, vehicles, clients, drivers: [], locations }));
       } else if (what === 'personnel') {

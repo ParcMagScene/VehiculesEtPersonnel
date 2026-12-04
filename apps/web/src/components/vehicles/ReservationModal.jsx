@@ -5,6 +5,8 @@ import { fr } from 'date-fns/locale';
 import { Link2, MapPin, Paperclip, Search, Trash2, Unlink } from 'lucide-react';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
+import { requestDatasets } from '../../utils/demandData';
+
 import {
   Button,
   Checkbox,
@@ -195,6 +197,11 @@ const ReservationModal = ({
 
   // État pour le calcul de prix de location
   const [rentalPrice, setRentalPrice] = useState(null);
+
+  // Clients / réservations ne sont plus chargés au démarrage : on les demande à l'ouverture.
+  useEffect(() => {
+    requestDatasets(['clients', 'reservations']);
+  }, []);
 
   // Charger toutes les affaires pour la recherche
   useEffect(() => {

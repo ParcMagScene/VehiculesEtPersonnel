@@ -1,10 +1,11 @@
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { STATUS } from '../constants';
 import api from '../utils/api';
 import { getPeriodTimestamp } from '../utils/dateUtils';
+import { registerDatasetLoader } from '../utils/demandData';
 import { saveToIndexedDB, STORES } from '../utils/indexedDB';
 import logger from '../utils/logger';
 import { userIsReadOnly } from '../utils/permissions';
@@ -47,6 +48,13 @@ function normalizeReservationAffaireFields(reservation) {
   };
 }
 
+// Chargeurs des datasets différés (cf. utils/moduleDataNeeds.js).
+const DATASET_LOADERS = {
+  reservations: () => api.getReservations(),
+  clients: () => api.getAllClients(),
+  persons: () => api.getPersons(),
+};
+
 /**
  * Hook centralisant les données métier (véhicules, réservations, maintenances, etc.)
  * et les opérations CRUD associées. Extrait d'App.jsx.
@@ -63,11 +71,57 @@ export function useAppData({ isAuthenticated, isAuthLoading, currentUser, toast,
   const [maintenances, setMaintenances] = useState([]);
   const [isDataLoading, setIsDataLoading] = useState(true);
 
+  // ── Datasets lourds chargés à la demande (cf. utils/moduleDataNeeds.js) ──
+  // Évite de télécharger clients/persons/réservations avant le premier écran.
+  const loadedDatasetsRef = useRef(new Set());
+  const inflightDatasetsRef = useRef(new Map());
+
+  const datasetSetters = useMemo(
+    () => ({ reservations: setReservations, clients: setClients, persons: setPersons }),
+    [],
+  );
+
+  /**
+   * Garantit le chargement des datasets demandés (idempotent, dédupliqué).
+   * @param {string[]|string} names
+   */
+  const ensureData = useCallback(
+    async (names = []) => {
+      const wanted = (Array.isArray(names) ? names : [names]).filter(
+        (name) => DATASET_LOADERS[name] && !loadedDatasetsRef.current.has(name),
+      );
+      await Promise.all(
+        wanted.map((name) => {
+          const inflight = inflightDatasetsRef.current.get(name);
+          if (inflight) return inflight;
+          const promise = DATASET_LOADERS[name]()
+            .then((value) => {
+              datasetSetters[name](Array.isArray(value) ? value : []);
+              loadedDatasetsRef.current.add(name);
+            })
+            .catch((error) => logger.warn(`Chargement différé « ${name} » échoué:`, error?.message))
+            .finally(() => inflightDatasetsRef.current.delete(name));
+          inflightDatasetsRef.current.set(name, promise);
+          return promise;
+        }),
+      );
+    },
+    [datasetSetters],
+  );
+
+  // Expose ensureData aux composants hors arbre de props (ex. ReservationModal).
+  useEffect(() => {
+    registerDatasetLoader(ensureData);
+    return () => registerDatasetLoader(null);
+  }, [ensureData]);
+
   // ══════ Chargement initial + reset au logout ══════
   useEffect(() => {
     if (!isAuthenticated || isAuthLoading) {
       // Reset au logout ou pendant la vérification auth
       setIsDataLoading(true);
+      loadedDatasetsRef.current.clear();
+      inflightDatasetsRef.current.clear();
       setVehicles([]);
       setReservations([]);
       setClients([]);
@@ -84,16 +138,15 @@ export function useAppData({ isAuthenticated, isAuthLoading, currentUser, toast,
       try {
         setIsDataLoading(true);
 
+        // Socle uniquement : les datasets volumineux sont garantis par ensureData()
+        // au changement de module (cf. dataNeedsForModule).
         const results = await Promise.allSettled([
           api.getVehicles(),
-          api.getReservations(),
-          api.getClients(),
           api.getLocations(),
           api.getGarages(),
           api.getMaintenances(),
           api.getConfig('googleCalendar'),
           api.getUsersNames(),
-          api.getPersons(),
         ]);
 
         const get = (i, fallback = []) =>
@@ -101,22 +154,19 @@ export function useAppData({ isAuthenticated, isAuthLoading, currentUser, toast,
         const failed = results.filter((r) => r.status === 'rejected');
 
         if (failed.length > 0) {
-          logger.warn(`${failed.length}/9 endpoints échoués au chargement initial`);
+          logger.warn(`${failed.length}/${results.length} endpoints échoués au chargement initial`);
           // Note: les erreurs 401 sont déjà gérées par api.request() (refresh + retry ou clearAuth + reload).
           // On ne déclenche PAS onAuthError ici pour éviter un double-logout (qui supprime la session en DB
           // pendant que d'autres requêtes tentent encore un refresh).
         }
 
         setVehicles((get(0) || []).sort((a, b) => (a.order || 0) - (b.order || 0)));
-        setReservations(get(1));
-        setClients(get(2));
-        setLocations(get(3));
-        setGarages(get(4));
-        setMaintenances(get(5));
-        setUsers(get(7));
-        setPersons(get(8) || []);
+        setLocations(get(1));
+        setGarages(get(2));
+        setMaintenances(get(3));
+        setUsers(get(5));
 
-        const configData = get(6, null);
+        const configData = get(4, null);
         if (configData?.value) {
           try {
             setCalendarConfig(JSON.parse(configData.value));
@@ -141,8 +191,14 @@ export function useAppData({ isAuthenticated, isAuthLoading, currentUser, toast,
     if (isDataLoading) return;
     const t = setTimeout(() => {
       saveToIndexedDB(STORES.vehicles, vehicles);
-      saveToIndexedDB(STORES.reservations, reservations);
-      saveToIndexedDB(STORES.clients, clients);
+      // Ne persister que les datasets réellement chargés (sinon le cache offline
+      // serait écrasé par un tableau vide avant le chargement différé).
+      if (loadedDatasetsRef.current.has('reservations')) {
+        saveToIndexedDB(STORES.reservations, reservations);
+      }
+      if (loadedDatasetsRef.current.has('clients')) {
+        saveToIndexedDB(STORES.clients, clients);
+      }
       saveToIndexedDB(STORES.locations, locations);
       if (calendarConfig?.apiKey || calendarConfig?.calendarId) {
         saveToIndexedDB(STORES.calendarConfig, calendarConfig);
@@ -150,7 +206,9 @@ export function useAppData({ isAuthenticated, isAuthLoading, currentUser, toast,
       saveToIndexedDB(STORES.garages, garages);
       saveToIndexedDB(STORES.maintenances, maintenances);
       // Sprint 1 audit state : alimenter le store 'persons' (offline fallback).
-      saveToIndexedDB(STORES.persons, persons);
+      if (loadedDatasetsRef.current.has('persons')) {
+        saveToIndexedDB(STORES.persons, persons);
+      }
     }, 500);
     return () => clearTimeout(t);
   }, [
@@ -600,6 +658,8 @@ export function useAppData({ isAuthenticated, isAuthLoading, currentUser, toast,
       maintenances,
       setMaintenances,
       isDataLoading,
+      // Chargement différé par module
+      ensureData,
       // Réservations
       addReservation,
       updateReservation,
@@ -623,6 +683,7 @@ export function useAppData({ isAuthenticated, isAuthLoading, currentUser, toast,
       garages,
       maintenances,
       isDataLoading,
+      ensureData,
       addReservation,
       updateReservation,
       deleteReservation,

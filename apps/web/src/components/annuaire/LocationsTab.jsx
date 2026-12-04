@@ -35,7 +35,7 @@ const LOCATION_TYPES = [
   'Autre',
 ];
 
-function LocationsTab({ currentUser, onSelect, mapRequest }) {
+function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }) {
   const toast = useToast();
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -78,7 +78,10 @@ function LocationsTab({ currentUser, onSelect, mapRequest }) {
     if (!mapRequest?.location) return;
     setFocusLocation(mapRequest.location);
     setShowMapPanel(true);
-  }, [mapRequest]);
+    // La demande est consommée : elle ne doit pas rouvrir le modal au
+    // remontage de l'onglet (retour depuis un autre onglet).
+    onMapRequestHandled?.();
+  }, [mapRequest, onMapRequestHandled]);
 
   const allLocations = companyAddress
     ? [

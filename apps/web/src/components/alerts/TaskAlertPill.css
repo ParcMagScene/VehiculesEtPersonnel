@@ -15,6 +15,11 @@
   background: var(--theme-danger-dark, var(--theme-danger));
 }
 
+/* Variante mobile : ancre le badge (.mh-badge est en position absolue) */
+.task-alert-mobile-btn {
+  position: relative;
+}
+
 /* Panneau déroulant, portalisé sur #emag-modal-root (position fixed) */
 .task-alert-popup {
   position: fixed;

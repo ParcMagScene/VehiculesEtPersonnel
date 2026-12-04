@@ -132,8 +132,11 @@ function AnnuairePanel({ currentUser }) {
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
-  // Demande d'ouverture de la carte des lieux centrée sur un lieu précis
+  // Demande d'ouverture de la carte des lieux centrée sur un lieu précis.
+  // Consommée par LocationsTab (onMapRequestHandled) pour éviter qu'elle soit
+  // rejouée au remontage de l'onglet (réouverture fantôme du modal).
   const [mapRequest, setMapRequest] = useState(null);
+  const handleMapRequestHandled = useCallback(() => setMapRequest(null), []);
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const [typeFilter, setTypeFilter] = useState('');
   const [sectorFilter, setSectorFilter] = useState('');
@@ -795,6 +798,7 @@ function AnnuairePanel({ currentUser }) {
               currentUser={currentUser}
               onSelect={setSelectedItem}
               mapRequest={mapRequest}
+              onMapRequestHandled={handleMapRequestHandled}
             />
           )}
 
@@ -893,7 +897,7 @@ function AnnuairePanel({ currentUser }) {
             ) : activeTab === 'lieux' ? (
               <LocationDetailContent
                 item={selectedItem}
-                onOpenMap={() => setMapRequest({ location: selectedItem, at: Date.now() })}
+                onOpenMap={() => setMapRequest({ location: selectedItem })}
               />
             ) : (
               <DetailView

@@ -1371,6 +1371,8 @@
 }
 
 .map-search-control--toolbar {
+  /* contexte de positionnement du menu déroulant (position: absolute) */
+  position: relative;
   width: 300px;
   max-width: 100%;
 }

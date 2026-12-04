@@ -467,6 +467,23 @@
 }
 .camera-player__overlay--error {
   background: rgba(127, 29, 29, 0.7);
+  padding: var(--space-3);
+  text-align: center;
+}
+.camera-player__overlay--error span {
+  max-width: 90%;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.camera-player__error-code {
+  padding: 2px 8px;
+  font-family: var(--font-mono, ui-monospace);
+  font-size: var(--font-xs);
+  letter-spacing: 0.04em;
+  color: var(--theme-bg-card);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--radius-full);
 }
 .camera-player__retry-btn {
   padding: 6px var(--space-4);

@@ -21,19 +21,23 @@ import {
   buildPlaybackRtspUrl,
   buildRtspUrl,
   decryptPassword,
+  describeNetworkError,
   encryptPassword,
   extractDahuaChannel,
   extractPasswordFromRtspUrl,
   fetchSnapshot,
   generateSessionToken,
   getProxyStatus,
+  getRtspTarget,
   getSession,
+  probeRtspEndpoint,
   registerPlaybackInProxy,
   registerStreamInProxy,
   removeSession,
   searchNvrRecordings,
   sendPTZCommand,
   storeSession,
+  VideoProxyError,
   whepDelete,
   whepExchange,
   whepPlaybackExchange,
@@ -400,17 +404,34 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
             .status(404)
             .json({ success: false, error: 'Caméra introuvable ou désactivée' });
 
-        // S'assurer que le stream est enregistré dans MediaMTX
         const pwd = decryptPassword(camera.password_encrypted) || '';
         const rtspUrl = buildRtspUrl(camera, pwd);
+
+        // Sonde TCP rapide : distinguer « caméra injoignable » d'un proxy arrêté
+        // avant de lancer une négociation WHEP qui attendrait plusieurs secondes.
+        const target = getRtspTarget(camera);
+        const probe = await probeRtspEndpoint(target.host, target.port);
+        if (!probe.reachable) {
+          const message = `Source RTSP injoignable (${target.host}:${target.port}) — ${describeNetworkError(probe.errorCode)}`;
+          logger.warn(`POST /api/video/cameras/${id}/whep: SOURCE_UNREACHABLE ${message}`);
+          return res.status(502).json({
+            success: false,
+            code: 'SOURCE_UNREACHABLE',
+            error: message,
+            detail: {
+              host: target.host,
+              port: target.port,
+              errorCode: probe.errorCode,
+              timeoutMs: probe.timeoutMs ?? null,
+            },
+          });
+        }
+
+        // S'assurer que le stream est enregistré dans MediaMTX
         await registerStreamInProxy(id, rtspUrl);
 
         // Négociation WHEP : envoyer l'offre client, recevoir la réponse
         const result = await whepExchange(id, clientOffer);
-        if (!result)
-          return res
-            .status(502)
-            .json({ success: false, error: 'Proxy vidéo indisponible — MediaMTX non démarré ?' });
 
         // Créer la session
         const token = generateSessionToken();
@@ -434,6 +455,17 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
 
         res.json({ answerSdp: result.answerSdp, sessionToken: token });
       } catch (error) {
+        if (error instanceof VideoProxyError) {
+          logger.warn(
+            `POST /api/video/cameras/${req.params.id}/whep: ${error.code} — ${error.message}`,
+          );
+          return res.status(error.status).json({
+            success: false,
+            code: error.code,
+            error: error.message,
+            detail: error.detail,
+          });
+        }
         logger.error('POST whep:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
@@ -862,13 +894,34 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
 
         const password = decryptPassword(camera.password_encrypted) || '';
         const rtspUrl = buildRtspUrl(camera, password);
+        const target = getRtspTarget(camera);
+        const probe = await probeRtspEndpoint(target.host, target.port);
+        if (!probe.reachable) {
+          const message = `Source RTSP injoignable (${target.host}:${target.port}) — ${describeNetworkError(probe.errorCode)}`;
+          logger.warn(
+            `POST /api/video/tv/cameras/${camera.id}/whep: SOURCE_UNREACHABLE ${message}`,
+          );
+          return res.status(502).json({
+            success: false,
+            code: 'SOURCE_UNREACHABLE',
+            error: message,
+            detail: { host: target.host, port: target.port, errorCode: probe.errorCode },
+          });
+        }
         await registerStreamInProxy(camera.id, rtspUrl);
         const result = await whepExchange(camera.id, clientOffer);
-        if (!result)
-          return res.status(502).json({ success: false, error: 'Proxy vidéo indisponible' });
         logVideoAccess(0, 'TV-Client', camera.id, camera.name, 'start_stream', req.ip);
         res.json({ answerSdp: result.answerSdp });
       } catch (error) {
+        if (error instanceof VideoProxyError) {
+          logger.warn(`TV whep: ${error.code} — ${error.message}`);
+          return res.status(error.status).json({
+            success: false,
+            code: error.code,
+            error: error.message,
+            detail: error.detail,
+          });
+        }
         logger.error('TV whep:', error);
         res.status(500).json({ success: false, error: 'Erreur WebRTC' });
       }

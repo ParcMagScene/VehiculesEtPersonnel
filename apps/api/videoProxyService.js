@@ -5,10 +5,83 @@
 
 import crypto from 'crypto';
 import fs from 'fs';
+import net from 'net';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 import logger from './logger.js';
+
+// ── Diagnostic proxy / source ──
+// Délais courts : on ne veut pas laisser l'utilisateur 10 s devant une caméra
+// injoignable. La sonde TCP échoue en ~1,5 s, la négociation WHEP en ~4,5 s.
+const WHEP_TIMEOUT_MS = Number(process.env.VIDEO_WHEP_TIMEOUT_MS) || 4500;
+const RTSP_PROBE_TIMEOUT_MS = Number(process.env.VIDEO_RTSP_PROBE_TIMEOUT_MS) || 1500;
+
+const NETWORK_ERROR_LABELS = {
+  EHOSTUNREACH: 'hôte inaccessible (aucune route)',
+  ENETUNREACH: 'réseau inaccessible',
+  ECONNREFUSED: 'connexion refusée (port fermé)',
+  ETIMEDOUT: 'délai de connexion dépassé',
+  EHOSTDOWN: 'hôte hors service',
+  EADDRNOTAVAIL: 'adresse locale indisponible',
+};
+
+/** Message lisible pour un code d'erreur réseau Node (code conservé). */
+export function describeNetworkError(code) {
+  const label = NETWORK_ERROR_LABELS[code];
+  return `${label || 'erreur réseau'} [${code || 'inconnue'}]`;
+}
+
+/**
+ * Erreur typée du proxy vidéo : permet à la route de renvoyer un code fidèle
+ * (proxy arrêté ≠ source RTSP injoignable ≠ identifiants refusés).
+ */
+export class VideoProxyError extends Error {
+  constructor(code, message, { status = 502, detail = null } = {}) {
+    super(message);
+    this.name = 'VideoProxyError';
+    this.code = code;
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/** Cible TCP réelle de la source RTSP (rtsp_url personnalisée ou ip/port). */
+export function getRtspTarget(camera) {
+  if (camera?.rtsp_url) {
+    try {
+      const url = new URL(camera.rtsp_url);
+      return { host: url.hostname, port: Number(url.port) || 554 };
+    } catch {
+      /* URL invalide : on retombe sur ip/port */
+    }
+  }
+  return { host: camera?.ip, port: camera?.rtsp_port || 554 };
+}
+
+/** Sonde TCP rapide : la caméra accepte-t-elle une connexion sur son port RTSP ? */
+export function probeRtspEndpoint(host, port = 554, timeoutMs = RTSP_PROBE_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    if (!host) {
+      resolve({ reachable: false, errorCode: 'EHOSTUNREACH' });
+      return;
+    }
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(result);
+    };
+    const socket = net.connect({ host, port });
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish({ reachable: true, errorCode: null }));
+    socket.once('timeout', () => finish({ reachable: false, errorCode: 'ETIMEDOUT', timeoutMs }));
+    socket.once('error', (err) =>
+      finish({ reachable: false, errorCode: err.code || 'EUNKNOWN', timeoutMs }),
+    );
+  });
+}
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 
@@ -206,7 +279,9 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
       body: JSON.stringify({
         source: rtspUrl,
         sourceOnDemand: true,
-        sourceOnDemandStartTimeout: '10s',
+        // 4 s : au-delà, MediaMTX considère la source muette et rend la main
+        // (aligné sur VIDEO_WHEP_TIMEOUT_MS pour ne pas attendre 10 s).
+        sourceOnDemandStartTimeout: '4s',
         sourceOnDemandCloseAfter: '30s',
       }),
     });
@@ -231,26 +306,65 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
 }
 
 // ── Négociation WHEP : envoyer l'offre SDP du client, recevoir la réponse ──
-export async function whepExchange(cameraId, clientOfferSdp) {
+// Lève une VideoProxyError typée : le code distingue proxy arrêté, source
+// injoignable, source muette (timeout) et identifiants refusés.
+export async function whepExchange(cameraId, clientOfferSdp, options = {}) {
   const streamName = `cam-${cameraId}`;
+  const timeoutMs = options.timeoutMs || WHEP_TIMEOUT_MS;
+
+  let res;
   try {
-    const res = await fetch(`${MEDIAMTX_WEBRTC}/${streamName}/whep`, {
+    res = await fetch(`${MEDIAMTX_WEBRTC}/${streamName}/whep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/sdp' },
       body: clientOfferSdp,
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => '');
-      logger.warn(`WHEP ${streamName} HTTP ${res.status}: ${errBody}`);
-      return null;
-    }
-    const answerSdp = await res.text();
-    const location = res.headers.get('location');
-    return { answerSdp, location, streamName };
   } catch (e) {
-    logger.warn(`WHEP exchange failed for ${streamName}: ${e.message}`);
-    return null;
+    const isTimeout = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+    if (isTimeout) {
+      const seconds = Math.round(timeoutMs / 100) / 10;
+      logger.warn(`WHEP ${streamName} : pas de flux après ${seconds}s (source muette)`);
+      throw new VideoProxyError(
+        'SOURCE_TIMEOUT',
+        `Flux ${streamName} muet : la source RTSP n'a pas ouvert le flux en ${seconds} s.`,
+        { status: 504, detail: { streamName, timeoutMs } },
+      );
+    }
+    // undici encapsule l'errno dans `cause` (parfois dans une AggregateError).
+    const code =
+      e?.cause?.code ||
+      e?.cause?.errors?.[0]?.code ||
+      e?.cause?.cause?.code ||
+      e?.code ||
+      'EUNKNOWN';
+    logger.warn(`WHEP ${streamName} : proxy injoignable (${code}) ${e?.message || ''}`);
+    throw new VideoProxyError(
+      'PROXY_UNAVAILABLE',
+      `Proxy vidéo arrêté ou injoignable (${MEDIAMTX_WEBRTC}) — ${describeNetworkError(code)}`,
+      { status: 503, detail: { proxyUrl: MEDIAMTX_WEBRTC, errorCode: code } },
+    );
   }
+
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    logger.warn(`WHEP ${streamName} HTTP ${res.status}: ${errBody.slice(0, 300)}`);
+    const unauthorized = /401|unauthori[sz]ed|authent/i.test(errBody);
+    throw new VideoProxyError(
+      unauthorized ? 'SOURCE_UNAUTHORIZED' : 'SOURCE_UNREACHABLE',
+      unauthorized
+        ? `La caméra refuse les identifiants RTSP (401) — vérifiez le compte du flux ${streamName}.`
+        : `Source RTSP injoignable pour ${streamName} — le proxy a répondu HTTP ${res.status}.`,
+      {
+        status: 502,
+        detail: { streamName, proxyStatus: res.status, proxyBody: errBody.slice(0, 300) },
+      },
+    );
+  }
+
+  const answerSdp = await res.text();
+  const location = res.headers.get('location');
+  return { answerSdp, location, streamName };
 }
 
 // ── Fermer une session WHEP ──

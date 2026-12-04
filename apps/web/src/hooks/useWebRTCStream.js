@@ -7,6 +7,9 @@ import api from '../utils/api';
 export function useWebRTCStream(camera) {
   const [status, setStatus] = useState('idle'); // idle | connecting | streaming | error
   const [error, setError] = useState(null);
+  // Code d'erreur renvoyé par l'API (SOURCE_UNREACHABLE, PROXY_UNAVAILABLE…),
+  // affiché tel quel pour ne pas masquer la cause réelle.
+  const [errorCode, setErrorCode] = useState(null);
   const pcRef = useRef(null);
   const videoRef = useRef(null);
   const sessionTokenRef = useRef(null);
@@ -18,7 +21,8 @@ export function useWebRTCStream(camera) {
   const doReconnect = useCallback(() => {
     if (reconnectAttempts.current >= MAX_RECONNECT) {
       setStatus('error');
-      setError('Connexion perdue');
+      setErrorCode('STREAM_LOST');
+      setError('Connexion perdue avec le flux');
       return;
     }
     reconnectAttempts.current++;
@@ -39,6 +43,7 @@ export function useWebRTCStream(camera) {
 
     setStatus('connecting');
     setError(null);
+    setErrorCode(null);
 
     try {
       const pc = new RTCPeerConnection({
@@ -98,6 +103,7 @@ export function useWebRTCStream(camera) {
       await pc.setRemoteDescription({ type: 'answer', sdp: result.answerSdp });
     } catch (e) {
       setStatus('error');
+      setErrorCode(e?.response?.data?.code || e?.code || null);
       setError(e.message || 'Erreur de connexion WebRTC');
     }
   }, [camera?.id, camera?.enabled, doReconnect]);
@@ -123,6 +129,7 @@ export function useWebRTCStream(camera) {
     }
     setStatus('idle');
     setError(null);
+    setErrorCode(null);
   }, []);
 
   // Cleanup au démontage
@@ -132,5 +139,5 @@ export function useWebRTCStream(camera) {
     };
   }, [disconnect]);
 
-  return { videoRef, status, error, connect, disconnect };
+  return { videoRef, status, error, errorCode, connect, disconnect };
 }

@@ -21,7 +21,7 @@ const CameraPlayerWebRTC = ({
   isSelected = false,
   onPlayback,
 }) => {
-  const { videoRef, status, error, connect, disconnect } = useWebRTCStream(camera);
+  const { videoRef, status, error, errorCode, connect, disconnect } = useWebRTCStream(camera);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const isMountedRef = useRef(true);
 
@@ -183,6 +183,7 @@ const CameraPlayerWebRTC = ({
           <div className="camera-player__overlay camera-player__overlay--error">
             <WifiOff size={32} />
             <span>{error || 'Flux indisponible'}</span>
+            {errorCode && <code className="camera-player__error-code">{errorCode}</code>}
             <Button
               variant="ghost"
               onClick={(e) => {
@@ -198,7 +199,7 @@ const CameraPlayerWebRTC = ({
         {status === 'idle' && !autoConnect && (
           <div className="camera-player__overlay">
             <WifiOff size={24} style={{ opacity: 0.4 }} />
-            <span style={{ opacity: 0.6, fontSize: '0.85em' }}>Proxy vidéo hors-ligne</span>
+            <span style={{ opacity: 0.6, fontSize: '0.85em' }}>Proxy vidéo arrêté (MediaMTX)</span>
           </div>
         )}
         <video ref={videoRef} autoPlay playsInline muted className="camera-player__video" />

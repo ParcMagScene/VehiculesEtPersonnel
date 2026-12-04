@@ -56,20 +56,18 @@ for await (const file of walk(API_DIR)) {
   if (extname(file) !== '.js') continue;
   if (file.endsWith('.test.js')) continue;
   const src = await readFile(file, 'utf8');
-  const lines = src.split('\n');
-  const re =
-    /\b(app|router)\.(get|post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]/g;
-  for (let i = 0; i < lines.length; i++) {
-    for (const m of lines[i].matchAll(re)) {
-      const path = m[3];
-      if (!path.startsWith('/api')) continue;
-      routes.push({
-        method: m[2].toUpperCase(),
-        path,
-        file: relative(ROOT, file),
-        line: i + 1,
-      });
-    }
+  // Recherche sur le fichier entier : une route déclarée sur plusieurs lignes
+  // (`app.post(` puis le chemin) doit être comptée comme les autres.
+  const re = /\b(app|router)\.(get|post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]/g;
+  for (const m of src.matchAll(re)) {
+    const path = m[3];
+    if (!path.startsWith('/api')) continue;
+    routes.push({
+      method: m[2].toUpperCase(),
+      path,
+      file: relative(ROOT, file),
+      line: src.slice(0, m.index).split('\n').length,
+    });
   }
 }
 

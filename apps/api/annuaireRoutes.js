@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { annuaireRefCache, cacheMiddleware, invalidateOnSuccess } from './cache.js';
 import db, { addToHistory } from './database.js';
 import logger from './logger.js';
+import { requireAnnuaireWrite } from './middleware/authorize.js';
 import {
   clientSchema,
   contactSchema,
@@ -256,85 +257,94 @@ export function setupAnnuaireClientsRoutes(app, authenticateToken, requireAdmin)
   });
 
   // POST /api/annuaire/clients — Créer
-  app.post('/api/annuaire/clients', authenticateToken, validate(clientSchema), (req, res) => {
-    try {
-      const {
-        name,
-        code_libre,
-        email,
-        address,
-        postal_code,
-        city,
-        country,
-        type,
-        legal_structure,
-        website,
-        activity_sector,
-        service_types,
-        notes,
-      } = req.body;
-      if (!name) return res.status(400).json({ success: false, error: 'Le nom est requis' });
+  app.post(
+    '/api/annuaire/clients',
+    authenticateToken,
+    requireAnnuaireWrite,
+    validate(clientSchema),
+    (req, res) => {
+      try {
+        const {
+          name,
+          code_libre,
+          email,
+          address,
+          postal_code,
+          city,
+          country,
+          type,
+          legal_structure,
+          website,
+          activity_sector,
+          service_types,
+          notes,
+        } = req.body;
+        if (!name) return res.status(400).json({ success: false, error: 'Le nom est requis' });
 
-      // Validation et normalisation
-      const validationErrors = sanitizeEntityBody(req.body);
-      if (validationErrors.length > 0)
-        return res.status(400).json({ success: false, error: validationErrors.join('. ') });
+        // Validation et normalisation
+        const validationErrors = sanitizeEntityBody(req.body);
+        if (validationErrors.length > 0)
+          return res.status(400).json({ success: false, error: validationErrors.join('. ') });
 
-      const result = db
-        .prepare(
-          `
+        const result = db
+          .prepare(
+            `
         INSERT INTO clients (name, code_libre, email, phone, phone2, address, postal_code, city, country,
           type, legal_structure, siret, tva_intra, website, activity_sector, service_types, notes, 
           location_id, is_active, created_by, modified_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
       `,
-        )
-        .run(
-          name,
-          code_libre || null,
-          email || null,
-          req.body.phone || null,
-          req.body.phone2 || null,
-          address || null,
-          postal_code || null,
-          city || null,
-          country || 'France',
-          type || 'client',
-          legal_structure || null,
-          req.body.siret || null,
-          req.body.tva_intra || null,
-          website || null,
-          activity_sector || null,
-          service_types ? JSON.stringify(service_types) : null,
-          notes || null,
-          req.body.location_id || null,
-          req.user.id,
-          req.user.id,
-        );
+          )
+          .run(
+            name,
+            code_libre || null,
+            email || null,
+            req.body.phone || null,
+            req.body.phone2 || null,
+            address || null,
+            postal_code || null,
+            city || null,
+            country || 'France',
+            type || 'client',
+            legal_structure || null,
+            req.body.siret || null,
+            req.body.tva_intra || null,
+            website || null,
+            activity_sector || null,
+            service_types ? JSON.stringify(service_types) : null,
+            notes || null,
+            req.body.location_id || null,
+            req.user.id,
+            req.user.id,
+          );
 
-      addToHistory(
-        'client',
-        result.lastInsertRowid,
-        'created',
-        req.body,
-        req.user.id,
-        req.user.name,
-      );
-      const created = db.prepare('SELECT * FROM clients WHERE id = ?').get(result.lastInsertRowid);
-      res.status(201).json(created);
-    } catch (error) {
-      if (error.message?.includes('UNIQUE constraint failed: clients.code_libre')) {
-        return res.status(409).json({ success: false, error: 'Ce code libre existe déjà' });
+        addToHistory(
+          'client',
+          result.lastInsertRowid,
+          'created',
+          req.body,
+          req.user.id,
+          req.user.name,
+        );
+        const created = db
+          .prepare('SELECT * FROM clients WHERE id = ?')
+          .get(result.lastInsertRowid);
+        res.status(201).json(created);
+      } catch (error) {
+        if (error.message?.includes('UNIQUE constraint failed: clients.code_libre')) {
+          return res.status(409).json({ success: false, error: 'Ce code libre existe déjà' });
+        }
+        logger.error('Annuaire client create:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
-      logger.error('Annuaire client create:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+    },
+  );
 
   // PUT /api/annuaire/clients/:id — Modifier
   app.put(
     '/api/annuaire/clients/:id',
     authenticateToken,
+    requireAnnuaireWrite,
     validate(numericIdSchema),
     validate(clientSchema),
     (req, res) => {
@@ -505,88 +515,95 @@ export function setupAnnuaireSuppliersRoutes(app, authenticateToken, requireAdmi
     }
   });
 
-  app.post('/api/annuaire/suppliers', authenticateToken, validate(supplierSchema), (req, res) => {
-    try {
-      const {
-        name,
-        code_libre,
-        contact_name,
-        email,
-        address,
-        postal_code,
-        city,
-        country,
-        type,
-        legal_structure,
-        website,
-        activity_sector,
-        service_types,
-        notes,
-      } = req.body;
-      if (!name) return res.status(400).json({ success: false, error: 'Le nom est requis' });
+  app.post(
+    '/api/annuaire/suppliers',
+    authenticateToken,
+    requireAnnuaireWrite,
+    validate(supplierSchema),
+    (req, res) => {
+      try {
+        const {
+          name,
+          code_libre,
+          contact_name,
+          email,
+          address,
+          postal_code,
+          city,
+          country,
+          type,
+          legal_structure,
+          website,
+          activity_sector,
+          service_types,
+          notes,
+        } = req.body;
+        if (!name) return res.status(400).json({ success: false, error: 'Le nom est requis' });
 
-      // Validation et normalisation
-      const validationErrors = sanitizeEntityBody(req.body);
-      if (validationErrors.length > 0)
-        return res.status(400).json({ success: false, error: validationErrors.join('. ') });
+        // Validation et normalisation
+        const validationErrors = sanitizeEntityBody(req.body);
+        if (validationErrors.length > 0)
+          return res.status(400).json({ success: false, error: validationErrors.join('. ') });
 
-      const result = db
-        .prepare(
-          `
+        const result = db
+          .prepare(
+            `
         INSERT INTO suppliers (name, code_libre, contact_name, email, phone, phone2, address, postal_code, city, country,
           type, legal_structure, siret, tva_intra, website, activity_sector, service_types, notes,
           location_id, is_active, created_by, modified_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
       `,
-        )
-        .run(
-          name,
-          code_libre || null,
-          contact_name || null,
-          email || null,
-          req.body.phone || null,
-          req.body.phone2 || null,
-          address || null,
-          postal_code || null,
-          city || null,
-          country || 'France',
-          type || 'fournisseur',
-          legal_structure || null,
-          req.body.siret || null,
-          req.body.tva_intra || null,
-          website || null,
-          activity_sector || null,
-          service_types ? JSON.stringify(service_types) : null,
-          notes || null,
-          req.body.location_id || null,
-          req.user.id,
-          req.user.id,
-        );
+          )
+          .run(
+            name,
+            code_libre || null,
+            contact_name || null,
+            email || null,
+            req.body.phone || null,
+            req.body.phone2 || null,
+            address || null,
+            postal_code || null,
+            city || null,
+            country || 'France',
+            type || 'fournisseur',
+            legal_structure || null,
+            req.body.siret || null,
+            req.body.tva_intra || null,
+            website || null,
+            activity_sector || null,
+            service_types ? JSON.stringify(service_types) : null,
+            notes || null,
+            req.body.location_id || null,
+            req.user.id,
+            req.user.id,
+          );
 
-      addToHistory(
-        'supplier',
-        result.lastInsertRowid,
-        'created',
-        req.body,
-        req.user.id,
-        req.user.name,
-      );
-      const created = db
-        .prepare('SELECT * FROM suppliers WHERE id = ?')
-        .get(result.lastInsertRowid);
-      res.status(201).json(created);
-    } catch (error) {
-      if (error.message?.includes('UNIQUE constraint failed: suppliers.code_libre')) {
-        return res.status(409).json({ success: false, error: 'Ce code libre existe déjà' });
+        addToHistory(
+          'supplier',
+          result.lastInsertRowid,
+          'created',
+          req.body,
+          req.user.id,
+          req.user.name,
+        );
+        const created = db
+          .prepare('SELECT * FROM suppliers WHERE id = ?')
+          .get(result.lastInsertRowid);
+        res.status(201).json(created);
+      } catch (error) {
+        if (error.message?.includes('UNIQUE constraint failed: suppliers.code_libre')) {
+          return res.status(409).json({ success: false, error: 'Ce code libre existe déjà' });
+        }
+        logger.error('Annuaire supplier create:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
-      logger.error('Annuaire supplier create:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+    },
+  );
 
   app.put(
     '/api/annuaire/suppliers/:id',
     authenticateToken,
+    requireAnnuaireWrite,
     validate(numericIdSchema),
     validate(supplierSchema),
     (req, res) => {
@@ -756,7 +773,7 @@ export function setupAnnuairePrestatairesRoutes(app, authenticateToken, requireA
     }
   });
 
-  app.post('/api/annuaire/prestataires', authenticateToken, (req, res) => {
+  app.post('/api/annuaire/prestataires', authenticateToken, requireAnnuaireWrite, (req, res) => {
     try {
       const {
         name,
@@ -831,7 +848,7 @@ export function setupAnnuairePrestatairesRoutes(app, authenticateToken, requireA
     }
   });
 
-  app.put('/api/annuaire/prestataires/:id', authenticateToken, (req, res) => {
+  app.put('/api/annuaire/prestataires/:id', authenticateToken, requireAnnuaireWrite, (req, res) => {
     try {
       // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
       const existing = db.prepare('SELECT id FROM prestataires WHERE id = ?').get(req.params.id);
@@ -994,71 +1011,77 @@ export function setupAnnuaireContactsRoutes(app, authenticateToken, requireAdmin
     }
   });
 
-  app.post('/api/annuaire/contacts', authenticateToken, validate(contactSchema), (req, res) => {
-    try {
-      const {
-        client_id,
-        supplier_id,
-        prestataire_id,
-        first_name,
-        last_name,
-        job_title,
-        category,
-        email,
-        phone,
-        phone2,
-        is_primary,
-        notes,
-      } = req.body;
-      if (!last_name) return res.status(400).json({ success: false, error: 'Le nom est requis' });
+  app.post(
+    '/api/annuaire/contacts',
+    authenticateToken,
+    requireAnnuaireWrite,
+    validate(contactSchema),
+    (req, res) => {
+      try {
+        const {
+          client_id,
+          supplier_id,
+          prestataire_id,
+          first_name,
+          last_name,
+          job_title,
+          category,
+          email,
+          phone,
+          phone2,
+          is_primary,
+          notes,
+        } = req.body;
+        if (!last_name) return res.status(400).json({ success: false, error: 'Le nom est requis' });
 
-      const result = db
-        .prepare(
-          `
+        const result = db
+          .prepare(
+            `
         INSERT INTO annuaire_contacts (client_id, supplier_id, prestataire_id, first_name, last_name,
           job_title, category, email, phone, phone2, is_primary, notes, is_active, created_by, modified_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
       `,
-        )
-        .run(
-          client_id || null,
-          supplier_id || null,
-          prestataire_id || null,
-          first_name || null,
-          last_name,
-          job_title || null,
-          category || null,
-          email || null,
-          phone || null,
-          phone2 || null,
-          is_primary ? 1 : 0,
-          notes || null,
-          req.user.id,
+          )
+          .run(
+            client_id || null,
+            supplier_id || null,
+            prestataire_id || null,
+            first_name || null,
+            last_name,
+            job_title || null,
+            category || null,
+            email || null,
+            phone || null,
+            phone2 || null,
+            is_primary ? 1 : 0,
+            notes || null,
+            req.user.id,
+            req.user.id,
+          );
+
+        const created = db
+          .prepare('SELECT * FROM annuaire_contacts WHERE id = ?')
+          .get(result.lastInsertRowid);
+
+        syncPrimaryContactEntityLinks(
+          result.lastInsertRowid,
+          {
+            client_id: client_id || null,
+            supplier_id: supplier_id || null,
+            prestataire_id: prestataire_id || null,
+          },
           req.user.id,
         );
 
-      const created = db
-        .prepare('SELECT * FROM annuaire_contacts WHERE id = ?')
-        .get(result.lastInsertRowid);
+        res.status(201).json(created);
+      } catch (error) {
+        logger.error('Annuaire contact create:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
-      syncPrimaryContactEntityLinks(
-        result.lastInsertRowid,
-        {
-          client_id: client_id || null,
-          supplier_id: supplier_id || null,
-          prestataire_id: prestataire_id || null,
-        },
-        req.user.id,
-      );
-
-      res.status(201).json(created);
-    } catch (error) {
-      logger.error('Annuaire contact create:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
-
-  app.put('/api/annuaire/contacts/:id', authenticateToken, (req, res) => {
+  app.put('/api/annuaire/contacts/:id', authenticateToken, requireAnnuaireWrite, (req, res) => {
     try {
       // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
       const existing = db

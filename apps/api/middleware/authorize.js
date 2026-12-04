@@ -190,6 +190,31 @@ export function requireNotReadOnly(req, res, next) {
 }
 
 /**
+ * Middleware écriture annuaire : admin, permission `can_manage_annuaire`, ou
+ * compte non lecture seule.
+ *
+ * La permission explicite est la seule à avoir un effet ici : elle autorise
+ * l'écriture à un compte par ailleurs en lecture seule (module annuaire
+ * confié à une personne qui ne doit rien modifier ailleurs).
+ */
+export function requireAnnuaireWrite(req, res, next) {
+  const user = resolvePermissions(req);
+  if (!user) return res.status(403).json({ error: 'Utilisateur non trouvé' });
+  const perms = parsePermissions(user);
+  const isAdmin = !!user.is_admin;
+  const canManage = hasPermission(perms, 'can_manage_annuaire');
+
+  if (isAdmin || canManage || !hasPermission(perms, 'read_only')) {
+    req.user.isAdmin = isAdmin;
+    req.user.canManageAnnuaire = canManage;
+    req.user.permissions = perms;
+    return next();
+  }
+
+  return res.status(403).json({ error: 'Accès en écriture refusé (compte lecture seule)' });
+}
+
+/**
  * Middleware camions/modèles (admin OU permission spécifique)
  */
 export const requireTruckAccess = requirePermission(

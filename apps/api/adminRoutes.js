@@ -491,6 +491,7 @@ export function setupAdminRoutes(
           'can_manage_equipment_maintenance',
           'can_manage_catalog',
           'can_manage_trucks',
+          'can_manage_annuaire',
           'read_only',
         ];
         for (const key of allowedKeys) {

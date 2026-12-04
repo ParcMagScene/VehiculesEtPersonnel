@@ -96,7 +96,6 @@ import { csrfOriginCheck } from './middleware/csrfOriginCheck.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { httpLogger } from './middleware/httpLogger.js';
 import { xssSanitize } from './middleware/sanitize.js';
-import { optionalTvToken } from './middleware/tvAuth.js';
 import { initSentry, sentryErrorHandler, sentryRequestHandler } from './observability/sentry.js';
 import {
   setupMaterialRequestsRoutes,
@@ -554,7 +553,7 @@ setupDisplayRoutes(app, authenticateToken, requireAdmin);
 setupSonosRoutes(app, authenticateToken, requireAdmin);
 
 // Routes Alertes sonores sur les taches planifiees (Dashboard TV)
-setupTaskAlertRoutes(app, authenticateToken, requireAdmin, optionalTvToken);
+setupTaskAlertRoutes(app, authenticateToken, requireAdmin);
 
 // Routes Module Annuaire (Clients enrichis, Fournisseurs enrichis, Prestataires, Contacts, Référentiels, Import CSV)
 setupAnnuaireClientsRoutes(app, authenticateToken, requireAdmin);

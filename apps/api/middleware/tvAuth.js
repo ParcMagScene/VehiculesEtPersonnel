@@ -34,3 +34,21 @@ export function optionalTvToken(req, _res, next) {
   }
   next();
 }
+
+/**
+ * Middleware « jeton TV ou utilisateur » : une requête d'écriture ne doit
+ * jamais passer sans preuve d'identité. Un en-tête `X-TV-Token` valide
+ * identifie l'écran ; sinon un JWT utilisateur est exigé.
+ *
+ * `optionalTvToken` ne convient pas ici : il laisse passer les requêtes
+ * anonymes, ce qui rendait l'acquittement d'alerte public.
+ */
+export function tvTokenOrUser(authenticateToken) {
+  return (req, res, next) => {
+    const token = req.headers['x-tv-token'];
+    if (token && typeof token === 'string' && token.length >= 16) {
+      return verifyTvToken(req, res, next);
+    }
+    return authenticateToken(req, res, next);
+  };
+}

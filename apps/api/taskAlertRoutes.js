@@ -18,6 +18,7 @@ import { fileURLToPath } from 'url';
 
 import db from './database.js';
 import logger from './logger.js';
+import { tvTokenOrUser } from './middleware/tvAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = new URL('.', import.meta.url).pathname;
@@ -216,7 +217,7 @@ export function computeActiveAlerts(db, todayISO, dayTasks) {
   return alerts;
 }
 
-export function setupTaskAlertRoutes(app, authenticateToken, requireAdmin, optionalTvToken) {
+export function setupTaskAlertRoutes(app, authenticateToken, requireAdmin) {
   // ── GET /api/display/alert-rules — liste completes (avec sections defaults) ──
   app.get('/api/display/alert-rules', authenticateToken, (_req, res) => {
     try {
@@ -417,8 +418,10 @@ export function setupTaskAlertRoutes(app, authenticateToken, requireAdmin, optio
     }
   });
 
-  // ── POST /api/display/alerts/ack/:taskId — acquitte une alerte (auth TV ou admin) ──
-  app.post('/api/display/alerts/ack/:taskId', optionalTvToken || authenticateToken, (req, res) => {
+  // ── POST /api/display/alerts/ack/:taskId — acquitte une alerte (jeton TV valide ou JWT) ──
+  // `optionalTvToken || authenticateToken` ne protégeait rien : l'opérateur `||`
+  // renvoyait le premier middleware (optionnel), le second n'était jamais monté.
+  app.post('/api/display/alerts/ack/:taskId', tvTokenOrUser(authenticateToken), (req, res) => {
     try {
       const taskId = String(req.params.taskId).slice(0, 64);
       const now = new Date();

@@ -31,6 +31,7 @@ import {
   getRtspTarget,
   getSession,
   probeRtspEndpoint,
+  purgeOrphanStreamPaths,
   registerPlaybackInProxy,
   registerStreamInProxy,
   removeSession,
@@ -43,6 +44,36 @@ import {
   whepExchange,
   whepPlaybackExchange,
 } from './videoProxyService.js';
+
+// ── Purge des paths orphelins au démarrage du module ──
+// Une caméra supprimée avant le correctif de nettoyage, ou une base restaurée,
+// laisse des paths `cam-<id>` / `playback-<id>` sans caméra en face. On les
+// retire une fois par processus, au premier chargement du module Vidéo
+// (`GET /api/video/cameras`), sans bloquer la réponse.
+let orphanPurgeLaunched = false;
+function launchOrphanPathPurgeOnce() {
+  if (orphanPurgeLaunched) return;
+  orphanPurgeLaunched = true;
+  let ids;
+  try {
+    ids = db
+      .prepare('SELECT id FROM cameras')
+      .all()
+      .map((row) => row.id);
+  } catch (error) {
+    logger.warn(`Purge des paths orphelins: lecture des caméras impossible (${error.message})`);
+    return;
+  }
+  purgeOrphanStreamPaths(ids)
+    .then((result) => {
+      if (result.removed.length) {
+        logger.info(`📹 Paths orphelins retirés: ${result.removed.join(', ')}`);
+      }
+    })
+    .catch((error) => {
+      logger.warn(`Purge des paths orphelins impossible: ${error.message}`);
+    });
+}
 
 // Rate limiting simple pour les flux vidéo
 const streamRateMap = new Map();
@@ -135,6 +166,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
 
   // GET /api/video/cameras — Liste toutes les caméras
   app.get('/api/video/cameras', authenticateToken, requireAdmin, (_req, res) => {
+    launchOrphanPathPurgeOnce();
     try {
       const cameras = db
         .prepare(
@@ -635,7 +667,10 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // GET /api/video/proxy-status — Statut de MediaMTX (accessible à tous les utilisateurs authentifiés)
+  // Point d'entrée universel du module Vidéo : on y lance aussi la purge des
+  // paths orphelins (une seule fois par processus).
   app.get('/api/video/proxy-status', authenticateToken, (_req, res) => {
+    launchOrphanPathPurgeOnce();
     (async () => {
       try {
         const status = await getProxyStatus();
@@ -646,6 +681,40 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       }
     })();
   });
+
+  // POST /api/video/maintenance/purge-orphan-paths — Retire de MediaMTX les
+  // paths `cam-<id>` / `playback-<id>` dont la caméra n'existe plus en base.
+  // Le même balayage part une fois par processus au chargement du module.
+  app.post(
+    '/api/video/maintenance/purge-orphan-paths',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (_req, res) => {
+      (async () => {
+        try {
+          const ids = db
+            .prepare('SELECT id FROM cameras')
+            .all()
+            .map((row) => row.id);
+          const result = await purgeOrphanStreamPaths(ids);
+          res.json({ success: true, ...result });
+        } catch (error) {
+          if (error instanceof VideoProxyError) {
+            logger.warn(`POST purge-orphan-paths: ${error.code} — ${error.message}`);
+            return res.status(error.status).json({
+              success: false,
+              code: error.code,
+              error: error.message,
+              detail: error.detail,
+            });
+          }
+          logger.error('POST /api/video/maintenance/purge-orphan-paths:', error);
+          res.status(500).json({ success: false, error: 'Erreur serveur' });
+        }
+      })();
+    },
+  );
 
   // POST /api/video/cameras/:id/test — Tester la connexion
   app.post('/api/video/cameras/:id/test', authenticateToken, requireAdmin, (req, res) => {

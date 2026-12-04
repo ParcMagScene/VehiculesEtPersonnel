@@ -338,6 +338,54 @@ export async function removeStreamFromProxy(cameraId) {
   return results;
 }
 
+// ── Purge des paths orphelins ──
+// Un path `cam-<id>` / `playback-<id>` dont la caméra n'existe plus en base
+// (suppression antérieure au nettoyage, restauration de base, import…) reste
+// sinon dans MediaMTX pour toujours.
+export async function purgeOrphanStreamPaths(validCameraIds = []) {
+  const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/list`, {
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!res.ok) {
+    throw new VideoProxyError(
+      'PROXY_UNAVAILABLE',
+      `Proxy vidéo injoignable pour la purge des paths (HTTP ${res.status}).`,
+      { status: 503, detail: { proxyStatus: res.status } },
+    );
+  }
+  const items = (await res.json()).items || [];
+  const valid = new Set(validCameraIds.map((id) => String(id)));
+  const orphans = items
+    .filter((p) => {
+      const match = /^(?:cam|playback)-(\d+)$/.exec(p.name || '');
+      return match && !valid.has(match[1]);
+    })
+    .map((p) => p.name);
+
+  const removed = [];
+  const failed = [];
+  for (const streamName of orphans) {
+    try {
+      const del = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${streamName}`, {
+        method: 'DELETE',
+        signal: AbortSignal.timeout(2000),
+      });
+      if (del.ok || del.status === 404) {
+        removed.push(streamName);
+        logger.info(`📹 Path orphelin ${streamName} retiré de MediaMTX`);
+      } else {
+        failed.push({ streamName, status: del.status });
+        logger.warn(`MediaMTX: purge de ${streamName} impossible (${del.status})`);
+      }
+    } catch (e) {
+      failed.push({ streamName, error: e.message });
+      logger.warn(`MediaMTX injoignable pour purger ${streamName}: ${e.message}`);
+    }
+  }
+
+  return { scanned: items.length, orphans, removed, failed };
+}
+
 // ── Négociation WHEP : envoyer l'offre SDP du client, recevoir la réponse ──
 // Lève une VideoProxyError typée : le code distingue proxy arrêté, source
 // injoignable, source muette (timeout) et identifiants refusés.

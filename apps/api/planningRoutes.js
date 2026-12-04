@@ -17,6 +17,7 @@ import {
 } from './cache.js';
 import db from './database.js';
 import logger from './logger.js';
+import { requireNotReadOnly } from './middleware/authorize.js';
 import { validate } from './schemas/imports.js';
 import {
   assignPersonSchema,
@@ -150,6 +151,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.post(
     '/api/planning/display-events',
     authenticateToken,
+    requireNotReadOnly,
     validate(displayEventCreateSchema),
     (req, res) => {
       try {
@@ -238,6 +240,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.put(
     '/api/planning/display-events/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(displayEventUpdateSchema),
     (req, res) => {
       try {
@@ -332,20 +335,26 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   );
 
   // ─── DELETE /api/planning/display-events/:id ───
-  app.delete('/api/planning/display-events/:id', authenticateToken, (req, res) => {
-    try {
-      const existing = db
-        .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
-        .get(req.params.id);
-      if (!existing) return res.status(404).json({ success: false, error: 'Événement non trouvé' });
+  app.delete(
+    '/api/planning/display-events/:id',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const existing = db
+          .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
+          .get(req.params.id);
+        if (!existing)
+          return res.status(404).json({ success: false, error: 'Événement non trouvé' });
 
-      db.prepare('DELETE FROM dynamic_display_events WHERE id = ?').run(req.params.id);
-      res.json({ success: true, message: 'Événement supprimé' });
-    } catch (error) {
-      logger.error('DELETE /api/planning/display-events/:id error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        db.prepare('DELETE FROM dynamic_display_events WHERE id = ?').run(req.params.id);
+        res.json({ success: true, message: 'Événement supprimé' });
+      } catch (error) {
+        logger.error('DELETE /api/planning/display-events/:id error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ── Sous-modules extraits (Sprint 2) ──
   setupBLImportRoutes(app, authenticateToken);
@@ -530,31 +539,37 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
 
   // ─── PATCH /api/planning/planning-affaires/:num/cycle-status ───
   // Basculer le statut de traitement d'une affaire (pending → in_progress → done → pending)
-  app.patch('/api/planning/planning-affaires/:num/cycle-status', authenticateToken, (req, res) => {
-    try {
-      const num = req.params.num;
-      const existing = db
-        .prepare('SELECT status FROM planning_affaire_status WHERE numero_affaire = ?')
-        .get(num);
-      const currentStatus = existing?.status || 'pending';
-      const nextStatus = { pending: 'in_progress', in_progress: 'done', done: 'pending' };
-      const newStatus = nextStatus[currentStatus] || 'pending';
-      db.prepare(
-        `INSERT INTO planning_affaire_status (numero_affaire, status, updated_at) VALUES (?, ?, datetime('now'))
+  app.patch(
+    '/api/planning/planning-affaires/:num/cycle-status',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const num = req.params.num;
+        const existing = db
+          .prepare('SELECT status FROM planning_affaire_status WHERE numero_affaire = ?')
+          .get(num);
+        const currentStatus = existing?.status || 'pending';
+        const nextStatus = { pending: 'in_progress', in_progress: 'done', done: 'pending' };
+        const newStatus = nextStatus[currentStatus] || 'pending';
+        db.prepare(
+          `INSERT INTO planning_affaire_status (numero_affaire, status, updated_at) VALUES (?, ?, datetime('now'))
         ON CONFLICT(numero_affaire) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`,
-      ).run(num, newStatus);
-      res.json({ numero_affaire: num, status: newStatus });
-    } catch (error) {
-      logger.error('PATCH /api/planning/planning-affaires/:num/cycle-status error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        ).run(num, newStatus);
+        res.json({ numero_affaire: num, status: newStatus });
+      } catch (error) {
+        logger.error('PATCH /api/planning/planning-affaires/:num/cycle-status error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── PATCH /api/planning/planning-events/:type/:id/cycle-status ───
   // Basculer le statut d'un événement planning (google_event, ical_event, rdv)
   app.patch(
     '/api/planning/planning-events/:type/:id/cycle-status',
     authenticateToken,
+    requireNotReadOnly,
     (req, res) => {
       try {
         const { type, id } = req.params;
@@ -595,117 +610,143 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
 
   // ─── POST /api/planning/planning-hidden-affaires/:id ───
   // Masquer une affaire de la planification
-  app.post('/api/planning/planning-hidden-affaires/:id', authenticateToken, (req, res) => {
-    try {
-      const { id } = req.params;
-      db.prepare('INSERT OR IGNORE INTO planning_hidden_affaires (numero_affaire) VALUES (?)').run(
-        id,
-      );
-      res.json({ success: true, hidden: id });
-    } catch (error) {
-      logger.error('POST /api/planning/planning-hidden-affaires error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+  app.post(
+    '/api/planning/planning-hidden-affaires/:id',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const { id } = req.params;
+        db.prepare(
+          'INSERT OR IGNORE INTO planning_hidden_affaires (numero_affaire) VALUES (?)',
+        ).run(id);
+        res.json({ success: true, hidden: id });
+      } catch (error) {
+        logger.error('POST /api/planning/planning-hidden-affaires error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── DELETE /api/planning/planning-hidden-affaires/:id ───
   // Réafficher une affaire dans la planification
-  app.delete('/api/planning/planning-hidden-affaires/:id', authenticateToken, (req, res) => {
-    try {
-      const { id } = req.params;
-      db.prepare('DELETE FROM planning_hidden_affaires WHERE numero_affaire = ?').run(id);
-      res.json({ success: true, unhidden: id });
-    } catch (error) {
-      logger.error('DELETE /api/planning/planning-hidden-affaires error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+  app.delete(
+    '/api/planning/planning-hidden-affaires/:id',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const { id } = req.params;
+        db.prepare('DELETE FROM planning_hidden_affaires WHERE numero_affaire = ?').run(id);
+        res.json({ success: true, unhidden: id });
+      } catch (error) {
+        logger.error('DELETE /api/planning/planning-hidden-affaires error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── PATCH /api/planning/tasks/:id/toggle-visible ───
   // Basculer la visibilité d'une tâche (affichage écran dynamique)
-  app.patch('/api/planning/tasks/:id/toggle-visible', authenticateToken, (req, res) => {
-    try {
-      const task = db
-        .prepare('SELECT * FROM task_assignments WHERE id = ? AND deleted_at IS NULL')
-        .get(req.params.id);
-      if (!task) return res.status(404).json({ success: false, error: 'Tâche non trouvée' });
+  app.patch(
+    '/api/planning/tasks/:id/toggle-visible',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const task = db
+          .prepare('SELECT * FROM task_assignments WHERE id = ? AND deleted_at IS NULL')
+          .get(req.params.id);
+        if (!task) return res.status(404).json({ success: false, error: 'Tâche non trouvée' });
 
-      const newVisible = task.visible === 0 ? 1 : 0;
-      db.prepare(
-        "UPDATE task_assignments SET visible = ?, modified_by = ?, modified_at = datetime('now') WHERE id = ?",
-      ).run(newVisible, req.user.id, req.params.id);
+        const newVisible = task.visible === 0 ? 1 : 0;
+        db.prepare(
+          "UPDATE task_assignments SET visible = ?, modified_by = ?, modified_at = datetime('now') WHERE id = ?",
+        ).run(newVisible, req.user.id, req.params.id);
 
-      const updated = db
-        .prepare(
-          `
+        const updated = db
+          .prepare(
+            `
         SELECT ta.*, p.first_name AS person_first_name, p.last_name AS person_last_name
         FROM task_assignments ta
         LEFT JOIN persons p ON ta.person_id = p.id
         WHERE ta.id = ?
       `,
-        )
-        .get(req.params.id);
-      res.json(updated);
-    } catch (error) {
-      logger.error('PATCH /api/planning/tasks/:id/toggle-visible error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+          )
+          .get(req.params.id);
+        res.json(updated);
+      } catch (error) {
+        logger.error('PATCH /api/planning/tasks/:id/toggle-visible error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── PATCH /api/planning/display-events/:id/toggle-visible ───
   // Basculer la visibilité d'un événement d'affichage
-  app.patch('/api/planning/display-events/:id/toggle-visible', authenticateToken, (req, res) => {
-    try {
-      const event = db
-        .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
-        .get(req.params.id);
-      if (!event) return res.status(404).json({ success: false, error: 'Événement non trouvé' });
+  app.patch(
+    '/api/planning/display-events/:id/toggle-visible',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const event = db
+          .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
+          .get(req.params.id);
+        if (!event) return res.status(404).json({ success: false, error: 'Événement non trouvé' });
 
-      const newVisible = event.visible === 0 ? 1 : 0;
-      db.prepare(
-        "UPDATE dynamic_display_events SET visible = ?, modified_by = ?, modified_at = datetime('now') WHERE id = ?",
-      ).run(newVisible, req.user.id, req.params.id);
+        const newVisible = event.visible === 0 ? 1 : 0;
+        db.prepare(
+          "UPDATE dynamic_display_events SET visible = ?, modified_by = ?, modified_at = datetime('now') WHERE id = ?",
+        ).run(newVisible, req.user.id, req.params.id);
 
-      const updated = db
-        .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
-        .get(req.params.id);
-      res.json(updated);
-    } catch (error) {
-      logger.error('PATCH /api/planning/display-events/:id/toggle-visible error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        const updated = db
+          .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
+          .get(req.params.id);
+        res.json(updated);
+      } catch (error) {
+        logger.error('PATCH /api/planning/display-events/:id/toggle-visible error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── PATCH /api/planning/display-events/:id/cycle-status ───
   // Basculer le statut d'un événement d'affichage (pending → in_progress → done → pending)
-  app.patch('/api/planning/display-events/:id/cycle-status', authenticateToken, (req, res) => {
-    try {
-      const event = db
-        .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
-        .get(req.params.id);
-      if (!event) return res.status(404).json({ success: false, error: 'Événement non trouvé' });
+  app.patch(
+    '/api/planning/display-events/:id/cycle-status',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const event = db
+          .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
+          .get(req.params.id);
+        if (!event) return res.status(404).json({ success: false, error: 'Événement non trouvé' });
 
-      const nextStatus = { pending: 'in_progress', in_progress: 'done', done: 'pending' };
-      const newStatus = nextStatus[event.status] || 'pending';
-      db.prepare(
-        "UPDATE dynamic_display_events SET status = ?, modified_by = ?, modified_at = datetime('now') WHERE id = ?",
-      ).run(newStatus, req.user.id, req.params.id);
+        const nextStatus = { pending: 'in_progress', in_progress: 'done', done: 'pending' };
+        const newStatus = nextStatus[event.status] || 'pending';
+        db.prepare(
+          "UPDATE dynamic_display_events SET status = ?, modified_by = ?, modified_at = datetime('now') WHERE id = ?",
+        ).run(newStatus, req.user.id, req.params.id);
 
-      const updated = db
-        .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
-        .get(req.params.id);
-      res.json(updated);
-    } catch (error) {
-      logger.error('PATCH /api/planning/display-events/:id/cycle-status error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        const updated = db
+          .prepare('SELECT * FROM dynamic_display_events WHERE id = ?')
+          .get(req.params.id);
+        res.json(updated);
+      } catch (error) {
+        logger.error('PATCH /api/planning/display-events/:id/cycle-status error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── PUT /api/planning/display-events/:id/assign ───
   // Affecter un personnel à un événement d'affichage
   app.put(
     '/api/planning/display-events/:id/assign',
     authenticateToken,
+    requireNotReadOnly,
     validate(assignPersonSchema),
     (req, res) => {
       try {
@@ -758,6 +799,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.post(
     '/api/planning/recurring-tasks',
     authenticateToken,
+    requireNotReadOnly,
     validate(recurringTaskCreateSchema),
     (req, res) => {
       try {
@@ -794,6 +836,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.put(
     '/api/planning/recurring-tasks/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(recurringTaskUpdateSchema),
     (req, res) => {
       try {
@@ -837,23 +880,29 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   );
 
   // DELETE /api/planning/recurring-tasks/:id
-  app.delete('/api/planning/recurring-tasks/:id', authenticateToken, (req, res) => {
-    try {
-      const result = db.prepare('DELETE FROM recurring_tasks WHERE id = ?').run(req.params.id);
-      if (result.changes === 0)
-        return res.status(404).json({ success: false, error: 'Introuvable' });
-      res.json({ success: true });
-    } catch (error) {
-      logger.error('DELETE /api/planning/recurring-tasks error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+  app.delete(
+    '/api/planning/recurring-tasks/:id',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const result = db.prepare('DELETE FROM recurring_tasks WHERE id = ?').run(req.params.id);
+        if (result.changes === 0)
+          return res.status(404).json({ success: false, error: 'Introuvable' });
+        res.json({ success: true });
+      } catch (error) {
+        logger.error('DELETE /api/planning/recurring-tasks error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // POST /api/planning/recurring-tasks/generate
   // Génère les tâches récurrentes pour une date donnée
   app.post(
     '/api/planning/recurring-tasks/generate',
     authenticateToken,
+    requireNotReadOnly,
     validate(dateBodySchema),
     (req, res) => {
       try {
@@ -872,6 +921,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.post(
     '/api/planning/tasks/clear-completed',
     authenticateToken,
+    requireNotReadOnly,
     validate(dateBodySchema),
     (req, res) => {
       try {
@@ -907,6 +957,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.post(
     '/api/planning/tasks/rollover',
     authenticateToken,
+    requireNotReadOnly,
     validate(fromDateBodySchema),
     (req, res) => {
       try {
@@ -939,6 +990,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.post(
     '/api/planning/ical-calendars',
     authenticateToken,
+    requireNotReadOnly,
     validate(icalCalendarCreateSchema),
     (req, res) => {
       try {
@@ -963,6 +1015,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.put(
     '/api/planning/ical-calendars/:id',
     authenticateToken,
+    requireNotReadOnly,
     validate(icalCalendarUpdateSchema),
     (req, res) => {
       try {
@@ -982,17 +1035,22 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   );
 
   // DELETE /api/planning/ical-calendars/:id
-  app.delete('/api/planning/ical-calendars/:id', authenticateToken, (req, res) => {
-    try {
-      const result = db.prepare('DELETE FROM ical_calendars WHERE id = ?').run(req.params.id);
-      if (result.changes === 0)
-        return res.status(404).json({ success: false, error: 'Introuvable' });
-      res.json({ success: true });
-    } catch (error) {
-      logger.error('DELETE ical-calendars error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+  app.delete(
+    '/api/planning/ical-calendars/:id',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const result = db.prepare('DELETE FROM ical_calendars WHERE id = ?').run(req.params.id);
+        if (result.changes === 0)
+          return res.status(404).json({ success: false, error: 'Introuvable' });
+        res.json({ success: true });
+      } catch (error) {
+        logger.error('DELETE ical-calendars error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // GET /api/planning/ical-events — récupère les événements iCal dans une plage de dates [PERF] Cache 5min
   app.get(
@@ -1333,6 +1391,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.post(
     '/api/planning/planning-assignments',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     validate(planningAssignmentSchema),
     (req, res) => {
@@ -1369,6 +1428,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.delete(
     '/api/planning/planning-assignments/:id',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {
@@ -1408,6 +1468,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
   app.delete(
     '/api/planning/planning-assignments/entity/:type/:id',
     authenticateToken,
+    requireNotReadOnly,
     invalidateOnSuccess(personnelPlanningCache),
     (req, res) => {
       try {

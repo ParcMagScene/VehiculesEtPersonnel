@@ -14,10 +14,12 @@
 | Annuaire (`requireAnnuaireWrite`) | 8 |
 | Permission de module (catalogue, SAV, maintenance) | 2 |
 | Jeton TV | 5 |
-| **Authentification seule (tout compte connecté)** | **213** |
+| Planning (`requireNotReadOnly`) | 34 |
+| **Authentification seule (tout compte connecté)** | **182** |
 | Aucune authentification | 9 |
 
-Total des écritures analysées : **382**.
+Total des écritures analysées : **385** (382 au premier relevé, plus les 3 écritures
+planning oubliées puis gardées).
 
 Les 9 écritures sans authentification sont volontaires : `POST /api/access-requests`
 (formulaire public de demande d’accès), les routes `auth` de connexion / mot de passe
@@ -30,7 +32,7 @@ sans authentification préalable).
 
 | Module | Routes ouvertes |
 |---|---|
-| `planning` | 32 |
+| `planning` | 1 (export PDF, lecture) |
 | `affaires` | 10 |
 | `suivi` | 10 |
 | `inventory` | 10 |
@@ -90,42 +92,23 @@ sans authentification préalable).
 
 ## Détail
 
-### `planning` (32)
+### `planning` (1)
+
+Le module a été gardé : `requireNotReadOnly` est posé sur ses 34 routes d'écriture
+(tâches, événements d'affichage, tâches récurrentes, affectations, calendriers iCal,
+imports BL/BP), couvertes par `tests/api-smoke/planning-write-guard.test.js`.
+Seule la route suivante reste sans garde, volontairement :
 
 | Méthode | Route | Source |
 |---|---|---|
-| POST | `/api/planning/bl-imports` | `apps/api/planning/blImportRoutes.js:130` |
-| PUT | `/api/planning/bp-items/:id/match` | `apps/api/planning/blImportRoutes.js:1010` |
-| PUT | `/api/planning/bp-items/:id/match-article` | `apps/api/planning/blImportRoutes.js:1054` |
-| POST | `/api/planning/display-events` | `apps/api/planningRoutes.js:150` |
-| DELETE | `/api/planning/display-events/:id` | `apps/api/planningRoutes.js:335` |
-| PUT | `/api/planning/display-events/:id` | `apps/api/planningRoutes.js:238` |
-| PUT | `/api/planning/display-events/:id/assign` | `apps/api/planningRoutes.js:706` |
-| PATCH | `/api/planning/display-events/:id/cycle-status` | `apps/api/planningRoutes.js:681` |
-| PATCH | `/api/planning/display-events/:id/toggle-visible` | `apps/api/planningRoutes.js:657` |
-| POST | `/api/planning/ical-calendars` | `apps/api/planningRoutes.js:939` |
-| DELETE | `/api/planning/ical-calendars/:id` | `apps/api/planningRoutes.js:985` |
-| PUT | `/api/planning/ical-calendars/:id` | `apps/api/planningRoutes.js:963` |
-| PATCH | `/api/planning/planning-affaires/:num/cycle-status` | `apps/api/planningRoutes.js:533` |
-| POST | `/api/planning/planning-assignments` | `apps/api/planningRoutes.js:1333` |
-| DELETE | `/api/planning/planning-assignments/:id` | `apps/api/planningRoutes.js:1369` |
-| DELETE | `/api/planning/planning-assignments/entity/:type/:id` | `apps/api/planningRoutes.js:1408` |
-| PATCH | `/api/planning/planning-events/:type/:id/cycle-status` | `apps/api/planningRoutes.js:555` |
-| DELETE | `/api/planning/planning-hidden-affaires/:id` | `apps/api/planningRoutes.js:613` |
-| POST | `/api/planning/planning-hidden-affaires/:id` | `apps/api/planningRoutes.js:598` |
-| POST | `/api/planning/recurring-tasks` | `apps/api/planningRoutes.js:758` |
-| DELETE | `/api/planning/recurring-tasks/:id` | `apps/api/planningRoutes.js:840` |
-| PUT | `/api/planning/recurring-tasks/:id` | `apps/api/planningRoutes.js:794` |
-| POST | `/api/planning/recurring-tasks/generate` | `apps/api/planningRoutes.js:854` |
-| POST | `/api/planning/tasks` | `apps/api/planning/taskRoutes.js:1623` |
-| DELETE | `/api/planning/tasks/:id` | `apps/api/planning/taskRoutes.js:2141` |
-| PUT | `/api/planning/tasks/:id` | `apps/api/planning/taskRoutes.js:1885` |
-| PATCH | `/api/planning/tasks/:id/toggle-visible` | `apps/api/planningRoutes.js:626` |
-| POST | `/api/planning/tasks/batch` | `apps/api/planning/taskRoutes.js:1759` |
-| DELETE | `/api/planning/tasks/by-source/:sourceId` | `apps/api/planning/taskRoutes.js:1870` |
-| POST | `/api/planning/tasks/clear-completed` | `apps/api/planningRoutes.js:872` |
 | POST | `/api/planning/tasks/export-pdf` | `apps/api/planning/taskRoutes.js:1592` |
-| POST | `/api/planning/tasks/rollover` | `apps/api/planningRoutes.js:907` |
+
+`export-pdf` est un export en lecture (le même handler est aussi exposé en GET) : la
+restreindre retirerait l'export PDF aux comptes lecture seule sans rien protéger.
+
+Le premier relevé comptait 32 écritures planning ; trois manquaient et sont désormais
+recensées et gardées : `DELETE /api/planning/bl-imports/:id`,
+`POST /api/planning/bl-imports/batch` et `POST /api/planning/tasks/:id/merge`.
 
 ### `affaires` (10)
 
@@ -590,7 +573,9 @@ sans authentification préalable).
 
 ## Ordre de traitement suggéré
 
-1. **Planning** (23) et **Affaires** (10) : données de production, utilisées par tous les
+1. **Planning** (34) : **fait** — `requireNotReadOnly` posé sur les écritures du module,
+   couvertes par `tests/api-smoke/planning-write-guard.test.js` ; `export-pdf` reste ouvert
+   (export en lecture). **Affaires** (10) : données de production, utilisées par tous les
    profils ; un `requireNotReadOnly` y est sans risque fonctionnel.
 2. **Personnel / Suivi** (19) : congés, fiches quotidiennes, synthèses ; écritures RH à
    réserver aux comptes non lecture seule.

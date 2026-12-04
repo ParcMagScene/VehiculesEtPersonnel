@@ -9,6 +9,7 @@ import QRCode from 'qrcode';
 import { personnelPlanningCache } from '../cache.js';
 import db from '../database.js';
 import logger from '../logger.js';
+import { requireNotReadOnly } from '../middleware/authorize.js';
 import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
@@ -1620,120 +1621,125 @@ export function setupTaskRoutes(app, authenticateToken) {
   });
 
   // ─── POST /api/planning/tasks ───
-  app.post('/api/planning/tasks', authenticateToken, validate(taskCreateSchema), (req, res) => {
-    try {
-      const {
-        display_event_id,
-        person_id,
-        date,
-        period,
-        time,
-        end_time,
-        section,
-        title,
-        notes,
-        source_type,
-        source_id,
-        google_event_title,
-        affaire_num,
-        operation_id,
-        status,
-        reservation_id,
-        location_address,
-        location_lat,
-        location_lng,
-        all_day,
-        client_name,
-      } = req.body;
+  app.post(
+    '/api/planning/tasks',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(taskCreateSchema),
+    (req, res) => {
+      try {
+        const {
+          display_event_id,
+          person_id,
+          date,
+          period,
+          time,
+          end_time,
+          section,
+          title,
+          notes,
+          source_type,
+          source_id,
+          google_event_title,
+          affaire_num,
+          operation_id,
+          status,
+          reservation_id,
+          location_address,
+          location_lat,
+          location_lng,
+          all_day,
+          client_name,
+        } = req.body;
 
-      if (!date) {
-        return res.status(400).json({ success: false, error: 'Le champ date est obligatoire' });
-      }
-      if (!isValidDate(date)) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Format date invalide (attendu YYYY-MM-DD)' });
-      }
-      if (operation_id != null) {
-        const operation = db
-          .prepare(
-            `SELECT o.id FROM affaire_operations o
-             JOIN affaires a ON a.id = o.affaire_id
-             WHERE o.id = ? AND a.numero_affaire = ?`,
-          )
-          .get(operation_id, affaire_num);
-        if (!operation) {
+        if (!date) {
+          return res.status(400).json({ success: false, error: 'Le champ date est obligatoire' });
+        }
+        if (!isValidDate(date)) {
           return res
             .status(400)
-            .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
+            .json({ success: false, error: 'Format date invalide (attendu YYYY-MM-DD)' });
         }
-      }
-      if (time && !isValidTime(time)) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
-      }
-      if (end_time && !isValidTime(end_time)) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
-      }
+        if (operation_id != null) {
+          const operation = db
+            .prepare(
+              `SELECT o.id FROM affaire_operations o
+             JOIN affaires a ON a.id = o.affaire_id
+             WHERE o.id = ? AND a.numero_affaire = ?`,
+            )
+            .get(operation_id, affaire_num);
+          if (!operation) {
+            return res
+              .status(400)
+              .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
+          }
+        }
+        if (time && !isValidTime(time)) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
+        }
+        if (end_time && !isValidTime(end_time)) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
+        }
 
-      const effectiveLocationAddress =
-        typeof location_address === 'string' && location_address.trim()
-          ? location_address
-          : resolveDefaultTaskLocation({
-              db,
-              affaireNum: affaire_num,
-              operationId: operation_id,
-            }) || null;
-      const id = crypto.randomUUID().replace(/-/g, '');
+        const effectiveLocationAddress =
+          typeof location_address === 'string' && location_address.trim()
+            ? location_address
+            : resolveDefaultTaskLocation({
+                db,
+                affaireNum: affaire_num,
+                operationId: operation_id,
+              }) || null;
+        const id = crypto.randomUUID().replace(/-/g, '');
 
-      // RDV/événements masqués par défaut sur l'écran TV (visible=0)
-      const effectiveSection = section || 'manual';
-      const EVENT_SECTIONS = ['rdv', 'evenements'];
-      const defaultVisible = EVENT_SECTIONS.includes(effectiveSection) ? 0 : 1;
+        // RDV/événements masqués par défaut sur l'écran TV (visible=0)
+        const effectiveSection = section || 'manual';
+        const EVENT_SECTIONS = ['rdv', 'evenements'];
+        const defaultVisible = EVENT_SECTIONS.includes(effectiveSection) ? 0 : 1;
 
-      const stmt = db.prepare(`
+        const stmt = db.prepare(`
       INSERT INTO task_assignments (id, display_event_id, person_id, date, period, time, end_time, section, title, notes, source_type, source_id, google_event_title, affaire_num, operation_id, status, visible, reservation_id, location_address, location_lat, location_lng, all_day, client_name, created_by, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     `);
 
-      db.transaction(() => {
-        stmt.run(
-          id,
-          display_event_id || null,
-          person_id || null,
-          date,
-          period || null,
-          time || null,
-          end_time || null,
-          effectiveSection,
-          title || null,
-          notes || '',
-          source_type || 'manual',
-          source_id || null,
-          google_event_title || null,
-          affaire_num || null,
-          operation_id || null,
-          status || 'pending',
-          defaultVisible,
-          reservation_id || null,
-          effectiveLocationAddress || null,
-          location_lat != null ? location_lat : null,
-          location_lng != null ? location_lng : null,
-          all_day ? 1 : 0,
-          client_name || null,
-          req.user.id,
-        );
-        syncTaskAssignment(db, id, null, person_id || null);
-      })();
-      personnelPlanningCache.clear();
+        db.transaction(() => {
+          stmt.run(
+            id,
+            display_event_id || null,
+            person_id || null,
+            date,
+            period || null,
+            time || null,
+            end_time || null,
+            effectiveSection,
+            title || null,
+            notes || '',
+            source_type || 'manual',
+            source_id || null,
+            google_event_title || null,
+            affaire_num || null,
+            operation_id || null,
+            status || 'pending',
+            defaultVisible,
+            reservation_id || null,
+            effectiveLocationAddress || null,
+            location_lat != null ? location_lat : null,
+            location_lng != null ? location_lng : null,
+            all_day ? 1 : 0,
+            client_name || null,
+            req.user.id,
+          );
+          syncTaskAssignment(db, id, null, person_id || null);
+        })();
+        personnelPlanningCache.clear();
 
-      // Retourner avec les JOINs
-      const created = db
-        .prepare(
-          `
+        // Retourner avec les JOINs
+        const created = db
+          .prepare(
+            `
       SELECT ta.*, 
              dde.affaire_id AS event_affaire_id,
              dde.type AS event_type,
@@ -1744,21 +1750,23 @@ export function setupTaskRoutes(app, authenticateToken) {
       LEFT JOIN persons p ON ta.person_id = p.id
       WHERE ta.id = ?
     `,
-        )
-        .get(id);
+          )
+          .get(id);
 
-      res.status(201).json(created);
-    } catch (error) {
-      logger.error('POST /api/planning/tasks error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+        res.status(201).json(created);
+      } catch (error) {
+        logger.error('POST /api/planning/tasks error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── POST /api/planning/tasks/batch ───
   // Création en lot de tâches (pour workflow événement → tâches)
   app.post(
     '/api/planning/tasks/batch',
     authenticateToken,
+    requireNotReadOnly,
     validate(taskBatchSchema),
     (req, res) => {
       try {
@@ -1867,45 +1875,55 @@ export function setupTaskRoutes(app, authenticateToken) {
 
   // ─── DELETE /api/planning/tasks/by-source/:sourceId ───
   // Supprimer toutes les tâches liées à un événement source
-  app.delete('/api/planning/tasks/by-source/:sourceId', authenticateToken, (req, res) => {
-    try {
-      const result = db
-        .prepare(
-          "UPDATE task_assignments SET deleted_at = datetime('now') WHERE source_type = 'google_event' AND source_id = ? AND deleted_at IS NULL",
-        )
-        .run(req.params.sourceId);
-      res.json({ success: true, deleted: result.changes });
-    } catch (error) {
-      logger.error('DELETE /api/planning/tasks/by-source error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+  app.delete(
+    '/api/planning/tasks/by-source/:sourceId',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const result = db
+          .prepare(
+            "UPDATE task_assignments SET deleted_at = datetime('now') WHERE source_type = 'google_event' AND source_id = ? AND deleted_at IS NULL",
+          )
+          .run(req.params.sourceId);
+        res.json({ success: true, deleted: result.changes });
+      } catch (error) {
+        logger.error('DELETE /api/planning/tasks/by-source error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
 
   // ─── PUT /api/planning/tasks/:id ───
-  app.put('/api/planning/tasks/:id', authenticateToken, validate(taskUpdateSchema), (req, res) => {
-    try {
-      let existing = db
-        .prepare('SELECT * FROM task_assignments WHERE id = ? AND deleted_at IS NULL')
-        .get(req.params.id);
-      let targetId = req.params.id;
-      let rolledOverFrom = null;
-
-      // Cas rollover minuit : la tâche a été soft-deleted par le cron avec le
-      // suffixe " [reportée]" et une copie active a été créée à J+1.
-      // Si le frontend garde le modal ouvert et sauve après minuit, il envoie
-      // l'ancien id. On redirige transparentement vers le successeur actif.
-      if (!existing) {
-        const softDeleted = db
-          .prepare('SELECT * FROM task_assignments WHERE id = ?')
+  app.put(
+    '/api/planning/tasks/:id',
+    authenticateToken,
+    requireNotReadOnly,
+    validate(taskUpdateSchema),
+    (req, res) => {
+      try {
+        let existing = db
+          .prepare('SELECT * FROM task_assignments WHERE id = ? AND deleted_at IS NULL')
           .get(req.params.id);
-        if (
-          softDeleted &&
-          softDeleted.deleted_at &&
-          (softDeleted.notes || '').includes('[reportée]')
-        ) {
-          const successor = db
-            .prepare(
-              `SELECT * FROM task_assignments
+        let targetId = req.params.id;
+        let rolledOverFrom = null;
+
+        // Cas rollover minuit : la tâche a été soft-deleted par le cron avec le
+        // suffixe " [reportée]" et une copie active a été créée à J+1.
+        // Si le frontend garde le modal ouvert et sauve après minuit, il envoie
+        // l'ancien id. On redirige transparentement vers le successeur actif.
+        if (!existing) {
+          const softDeleted = db
+            .prepare('SELECT * FROM task_assignments WHERE id = ?')
+            .get(req.params.id);
+          if (
+            softDeleted &&
+            softDeleted.deleted_at &&
+            (softDeleted.notes || '').includes('[reportée]')
+          ) {
+            const successor = db
+              .prepare(
+                `SELECT * FROM task_assignments
                  WHERE date > ?
                    AND section = ?
                    AND title = ?
@@ -1914,141 +1932,141 @@ export function setupTaskRoutes(app, authenticateToken) {
                    AND COALESCE(affaire_num, '') = COALESCE(?, '')
                    AND deleted_at IS NULL
                  ORDER BY date ASC, created_at ASC LIMIT 1`,
-            )
-            .get(
-              softDeleted.date,
-              softDeleted.section,
-              softDeleted.title,
-              softDeleted.person_id,
-              softDeleted.source_id,
-              softDeleted.affaire_num,
-            );
-          if (successor) {
-            existing = successor;
-            targetId = successor.id;
-            rolledOverFrom = req.params.id;
-            // Si le client renvoie l'ancienne date (cache pré-rollover),
-            // on la remplace par celle du successeur pour ne pas casser le report.
-            if (req.body && req.body.date && req.body.date <= softDeleted.date) {
-              req.body.date = successor.date;
+              )
+              .get(
+                softDeleted.date,
+                softDeleted.section,
+                softDeleted.title,
+                softDeleted.person_id,
+                softDeleted.source_id,
+                softDeleted.affaire_num,
+              );
+            if (successor) {
+              existing = successor;
+              targetId = successor.id;
+              rolledOverFrom = req.params.id;
+              // Si le client renvoie l'ancienne date (cache pré-rollover),
+              // on la remplace par celle du successeur pour ne pas casser le report.
+              if (req.body && req.body.date && req.body.date <= softDeleted.date) {
+                req.body.date = successor.date;
+              }
             }
           }
         }
-      }
 
-      if (!existing) return res.status(404).json({ success: false, error: 'Tâche non trouvée' });
+        if (!existing) return res.status(404).json({ success: false, error: 'Tâche non trouvée' });
 
-      const {
-        display_event_id,
-        person_id,
-        date,
-        period,
-        time,
-        end_time,
-        section,
-        title,
-        notes,
-        source_type,
-        source_id,
-        google_event_title,
-        affaire_num,
-        operation_id,
-        status,
-        reservation_id,
-        location_address,
-        location_lat,
-        location_lng,
-        all_day,
-        client_name,
-      } = req.body;
+        const {
+          display_event_id,
+          person_id,
+          date,
+          period,
+          time,
+          end_time,
+          section,
+          title,
+          notes,
+          source_type,
+          source_id,
+          google_event_title,
+          affaire_num,
+          operation_id,
+          status,
+          reservation_id,
+          location_address,
+          location_lat,
+          location_lng,
+          all_day,
+          client_name,
+        } = req.body;
 
-      if (date && !isValidDate(date)) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Format date invalide (attendu YYYY-MM-DD)' });
-      }
-      const nextAffaireNum = affaire_num !== undefined ? affaire_num : existing.affaire_num;
-      const nextOperationId = operation_id !== undefined ? operation_id : existing.operation_id;
-      if (nextOperationId != null) {
-        const operation = db
-          .prepare(
-            `SELECT o.id FROM affaire_operations o
-             JOIN affaires a ON a.id = o.affaire_id
-             WHERE o.id = ? AND a.numero_affaire = ?`,
-          )
-          .get(nextOperationId, nextAffaireNum);
-        if (!operation) {
+        if (date && !isValidDate(date)) {
           return res
             .status(400)
-            .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
+            .json({ success: false, error: 'Format date invalide (attendu YYYY-MM-DD)' });
         }
-      }
-      if (time && !isValidTime(time)) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
-      }
-      if (end_time && !isValidTime(end_time)) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
-      }
+        const nextAffaireNum = affaire_num !== undefined ? affaire_num : existing.affaire_num;
+        const nextOperationId = operation_id !== undefined ? operation_id : existing.operation_id;
+        if (nextOperationId != null) {
+          const operation = db
+            .prepare(
+              `SELECT o.id FROM affaire_operations o
+             JOIN affaires a ON a.id = o.affaire_id
+             WHERE o.id = ? AND a.numero_affaire = ?`,
+            )
+            .get(nextOperationId, nextAffaireNum);
+          if (!operation) {
+            return res
+              .status(400)
+              .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
+          }
+        }
+        if (time && !isValidTime(time)) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
+        }
+        if (end_time && !isValidTime(end_time)) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
+        }
 
-      const relationChanged =
-        (affaire_num !== undefined && affaire_num !== existing.affaire_num) ||
-        (operation_id !== undefined && operation_id !== existing.operation_id);
-      const effectiveLocationAddress =
-        location_address !== undefined
-          ? location_address
-          : relationChanged && !existing.location_address
-            ? resolveDefaultTaskLocation({
-                db,
-                affaireNum: nextAffaireNum,
-                operationId: nextOperationId,
-              }) || null
-            : existing.location_address;
-      const stmt = db.prepare(`
+        const relationChanged =
+          (affaire_num !== undefined && affaire_num !== existing.affaire_num) ||
+          (operation_id !== undefined && operation_id !== existing.operation_id);
+        const effectiveLocationAddress =
+          location_address !== undefined
+            ? location_address
+            : relationChanged && !existing.location_address
+              ? resolveDefaultTaskLocation({
+                  db,
+                  affaireNum: nextAffaireNum,
+                  operationId: nextOperationId,
+                }) || null
+              : existing.location_address;
+        const stmt = db.prepare(`
       UPDATE task_assignments
       SET display_event_id = ?, person_id = ?, date = ?, period = ?, time = ?, end_time = ?, section = ?, title = ?, notes = ?, source_type = ?, source_id = ?, google_event_title = ?, affaire_num = ?, operation_id = ?, status = ?, reservation_id = ?, location_address = ?, location_lat = ?, location_lng = ?, all_day = ?, client_name = ?, modified_by = ?, modified_at = datetime('now')
       WHERE id = ?
     `);
 
-      db.transaction(() => {
-        stmt.run(
-          display_event_id !== undefined ? display_event_id : existing.display_event_id,
-          person_id !== undefined ? person_id : existing.person_id,
-          date || existing.date,
-          period !== undefined ? period : existing.period,
-          time !== undefined ? time : existing.time,
-          end_time !== undefined ? end_time : existing.end_time,
-          section || existing.section,
-          title !== undefined ? title : existing.title,
-          notes !== undefined ? notes : existing.notes,
-          source_type || existing.source_type,
-          source_id !== undefined ? source_id : existing.source_id,
-          google_event_title !== undefined ? google_event_title : existing.google_event_title,
-          affaire_num !== undefined ? affaire_num : existing.affaire_num,
-          operation_id !== undefined ? operation_id : existing.operation_id,
-          status || existing.status,
-          reservation_id !== undefined ? reservation_id : existing.reservation_id,
-          effectiveLocationAddress,
-          location_lat !== undefined ? location_lat : existing.location_lat,
-          location_lng !== undefined ? location_lng : existing.location_lng,
-          all_day !== undefined ? (all_day ? 1 : 0) : existing.all_day,
-          client_name !== undefined ? client_name : existing.client_name,
-          req.user.id,
-          targetId,
-        );
-        if (person_id !== undefined) {
-          syncTaskAssignment(db, targetId, existing.person_id, person_id);
-        }
-      })();
-      personnelPlanningCache.clear();
+        db.transaction(() => {
+          stmt.run(
+            display_event_id !== undefined ? display_event_id : existing.display_event_id,
+            person_id !== undefined ? person_id : existing.person_id,
+            date || existing.date,
+            period !== undefined ? period : existing.period,
+            time !== undefined ? time : existing.time,
+            end_time !== undefined ? end_time : existing.end_time,
+            section || existing.section,
+            title !== undefined ? title : existing.title,
+            notes !== undefined ? notes : existing.notes,
+            source_type || existing.source_type,
+            source_id !== undefined ? source_id : existing.source_id,
+            google_event_title !== undefined ? google_event_title : existing.google_event_title,
+            affaire_num !== undefined ? affaire_num : existing.affaire_num,
+            operation_id !== undefined ? operation_id : existing.operation_id,
+            status || existing.status,
+            reservation_id !== undefined ? reservation_id : existing.reservation_id,
+            effectiveLocationAddress,
+            location_lat !== undefined ? location_lat : existing.location_lat,
+            location_lng !== undefined ? location_lng : existing.location_lng,
+            all_day !== undefined ? (all_day ? 1 : 0) : existing.all_day,
+            client_name !== undefined ? client_name : existing.client_name,
+            req.user.id,
+            targetId,
+          );
+          if (person_id !== undefined) {
+            syncTaskAssignment(db, targetId, existing.person_id, person_id);
+          }
+        })();
+        personnelPlanningCache.clear();
 
-      // Retourner avec les JOINs
-      const updated = db
-        .prepare(
-          `
+        // Retourner avec les JOINs
+        const updated = db
+          .prepare(
+            `
       SELECT ta.*, 
              dde.affaire_id AS event_affaire_id,
              dde.type AS event_type,
@@ -2059,31 +2077,32 @@ export function setupTaskRoutes(app, authenticateToken) {
       LEFT JOIN persons p ON ta.person_id = p.id
       WHERE ta.id = ?
     `,
-        )
-        .get(targetId);
+          )
+          .get(targetId);
 
-      // Synchroniser le statut vers le suivi du personnel
-      const newStatus = status || existing.status;
-      if (newStatus === 'done' || newStatus === 'pending') {
-        const completedValue = newStatus === 'done' ? 1 : null;
-        db.prepare('UPDATE tracking_entries SET completed = ? WHERE task_assignment_id = ?').run(
-          completedValue,
-          targetId,
-        );
-      }
+        // Synchroniser le statut vers le suivi du personnel
+        const newStatus = status || existing.status;
+        if (newStatus === 'done' || newStatus === 'pending') {
+          const completedValue = newStatus === 'done' ? 1 : null;
+          db.prepare('UPDATE tracking_entries SET completed = ? WHERE task_assignment_id = ?').run(
+            completedValue,
+            targetId,
+          );
+        }
 
-      if (rolledOverFrom) {
-        updated.rolled_over_from = rolledOverFrom;
+        if (rolledOverFrom) {
+          updated.rolled_over_from = rolledOverFrom;
+        }
+        res.json(updated);
+      } catch (error) {
+        logger.error('PUT /api/planning/tasks/:id error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
-      res.json(updated);
-    } catch (error) {
-      logger.error('PUT /api/planning/tasks/:id error:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
-    }
-  });
+    },
+  );
 
   // ─── POST /api/planning/tasks/:id/merge ─── (fusionner deux tâches)
-  app.post('/api/planning/tasks/:id/merge', authenticateToken, (req, res) => {
+  app.post('/api/planning/tasks/:id/merge', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const { targetId } = req.body;
       if (!targetId) return res.status(400).json({ success: false, error: 'targetId requis' });
@@ -2138,7 +2157,7 @@ export function setupTaskRoutes(app, authenticateToken) {
   });
 
   // ─── DELETE /api/planning/tasks/:id ─── (soft delete)
-  app.delete('/api/planning/tasks/:id', authenticateToken, (req, res) => {
+  app.delete('/api/planning/tasks/:id', authenticateToken, requireNotReadOnly, (req, res) => {
     try {
       const existing = db
         .prepare('SELECT * FROM task_assignments WHERE id = ? AND deleted_at IS NULL')

@@ -487,7 +487,6 @@
   height: 100%;
   background: var(--btn-primary-bg);
   border-radius: var(--radius-xs);
-  transition: width 0.3s ease;
 }
 
 /* Batch results panel */

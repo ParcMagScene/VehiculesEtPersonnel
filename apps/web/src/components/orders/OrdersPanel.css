@@ -186,7 +186,10 @@
   font-weight: 500;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
   white-space: nowrap;
 }
 .orders-tab:hover {
@@ -522,7 +525,7 @@
   cursor: pointer;
   font-size: var(--font-base);
   color: var(--theme-text-secondary);
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 .back-btn:hover {
   background: var(--theme-bg-page);
@@ -554,7 +557,10 @@
   font-size: var(--font-sm);
   font-weight: 500;
   color: var(--theme-text-primary);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .action-btn:hover {
   background: var(--theme-primary);
@@ -725,7 +731,10 @@
   background: var(--close-btn-bg);
   color: var(--close-btn-color);
   padding: 0;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 .close-btn:hover {
   background: var(--close-btn-hover-bg);
@@ -888,7 +897,9 @@
   cursor: pointer;
   background: none;
   color: var(--theme-text-muted);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   flex-shrink: 0;
 }
 .remove-item-btn:hover {
@@ -1373,7 +1384,9 @@
   cursor: pointer;
   font-size: 0.78rem;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .catalog-search-btn:hover {
   background: var(--theme-accent, var(--theme-info));
@@ -1427,7 +1440,9 @@
   color: var(--theme-text-muted);
   padding: var(--space-1);
   border-radius: var(--radius-sm);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .catalog-picker-header .close-btn:hover {
   background: var(--theme-bg-secondary);
@@ -1588,7 +1603,9 @@
   font-size: 0.76rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .catalog-picker-select-btn:hover {
   background: var(--theme-accent, var(--theme-info));
@@ -1613,7 +1630,10 @@
   color: var(--theme-text-primary);
   cursor: pointer;
   font-size: 0.82rem;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .catalog-picker-pagination button:hover:not(:disabled) {
   background: var(--theme-accent, var(--theme-info));
@@ -1934,7 +1954,6 @@
   height: 100%;
   background: var(--theme-success-alt);
   border-radius: var(--radius-xs);
-  transition: width 0.3s;
 }
 .progress-text {
   font-size: var(--font-xs);
@@ -1971,7 +1990,7 @@
   color: var(--theme-text-secondary);
   cursor: pointer;
   font-size: var(--font-base);
-  transition: all 0.15s;
+  transition: color 0.15s;
 }
 .supplier-detail-tabs button.active {
   color: var(--theme-accent, var(--theme-info));
@@ -2073,7 +2092,10 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--theme-text-secondary);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .doc-upload-btn:hover {
   border-color: var(--theme-accent, var(--theme-info));

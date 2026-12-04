@@ -214,7 +214,6 @@
   background: var(--theme-primary);
   border-radius: 2px;
   pointer-events: none;
-  transition: width 0.15s ease;
 }
 
 .sonos-pinput {

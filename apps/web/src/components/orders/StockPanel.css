@@ -263,7 +263,6 @@
 .alert-bar-fill {
   height: 100%;
   border-radius: var(--radius-xs);
-  transition: width 0.3s;
 }
 
 .alert-bar-fill.critical {

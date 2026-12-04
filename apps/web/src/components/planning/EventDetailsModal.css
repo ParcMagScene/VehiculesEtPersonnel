@@ -70,7 +70,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
   flex-shrink: 0;
 }
 
@@ -228,7 +230,9 @@ section h3 {
   background: var(--surface-primary);
   text-align: left;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .event-details-modal .link-reservation-item:hover:not(:disabled) {
@@ -292,7 +296,9 @@ section h3 {
   background: var(--surface-secondary);
   border: 2px solid var(--border-default);
   border-radius: var(--radius-md);
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .event-details-modal .reservation-card:hover {
@@ -418,7 +424,10 @@ section h3 {
   background: var(--theme-purple-bg);
   border: 1px solid var(--theme-purple-bg);
   border-radius: var(--radius-md);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .event-details-modal .drive-link-item:hover {
@@ -463,7 +472,10 @@ section h3 {
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
   background: transparent;
   color: var(--text-subtle);
   padding: 0;
@@ -494,7 +506,10 @@ section h3 {
   border-radius: var(--radius-sm);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .event-details-modal .drive-link-save {
@@ -557,7 +572,11 @@ section h3 {
   background: var(--surface-secondary);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    border-color 0.2s,
+    outline-color 0.2s;
 }
 
 .event-details-modal .attachment-item:hover {
@@ -588,7 +607,9 @@ section h3 {
   background: transparent;
   color: var(--text-subtle);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
   padding: 0;
 }
 
@@ -901,7 +922,9 @@ section h3 {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 
 .event-details-modal .btn-close:hover {
@@ -1021,7 +1044,12 @@ section h3 {
   border-radius: var(--radius-md);
   padding: var(--space-4);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    opacity 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s,
+    outline-color 0.2s;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1049,7 +1077,10 @@ section h3 {
   justify-content: center;
   cursor: pointer;
   color: var(--text-subtle);
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
   opacity: 0;
   padding: 0;
 }
@@ -1122,7 +1153,11 @@ section h3 {
 /* Fichiers cliquables */
 .event-details-modal .attachment-item.clickable {
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    border-color 0.2s,
+    outline-color 0.2s;
 }
 
 .event-details-modal .attachment-item.clickable:hover {
@@ -1175,7 +1210,9 @@ label.btn-primary:has(input:disabled) {
   background: var(--surface-secondary);
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-md);
-  transition: all 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .event-details-modal .affaire-card:hover {

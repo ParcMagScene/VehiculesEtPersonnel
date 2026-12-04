@@ -318,7 +318,6 @@
   height: 100%;
   background: var(--theme-warning, var(--theme-warning));
   border-radius: 2px;
-  transition: width 0.3s;
   animation: progress-pulse 1.5s ease-in-out infinite;
 }
 

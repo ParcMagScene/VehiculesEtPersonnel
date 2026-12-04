@@ -51,7 +51,6 @@
   height: 100%;
   background: var(--theme-primary);
   border-radius: 2px;
-  transition: width 0.3s ease;
 }
 
 /* --- Rapport statistique --- */
@@ -127,7 +126,6 @@
 .bl-batch-field-bar-fill {
   height: 100%;
   border-radius: var(--radius-xs);
-  transition: width 0.3s;
 }
 
 .bl-batch-field-pct {

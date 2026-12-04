@@ -570,7 +570,6 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.3px;
-  backdrop-filter: blur(4px);
 }
 
 .slide-panel-close {
@@ -584,7 +583,10 @@
   background: var(--close-btn-bg);
   color: var(--close-btn-color);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .slide-panel-close:hover {
@@ -674,7 +676,6 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.3px;
-  backdrop-filter: blur(4px);
 }
 
 .dialog-client {
@@ -706,8 +707,9 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
-  backdrop-filter: blur(4px);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .dialog-bl-btn:hover {
@@ -727,8 +729,9 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
-  backdrop-filter: blur(4px);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .dialog-display-btn:hover {
@@ -749,7 +752,9 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   white-space: nowrap;
 }
 
@@ -809,7 +814,9 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   white-space: nowrap;
 }
 
@@ -832,7 +839,11 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
   box-shadow: 0 2px 8px var(--btn-primary-shadow);
 }
 
@@ -860,7 +871,10 @@
   font-size: var(--font-xs);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
   white-space: nowrap;
 }
 
@@ -916,7 +930,10 @@
   border-left: var(--space-0-5) var(--space-0-5) var(--space-0-5) solid var(--theme-border-light);
   border-radius: var(--radius-md);
   padding: var(--space-2) 10px;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
   background: var(--theme-bg-page);
 }
 
@@ -941,7 +958,10 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .task-step-label {
@@ -1161,7 +1181,10 @@
   color: var(--theme-text-secondary);
   font-size: var(--font-sm);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .upload-zone:hover {
@@ -1241,7 +1264,10 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    transform 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .inline-btn.confirm {
@@ -1405,7 +1431,10 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .generate-orders-btn:hover:not(:disabled) {
@@ -1530,7 +1559,10 @@
   color: var(--theme-text-muted);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s,
+    color 0.15s;
   opacity: 0;
 }
 
@@ -1555,7 +1587,10 @@
   color: var(--theme-text-muted);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s,
+    color 0.15s;
   opacity: 0;
 }
 
@@ -1589,8 +1624,9 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
-  backdrop-filter: blur(4px);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .dialog-edit-btn:hover {
@@ -1610,8 +1646,9 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
-  backdrop-filter: blur(4px);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .dialog-save-btn:hover {
@@ -1636,7 +1673,9 @@
   font-size: var(--font-sm);
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .dialog-cancel-btn:hover {
@@ -1803,7 +1842,9 @@ select.edit-input {
   cursor: pointer;
   padding: var(--space-1);
   border-radius: var(--radius-xs);
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   margin-left: var(--space-1-5);
 }
 .linked-affaire-remove:hover {

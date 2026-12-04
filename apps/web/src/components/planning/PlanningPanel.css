@@ -41,7 +41,9 @@
   font-weight: 500;
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   white-space: nowrap;
 }
 
@@ -285,7 +287,10 @@
   background: var(--surface-primary, var(--surface-primary));
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .dd-btn-rdv-view:hover {
   background: var(--success-tint-light);
@@ -411,7 +416,7 @@
   background: var(--surface-primary);
   color: var(--text-body);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s;
 }
 
 .dynamic-display-panel .date-nav button:hover {
@@ -465,7 +470,7 @@
   font-weight: 600;
   font-size: var(--font-base);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: filter 0.15s;
 }
 
 .dynamic-display-panel .btn-add-event:hover {
@@ -493,7 +498,10 @@
   color: var(--text-muted);
   font-size: 0.78rem;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
   white-space: nowrap;
 }
 
@@ -560,7 +568,11 @@
   border-radius: var(--radius-md-lg);
   margin-bottom: var(--space-2);
   overflow: hidden;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .dynamic-display-panel .event-card:hover {
@@ -653,7 +665,9 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .dynamic-display-panel .event-card .card-actions button:hover {
@@ -783,7 +797,9 @@
   font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .dynamic-display-panel .dd-view-toggle button.active {
@@ -905,7 +921,10 @@
   color: var(--text-muted);
   cursor: pointer;
   opacity: 0;
-  transition: all 0.15s;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .dd-week-card:hover .dd-week-del {
@@ -937,7 +956,10 @@
   color: var(--text-muted);
   cursor: pointer;
   opacity: 0;
-  transition: all 0.15s;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .dd-week-card:hover .dd-week-toggle,

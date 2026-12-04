@@ -55,7 +55,7 @@
     padding: 0.75rem;
     border-radius: 0.375rem;
     border: 1px solid color-mix(in srgb, var(--reservation-event-color) 40%, transparent);
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease;
   }
 
   .reservation-event-card.in-group {
@@ -126,7 +126,9 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--close-btn-radius);
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
   width: var(--close-btn-size);
   height: var(--close-btn-size);
 }
@@ -193,7 +195,10 @@
   border: 2px solid var(--theme-border-medium);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
   position: relative;
 }
 
@@ -477,7 +482,9 @@
   justify-content: space-between;
   align-items: center;
   font-size: var(--font-base);
-  transition: all 0.2s;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .custom-dropdown-trigger:hover {
@@ -603,7 +610,9 @@
   gap: 0.5rem;
   padding: 0.75rem;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 0.15s,
+    filter 0.15s;
   border-bottom: 1px solid var(--theme-bg-tertiary);
   font-size: var(--font-base);
   align-items: center;
@@ -736,7 +745,10 @@
 
 /* Événements cliquables */
 .selected-event-display.clickable-event {
-  transition: all 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
 }
 
 .selected-event-display.clickable-event:hover {
@@ -789,7 +801,9 @@
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
   width: 100%;
   margin-top: 0.25rem;
 }
@@ -846,7 +860,11 @@
   font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
   border: 1.5px solid;
   white-space: nowrap;
 }
@@ -907,7 +925,10 @@
   font-size: 0.7rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .link-next-btn:hover,

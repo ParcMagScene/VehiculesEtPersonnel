@@ -292,6 +292,7 @@ function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }
                           <Tooltip content="Modifier">
                             <Button
                               variant="ghost"
+                              aria-label={`Modifier le lieu ${loc.name}`}
                               onClick={() => {
                                 setEditingLocation(loc);
                                 setShowDialog(true);

@@ -1205,13 +1205,21 @@ function EntityTable({
                 <td>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : '—'}</td>
                 <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
                   <Tooltip content="Voir">
-                    <Button variant="ghost" onClick={() => onSelect(c)}>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Voir la fiche de ${contactDisplayName(c)}`}
+                      onClick={() => onSelect(c)}
+                    >
                       <Eye size={14} />
                     </Button>
                   </Tooltip>
                   {currentUser?.isAdmin && (
                     <Tooltip content="Modifier">
-                      <Button variant="ghost" onClick={() => onEdit(c)}>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Modifier ${contactDisplayName(c)}`}
+                        onClick={() => onEdit(c)}
+                      >
                         <Edit2 size={14} />
                       </Button>
                     </Tooltip>
@@ -1312,13 +1320,21 @@ function EntityTable({
               <td className="count-cell">{item.contact_count || 0}</td>
               <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
                 <Tooltip content="Voir">
-                  <Button variant="ghost" onClick={() => onSelect(item)}>
+                  <Button
+                    variant="ghost"
+                    aria-label={`Voir la fiche de ${item.name}`}
+                    onClick={() => onSelect(item)}
+                  >
                     <Eye size={14} />
                   </Button>
                 </Tooltip>
                 {currentUser?.isAdmin && (
                   <Tooltip content="Modifier">
-                    <Button variant="ghost" onClick={() => onEdit(item)}>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Modifier ${item.name}`}
+                      onClick={() => onEdit(item)}
+                    >
                       <Edit2 size={14} />
                     </Button>
                   </Tooltip>
@@ -2444,7 +2460,11 @@ function ReferentielsView({
                 {currentUser?.isAdmin && (
                   <td className="actions-cell">
                     <Tooltip content="Modifier">
-                      <Button variant="ghost" onClick={() => onEdit(item)}>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Modifier ${item.name}`}
+                        onClick={() => onEdit(item)}
+                      >
                         <Edit2 size={14} />
                       </Button>
                     </Tooltip>

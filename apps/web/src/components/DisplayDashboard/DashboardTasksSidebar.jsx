@@ -34,6 +34,7 @@ import { AFFAIRE_TYPES } from '../../utils/affaireConstants';
 import api from '../../utils/api';
 import { normalizeTaskTitle } from '../../utils/normalizeTaskTitle';
 import { refreshBus } from '../../utils/refresh-bus';
+import { startVisibilityInterval } from '../../utils/visibilityInterval';
 
 // ─── Sections (depuis colorConstants, labels courts pour sidebar) ───
 const SECTIONS = Object.fromEntries(
@@ -146,9 +147,6 @@ function DashboardTasksSidebar({ refreshKey, style }) {
 
   // Sonos state
   const [nowPlaying, setNowPlaying] = useState(null);
-  const taskInterval = useRef(null);
-  const sonosInterval = useRef(null);
-  const alertsInterval = useRef(null);
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -227,51 +225,23 @@ function DashboardTasksSidebar({ refreshKey, style }) {
   }, []);
 
   useEffect(() => {
-    const stopPolling = () => {
-      if (taskInterval.current) {
-        clearInterval(taskInterval.current);
-        taskInterval.current = null;
-      }
-      if (sonosInterval.current) {
-        clearInterval(sonosInterval.current);
-        sonosInterval.current = null;
-      }
-      if (alertsInterval.current) {
-        clearInterval(alertsInterval.current);
-        alertsInterval.current = null;
-      }
-    };
-
-    const startPolling = () => {
-      if (!taskInterval.current) taskInterval.current = setInterval(loadTasks, 60000);
-      if (!sonosInterval.current) sonosInterval.current = setInterval(loadNowPlaying, 10000);
-      if (!alertsInterval.current) alertsInterval.current = setInterval(loadActiveAlerts, 10000);
-    };
-
-    const refreshAndResume = () => {
-      if (document.hidden) {
-        stopPolling();
-        return;
-      }
+    loadSidebarConfig();
+    if (document.visibilityState === 'visible') {
       loadTasks();
       loadNowPlaying();
       loadActiveAlerts();
-      startPolling();
-    };
+    }
 
-    loadSidebarConfig();
-    refreshAndResume();
+    // Chaque polling passe par le helper : tick suspendu onglet masqué,
+    // rattrapage immédiat au retour d'onglet comme au retour de focus
+    // (alt-tab), les deux événements étant fusionnés en un seul appel.
+    const stops = [
+      startVisibilityInterval(loadTasks, 60000, { refreshOnFocus: true }),
+      startVisibilityInterval(loadNowPlaying, 10000, { refreshOnFocus: true }),
+      startVisibilityInterval(loadActiveAlerts, 10000, { refreshOnFocus: true }),
+    ];
 
-    const onVisibility = () => refreshAndResume();
-    const onFocus = () => refreshAndResume();
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', onFocus);
-
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', onFocus);
-      stopPolling();
-    };
+    return () => stops.forEach((stop) => stop());
   }, [loadTasks, loadNowPlaying, loadSidebarConfig, loadActiveAlerts, refreshKey]);
 
   // Auto-refresh quand le planning change ailleurs (TaskPlanning, EventTaskModal, mobile, etc.).

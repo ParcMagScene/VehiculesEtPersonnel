@@ -37,6 +37,7 @@ import {
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useListResource } from '../../hooks/useListResource';
+import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
@@ -217,21 +218,11 @@ export default function ControlsDashboard({ user, onNavigateToEntity }) {
   // Rafraîchissement automatique :
   //   - quand l'onglet/fenêtre redevient visible (retour depuis un autre
   //     workspace, un autre onglet navigateur, ou levée du screensaver) ;
-  //   - quand la fenêtre reprend le focus (changement d'app macOS).
-  // Évite d'avoir un bouton « Actualiser » manuel : les données restent
-  // toujours fraîches sans action utilisateur.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') load();
-    };
-    const onFocus = () => load();
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onFocus);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [load]);
+  //   - quand la fenêtre reprend le focus (alt-tab, changement d'app macOS),
+  //     cas où le navigateur n'émet aucun `visibilitychange`.
+  // Le hook partage un seul throttle entre les deux événements : un retour
+  // d'onglet, qui émet les deux, ne recharge donc qu'une fois.
+  useRefreshOnFocus(load);
 
   // Helper : extrait la sous-catégorie d'un contrôle (type véhicule ou
   // catégorie équipement) à partir du sous-titre fourni par le backend.

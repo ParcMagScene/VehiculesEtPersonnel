@@ -12,7 +12,8 @@
  * `refreshOnFocus` couvre le changement d'application (alt-tab, cmd-tab) : la
  * fenêtre reprend le focus sans que l'onglet soit masqué, donc sans
  * `visibilitychange`. Un retour d'onglet, lui, émet les deux événements, que
- * `coalesceMs` fusionne pour qu'un seul rafraîchissement parte.
+ * `coalesceMs` fusionne pour qu'un seul rafraîchissement parte. Le tick
+ * périodique, lui, garde sa cadence exacte.
  *
  * Le retour est une fonction d'arrêt (elle coupe le timer et les écouteurs), à
  * appeler dans le nettoyage de l'effet.
@@ -34,17 +35,23 @@ export function startVisibilityInterval(
   // que le navigateur émet à l'ouverture est donc absorbé.
   let lastRunAt = Date.now();
 
-  // Toutes les sources (tick, retour d'onglet, focus) passent par ici : deux
-  // déclencheurs rapprochés ne produisent qu'un seul rafraîchissement.
-  const refresh = () => {
+  const runNow = () => {
     if (document.visibilityState !== 'visible') return;
-    const now = Date.now();
-    if (now - lastRunAt < coalesceMs) return;
-    lastRunAt = now;
+    lastRunAt = Date.now();
     callback();
   };
 
-  const timerId = setInterval(refresh, delayMs);
+  // Le tick garde sa cadence exacte : seule une fusion entre événements a du
+  // sens, un intervalle plus court que `coalesceMs` doit continuer à battre.
+  const timerId = setInterval(runNow, delayMs);
+
+  // Déclencheurs événementiels : retour d'onglet et focus fenêtre arrivent
+  // ensemble sur un retour d'onglet, un seul rafraîchissement doit partir.
+  const refreshFromEvent = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - lastRunAt < coalesceMs) return;
+    runNow();
+  };
 
   const onVisibilityChange = () => {
     if (document.visibilityState === 'hidden') {
@@ -54,14 +61,14 @@ export function startVisibilityInterval(
     // Retour sur l'onglet après une période masquée : rafraîchissement immédiat.
     if (!masked) return;
     masked = false;
-    refresh();
+    refreshFromEvent();
   };
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   const onFocus = () => {
     if (masked) return;
-    refresh();
+    refreshFromEvent();
   };
 
   if (refreshOnFocus) window.addEventListener('focus', onFocus);

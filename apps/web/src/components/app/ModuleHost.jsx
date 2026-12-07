@@ -263,6 +263,9 @@ function ModuleHost({
             <Suspense fallback={<LoadingOverlay label="Chargement du module Planning..." />}>
               <PlanningPanel
                 currentUser={currentUser}
+                persons={data.persons}
+                reservations={data.reservations}
+                vehicles={data.vehicles}
                 googleEvents={allGoogleEvents}
                 onNavigateToEntity={handleNavigateToEntity}
                 personnelRefreshKey={personnelRefreshKey}

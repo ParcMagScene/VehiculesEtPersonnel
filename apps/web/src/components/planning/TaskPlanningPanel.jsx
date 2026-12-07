@@ -36,6 +36,10 @@ import { usePlanningModal } from './PlanningModalContext';
 import TaskEditModal from './TaskEditModal';
 const TaskPDFExportModal = lazy(() => import('./TaskPDFExportModal'));
 
+// Listes partagées par l'app (cf. moduleDataNeeds.js) : identité stable quand
+// le parent n'en fournit pas, pour ne pas relancer les mémos à chaque rendu.
+const EMPTY_LIST = [];
+
 /** Index des statuts d'événements, clé `type:id`. */
 function buildEventStatusMap(list) {
   const map = new Map();
@@ -72,13 +76,17 @@ function TaskPlanningPanel({
   personId = null,
   isPersonalMode = false,
   _onPersonalDataSaved = null,
+  // Données déjà garanties par useAppData pour le module Planning : plus de
+  // rechargement local (persons ~680 Ko, réservations ~309 Ko, véhicules).
+  persons: personsProp = EMPTY_LIST,
+  vehicles: vehiclesProp = EMPTY_LIST,
+  reservations: reservationsProp = EMPTY_LIST,
 }) {
   const { modal, openModal, closeModal } = usePlanningModal();
   const toast = useToast();
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const [_editingTask, setEditingTask] = useState(null);
   const [tasks, setTasks] = useState([]),
-    [persons, setPersons] = useState([]),
     [affaires, setAffaires] = useState([]);
   const [loading, setLoading] = useState(true),
     [selectedDate, setSelectedDate] = useState(todayStr()),
@@ -89,8 +97,10 @@ function TaskPlanningPanel({
     wkSplitContentRef = useRef(null);
   const [showPdfExport, setShowPdfExport] = useState(false),
     [displayEvents, setDisplayEvents] = useState([]);
-  const [vehicles, setVehicles] = useState([]),
-    [reservations, setReservations] = useState([]);
+  // Véhicules/réservations viennent de useAppData ; l'état local ne sert qu'à
+  // refléter une réservation créée depuis la modale d'ajout de tâche.
+  const [vehicles, setVehicles] = useState(vehiclesProp),
+    [reservations, setReservations] = useState(reservationsProp);
   const [planningAssignments, setPlanningAssignments] = useState([]),
     [assigningEntity, setAssigningEntity] = useState(null);
   const [expandedRdv, setExpandedRdv] = useState(null),
@@ -137,6 +147,20 @@ function TaskPlanningPanel({
   const [linkingEvent, setLinkingEvent] = useState(null),
     [linkSearchQuery, setLinkSearchQuery] = useState('');
   const weekDays = useMemo(() => getWeekDays(selectedDate), [selectedDate]);
+
+  // Personnes actives des types permanents, filtrées comme avant localement.
+  const persons = useMemo(
+    () =>
+      (personsProp || []).filter(
+        (p) =>
+          isPermanentPersonType(p.type) &&
+          ![STATUS.INACTIVE, 'inactif'].includes(String(p.status || '').toLowerCase()) &&
+          p.isActive !== false &&
+          p.is_active !== false &&
+          p.is_active !== 0,
+      ),
+    [personsProp],
+  );
 
   // ═══ Data loading ═══
   const initialLoadDone = useRef(false);
@@ -211,30 +235,9 @@ function TaskPlanningPanel({
     [selectedDate, viewMode, weekDays, isPersonalMode, personId],
   );
 
-  const loadPersons = useCallback(async () => {
-    try {
-      const data = await api.getPersons();
-      setPersons(
-        (Array.isArray(data) ? data : []).filter(
-          (p) =>
-            isPermanentPersonType(p.type) &&
-            ![STATUS.INACTIVE, 'inactif'].includes(String(p.status || '').toLowerCase()) &&
-            p.isActive !== false &&
-            p.is_active !== false &&
-            p.is_active !== 0,
-        ),
-      );
-    } catch {
-      setPersons([]);
-    }
-  }, []);
-
   useEffect(() => {
     loadTasks();
   }, [loadTasks, refreshKey]);
-  useEffect(() => {
-    loadPersons();
-  }, [loadPersons]);
 
   // Revalidation en arrière-plan : une liste rafraîchie après coup met à jour
   // l'affichage sans repasser par le chargement bloquant.
@@ -272,6 +275,14 @@ function TaskPlanningPanel({
     }, [loadTasks]),
   );
 
+  useEffect(() => {
+    setVehicles(vehiclesProp);
+  }, [vehiclesProp]);
+  useEffect(() => {
+    setReservations(reservationsProp);
+  }, [reservationsProp]);
+
+  // Relecture après création d'une réservation depuis la modale de tâche.
   const loadVehiclesAndReservations = useCallback(async () => {
     try {
       const [vehs, rezs] = await Promise.all([api.getVehicles(), api.getReservations()]);
@@ -281,9 +292,6 @@ function TaskPlanningPanel({
       /* ignore */
     }
   }, []);
-  useEffect(() => {
-    loadVehiclesAndReservations();
-  }, [loadVehiclesAndReservations]);
 
   const loadIcalCalendars = useCallback(async () => {
     try {

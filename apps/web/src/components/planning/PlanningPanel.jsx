@@ -20,6 +20,11 @@ function PlanningPanel({
   currentUser,
   googleEvents = [],
   onNavigateToEntity,
+  // Données déjà chargées une fois par useAppData (moduleDataNeeds.js) : le
+  // panneau des tâches ne doit pas les redemander au montage.
+  persons = [],
+  reservations = [],
+  vehicles = [],
   // Props Personnel (passées au sous-onglet Personnel)
   personnelRefreshKey,
   view,
@@ -151,6 +156,9 @@ function PlanningPanel({
                   refreshKey={displayRefreshKey}
                   googleEvents={googleEvents}
                   onNavigateToEntity={onNavigateToEntity}
+                  persons={persons}
+                  vehicles={vehicles}
+                  reservations={reservations}
                 />
               </Suspense>
             </ErrorBoundary>

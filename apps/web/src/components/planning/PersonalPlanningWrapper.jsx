@@ -25,6 +25,9 @@ function PersonalPlanningWrapper({
   googleEvents = [],
   refreshKey,
   onNavigateToEntity,
+  persons = [],
+  vehicles = [],
+  reservations = [],
 }) {
   const { authenticatedPerson, isPersonalAuthenticated, logoutPersonal } = usePersonalAuth();
   const { logoutAfterSave } = usePersonalAuthWithAutoLogout({
@@ -113,6 +116,9 @@ function PersonalPlanningWrapper({
           isPersonalMode={true}
           onPersonalDataSaved={handlePersonalDataSaved}
           googleEvents={googleEvents}
+          persons={persons}
+          vehicles={vehicles}
+          reservations={reservations}
         />
 
         {/* Modal avertissement auto-déconnexion */}
@@ -154,6 +160,9 @@ function PersonalPlanningWrapper({
         googleEvents={googleEvents}
         refreshKey={refreshKey}
         onNavigateToEntity={onNavigateToEntity}
+        persons={persons}
+        vehicles={vehicles}
+        reservations={reservations}
       />
 
       {/* Bouton "Accès Personnel" si compte équipe */}

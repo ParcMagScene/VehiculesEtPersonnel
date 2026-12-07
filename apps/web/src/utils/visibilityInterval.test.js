@@ -101,6 +101,26 @@ describe('startVisibilityInterval', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it('fait repartir l’intervalle après un retour d’onglet', () => {
+    const fn = vi.fn();
+    start(fn, 10000);
+    // Le prochain tick tomberait 1 s après le retour.
+    vi.advanceTimersByTime(9000);
+    setVisibility('hidden');
+    vi.advanceTimersByTime(36000);
+    expect(fn).not.toHaveBeenCalled();
+
+    setVisibility('visible');
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(500);
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    // Nouveau cycle complet : le tick suivant part un délai après le retour.
+    vi.advanceTimersByTime(9500);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
   it('fusionne le retour d’onglet et le focus qui le suit', () => {
     const fn = vi.fn();
     start(fn, 30000, { refreshOnFocus: true });

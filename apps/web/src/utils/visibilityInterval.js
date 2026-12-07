@@ -43,7 +43,11 @@ export function startVisibilityInterval(
 
   // Le tick garde sa cadence exacte : seule une fusion entre événements a du
   // sens, un intervalle plus court que `coalesceMs` doit continuer à battre.
-  const timerId = setInterval(runNow, delayMs);
+  let timerId = null;
+  const startTimer = () => {
+    timerId = setInterval(runNow, delayMs);
+  };
+  startTimer();
 
   // Déclencheurs événementiels : retour d'onglet et focus fenêtre arrivent
   // ensemble sur un retour d'onglet, un seul rafraîchissement doit partir.
@@ -51,6 +55,11 @@ export function startVisibilityInterval(
     if (document.visibilityState !== 'visible') return;
     if (Date.now() - lastRunAt < coalesceMs) return;
     runNow();
+    // Le tick déjà programmé pouvait tomber juste après ce rattrapage et
+    // produire deux appels coup sur coup : l’intervalle repart de zéro, donc
+    // le prochain tick attend un délai complet après ce rafraîchissement.
+    clearInterval(timerId);
+    startTimer();
   };
 
   const onVisibilityChange = () => {

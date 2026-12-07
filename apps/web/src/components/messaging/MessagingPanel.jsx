@@ -29,21 +29,12 @@ import {
   Tooltip,
 } from '@/design-system';
 
+import { useMessagingFeed } from '../../hooks/useMessagingFeed';
 import { useToast } from '../../hooks/useToast';
 import api, { getApiUrl } from '../../utils/api';
-import { subscribeMessaging } from '../../utils/messagingStream';
 import { AVATAR_COLORS } from '../../constants/colors';
 
 const API_BASE_URL = getApiUrl();
-
-// Repli polling, uniquement quand le flux SSE n'est pas ouvert.
-const FALLBACK_POLL_MS = 30000;
-// Fusion des rafraîchissements déclenchés par le flux (new_message + unread_update).
-const CONVERSATIONS_REFRESH_MIN_MS = 1200;
-// Accusé de lecture différé : une seule écriture par ouverture de conversation.
-const READ_RECEIPT_DEBOUNCE_MS = 800;
-// Fenêtre de corrélation entre new_message et l'unread_update qui le suit.
-const NEW_MESSAGE_CORRELATION_MS = 1500;
 
 // Emojis par catégorie pour le picker rapide
 const EMOJI_CATEGORIES = [
@@ -1323,17 +1314,8 @@ const MessagingPanel = ({ isOpen, onClose, currentUser }) => {
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
-  const pollRef = useRef(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState(0);
-  const [sseReady, setSseReady] = useState(false);
-  const activeConversationRef = useRef(null);
-  const conversationsRef = useRef([]);
-  const convRefreshTimerRef = useRef(null);
-  const lastConvRefreshRef = useRef(0);
-  const readReceiptTimerRef = useRef(null);
-  const pendingReadConvRef = useRef(null);
-  const lastNewMessageEventRef = useRef(0);
   const toast = useToast();
 
   // Charger les conversations
@@ -1371,66 +1353,21 @@ const MessagingPanel = ({ isOpen, onClose, currentUser }) => {
     [toast],
   );
 
-  const updateConversationIfChanged = useCallback((conversationId, mutate) => {
-    setConversations((prev) => {
-      const idx = prev.findIndex((c) => Number(c.id) === Number(conversationId));
-      if (idx === -1) return prev;
-
-      const current = prev[idx];
-      const next = mutate(current);
-      if (!next || next === current) return prev;
-
-      const unchanged =
-        next.unread_count === current.unread_count &&
-        next.last_message === current.last_message &&
-        next.last_message_at === current.last_message_at &&
-        next.last_message_sender === current.last_message_sender;
-      if (unchanged) return prev;
-
-      const rest = [...prev.slice(0, idx), ...prev.slice(idx + 1)];
-      return [next, ...rest];
-    });
+  const markConversationRead = useCallback((convId) => {
+    api.markConversationRead(convId).catch(() => {});
   }, []);
 
-  const scheduleConversationsRefresh = useCallback(() => {
-    const now = Date.now();
-    const elapsed = now - lastConvRefreshRef.current;
-    const runRefresh = () => {
-      lastConvRefreshRef.current = Date.now();
-      loadConversations();
-    };
-
-    if (elapsed >= CONVERSATIONS_REFRESH_MIN_MS) {
-      if (convRefreshTimerRef.current) {
-        clearTimeout(convRefreshTimerRef.current);
-        convRefreshTimerRef.current = null;
-      }
-      runRefresh();
-      return;
-    }
-
-    if (!convRefreshTimerRef.current) {
-      convRefreshTimerRef.current = setTimeout(() => {
-        convRefreshTimerRef.current = null;
-        runRefresh();
-      }, CONVERSATIONS_REFRESH_MIN_MS - elapsed);
-    }
-  }, [loadConversations]);
-
-  // Un flux de messages ne doit pas écrire un accusé de lecture par message.
-  const scheduleMarkConversationRead = useCallback((convId) => {
-    if (!convId) return;
-    pendingReadConvRef.current = convId;
-    if (readReceiptTimerRef.current) return;
-
-    readReceiptTimerRef.current = setTimeout(() => {
-      const targetConvId = pendingReadConvRef.current;
-      pendingReadConvRef.current = null;
-      readReceiptTimerRef.current = null;
-      if (!targetConvId) return;
-      api.markConversationRead(targetConvId).catch(() => {});
-    }, READ_RECEIPT_DEBOUNCE_MS);
-  }, []);
+  // Flux partagé : mises à jour en direct et repli polling à 30 s.
+  useMessagingFeed({
+    enabled: isOpen,
+    conversations,
+    activeConversation,
+    loadConversations,
+    loadMessages,
+    markConversationRead,
+    setConversations,
+    setMessages,
+  });
 
   // Ouvrir quand isOpen change
   useEffect(() => {
@@ -1441,130 +1378,6 @@ const MessagingPanel = ({ isOpen, onClose, currentUser }) => {
       setMessages([]);
     }
   }, [isOpen, loadConversations]);
-
-  useEffect(() => {
-    activeConversationRef.current = activeConversation;
-  }, [activeConversation]);
-
-  useEffect(() => {
-    conversationsRef.current = conversations;
-  }, [conversations]);
-
-  // Flux SSE partagé : on s'abonne au lieu de scrutation périodique.
-  useEffect(() => {
-    if (!isOpen) {
-      setSseReady(false);
-      return undefined;
-    }
-
-    const unsubscribe = subscribeMessaging({
-      onStatus: (status) => setSseReady(status === 'open'),
-      onNewMessage: (data) => {
-        const currentConv = activeConversationRef.current;
-        const targetConvId = Number(data?.conversation_id);
-        lastNewMessageEventRef.current = Date.now();
-
-        if (!Number.isFinite(targetConvId)) {
-          scheduleConversationsRefresh();
-          return;
-        }
-
-        const known = conversationsRef.current.some((c) => Number(c.id) === targetConvId);
-        const isActive = Boolean(currentConv) && Number(currentConv.id) === targetConvId;
-
-        if (!known) {
-          scheduleConversationsRefresh();
-        } else {
-          updateConversationIfChanged(targetConvId, (current) => ({
-            ...current,
-            last_message: data.content,
-            last_message_at: data.created_at,
-            last_message_sender: data.sender_name,
-            unread_count: isActive ? 0 : current.unread_count || 0,
-          }));
-        }
-
-        if (!isActive) return;
-
-        if (data?.id) {
-          setMessages((prev) => {
-            if (prev.some((m) => Number(m.id) === Number(data.id))) return prev;
-            return [
-              ...prev,
-              {
-                id: data.id,
-                conversation_id: data.conversation_id,
-                sender_id: data.sender_id,
-                sender_name: data.sender_name,
-                content: data.content,
-                type: data.type || 'text',
-                created_at: data.created_at,
-                attachments: Array.isArray(data.attachments) ? data.attachments : [],
-              },
-            ];
-          });
-        } else {
-          loadMessages(currentConv.id, { markAsRead: false });
-        }
-        scheduleMarkConversationRead(currentConv.id);
-      },
-      onUnread: (parsed) => {
-        if (parsed && Number.isFinite(Number(parsed.conversation_id))) {
-          const targetConvId = Number(parsed.conversation_id);
-          const nextUnread = Number.isFinite(Number(parsed.conversation_unread))
-            ? Number(parsed.conversation_unread)
-            : 0;
-          updateConversationIfChanged(targetConvId, (current) => ({
-            ...current,
-            unread_count: nextUnread,
-          }));
-          return;
-        }
-
-        // L'API envoie unread_update juste après new_message : on évite un
-        // second rafraîchissement de la liste pour un même événement.
-        if (Date.now() - lastNewMessageEventRef.current < NEW_MESSAGE_CORRELATION_MS) return;
-        scheduleConversationsRefresh();
-      },
-    });
-
-    return () => {
-      unsubscribe();
-      setSseReady(false);
-      if (convRefreshTimerRef.current) {
-        clearTimeout(convRefreshTimerRef.current);
-        convRefreshTimerRef.current = null;
-      }
-      if (readReceiptTimerRef.current) {
-        clearTimeout(readReceiptTimerRef.current);
-        readReceiptTimerRef.current = null;
-      }
-      pendingReadConvRef.current = null;
-    };
-  }, [
-    isOpen,
-    loadMessages,
-    scheduleConversationsRefresh,
-    scheduleMarkConversationRead,
-    updateConversationIfChanged,
-  ]);
-
-  // Repli polling : seulement si le flux n'est pas (ou plus) ouvert.
-  useEffect(() => {
-    if (!isOpen || sseReady) return undefined;
-
-    pollRef.current = setInterval(() => {
-      scheduleConversationsRefresh();
-      if (activeConversationRef.current) {
-        loadMessages(activeConversationRef.current.id, { markAsRead: false });
-      }
-    }, FALLBACK_POLL_MS);
-
-    return () => {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    };
-  }, [isOpen, sseReady, loadMessages, scheduleConversationsRefresh]);
 
   // Scroll auto en bas quand nouveaux messages
   useEffect(() => {

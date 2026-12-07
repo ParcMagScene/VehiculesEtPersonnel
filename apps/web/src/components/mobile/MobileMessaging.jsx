@@ -18,9 +18,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Input, ModalLayout, Spinner } from '@/design-system';
 
 import { AVATAR_COLORS } from '../../constants/colors';
+import { useMessagingFeed } from '../../hooks/useMessagingFeed';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import api, { getApiUrl } from '../../utils/api';
-import { subscribeMessaging } from '../../utils/messagingStream';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
 const API_BASE_URL = getApiUrl();
@@ -127,41 +127,8 @@ function MobileMessaging({ currentUser, onBack }) {
   const [showNewConv, setShowNewConv] = useState(false);
   const [allUsers, setAllUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState(null);
-  const [sseReady, setSseReady] = useState(false);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
-  const pollRef = useRef(null);
-  const activeConversationRef = useRef(null);
-  const conversationsRef = useRef([]);
-  const convRefreshTimerRef = useRef(null);
-  const lastConvRefreshRef = useRef(0);
-  const readReceiptTimerRef = useRef(null);
-  const pendingReadConvRef = useRef(null);
-  const lastNewMessageEventRef = useRef(0);
-
-  const updateConversationIfChanged = useCallback((conversationId, mutate) => {
-    setConversations((prev) => {
-      const idx = prev.findIndex((c) => Number(c.id) === Number(conversationId));
-      if (idx === -1) return prev;
-
-      const current = prev[idx];
-      const next = mutate(current);
-
-      if (!next || next === current) return prev;
-
-      const sameUnread = next.unread_count === current.unread_count;
-      const sameLastMessage = next.last_message === current.last_message;
-      const sameLastMessageAt = next.last_message_at === current.last_message_at;
-      const sameLastSender = next.last_message_sender === current.last_message_sender;
-
-      if (sameUnread && sameLastMessage && sameLastMessageAt && sameLastSender) {
-        return prev;
-      }
-
-      const rest = [...prev.slice(0, idx), ...prev.slice(idx + 1)];
-      return [next, ...rest];
-    });
-  }, []);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -174,55 +141,6 @@ function MobileMessaging({ currentUser, onBack }) {
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  const scheduleConversationsRefresh = useCallback(
-    (force = false) => {
-      const now = Date.now();
-      const elapsed = now - lastConvRefreshRef.current;
-      const minIntervalMs = 1200;
-
-      const runRefresh = () => {
-        lastConvRefreshRef.current = Date.now();
-        loadConversations().catch(() => {
-          // silencieux
-        });
-      };
-
-      if (force || elapsed >= minIntervalMs) {
-        if (convRefreshTimerRef.current) {
-          clearTimeout(convRefreshTimerRef.current);
-          convRefreshTimerRef.current = null;
-        }
-        runRefresh();
-        return;
-      }
-
-      if (!convRefreshTimerRef.current) {
-        convRefreshTimerRef.current = setTimeout(() => {
-          convRefreshTimerRef.current = null;
-          runRefresh();
-        }, minIntervalMs - elapsed);
-      }
-    },
-    [loadConversations],
-  );
-
-  const scheduleMarkConversationRead = useCallback((convId) => {
-    if (!convId) return;
-    pendingReadConvRef.current = convId;
-
-    if (readReceiptTimerRef.current) return;
-
-    readReceiptTimerRef.current = setTimeout(() => {
-      const targetConvId = pendingReadConvRef.current;
-      pendingReadConvRef.current = null;
-      readReceiptTimerRef.current = null;
-      if (!targetConvId) return;
-      api.markConversationRead(targetConvId).catch(() => {
-        // silencieux
-      });
-    }, 800);
   }, []);
 
   const loadMessages = useCallback(async (convId, { markAsRead = true } = {}) => {
@@ -240,161 +158,30 @@ function MobileMessaging({ currentUser, onBack }) {
     }
   }, []);
 
+  const markConversationRead = useCallback((convId) => {
+    api.markConversationRead(convId).catch(() => {});
+  }, []);
+
+  // Flux partagé : mises à jour en direct et repli polling à 30 s.
+  useMessagingFeed({
+    enabled: true,
+    conversations,
+    activeConversation,
+    loadConversations,
+    loadMessages,
+    markConversationRead,
+    setConversations,
+    setMessages,
+  });
+
   useEffect(() => {
     loadConversations();
   }, [loadConversations]);
-
-  useEffect(() => {
-    activeConversationRef.current = activeConversation;
-  }, [activeConversation]);
-
-  useEffect(() => {
-    conversationsRef.current = conversations;
-  }, [conversations]);
 
   const { containerProps: ptrProps, indicatorNode: ptrIndicator } = usePullToRefresh(
     loadConversations,
     { disabled: !!activeConversation },
   );
-
-  // Flux SSE partagé : on s'abonne au lieu d'ouvrir notre propre connexion.
-  useEffect(() => {
-    const unsubscribe = subscribeMessaging({
-      onStatus: (status) => setSseReady(status === 'open'),
-      onNewMessage: async (data) => {
-        try {
-          lastNewMessageEventRef.current = Date.now();
-          const currentConv = activeConversationRef.current;
-          const targetConvId = Number(data?.conversation_id);
-
-          if (Number.isFinite(targetConvId)) {
-            const hasConversation = conversationsRef.current.some(
-              (c) => Number(c.id) === targetConvId,
-            );
-
-            if (hasConversation) {
-              updateConversationIfChanged(targetConvId, (current) => ({
-                ...current,
-                last_message: data.content,
-                last_message_at: data.created_at,
-                last_message_sender: data.sender_name,
-                unread_count:
-                  currentConv && Number(currentConv.id) === targetConvId
-                    ? 0
-                    : current.unread_count || 0,
-              }));
-            } else {
-              scheduleConversationsRefresh();
-            }
-          } else {
-            scheduleConversationsRefresh();
-          }
-
-          if (currentConv && Number(data?.conversation_id) === Number(currentConv.id)) {
-            if (data?.id) {
-              setMessages((prev) => {
-                if (prev.some((m) => Number(m.id) === Number(data.id))) return prev;
-                return [
-                  ...prev,
-                  {
-                    id: data.id,
-                    conversation_id: data.conversation_id,
-                    sender_id: data.sender_id,
-                    sender_name: data.sender_name,
-                    content: data.content,
-                    type: data.type || 'text',
-                    created_at: data.created_at,
-                    attachments: Array.isArray(data.attachments) ? data.attachments : [],
-                  },
-                ];
-              });
-              updateConversationIfChanged(currentConv.id, (current) => ({
-                ...current,
-                unread_count: 0,
-                last_message: data.content,
-                last_message_at: data.created_at,
-                last_message_sender: data.sender_name,
-              }));
-              scheduleMarkConversationRead(currentConv.id);
-            } else {
-              await loadMessages(currentConv.id, { markAsRead: false });
-              scheduleMarkConversationRead(currentConv.id);
-            }
-          }
-        } catch {
-          // silencieux
-        }
-      },
-      onUnread: (parsed) => {
-        if (parsed && Number.isFinite(Number(parsed.conversation_id))) {
-          const targetConvId = Number(parsed.conversation_id);
-          const nextUnread = Number.isFinite(Number(parsed.conversation_unread))
-            ? Number(parsed.conversation_unread)
-            : 0;
-
-          updateConversationIfChanged(targetConvId, (current) => ({
-            ...current,
-            unread_count: nextUnread,
-          }));
-          return;
-        }
-
-        // Le backend envoie unread_update juste après new_message:
-        // on évite un 2e refresh inutile si l'événement est corrélé.
-        if (Date.now() - lastNewMessageEventRef.current < 1500) {
-          return;
-        }
-        scheduleConversationsRefresh();
-      },
-    });
-
-    return () => {
-      unsubscribe();
-      setSseReady(false);
-      if (convRefreshTimerRef.current) {
-        clearTimeout(convRefreshTimerRef.current);
-        convRefreshTimerRef.current = null;
-      }
-      if (readReceiptTimerRef.current) {
-        clearTimeout(readReceiptTimerRef.current);
-        readReceiptTimerRef.current = null;
-      }
-      pendingReadConvRef.current = null;
-    };
-  }, [
-    loadMessages,
-    scheduleConversationsRefresh,
-    scheduleMarkConversationRead,
-    updateConversationIfChanged,
-  ]);
-
-  // Fallback polling lent si SSE indisponible
-  useEffect(() => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-
-    if (sseReady) {
-      return undefined;
-    }
-
-    pollRef.current = setInterval(() => {
-      scheduleConversationsRefresh(true);
-      if (activeConversation) {
-        loadMessages(activeConversation.id, { markAsRead: false }).catch(() => {
-          // silencieux
-        });
-      }
-    }, 30000);
-
-    return () => {
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-    };
-  }, [activeConversation, loadMessages, scheduleConversationsRefresh, sseReady]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

@@ -38,7 +38,7 @@ function toTrips(data) {
  * Les préchargements s'y limitent : revalider les trajets de toute l'année à
  * chaque retour sur le module n'apporte rien à l'écran.
  */
-function visibleDateRange(view, currentDate) {
+export function visibleDateRange(view, currentDate) {
   const ref = currentDate instanceof Date ? currentDate : new Date(currentDate || Date.now());
   let start;
   let end;
@@ -63,11 +63,37 @@ function visibleDateRange(view, currentDate) {
 }
 
 /** La réservation chevauche-t-elle la fenêtre affichée ? */
-function overlapsRange(reservation, range) {
+export function overlapsRange(reservation, range) {
   const start = String(reservation.date || reservation.startDate || '').slice(0, 10);
   if (!start) return false;
   const end = String(reservation.endDate || reservation.date || reservation.startDate).slice(0, 10);
   return start <= range.to && end >= range.from;
+}
+
+/**
+ * Réservations dont le trajet doit être préchargé : celles de la fenêtre
+ * affichée qui portent une tournée ou un événement Google, hors cache local.
+ * @param {Array} reservations
+ * @param {Record<string, unknown>} cache trajets déjà connus (`calendarTripCache`)
+ * @param {string} view 'day' | 'week' | 'affaire' | 'month' | 'year'
+ * @param {Date|string} currentDate
+ * @returns {string[]} identifiants de réservations, sans doublon
+ */
+export function selectPreloadReservationIds(reservations, cache, view, currentDate) {
+  if (!Array.isArray(reservations)) return [];
+  const range = visibleDateRange(view, currentDate);
+  // Ordre des réservations conservé : le préchargement suit ce que l'écran
+  // affiche, tournées et événements Google mêlés.
+  const ids = reservations
+    .filter((r) => overlapsRange(r, range))
+    .filter(
+      (r) =>
+        (r.isTournee || r.is_tournee || r.googleEventId || r.google_event_id) &&
+        r.id &&
+        !cache[r.id],
+    )
+    .map((r) => r.id);
+  return [...new Set(ids)];
 }
 
 /**
@@ -237,21 +263,7 @@ export default function useCalendarTrips({
     let aborted = false;
     // Uniquement ce qui est affiché : la revalidation de fond ne doit pas
     // parcourir les trajets des semaines/mois hors écran.
-    const range = visibleDateRange(view, currentDate);
-    const displayed = reservations.filter((r) => overlapsRange(r, range));
-    const tourneeIds = displayed
-      .filter((r) => (r.isTournee || r.is_tournee) && r.id && !calendarTripCache[r.id])
-      .map((r) => r.id);
-    const singleEventIds = displayed
-      .filter(
-        (r) =>
-          !(r.isTournee || r.is_tournee) &&
-          (r.googleEventId || r.google_event_id) &&
-          r.id &&
-          !calendarTripCache[r.id],
-      )
-      .map((r) => r.id);
-    const allIds = [...new Set([...tourneeIds, ...singleEventIds])];
+    const allIds = selectPreloadReservationIds(reservations, calendarTripCache, view, currentDate);
     const loadBatch = async (ids) => {
       const BATCH_SIZE = 5;
       for (let i = 0; i < ids.length; i += BATCH_SIZE) {

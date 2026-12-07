@@ -31,12 +31,10 @@ import {
 import { refreshBus } from '../../utils/refresh-bus';
 import AddTaskModal from './AddTaskModal';
 import EventTaskModal from './EventTaskModal';
+import { PLANNING_CACHE_TTL, planningCacheKey, planningRangeKey } from './planningCacheKeys';
 import { usePlanningModal } from './PlanningModalContext';
 import TaskEditModal from './TaskEditModal';
 const TaskPDFExportModal = lazy(() => import('./TaskPDFExportModal'));
-
-// TTL du cache inter-modules du planning (cf. utils/moduleCache.js).
-const PLANNING_CACHE_TTL = 60_000;
 
 /** Index des statuts d'événements, clé `type:id`. */
 function buildEventStatusMap(list) {
@@ -152,25 +150,23 @@ function TaskPlanningPanel({
           viewMode === 'week'
             ? { dateFrom: weekDays[0], dateTo: weekDays[6] }
             : { date: selectedDate };
-        // Cache inter-modules : les listes d'événements/affaires/statuts/
-        // affectations sont servies immédiatement au retour sur le module,
-        // puis revalidées en arrière-plan (cf. utils/moduleCache.js). Les
-        // tâches, elles, restent toujours relues (contenu principal).
-        const rangeKey =
-          viewMode === 'week' ? `week:${weekDays[0]}:${weekDays[6]}` : `day:${selectedDate}`;
+        // Cache inter-modules : toutes les listes du planning sont servies
+        // immédiatement au retour sur le module, puis revalidées en
+        // arrière-plan (cf. utils/moduleCache.js). La clé inclut la période,
+        // donc deux composants qui demandent la même plage partagent la
+        // requête (cf. planningCacheKeys.js).
+        const rangeKey = planningRangeKey(viewMode, weekDays, selectedDate);
         const [data, events, affairesData] = await Promise.all([
-          // Même traitement que les autres listes : clé par période, requête
-          // partagée quand un autre composant demande la même plage.
-          loadModuleResource(`planning:tasks:${rangeKey}`, () => api.getTasks(range), {
+          loadModuleResource(planningCacheKey('tasks', rangeKey), () => api.getTasks(range), {
             ttl: PLANNING_CACHE_TTL,
           }),
           loadModuleResource(
-            `planning:display-events:${rangeKey}`,
+            planningCacheKey('display-events', rangeKey),
             () => api.getDisplayEvents(range),
             { ttl: PLANNING_CACHE_TTL },
           ),
           loadModuleResource(
-            `planning:affaires:${rangeKey}`,
+            planningCacheKey('affaires', rangeKey),
             () => api.getPlanningAffaires(range),
             { ttl: PLANNING_CACHE_TTL },
           ),

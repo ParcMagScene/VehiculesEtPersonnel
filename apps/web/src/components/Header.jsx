@@ -15,6 +15,7 @@ import api from '../utils/api';
 import { isApiCoolingDown } from '../utils/api/base';
 import { getPeriodTimestamp } from '../utils/dateUtils';
 import { refreshBus } from '../utils/refresh-bus';
+import { startVisibilityInterval } from '../utils/visibilityInterval';
 import HeaderActions from './header/HeaderActions';
 import HeaderNotifications from './header/HeaderNotifications';
 import OverdueInterventionModal from './planning/OverdueInterventionModal';
@@ -66,9 +67,9 @@ const Header = ({
   // [PERF Sprint 2] Fusion de deux setInterval(30s) en un seul, avec Promise.all
   // pour grouper les requêtes (compteur demandes interventions/réservations + compteur
   // demandes d'accès admin). Évite un timer redondant et déclenche les 2 fetch en parallèle.
+  // [PERF Sprint 3] Timer confié à startVisibilityInterval : pas de requête masqué,
+  // et un seul rafraîchissement au retour de l'onglet.
   useEffect(() => {
-    let interval = null;
-
     const loadAdminBadges = async () => {
       if (!currentUser?.isAdmin) return;
       if (isApiCoolingDown()) return;
@@ -89,54 +90,14 @@ const Header = ({
       // Erreurs silencieuses : valeurs initiales conservées (badges = 0)
     };
 
-    const startPolling = () => {
-      if (interval) return;
-      interval = setInterval(() => {
-        if (document.visibilityState !== 'visible') return;
-        loadAdminBadges();
-      }, 30000);
-    };
-
-    const stopPolling = () => {
-      if (!interval) return;
-      clearInterval(interval);
-      interval = null;
-    };
-
-    const refreshOnVisible = () => {
-      if (document.visibilityState !== 'visible') {
-        stopPolling();
-        return;
-      }
-      loadAdminBadges();
-      startPolling();
-    };
-
-    const refreshOnFocus = () => {
-      if (document.visibilityState !== 'visible') return;
-      loadAdminBadges();
-      startPolling();
-    };
-
     loadAdminBadges();
-    if (document.visibilityState === 'visible') {
-      startPolling();
-    }
-    document.addEventListener('visibilitychange', refreshOnVisible);
-    window.addEventListener('focus', refreshOnFocus);
-
-    return () => {
-      stopPolling();
-      document.removeEventListener('visibilitychange', refreshOnVisible);
-      window.removeEventListener('focus', refreshOnFocus);
-    };
+    return startVisibilityInterval(loadAdminBadges, 30000);
   }, [currentUser?.isAdmin]);
 
   // Badge onglet Contrôles : rechargé à l'ouverture, périodiquement, et sur
   // événement refreshBus('controls') publié après création/édition/effectuation.
   useEffect(() => {
     let cancelled = false;
-    let interval = null;
 
     const loadControlsBadge = async () => {
       if (!currentUser?.id) return;
@@ -154,47 +115,12 @@ const Header = ({
       }
     };
 
-    const startPolling = () => {
-      if (interval) return;
-      interval = setInterval(() => {
-        if (document.visibilityState !== 'visible') return;
-        loadControlsBadge();
-      }, 60000);
-    };
-
-    const stopPolling = () => {
-      if (!interval) return;
-      clearInterval(interval);
-      interval = null;
-    };
-
-    const refreshOnVisible = () => {
-      if (document.visibilityState !== 'visible') {
-        stopPolling();
-        return;
-      }
-      loadControlsBadge();
-      startPolling();
-    };
-
-    const refreshOnFocus = () => {
-      if (document.visibilityState !== 'visible') return;
-      loadControlsBadge();
-      startPolling();
-    };
-
     loadControlsBadge();
-    if (document.visibilityState === 'visible') {
-      startPolling();
-    }
-    document.addEventListener('visibilitychange', refreshOnVisible);
-    window.addEventListener('focus', refreshOnFocus);
+    const stopInterval = startVisibilityInterval(loadControlsBadge, 60000);
     const unsub = refreshBus.subscribe('controls', loadControlsBadge);
     return () => {
       cancelled = true;
-      stopPolling();
-      document.removeEventListener('visibilitychange', refreshOnVisible);
-      window.removeEventListener('focus', refreshOnFocus);
+      stopInterval();
       unsub();
     };
   }, [currentUser?.id]);

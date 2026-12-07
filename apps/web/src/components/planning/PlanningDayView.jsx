@@ -65,8 +65,8 @@ const PlanningDaySection = React.memo(function PlanningDaySection({
       <div
         className={`section-header ${isCollapsible ? 'collapsible' : ''}`}
         style={{
+          '--tp-section-accent': info.color,
           borderBottomColor: info.color,
-          background: `color-mix(in srgb, ${info.color} 10%, var(--theme-bg-secondary, #f8fafc))`,
         }}
         onClick={isCollapsible ? () => toggleSectionCollapse(sectionKey) : undefined}
       >

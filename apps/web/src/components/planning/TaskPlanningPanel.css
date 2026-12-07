@@ -260,7 +260,13 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-2) 14px;
-  background: var(--surface-secondary);
+  /* L'accent de section arrive par variable (--tp-section-accent) et non plus par
+     un background inline, qui écrasait la règle :hover. */
+  background: color-mix(
+    in srgb,
+    var(--tp-section-accent, #64748b) 10%,
+    var(--theme-bg-secondary, #f8fafc)
+  );
   border-radius: var(--radius-md-lg) var(--radius-md-lg) 0 0;
   border: var(--space-px) solid var(--border-default);
   border-bottom: var(--space-0-5) solid var(--border-default);
@@ -2514,7 +2520,11 @@
   user-select: none;
 }
 .task-planning-panel .section-header.collapsible:hover {
-  background: var(--surface-tertiary, var(--surface-secondary));
+  background: color-mix(
+    in srgb,
+    var(--tp-section-accent, #64748b) 22%,
+    var(--theme-bg-secondary, #f8fafc)
+  );
 }
 .task-planning-panel .section-chevron {
   transition: transform 0.2s ease;

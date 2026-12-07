@@ -1,13 +1,17 @@
 import { useEffect, useRef } from 'react';
 
 import api from '../utils/api';
+import { startVisibilityInterval } from '../utils/visibilityInterval';
 
 // Intervalle de rafraîchissement : toutes les 4 heures
 const REFRESH_INTERVAL = 4 * 60 * 60 * 1000;
+// Au retour sur l'onglet, on ne renouvelle que si le dernier refresh date d'au
+// moins 30 min (en deçà, le token est encore largement valide).
+const MIN_RETURN_INTERVAL = 30 * 60 * 1000;
 
 /**
  * Hook de renouvellement silencieux du token JWT.
- * - Déclenche un refresh périodique (toutes les 4h)
+ * - Déclenche un refresh périodique (toutes les 4h, jamais onglet masqué)
  * - Déclenche un refresh au retour de veille/tab inactive (> 30 min)
  * - Déclenche un refresh au retour réseau (navigator.onLine)
  * - Met à jour les infos utilisateur côté client
@@ -21,9 +25,7 @@ export function useSilentRefresh(isAuthenticated, updateUser) {
   const lastRefreshRef = useRef(Date.now());
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-
-    let intervalId;
+    if (!isAuthenticated) return undefined;
 
     async function doRefresh() {
       try {
@@ -43,18 +45,13 @@ export function useSilentRefresh(isAuthenticated, updateUser) {
       }
     }
 
-    // Timer périodique
-    intervalId = setInterval(doRefresh, REFRESH_INTERVAL);
-
-    // Refresh au retour de tab/veille (si > 30 min depuis le dernier refresh)
-    function handleVisibilityChange() {
-      if (document.visibilityState === 'visible') {
-        const elapsed = Date.now() - lastRefreshRef.current;
-        if (elapsed > 30 * 60 * 1000) {
-          doRefresh();
-        }
-      }
-    }
+    // Timer périodique + rattrapage au retour d'onglet, tous deux passés par le
+    // helper : aucun refresh pendant que l'onglet est masqué, et un retour
+    // n'en déclenche un que si le dernier date de plus de 30 min (le `coalesceMs`
+    // du helper compare justement l'écart avec le dernier passage).
+    const stopInterval = startVisibilityInterval(doRefresh, REFRESH_INTERVAL, {
+      coalesceMs: MIN_RETURN_INTERVAL,
+    });
 
     // Refresh au retour réseau
     function handleOnline() {
@@ -64,12 +61,10 @@ export function useSilentRefresh(isAuthenticated, updateUser) {
       }
     }
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('online', handleOnline);
 
     return () => {
-      clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      stopInterval();
       window.removeEventListener('online', handleOnline);
     };
   }, [isAuthenticated, updateUser]);

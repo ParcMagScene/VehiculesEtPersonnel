@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import api from '../utils/api';
+import { startVisibilityInterval } from '../utils/visibilityInterval';
 import { useToast } from './useToast';
 
 const formatTime = (seconds) => {
@@ -35,9 +36,7 @@ export default function useSonos({ autoPolling = true, pollInterval = 15000 } = 
 
   // ── Polling ──
   const [polling, setPolling] = useState(false);
-  const intervalRef = useRef(null);
   const isMountedRef = useRef(true);
-  const [isPageVisible, setIsPageVisible] = useState(() => document.visibilityState !== 'hidden');
 
   // ── Favoris ──
   const [favorites, setFavorites] = useState([]);
@@ -199,31 +198,24 @@ export default function useSonos({ autoPolling = true, pollInterval = 15000 } = 
     }
   }, [sonosIP, loadZones, loadMusicServices, loadQueue, autoPolling]);
 
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      setIsPageVisible(document.visibilityState !== 'hidden');
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, []);
-
   // ── Polling ──
+  // `startVisibilityInterval` remplace le couple `setInterval` +
+  // `visibilitychange` : aucun appel onglet masqué, et un rafraîchissement
+  // immédiat au retour, le tick repartant après ce rattrapage.
   useEffect(() => {
-    if (polling && isPageVisible) {
+    if (!polling) return undefined;
+
+    const tick = () => {
       loadNowPlaying();
       loadQueue();
       if (activeZone) loadZoneState(activeZone);
-      intervalRef.current = setInterval(() => {
-        loadNowPlaying();
-        loadQueue();
-        if (activeZone) loadZoneState(activeZone);
-      }, pollInterval);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [polling, pollInterval, loadNowPlaying, loadQueue, activeZone, loadZoneState, isPageVisible]);
+
+    // Premier chargement tout de suite, comme avant (mais pas onglet masqué).
+    if (document.visibilityState === 'visible') tick();
+
+    return startVisibilityInterval(tick, pollInterval);
+  }, [polling, pollInterval, loadNowPlaying, loadQueue, activeZone, loadZoneState]);
 
   // ── Config save ──
   const saveConfig = useCallback(async () => {

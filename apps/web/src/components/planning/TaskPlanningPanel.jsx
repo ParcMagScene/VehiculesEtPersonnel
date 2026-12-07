@@ -23,12 +23,29 @@ import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { safeParseDate } from '../../utils/dateUtils';
 import { formatDateFr } from '../../utils/formatUtils';
+import {
+  invalidateModuleCache,
+  loadModuleResource,
+  subscribeModuleCache,
+} from '../../utils/moduleCache';
 import { refreshBus } from '../../utils/refresh-bus';
 import AddTaskModal from './AddTaskModal';
 import EventTaskModal from './EventTaskModal';
 import { usePlanningModal } from './PlanningModalContext';
 import TaskEditModal from './TaskEditModal';
 const TaskPDFExportModal = lazy(() => import('./TaskPDFExportModal'));
+
+// TTL du cache inter-modules du planning (cf. utils/moduleCache.js).
+const PLANNING_CACHE_TTL = 60_000;
+
+/** Index des statuts d'événements, clé `type:id`. */
+function buildEventStatusMap(list) {
+  const map = new Map();
+  (Array.isArray(list) ? list : []).forEach((s) =>
+    map.set(`${s.eventType}:${s.eventId}`, s.status),
+  );
+  return map;
+}
 
 import {
   addDays,
@@ -133,24 +150,38 @@ function TaskPlanningPanel({
           viewMode === 'week'
             ? { dateFrom: weekDays[0], dateTo: weekDays[6] }
             : { date: selectedDate };
+        // Cache inter-modules : les listes d'événements/affaires/statuts/
+        // affectations sont servies immédiatement au retour sur le module,
+        // puis revalidées en arrière-plan (cf. utils/moduleCache.js). Les
+        // tâches, elles, restent toujours relues (contenu principal).
+        const rangeKey =
+          viewMode === 'week' ? `week:${weekDays[0]}:${weekDays[6]}` : `day:${selectedDate}`;
         const [data, events, affairesData] = await Promise.all([
           api.getTasks(range),
-          api.getDisplayEvents(range),
-          api.getPlanningAffaires(range),
+          loadModuleResource(
+            `planning:display-events:${rangeKey}`,
+            () => api.getDisplayEvents(range),
+            { ttl: PLANNING_CACHE_TTL },
+          ),
+          loadModuleResource(
+            `planning:affaires:${rangeKey}`,
+            () => api.getPlanningAffaires(range),
+            { ttl: PLANNING_CACHE_TTL },
+          ),
         ]);
         setDisplayEvents(Array.isArray(events) ? events : []);
         setAffaires(Array.isArray(affairesData) ? affairesData : []);
         let allAssignments = [];
         try {
           const [statuses, assignments] = await Promise.all([
-            api.getPlanningEventStatuses().catch(() => []),
-            api.getPlanningAssignments().catch(() => []),
+            loadModuleResource('planning:event-statuses', () => api.getPlanningEventStatuses(), {
+              ttl: PLANNING_CACHE_TTL,
+            }).catch(() => []),
+            loadModuleResource('planning:assignments', () => api.getPlanningAssignments(), {
+              ttl: PLANNING_CACHE_TTL,
+            }).catch(() => []),
           ]);
-          const map = new Map();
-          (Array.isArray(statuses) ? statuses : []).forEach((s) =>
-            map.set(`${s.eventType}:${s.eventId}`, s.status),
-          );
-          setEventStatuses(map);
+          setEventStatuses(buildEventStatusMap(statuses));
           allAssignments = Array.isArray(assignments) ? assignments : [];
           setPlanningAssignments(
             isPersonalMode && personId
@@ -202,10 +233,34 @@ function TaskPlanningPanel({
     loadPersons();
   }, [loadPersons]);
 
+  // Revalidation en arrière-plan : une liste rafraîchie après coup met à jour
+  // l'affichage sans repasser par le chargement bloquant.
+  useEffect(
+    () =>
+      subscribeModuleCache('planning:', (next, key) => {
+        const list = Array.isArray(next) ? next : [];
+        if (key.startsWith('planning:display-events:')) setDisplayEvents(list);
+        else if (key.startsWith('planning:affaires:')) setAffaires(list);
+        else if (key === 'planning:event-statuses') setEventStatuses(buildEventStatusMap(next));
+        else if (key === 'planning:assignments') {
+          setPlanningAssignments(
+            isPersonalMode && personId
+              ? list.filter((a) => String(a.personId) === String(personId))
+              : list,
+          );
+        }
+      }),
+    [isPersonalMode, personId],
+  );
+
   // Auto-refresh quand le planning change ailleurs (modals, mobile, dashboard, autres tabs).
   useRefreshSubscription(
     'planning',
-    useCallback(() => loadTasks(true), [loadTasks]),
+    useCallback(() => {
+      // Mutation ailleurs : le cache du module devient obsolète.
+      invalidateModuleCache('planning:');
+      loadTasks(true);
+    }, [loadTasks]),
   );
 
   const loadVehiclesAndReservations = useCallback(async () => {

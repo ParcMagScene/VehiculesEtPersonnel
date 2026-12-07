@@ -2,7 +2,25 @@ import { useCallback, useEffect, useState } from 'react';
 
 import api from '../../utils/api';
 import { loadFromIndexedDB } from '../../utils/indexedDB';
+import {
+  invalidateModuleCache,
+  loadModuleResource,
+  subscribeModuleCache,
+} from '../../utils/moduleCache';
 import { transformTripSnake } from './calendarUtils';
+
+// Cache inter-modules des trajets préchargés : le calendrier demandait un
+// `/api/trip-details/:id` par réservation visible à chaque montage (une
+// quinzaine d'appels). Les préchargements sont servis par le cache puis
+// revalidés en arrière-plan, comme les autres lectures, pour qu'un trajet
+// modifié ailleurs remonte sans action de l'utilisateur.
+const TRIP_CACHE_PREFIX = 'vehicles:trip-details:';
+const TRIP_CACHE_TTL = 5 * 60_000;
+const tripCacheKey = (reservationId) => `${TRIP_CACHE_PREFIX}${reservationId}`;
+
+function toTrips(data) {
+  return Array.isArray(data) ? data : data?.tripDetails || [];
+}
 
 /**
  * Hook encapsulating trip modal state, handlers, and config/preloading effects.
@@ -37,8 +55,14 @@ export default function useCalendarTrips({
     async (reservationId) => {
       if (calendarTripCache[reservationId]) return calendarTripCache[reservationId];
       try {
-        const data = await api.getTripDetails(reservationId);
-        const trips = Array.isArray(data) ? data : data.tripDetails || [];
+        // Lecture servie par le cache puis revalidée en arrière-plan : la modale
+        // s'ouvre tout de suite, la donnée fraîche arrive ensuite.
+        const data = await loadModuleResource(
+          tripCacheKey(reservationId),
+          () => api.getTripDetails(reservationId),
+          { ttl: TRIP_CACHE_TTL },
+        );
+        const trips = toTrips(data);
         setCalendarTripCache((prev) => ({ ...prev, [reservationId]: trips }));
         return trips;
       } catch (err) {
@@ -113,6 +137,7 @@ export default function useCalendarTrips({
           eventOrder: 0,
           ...tripFormData,
         });
+        invalidateModuleCache(tripCacheKey(calendarTripModal.reservation.id));
         setCalendarTripCache((prev) => {
           const updated = { ...prev };
           delete updated[calendarTripModal.reservation.id];
@@ -129,19 +154,32 @@ export default function useCalendarTrips({
 
   // Callback après liaison de trajets : invalider le cache et re-fetcher
   const handleTripLinked = useCallback((reservationId) => {
+    invalidateModuleCache(tripCacheKey(reservationId));
     setCalendarTripCache((prev) => {
       const u = { ...prev };
       delete u[reservationId];
       return u;
     });
-    api
-      .getTripDetails(reservationId)
+    loadModuleResource(tripCacheKey(reservationId), () => api.getTripDetails(reservationId), {
+      ttl: TRIP_CACHE_TTL,
+      force: true,
+    })
       .then((data) => {
-        const trips = Array.isArray(data) ? data : data.tripDetails || [];
-        setCalendarTripCache((prev) => ({ ...prev, [reservationId]: trips }));
+        setCalendarTripCache((prev) => ({ ...prev, [reservationId]: toTrips(data) }));
       })
       .catch(() => {});
   }, []);
+
+  // Revalidation en arrière-plan : un trajet modifié ailleurs met à jour le
+  // cache local du calendrier sans nouvelle action de l'utilisateur.
+  useEffect(
+    () =>
+      subscribeModuleCache(TRIP_CACHE_PREFIX, (data, key) => {
+        const id = key.slice(TRIP_CACHE_PREFIX.length);
+        setCalendarTripCache((prev) => ({ ...prev, [id]: toTrips(data) }));
+      }),
+    [],
+  );
 
   // Pré-charger les trip data pour les réservations tournée visibles
   useEffect(() => {
@@ -167,12 +205,12 @@ export default function useCalendarTrips({
         const batch = ids.slice(i, i + BATCH_SIZE);
         await Promise.allSettled(
           batch.map((id) =>
-            api
-              .getTripDetails(id)
+            loadModuleResource(tripCacheKey(id), () => api.getTripDetails(id), {
+              ttl: TRIP_CACHE_TTL,
+            })
               .then((data) => {
                 if (aborted) return;
-                const trips = Array.isArray(data) ? data : data.tripDetails || [];
-                setCalendarTripCache((prev) => ({ ...prev, [id]: trips }));
+                setCalendarTripCache((prev) => ({ ...prev, [id]: toTrips(data) }));
               })
               .catch(() => {}),
           ),

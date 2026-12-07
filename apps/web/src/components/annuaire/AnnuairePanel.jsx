@@ -281,14 +281,17 @@ function AnnuairePanel({ currentUser }) {
 
     let cancelled = false;
     const fetchData = async () => {
+      // Peinture immédiate depuis le cache, sans squelette… mais on passe
+      // quand même par loadModuleResource : c'est lui qui déclenche la
+      // revalidation de fond et notifie les abonnés.
       const cached = readModuleCache(cacheKey, ANNUAIRE_CACHE_TTL);
       if (cached) {
         setData(cached.data || []);
         setTotal(cached.total || 0);
         setLoading(false);
-        return;
+      } else {
+        setLoading(true);
       }
-      setLoading(true);
       try {
         const result = await loadModuleResource(
           cacheKey,
@@ -332,13 +335,14 @@ function AnnuairePanel({ currentUser }) {
     const cacheKey = `annuaire:refs:${refTab}`;
     let cancelled = false;
     const fetchRefData = async () => {
+      // Même logique que la liste : afficher le cache, puis revalider en fond.
       const cached = readModuleCache(cacheKey, ANNUAIRE_LOOKUP_TTL);
       if (cached) {
         setRefData(cached);
         setLoading(false);
-        return;
+      } else {
+        setLoading(true);
       }
-      setLoading(true);
       try {
         const d = await loadModuleResource(cacheKey, () => api.getAnnuaireRef(refTab), {
           ttl: ANNUAIRE_LOOKUP_TTL,

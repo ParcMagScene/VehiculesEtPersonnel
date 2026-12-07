@@ -7,6 +7,15 @@ import logger from './logger.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '..', '..', 'public');
+// [PERF] Les catalogues PDF sont sortis de public/ (493 Mo copiés dans dist/).
+// Leur racine logique reste « catalogues » pour l'explorateur d'imports.
+const CATALOGUES_DIR = path.resolve(__dirname, 'storage', 'catalogues');
+
+function resolvePath(relativePath) {
+  const segments = relativePath.split('/').filter(Boolean);
+  if (segments[0] === 'catalogues') return path.resolve(CATALOGUES_DIR, ...segments.slice(1));
+  return path.resolve(PUBLIC_DIR, relativePath);
+}
 
 const FOLDER_ROOTS = {
   affaires: [
@@ -34,12 +43,11 @@ function findConfiguredRoot(sectionId, relativePath) {
   if (!Object.hasOwn(FOLDER_ROOTS, sectionId)) return null;
   const roots = FOLDER_ROOTS[sectionId];
 
-  const candidate = path.resolve(PUBLIC_DIR, relativePath);
-  if (!isWithin(PUBLIC_DIR, candidate)) return null;
+  const candidate = resolvePath(relativePath);
 
   return (
     roots.find(({ path: rootPath }) => {
-      const root = path.resolve(PUBLIC_DIR, rootPath);
+      const root = resolvePath(rootPath);
       return candidate === root || candidate.startsWith(`${root}${path.sep}`);
     }) || null
   );
@@ -49,8 +57,8 @@ async function listDirectory(sectionId, relativePath) {
   const rootEntry = findConfiguredRoot(sectionId, relativePath);
   if (!rootEntry) return null;
 
-  const rootPath = path.resolve(PUBLIC_DIR, rootEntry.path);
-  const directoryPath = path.resolve(PUBLIC_DIR, relativePath);
+  const rootPath = resolvePath(rootEntry.path);
+  const directoryPath = resolvePath(relativePath);
 
   try {
     const [realRoot, realDirectory] = await Promise.all([
@@ -117,8 +125,8 @@ export function setupImportFoldersRoutes(app, authenticateToken) {
     if (!rootEntry) return res.status(400).json({ success: false, error: 'Fichier invalide' });
 
     try {
-      const rootPath = await fs.realpath(path.resolve(PUBLIC_DIR, rootEntry.path));
-      const filePath = await fs.realpath(path.resolve(PUBLIC_DIR, requestedPath));
+      const rootPath = await fs.realpath(resolvePath(rootEntry.path));
+      const filePath = await fs.realpath(resolvePath(requestedPath));
       if (!isWithin(rootPath, filePath) || filePath === rootPath) {
         return res.status(400).json({ success: false, error: 'Fichier invalide' });
       }

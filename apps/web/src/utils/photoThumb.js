@@ -1,0 +1,13 @@
+/**
+ * URL de vignette WebP pour une photo servie depuis `/Photos/`.
+ * L'endpoint backend `/api/photos/thumb` génère la vignette à la volée
+ * (cache disque idempotent dans `public/Photos/.thumbs/{size}/`).
+ * Sizes autorisées côté API : 60, 80, 120, 160, 240.
+ * Retourne l'URL d'origine si elle ne pointe pas vers /Photos/.
+ */
+export const toThumbUrl = (src, size = 80) => {
+  if (!src || typeof src !== 'string') return src;
+  if (!src.startsWith('/Photos/')) return src;
+  const rel = src.slice('/Photos/'.length);
+  return `/api/photos/thumb?p=${encodeURIComponent(rel)}&size=${size}`;
+};

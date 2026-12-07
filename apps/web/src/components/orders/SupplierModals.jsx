@@ -1166,7 +1166,7 @@ export const SupplierDetailModal = React.memo(
                   <a
                     key={cat.id}
                     className="catalog-detail-card"
-                    href={`/catalogues/${cat.filename}`}
+                    href={`/api/catalogues/${encodeURIComponent(cat.filename)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

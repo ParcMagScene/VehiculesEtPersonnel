@@ -30,6 +30,7 @@ import api from '../../utils/api';
 import { readEquipmentUidV2ClientFlag } from '../../utils/equipmentUid/v2Adapters.js';
 import { loadFromIndexedDB, saveToIndexedDB, STORES } from '../../utils/indexedDB';
 import { getAvailablePhotos, getPhotosSync } from '../../utils/photoList';
+import { toThumbUrl } from '../../utils/photoThumb';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 import { getExpiredTechnicalControls, hasExpiredTechnicalControl } from '../../utils/vehicleUtils';
 import AdminEquipmentUidPanel from '../admin/AdminEquipmentUidPanel.jsx';
@@ -1751,7 +1752,7 @@ const ManagementPanel = ({
                                       <div className="item-photo">
                                         {item.photo ? (
                                           <img
-                                            src={`/Photos/${item.photo}`}
+                                            src={toThumbUrl(`/Photos/${item.photo}`, 80)}
                                             alt={item.name}
                                             loading="lazy"
                                           />
@@ -2108,7 +2109,7 @@ const ManagementPanel = ({
                                     <div className="item-photo">
                                       {item.photo ? (
                                         <img
-                                          src={`/Photos/${item.photo}`}
+                                          src={toThumbUrl(`/Photos/${item.photo}`, 80)}
                                           alt={item.name}
                                           loading="lazy"
                                         />

@@ -2,6 +2,7 @@ import './VehiclePickerCards.css';
 
 import { Check } from 'lucide-react';
 
+import { toThumbUrl } from '../../utils/photoThumb';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 
 /**
@@ -61,7 +62,7 @@ function VehiclePickerCards({
           <div className={`vehicle-picker-photo${isDesktop ? '-desktop' : ''}`}>
             {vehicle.photo ? (
               <img
-                src={`/Photos/${vehicle.photo}`}
+                src={toThumbUrl(`/Photos/${vehicle.photo}`, 160)}
                 alt={vehicle.name}
                 loading="lazy"
                 onError={(e) => {

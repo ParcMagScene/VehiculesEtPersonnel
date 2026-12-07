@@ -330,7 +330,11 @@ const attachmentsPath = path.join(__dirname, '..', '..', 'public', 'attachments'
 app.use('/attachments', authenticateToken, express.static(attachmentsPath, { maxAge: '1h' }));
 
 // [AUDIT Sprint 1] Catalogues fournisseurs PDF — protégés par authentification
-const cataloguesPath = path.join(__dirname, '..', '..', 'public', 'catalogues');
+// [PERF] Stockés hors de public/ : les 493 Mo de PDF ne sont plus copiés dans dist/
+// ni servis en statique public. Servis sous /api/catalogues (même proxy que l'API)
+// et /catalogues (liens historiques).
+const cataloguesPath = path.join(__dirname, 'storage', 'catalogues');
+app.use('/api/catalogues', authenticateToken, express.static(cataloguesPath, { maxAge: '1h' }));
 app.use('/catalogues', authenticateToken, express.static(cataloguesPath, { maxAge: '1h' }));
 
 // Servir les BL/BP importés

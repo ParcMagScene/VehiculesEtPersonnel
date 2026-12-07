@@ -52,6 +52,8 @@ public/avatars/*.webp
 
 # Catalogues fournisseurs (fichiers volumineux, runtime)
 public/catalogues/
+# [PERF] Catalogues PDF sortis de public/ (servis par l'API sous /api/catalogues)
+apps/api/storage/catalogues/
 
 # Fichiers temporaires de développement
 check_localstorage.html

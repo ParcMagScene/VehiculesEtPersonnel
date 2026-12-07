@@ -20,6 +20,7 @@ import {
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
+import { toThumbUrl } from '../../utils/photoThumb';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
@@ -205,7 +206,11 @@ const MobileReservations = forwardRef(
                       <>
                         <div className="vehicle-picker-thumb">
                           <img
-                            src={v.photo ? `/Photos/${v.photo}` : getVehicleAvatar(v.type)}
+                            src={
+                              v.photo
+                                ? toThumbUrl(`/Photos/${v.photo}`, 120)
+                                : getVehicleAvatar(v.type)
+                            }
                             alt={v.name}
                             loading="lazy"
                             onError={(e) => {
@@ -253,7 +258,7 @@ const MobileReservations = forwardRef(
                           <img
                             src={
                               vehicle.photo
-                                ? `/Photos/${vehicle.photo}`
+                                ? toThumbUrl(`/Photos/${vehicle.photo}`, 120)
                                 : getVehicleAvatar(vehicle.type)
                             }
                             alt={vehicle.name}
@@ -432,7 +437,7 @@ const MobileReservations = forwardRef(
                       <img
                         src={
                           vehicle?.photo
-                            ? `/Photos/${vehicle.photo}`
+                            ? toThumbUrl(`/Photos/${vehicle.photo}`, 120)
                             : getVehicleAvatar(vehicle?.type)
                         }
                         alt={vehicle?.name || 'Véhicule'}

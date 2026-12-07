@@ -490,7 +490,7 @@ export const SupplierSlidePanel = React.memo(({ supplier, onClose, onViewDetail,
               <a
                 key={cat.id}
                 className="catalog-link-card"
-                href={`/catalogues/${cat.filename}`}
+                href={`/api/catalogues/${encodeURIComponent(cat.filename)}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

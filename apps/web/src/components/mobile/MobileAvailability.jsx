@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Button } from '@/design-system';
 
 import { STATUS } from '../../constants';
+import { toThumbUrl } from '../../utils/photoThumb';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 
 function MobileAvailability({
@@ -133,7 +134,7 @@ function MobileAvailability({
               <div className="vehicle-photo-thumb">
                 {vehicle.photo ? (
                   <img
-                    src={`/Photos/${vehicle.photo}`}
+                    src={toThumbUrl(`/Photos/${vehicle.photo}`, 120)}
                     alt={vehicle.name}
                     loading="lazy"
                     onError={(e) => {
@@ -215,7 +216,7 @@ function MobileAvailability({
                     <div className="vehicle-photo-thumb small">
                       {vehicle.photo ? (
                         <img
-                          src={`/Photos/${vehicle.photo}`}
+                          src={toThumbUrl(`/Photos/${vehicle.photo}`, 120)}
                           alt={vehicle.name}
                           loading="lazy"
                           onError={(e) => {

@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { Heart, Music } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 import RadioLogo from '@/components/sonos/RadioLogo';
 import { Button, Input } from '@/design-system';
@@ -17,9 +17,16 @@ function MobileSonosFavorites({
   isAdmin,
 }) {
   const [search, setSearch] = useState('');
+  const autoLoadedRef = useRef(false);
 
+  // Auto-load des favoris au montage, une seule fois : une réponse vide ne doit
+  // pas relancer l'appel (Sonos injoignable = boucle de requêtes à l'infini).
   useEffect(() => {
-    if (favorites.length === 0 && !favoritesLoading) loadFavorites();
+    if (autoLoadedRef.current) return;
+    if (favorites.length === 0 && !favoritesLoading) {
+      autoLoadedRef.current = true;
+      loadFavorites();
+    }
   }, [favorites.length, favoritesLoading, loadFavorites]);
 
   if (!isAdmin) return null;

@@ -17,7 +17,7 @@ import {
   Server,
   Star,
 } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/design-system';
 
@@ -49,9 +49,16 @@ function SonosSources({
   search,
 }) {
   const [tab, setTab] = useState('favorites'); // 'favorites' | 'sources'
+  const autoLoadedRef = useRef(false);
 
+  // Auto-load des favoris au montage, une seule fois : une réponse vide ne doit
+  // pas relancer l'appel (Sonos injoignable = boucle de requêtes à l'infini).
   useEffect(() => {
-    if (favorites.length === 0 && !favoritesLoading) loadFavorites();
+    if (autoLoadedRef.current) return;
+    if (favorites.length === 0 && !favoritesLoading) {
+      autoLoadedRef.current = true;
+      loadFavorites();
+    }
   }, [favorites.length, favoritesLoading, loadFavorites]);
 
   useEffect(() => {

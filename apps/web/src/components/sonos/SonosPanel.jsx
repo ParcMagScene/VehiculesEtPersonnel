@@ -6,7 +6,7 @@
 import './SonosPanel.css';
 
 import { RefreshCw, Search, Settings, Wifi } from 'lucide-react';
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 
 import { Button, Checkbox, Input } from '@/design-system';
 
@@ -23,6 +23,13 @@ function SonosPanel({ currentUser, _currentUser }) {
   const sonos = useSonos({ autoPolling: true, pollInterval: 15000 });
   const [configOpen, setConfigOpen] = useState(false);
   const [sourceSearch, setSourceSearch] = useState('');
+
+  // Sans IP configurée, ou quand l'enceinte ne répond plus, le panneau de
+  // configuration s'ouvre de lui-même : c'est là qu'on saisit l'IP à la main.
+  const needsConfig = !sonos.configLoading && (!sonos.sonosIP || Boolean(sonos.nowPlaying?.error));
+  useEffect(() => {
+    if (needsConfig) setConfigOpen(true);
+  }, [needsConfig]);
 
   if (sonos.configLoading) {
     return <div className="sonos-loading">Chargement Sonos…</div>;
@@ -74,17 +81,21 @@ function SonosPanel({ currentUser, _currentUser }) {
           </div>
           <Button
             type="button"
+            variant="ghost"
             className="sonos-icon-btn"
             onClick={sonos.refresh}
             title="Rafraîchir"
+            aria-label="Rafraîchir"
           >
             <RefreshCw size={15} />
           </Button>
           <Button
             type="button"
+            variant="ghost"
             className={`sonos-icon-btn${configOpen ? ' sonos-icon-active' : ''}`}
             onClick={() => setConfigOpen((o) => !o)}
             title="Configuration"
+            aria-label="Configuration"
           >
             <Settings size={15} />
           </Button>

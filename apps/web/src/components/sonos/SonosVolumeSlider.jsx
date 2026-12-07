@@ -24,6 +24,7 @@ function SonosVolumeSlider({ volume, muted, onSetVolume, onMute, onUnmute, busy 
     <div className="sonos-vol">
       <Button
         type="button"
+        variant="ghost"
         className={`sonos-icon-btn${isMuted ? ' sonos-vol-muted' : ''}`}
         onClick={() => {
           setIsMuted(!isMuted);
@@ -31,6 +32,7 @@ function SonosVolumeSlider({ volume, muted, onSetVolume, onMute, onUnmute, busy 
         }}
         disabled={busy}
         title={isMuted ? 'Réactiver le son' : 'Couper le son'}
+        aria-label={isMuted ? 'Réactiver le son' : 'Couper le son'}
       >
         <VolumeIcon size={16} />
       </Button>

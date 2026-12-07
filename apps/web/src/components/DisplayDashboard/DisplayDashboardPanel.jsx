@@ -19,7 +19,7 @@ const ColorRulesTab = lazy(() => import('./ColorRulesTab'));
 const LocationIconsTab = lazy(() => import('./LocationIconsTab'));
 const SneakyTab = lazy(() => import('./SneakyTab'));
 const TaskAlertsTab = lazy(() => import('./TaskAlertsTab'));
-const SonosTab = lazy(() => import('../sonos/SonosPanel'));
+const SonosPanel = lazy(() => import('../sonos/SonosPanel'));
 const TVPreviewPanel = lazy(() => import('./TVPreviewPanel'));
 const DashboardTasksSidebar = lazy(() => import('./DashboardTasksSidebar'));
 
@@ -253,7 +253,7 @@ function DisplayDashboardPanel({ currentUser }) {
                   <SneakyTab currentUser={currentUser} refreshKey={refreshKey} />
                 </TabPanel>
                 <TabPanel value="sonos">
-                  <SonosTab currentUser={currentUser} />
+                  <SonosPanel currentUser={currentUser} />
                 </TabPanel>
               </Suspense>
             </ErrorBoundary>

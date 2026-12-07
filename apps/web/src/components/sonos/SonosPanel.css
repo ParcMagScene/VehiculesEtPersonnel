@@ -12,6 +12,11 @@
   border-radius: 14px;
   overflow: hidden;
   min-height: 420px;
+  /* Le panneau est aussi rendu dans une colonne étroite (Dashboard Écrans :
+     ~230 px) : c'est la largeur du conteneur qui décide de l'empilement, pas
+     celle du viewport. */
+  container-type: inline-size;
+  container-name: sonos;
 }
 
 .sonos-loading {
@@ -26,6 +31,7 @@
 /* ─── Top bar : Volume | Transport | Actions ─── */
 .sonos-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding: 10px var(--space-4);
@@ -35,17 +41,23 @@
 
 .sonos-topbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   margin-left: auto;
   flex-shrink: 0;
+  max-width: 100%;
 }
 
-/* Search in topbar */
+/* Search in topbar — se rétracte pour laisser les boutons (dont la config, qui
+   porte le champ IP) visibles même dans une colonne étroite : le panneau
+   Dashboard Écrans ne lui laisse parfois que ~230 px. */
 .sonos-topbar-search {
   display: flex;
   align-items: center;
   gap: 5px;
+  flex: 1 1 110px;
+  min-width: 0;
   background: var(--theme-bg-hover);
   border: 1px solid var(--theme-border);
   border-radius: 16px;
@@ -62,22 +74,29 @@
   background: transparent;
   font-size: 0.78rem;
   color: var(--theme-text-dark);
-  width: 120px;
+  width: 100%;
+  min-width: 0;
 }
 .sonos-topbar-search input::placeholder {
   color: var(--theme-text-muted);
 }
 
 /* Icon buttons (topbar, volume) */
-.sonos-icon-btn {
+/* Deux classes pour passer devant `.ui-btn--primary` du design-system, qui
+   peignait un fond dégradé derrière l'icône (boutons « pâtés »). */
+.sonos-app .sonos-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 32px;
+  min-width: 32px;
   height: 32px;
+  padding: 0;
   border: none;
   border-radius: 50%;
   background: transparent;
+  box-shadow: none;
   color: var(--theme-text-secondary);
   cursor: pointer;
   transition:
@@ -108,6 +127,7 @@
 }
 .sonos-config-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: 0.8rem;
@@ -118,7 +138,12 @@
   white-space: nowrap;
 }
 .sonos-config-row input[type='text'] {
+  flex: 1 1 110px;
   max-width: 160px;
+  min-width: 0;
+}
+.sonos-config-row button {
+  flex-shrink: 0;
 }
 
 /* ─── Transport (centered in topbar) ─── */
@@ -786,23 +811,10 @@
   animation: sonos-spin-anim 1s linear infinite;
 }
 
-/* ─── Responsive ─── */
+/* ─── Responsive (barre du haut) ─── */
+/* L'empilement des trois colonnes et le cadrage des pochettes sont gérés par la
+   container query plus bas : seuls les réglages propres au viewport restent ici. */
 @media (max-width: 768px) {
-  .sonos-main {
-    grid-template-columns: 1fr;
-  }
-  .sonos-col-system {
-    border-right: none;
-    border-bottom: 1px solid var(--theme-border);
-  }
-  .sonos-col-sources {
-    border-left: none;
-    border-top: 1px solid var(--theme-border);
-    max-height: 350px;
-  }
-  .sonos-np-art-wrap {
-    max-width: 200px;
-  }
   .sonos-topbar {
     flex-wrap: wrap;
     gap: 6px;
@@ -821,5 +833,30 @@
   }
   .sonos-vol {
     min-width: unset;
+  }
+}
+
+/* Colonne étroite (Dashboard Écrans : ~230 px) : les trois colonnes du lecteur
+   passent l'une sous l'autre. Placé après les règles de base pour l'emporter à
+   spécificité égale — un `@media` sur la largeur du viewport ne se déclenche
+   jamais ici, le panneau étant étroit dans une fenêtre large. */
+@container sonos (max-width: 767px) {
+  .sonos-main {
+    grid-template-columns: 1fr;
+  }
+  .sonos-col-system {
+    border-right: none;
+    border-bottom: 1px solid var(--theme-border);
+  }
+  .sonos-col-player {
+    padding: var(--space-3);
+  }
+  .sonos-col-sources {
+    border-left: none;
+    border-top: 1px solid var(--theme-border);
+    max-height: 350px;
+  }
+  .sonos-np-art-wrap {
+    max-width: 200px;
   }
 }

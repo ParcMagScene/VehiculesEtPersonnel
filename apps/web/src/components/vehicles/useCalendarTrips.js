@@ -1,3 +1,14 @@
+import {
+  endOfDay,
+  endOfMonth,
+  endOfWeek,
+  endOfYear,
+  format,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  startOfYear,
+} from 'date-fns';
 import { useCallback, useEffect, useState } from 'react';
 
 import api from '../../utils/api';
@@ -23,6 +34,43 @@ function toTrips(data) {
 }
 
 /**
+ * Fenêtre de dates réellement affichée par le calendrier, en `yyyy-MM-dd`.
+ * Les préchargements s'y limitent : revalider les trajets de toute l'année à
+ * chaque retour sur le module n'apporte rien à l'écran.
+ */
+function visibleDateRange(view, currentDate) {
+  const ref = currentDate instanceof Date ? currentDate : new Date(currentDate || Date.now());
+  let start;
+  let end;
+  switch (view) {
+    case 'day':
+      start = startOfDay(ref);
+      end = endOfDay(ref);
+      break;
+    case 'month':
+      start = startOfMonth(ref);
+      end = endOfMonth(ref);
+      break;
+    case 'year':
+      start = startOfYear(ref);
+      end = endOfYear(ref);
+      break;
+    default:
+      start = startOfWeek(ref, { weekStartsOn: 1 });
+      end = endOfWeek(ref, { weekStartsOn: 1 });
+  }
+  return { from: format(start, 'yyyy-MM-dd'), to: format(end, 'yyyy-MM-dd') };
+}
+
+/** La réservation chevauche-t-elle la fenêtre affichée ? */
+function overlapsRange(reservation, range) {
+  const start = String(reservation.date || reservation.startDate || '').slice(0, 10);
+  if (!start) return false;
+  const end = String(reservation.endDate || reservation.date || reservation.startDate).slice(0, 10);
+  return start <= range.to && end >= range.from;
+}
+
+/**
  * Hook encapsulating trip modal state, handlers, and config/preloading effects.
  */
 export default function useCalendarTrips({
@@ -30,6 +78,8 @@ export default function useCalendarTrips({
   googleEvents,
   reservations,
   googleEvent: _googleEvent,
+  view,
+  currentDate,
 }) {
   const [calendarTripModal, setCalendarTripModal] = useState(null);
   const [calendarTripCache, setCalendarTripCache] = useState({});
@@ -185,10 +235,14 @@ export default function useCalendarTrips({
   useEffect(() => {
     if (!reservations || !Array.isArray(reservations)) return;
     let aborted = false;
-    const tourneeIds = reservations
+    // Uniquement ce qui est affiché : la revalidation de fond ne doit pas
+    // parcourir les trajets des semaines/mois hors écran.
+    const range = visibleDateRange(view, currentDate);
+    const displayed = reservations.filter((r) => overlapsRange(r, range));
+    const tourneeIds = displayed
       .filter((r) => (r.isTournee || r.is_tournee) && r.id && !calendarTripCache[r.id])
       .map((r) => r.id);
-    const singleEventIds = reservations
+    const singleEventIds = displayed
       .filter(
         (r) =>
           !(r.isTournee || r.is_tournee) &&
@@ -222,7 +276,7 @@ export default function useCalendarTrips({
     return () => {
       aborted = true;
     };
-  }, [reservations]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reservations, view, currentDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     calendarTripModal,

@@ -171,7 +171,7 @@ const Calendar = ({
     handleOpenTripFromCalendar,
     handleSaveTripFromCalendar,
     handleTripLinked,
-  } = useCalendarTrips({ vehicles, googleEvents, reservations, googleEvent });
+  } = useCalendarTrips({ vehicles, googleEvents, reservations, googleEvent, view, currentDate });
 
   // ═══ NAVIGATION ═══
   const goToPrevious = useCallback(() => {

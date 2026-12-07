@@ -142,6 +142,8 @@ function TaskPlanningPanel({
 
   // ═══ Data loading ═══
   const initialLoadDone = useRef(false);
+  // Affectations courantes, pour re-filtrer une liste de tâches revalidée.
+  const assignmentsRef = useRef([]);
   const loadTasks = useCallback(
     async (silent = false) => {
       if (!silent && !initialLoadDone.current) setLoading(true);
@@ -157,7 +159,11 @@ function TaskPlanningPanel({
         const rangeKey =
           viewMode === 'week' ? `week:${weekDays[0]}:${weekDays[6]}` : `day:${selectedDate}`;
         const [data, events, affairesData] = await Promise.all([
-          api.getTasks(range),
+          // Même traitement que les autres listes : clé par période, requête
+          // partagée quand un autre composant demande la même plage.
+          loadModuleResource(`planning:tasks:${rangeKey}`, () => api.getTasks(range), {
+            ttl: PLANNING_CACHE_TTL,
+          }),
           loadModuleResource(
             `planning:display-events:${rangeKey}`,
             () => api.getDisplayEvents(range),
@@ -183,6 +189,7 @@ function TaskPlanningPanel({
           ]);
           setEventStatuses(buildEventStatusMap(statuses));
           allAssignments = Array.isArray(assignments) ? assignments : [];
+          assignmentsRef.current = allAssignments;
           setPlanningAssignments(
             isPersonalMode && personId
               ? allAssignments.filter((a) => String(a.personId) === String(personId))
@@ -239,7 +246,13 @@ function TaskPlanningPanel({
     () =>
       subscribeModuleCache('planning:', (next, key) => {
         const list = Array.isArray(next) ? next : [];
-        if (key.startsWith('planning:display-events:')) setDisplayEvents(list);
+        if (key.startsWith('planning:tasks:')) {
+          setTasks(
+            isPersonalMode && personId
+              ? filterTasksAssignedToPerson(list, assignmentsRef.current, personId)
+              : list,
+          );
+        } else if (key.startsWith('planning:display-events:')) setDisplayEvents(list);
         else if (key.startsWith('planning:affaires:')) setAffaires(list);
         else if (key === 'planning:event-statuses') setEventStatuses(buildEventStatusMap(next));
         else if (key === 'planning:assignments') {

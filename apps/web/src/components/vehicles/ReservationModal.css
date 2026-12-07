@@ -186,112 +186,10 @@
   border-radius: var(--scrollbar-radius);
 }
 
-.vehicle-picker-card-desktop {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem;
-  background: var(--theme-bg-card);
-  border: 2px solid var(--theme-border-medium);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-  position: relative;
-}
-
-.vehicle-picker-card-desktop:hover {
-  border-color: var(--theme-primary);
-  background: var(--theme-purple-bg);
-}
-
 .vehicle-picker-card-desktop.selected {
   border-color: var(--theme-primary);
   background: var(--theme-purple-bg);
   box-shadow: var(--focus-ring);
-}
-
-.vehicle-picker-photo-desktop {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  flex-shrink: 0;
-  background: var(--theme-bg-tertiary);
-}
-
-.vehicle-picker-photo-desktop img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.vehicle-picker-photo-placeholder-desktop {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--theme-text-muted);
-}
-
-.vehicle-picker-info-desktop {
-  flex: 1;
-  min-width: 0;
-}
-
-.vehicle-picker-name-desktop {
-  font-weight: 600;
-  font-size: var(--font-sm);
-  color: var(--theme-bg-dark);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.vehicle-picker-meta-desktop {
-  display: flex;
-  gap: 0.3rem;
-  align-items: center;
-  margin-top: 0.1rem;
-  flex-wrap: wrap;
-}
-
-.vehicle-picker-brand-desktop {
-  font-size: 0.7rem;
-  color: var(--theme-text-gray);
-  font-weight: 500;
-}
-
-.vehicle-picker-type-desktop {
-  font-size: 0.65rem;
-  color: var(--theme-text-muted);
-  background: var(--theme-bg-tertiary);
-  padding: 0.05rem 0.35rem;
-  border-radius: var(--radius-xs);
-}
-
-.vehicle-picker-reg-desktop {
-  font-size: 0.7rem;
-  color: var(--theme-primary);
-  font-weight: 600;
-  margin-top: 0.1rem;
-}
-
-.vehicle-picker-check-desktop {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 22px;
-  height: 22px;
-  background: var(--theme-primary);
-  color: var(--theme-text-inverse);
-  border-radius: var(--radius-full);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .vehicle-color-indicator {
@@ -1202,16 +1100,6 @@
     grid-template-columns: 1fr;
   }
 
-  .vehicle-picker-card-desktop {
-    gap: 0.4rem;
-    padding: 0.4rem;
-  }
-
-  .vehicle-picker-photo-desktop {
-    width: 36px;
-    height: 36px;
-  }
-
   .dropdown-header,
   .custom-dropdown-item {
     grid-template-columns: 1fr 1fr;
@@ -1319,20 +1207,8 @@
    DARK THEME OVERRIDES — ReservationModal.css
    ═══════════════════════════════════════════════════════ */
 
-[data-theme='dark'] .vehicle-picker-card-desktop:hover {
-  background: var(--theme-bg-hover);
-}
-
 [data-theme='dark'] .vehicle-picker-card-desktop.selected {
   background: var(--violet-tint);
-}
-
-[data-theme='dark'] .vehicle-picker-photo-placeholder-desktop {
-  color: var(--theme-text-muted);
-}
-
-[data-theme='dark'] .vehicle-picker-type-desktop {
-  color: var(--theme-text-muted);
 }
 
 [data-theme='dark'] .multi-vehicle-preview {

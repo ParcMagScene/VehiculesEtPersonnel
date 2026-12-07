@@ -23,11 +23,6 @@
   background: linear-gradient(135deg, var(--theme-primary), var(--theme-primary-light));
   color: var(--theme-text-inverse);
 }
-.mailing-header-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .mailing-header h2 {
   margin: 0;
   font-size: var(--font-lg);
@@ -156,28 +151,6 @@
   gap: 6px;
   margin-bottom: var(--space-2);
   min-height: 24px;
-}
-.mailing-recipient-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 3px var(--space-2) 3px 10px;
-  background: var(--theme-purple-bg);
-  color: var(--theme-purple-text);
-  border-radius: var(--radius-2xl);
-  font-size: 0.78rem;
-}
-.mailing-recipient-tag button {
-  background: none;
-  border: none;
-  color: var(--theme-secondary);
-  cursor: pointer;
-  font-size: var(--font-md);
-  line-height: 1;
-  padding: 0 2px;
-}
-.mailing-recipient-tag button:hover {
-  color: var(--theme-purple-accent);
 }
 
 .mailing-add-recipient {

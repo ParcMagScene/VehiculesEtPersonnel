@@ -113,67 +113,8 @@
 }
 
 /* ── Events Overview (au-dessus de la toolbar) ── */
-.dd-events-overview {
-  padding: 10px var(--space-5) 10px;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-secondary, var(--surface-page));
-}
-.dd-events-overview-header {
-  margin-bottom: 6px;
-}
-.dd-events-overview-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-base);
-  font-weight: 600;
-  color: var(--text-body);
-  margin: 0;
-}
-.dd-events-count {
-  background: var(--interactive-primary, var(--feedback-info));
-  color: var(--text-inverse);
-  font-size: 0.65rem;
-  font-weight: 700;
-  border-radius: var(--radius-full);
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.dd-events-empty {
-  color: var(--text-muted, var(--text-muted));
-  font-size: var(--font-sm);
-  padding: var(--space-1) 0;
-}
-.dd-events-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-height: 400px;
-  overflow-y: auto;
-}
 
 /* ── RDV rows (style Planning) ── */
-.dd-rdv-block {
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.dd-rdv-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  border-left: 3px solid var(--feedback-info);
-  background: var(--info-tint-faint);
-  transition: background 0.15s;
-  flex-wrap: wrap;
-}
-.dd-rdv-row:hover {
-  background: rgba(66, 133, 244, 0.08);
-}
 .dd-rdv-row.processed {
   border-left-color: var(--theme-success-alt);
 }
@@ -183,90 +124,6 @@
 }
 .dd-rdv-row.affaire-rdv:hover {
   background: var(--accent-tint-light);
-}
-.dd-rdv-icon {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-.dd-rdv-info {
-  flex: 1;
-  min-width: 0;
-}
-.dd-rdv-title {
-  font-size: var(--font-base);
-  font-weight: 500;
-  color: var(--text-body);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dd-rdv-subtitle {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  font-style: italic;
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 350px;
-}
-.dd-rdv-meta {
-  display: flex;
-  gap: 10px;
-  font-size: var(--font-sm);
-  color: var(--text-muted, var(--text-muted));
-  margin-top: 2px;
-  flex-wrap: wrap;
-}
-.dd-rdv-meta span {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.dd-rdv-date-badge {
-  text-transform: capitalize;
-  background: var(--primary-tint-subtle);
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  font-size: 0.7rem;
-}
-.dd-rdv-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.dd-affaire-tag {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  background: rgba(66, 133, 244, 0.12);
-  color: var(--feedback-info);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-.dd-google-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-xs);
-  background: var(--feedback-info);
-  color: var(--text-inverse);
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-.dd-google-status {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-lg);
-  white-space: nowrap;
 }
 .dd-google-status.done {
   background: var(--success-tint-light);
@@ -299,28 +156,8 @@
 }
 
 /* Linked tasks under a Google event */
-.dd-rdv-linked-tasks {
-  padding: 2px var(--space-3) 6px var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.dd-linked-task {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px var(--space-2);
-  border-left: 2px solid var(--border-default);
-  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
-  font-size: 0.78rem;
-  background: var(--surface-primary, var(--surface-primary));
-}
 .dd-linked-task.done {
   opacity: 0.6;
-}
-.dd-lt-status {
-  font-size: var(--font-xs);
-  flex-shrink: 0;
 }
 .dd-lt-status.done {
   color: var(--theme-success-alt);
@@ -331,49 +168,10 @@
 .dd-lt-status.pending {
   color: var(--text-muted, var(--text-muted));
 }
-.dd-lt-label {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-body);
-}
-.dd-lt-person {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
 
 /* Detail card */
-.dd-rdv-detail {
-  width: 100%;
-  padding: var(--space-2) 14px;
-  margin: var(--space-1) 0 0 var(--space-8);
-  background: var(--surface-secondary, var(--surface-page));
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: 0.82rem;
-}
-.dd-rdv-detail-row {
-  display: flex;
-  gap: 6px;
-  color: var(--text-muted);
-}
-.dd-rdv-detail-row strong {
-  color: var(--text-body);
-  min-width: 90px;
-}
 
 /* Google cards in week view */
-.dd-week-card.google-week-card {
-  background: rgba(66, 133, 244, 0.06);
-}
 
 .dynamic-display-panel .toolbar {
   display: flex;
@@ -812,165 +610,17 @@
 }
 
 /* ═══ Vue semaine affichage dynamique ═══ */
-.dd-week-container {
-  padding: var(--space-4);
-  overflow-x: auto;
-}
-
-.dd-week-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--space-2);
-  min-width: 700px;
-}
-
-.dd-week-column {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  min-height: 200px;
-}
 
 .dd-week-column.today {
   border-color: var(--interactive-primary);
   box-shadow: 0 0 0 1px var(--interactive-primary);
 }
 
-.dd-week-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) 10px;
-  background: var(--surface-secondary);
-  border-bottom: 1px solid var(--border-default);
-  text-transform: capitalize;
-}
-
 .dd-week-column.today .dd-week-header {
   background: var(--accent-tint-light);
 }
 
-.dd-week-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-body);
-}
-
-.dd-week-count {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--interactive-primary);
-  background: var(--accent-tint);
-  padding: 1px 6px;
-  border-radius: var(--radius-md);
-}
-
-.dd-week-events {
-  flex: 1;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.dd-week-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  color: var(--text-muted);
-  font-size: var(--font-sm);
-}
-
-.dd-week-card {
-  padding: 6px var(--space-2);
-  border-left: 3px solid;
-  border-radius: var(--radius-xs);
-  background: var(--surface-tertiary);
-  font-size: var(--font-sm);
-  transition: background 0.1s;
-}
-
-.dd-week-card:hover {
-  background: var(--surface-secondary);
-}
-
-.dd-week-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 2px;
-}
-
-.dd-week-type {
-  font-weight: 700;
-  font-size: var(--font-xs);
-}
-
-.dd-week-del {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: none;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.15s,
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.dd-week-card:hover .dd-week-del {
-  opacity: 1;
-}
-
-.dd-week-del:hover {
-  background: var(--feedback-error-bg);
-  color: var(--feedback-error);
-}
-
 /* Week card actions group */
-.dd-week-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.dd-week-toggle,
-.dd-week-edit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: none;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.15s,
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.dd-week-card:hover .dd-week-toggle,
-.dd-week-card:hover .dd-week-edit {
-  opacity: 1;
-}
-
-.dd-week-toggle:hover {
-  background: var(--warning-tint-light);
-  color: var(--theme-warning);
-}
 
 .dd-week-toggle.hidden-state {
   opacity: 0.7;
@@ -982,50 +632,9 @@
   background: var(--success-tint-light);
 }
 
-.dd-week-edit:hover {
-  background: var(--primary-tint-light);
-  color: var(--feedback-info);
-}
-
 /* Événement semaine masqué */
 .dd-week-card.event-hidden {
   opacity: 0.45;
-}
-
-.dd-week-client {
-  font-weight: 600;
-  color: var(--text-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dd-week-affaire {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--interactive-primary);
-  font-weight: 600;
-  font-size: 0.7rem;
-}
-
-.dd-week-location {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-}
-
-@media (max-width: 768px) {
-  .dd-week-grid {
-    grid-template-columns: repeat(3, 1fr);
-    min-width: 0;
-  }
-
-  .dd-week-column {
-    min-height: 120px;
-  }
 }
 
 /* ═══ Affaire cards in day view ═══ */
@@ -1079,9 +688,6 @@
 }
 
 /* ═══ Affaire week cards ═══ */
-.dd-week-card.affaire-week-card {
-  background: rgba(99, 102, 241, 0.05);
-}
 
 /* ═══ Task cards in dynamic display ═══ */
 .dynamic-display-panel .task-card {
@@ -1091,25 +697,6 @@
 .dynamic-display-panel .task-card.google-sourced {
   background: var(--info-tint-faint);
   border-left-color: var(--feedback-info);
-}
-.dd-google-badge,
-.dd-google-badge-sm {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--feedback-info);
-  color: var(--text-inverse);
-  font-size: 0.65rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.dd-google-badge-sm {
-  width: 14px;
-  height: 14px;
-  font-size: 0.55rem;
 }
 .task-status-chip {
   display: inline-flex;
@@ -1133,16 +720,6 @@
 }
 
 /* Task week cards */
-.dd-week-card.task-week-card {
-  background: var(--accent-tint-subtle);
-}
 .dd-week-card.task-week-card.google-sourced {
   background: var(--info-tint-faint);
-}
-.dd-week-time {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--text-muted);
-  font-size: 0.7rem;
 }

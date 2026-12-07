@@ -156,16 +156,6 @@
   color: var(--theme-primary, var(--theme-primary));
 }
 
-.cal-management-btn {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--font-sm);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 /* Dark mode toolbar navigation */
 [data-theme='dark'] .cal-nav-toolbar {
   background: var(--theme-bg-card);
@@ -215,11 +205,6 @@
 }
 
 /* PP Navigation toolbar (inside PersonnelPanel) */
-.pp-nav-toolbar {
-  padding: 0;
-  border-bottom: none;
-  background: transparent;
-}
 
 .calendar {
   display: flex;
@@ -1310,15 +1295,6 @@
 }
 
 /* Séparateur pour trajets liés */
-.tournee-linked-sep {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--theme-purple-accent);
-  font-size: 0.7rem;
-  font-weight: 700;
-  opacity: 0.7;
-}
 
 /* Bouton trajet pour réservations non-tournée */
 .reservation-trip-btn {
@@ -1570,10 +1546,6 @@
 }
 
 [data-theme='dark'] .reservation-affaire {
-  color: var(--theme-primary);
-}
-
-[data-theme='dark'] .tournee-linked-sep {
   color: var(--theme-primary);
 }
 

@@ -729,10 +729,6 @@
 }
 
 /* ─── Badge warning ─── */
-.catalog-badge-warning {
-  background: color-mix(in srgb, var(--theme-warning) 15%, transparent) !important;
-  color: var(--theme-warning) !important;
-}
 
 /* ─── Spin animation ─── */
 @keyframes spin {

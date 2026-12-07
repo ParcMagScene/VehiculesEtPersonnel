@@ -496,21 +496,6 @@
   border-radius: var(--radius-xs);
 }
 
-.login-resend-text {
-  margin-bottom: var(--space-4);
-  font-size: var(--font-base);
-  color: var(--theme-text-gray);
-}
-
-.login-resend-link {
-  color: var(--theme-link);
-  text-decoration: underline;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-
 .login-form-field-spacing-last {
   margin-bottom: var(--space-4);
 }

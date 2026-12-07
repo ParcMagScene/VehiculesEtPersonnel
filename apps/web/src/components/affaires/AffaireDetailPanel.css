@@ -336,26 +336,6 @@
   width: 100%;
 }
 
-.person-avatar-small {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--theme-border), var(--theme-border));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--theme-text-muted);
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.person-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: var(--radius-full);
-}
-
 .person-identity {
   flex: 1;
   min-width: 0;
@@ -606,17 +586,6 @@
    DIALOG MODAL
    ═══════════════════════════════════════ */
 
-.affaire-dialog-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--theme-overlay);
-  z-index: var(--z-overlay);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: calc(70px + 5vh);
-}
-
 .affaire-dialog-overlay.closing {
   opacity: 0;
   transition: opacity 0.2s ease-in;
@@ -686,80 +655,6 @@
 
 /* .dialog-close base + hover (common) → .shared-close-btn (theme.css) */
 .dialog-close:hover {
-  color: var(--theme-text-inverse);
-}
-
-.dialog-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.dialog-bl-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--space-1-5) 14px;
-  border-radius: var(--radius-md);
-  border: var(--space-px) solid var(--close-btn-hover-bg);
-  background: var(--glass-subtle);
-  color: var(--theme-text-inverse);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.dialog-bl-btn:hover {
-  background: var(--glass-light);
-  border-color: var(--glass-heavy);
-}
-
-.dialog-display-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--space-1-5) 14px;
-  border-radius: var(--radius-md);
-  border: var(--space-px) solid var(--close-btn-hover-bg);
-  background: var(--success-tint-accent);
-  color: var(--theme-text-inverse);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.dialog-display-btn:hover {
-  background: var(--success-tint-medium);
-  border-color: var(--glass-heavy);
-}
-
-.slide-panel-display-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1-5);
-  padding: var(--space-2-5) 14px;
-  border-radius: var(--radius-md-lg);
-  border: var(--space-px) solid var(--theme-success-alt);
-  background: var(--success-tint-subtle);
-  color: var(--theme-success-alt);
-  font-size: var(--font-base);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-  white-space: nowrap;
-}
-
-.slide-panel-display-btn:hover {
-  background: var(--theme-success-alt);
   color: var(--theme-text-inverse);
 }
 
@@ -1575,113 +1470,13 @@
   color: var(--theme-danger-text);
 }
 
-.bl-import-annotate-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--theme-text-muted);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    opacity 0.15s,
-    background-color 0.15s,
-    color 0.15s;
-  opacity: 0;
-}
-
 .bl-import-card:hover .bl-import-annotate-btn {
   opacity: 1;
-}
-
-.bl-import-annotate-btn:hover {
-  background: var(--accent-tint-medium);
-  color: var(--theme-indigo);
-}
-
-.bl-import-annotate-btn:disabled {
-  opacity: 0.4;
-  cursor: wait;
 }
 
 /* ═══════════════════════════════════════
    Mode édition — Boutons header
    ═══════════════════════════════════════ */
-
-.dialog-edit-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--space-1-5) 14px;
-  border-radius: var(--radius-md);
-  border: var(--space-px) solid var(--close-btn-hover-bg);
-  background: var(--primary-tint-medium);
-  color: var(--theme-text-inverse);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.dialog-edit-btn:hover {
-  background: rgba(59, 130, 246, 0.35);
-  border-color: var(--glass-heavy);
-}
-
-.dialog-save-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--space-1-5) 14px;
-  border-radius: var(--radius-md);
-  border: var(--space-px) solid rgba(16, 185, 129, 0.5);
-  background: rgba(16, 185, 129, 0.25);
-  color: var(--theme-text-inverse);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.dialog-save-btn:hover {
-  background: var(--success-tint-strong);
-  border-color: rgba(16, 185, 129, 0.8);
-}
-
-.dialog-save-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.dialog-cancel-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: var(--space-1-5) 14px;
-  border-radius: var(--radius-md);
-  border: var(--space-px) solid var(--glass-light);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--glass-opaque);
-  font-size: var(--font-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.dialog-cancel-btn:hover {
-  background: var(--close-btn-bg);
-  color: var(--theme-text-inverse);
-}
 
 /* ═══════════════════════════════════════
    Mode édition — Formulaire

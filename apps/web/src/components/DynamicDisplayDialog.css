@@ -1,10 +1,4 @@
 /* ═══ DynamicDisplayDialog ═══ */
-.display-dialog-overlay {
-  /* position, inset, display, align-items, justify-content → .shared-overlay (theme.css) */
-  background: var(--theme-overlay);
-  z-index: var(--z-tooltip);
-  animation: fade-in 0.15s ease;
-}
 
 .display-dialog {
   background: var(--theme-bg-card);

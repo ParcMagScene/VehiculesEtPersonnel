@@ -87,15 +87,6 @@
   flex-shrink: 0;
 }
 
-.ebl-search-clear {
-  border: none;
-  background: none;
-  cursor: pointer;
-  color: var(--theme-text-muted);
-  display: flex;
-  padding: 2px;
-}
-
 .ebl-select-all {
   display: flex;
   align-items: center;

@@ -34,10 +34,6 @@
 .u-flex-shrink-0 {
   flex-shrink: 0;
 }
-.u-inline-flex {
-  display: inline-flex;
-  align-items: center;
-}
 .u-hidden {
   display: none;
 }
@@ -66,12 +62,6 @@
 }
 .u-justify-end {
   justify-content: flex-end;
-}
-.u-self-start {
-  align-self: flex-start;
-}
-.u-self-end {
-  align-self: flex-end;
 }
 
 /* ─── Gap (spacing tokens) ────────────────────────────── */
@@ -159,12 +149,6 @@
 .u-w-full {
   width: 100%;
 }
-.u-h-full {
-  height: 100%;
-}
-.u-max-w-full {
-  max-width: 100%;
-}
 
 /* ─── Position ────────────────────────────────────────── */
 .u-relative {
@@ -204,9 +188,6 @@
 }
 .u-ml-auto {
   margin-left: auto;
-}
-.u-mr-auto {
-  margin-right: auto;
 }
 .u-mx-auto {
   margin-left: auto;
@@ -380,22 +361,6 @@
 .u-p-12 {
   padding: var(--space-12);
 }
-.u-px-2 {
-  padding-left: var(--space-2);
-  padding-right: var(--space-2);
-}
-.u-px-3 {
-  padding-left: var(--space-3);
-  padding-right: var(--space-3);
-}
-.u-py-1 {
-  padding-top: var(--space-1);
-  padding-bottom: var(--space-1);
-}
-.u-py-2 {
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-2);
-}
 
 /* ─── Whitespace ──────────────────────────────────────── */
 .u-nowrap {
@@ -410,15 +375,6 @@
 /* ─── Borders ─────────────────────────────────────────── */
 .u-border {
   border: 1px solid var(--theme-border);
-}
-.u-border-top {
-  border-top: 1px solid var(--theme-border);
-}
-.u-border-bottom {
-  border-bottom: 1px solid var(--theme-border);
-}
-.u-border-light {
-  border: 1px solid var(--theme-border-light);
 }
 
 /* ─── Radius ──────────────────────────────────────────── */

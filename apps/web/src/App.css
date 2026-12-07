@@ -899,14 +899,6 @@
   font-style: italic;
 }
 
-.notification-request-details {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-  flex-wrap: wrap;
-}
-
 /* Période demandée sur les demandes de réservation */
 .notification-requester-line {
   display: flex;
@@ -1223,35 +1215,6 @@
 }
 
 /* ═══ Bouton "Nouvelle affaire" dans le header ═══ */
-.new-affaire-button {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.9rem;
-  background: linear-gradient(135deg, var(--theme-warning), var(--theme-warning-dark));
-  color: var(--theme-text-inverse);
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-size: var(--font-sm);
-  font-weight: 600;
-  transition:
-    transform 0.2s,
-    background-color 0.2s,
-    box-shadow 0.2s;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px var(--warning-tint-medium);
-}
-
-.new-affaire-button:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
-  background: linear-gradient(135deg, var(--theme-warning), var(--theme-warning));
-}
-
-.new-affaire-button svg {
-  flex-shrink: 0;
-}
 
 /* Bouton toggle messagerie */
 .msg-toggle-button {
@@ -1354,31 +1317,6 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
-}
-
-.msg-toast-icon {
-  font-size: 1.3rem;
-  flex-shrink: 0;
-}
-
-.msg-toast-text {
-  flex: 1;
-}
-
-.msg-toast-close {
-  background: none;
-  border: none;
-  color: var(--glass-opaque);
-  font-size: var(--font-xl);
-  cursor: pointer;
-  padding: 0 2px;
-  line-height: 1;
-  transition: color 0.2s;
-  flex-shrink: 0;
-}
-
-.msg-toast-close:hover {
-  color: var(--theme-text-inverse);
 }
 
 .qr-button {
@@ -1793,16 +1731,6 @@
   }
 
   /* Bouton Nouvelle affaire responsive */
-  .new-affaire-button span {
-    display: none;
-  }
-  .new-affaire-button {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    justify-content: center;
-    border-radius: var(--radius-full);
-  }
 }
 
 /* Très petits écrans */

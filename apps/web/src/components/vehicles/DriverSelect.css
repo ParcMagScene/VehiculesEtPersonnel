@@ -83,22 +83,6 @@
 }
 
 /* Avatar styles */
-.driver-select-avatar-img {
-  border-radius: var(--radius-full);
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.driver-select-avatar-initials {
-  border-radius: var(--radius-full);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--theme-text-inverse);
-  font-weight: 600;
-  flex-shrink: 0;
-  letter-spacing: 0.5px;
-}
 
 /* Dropdown */
 .driver-select-dropdown {

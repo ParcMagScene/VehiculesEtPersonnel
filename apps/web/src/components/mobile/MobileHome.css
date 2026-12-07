@@ -238,18 +238,6 @@
   border-top: 1px solid var(--theme-bg-tertiary);
 }
 
-.module-stat-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 0.78rem;
-  color: var(--theme-text-secondary);
-  background: var(--theme-bg-secondary);
-  padding: var(--space-1) var(--space-2-5);
-  border-radius: var(--radius-lg);
-  font-weight: 500;
-}
-
 .module-stat-item.warning {
   color: var(--theme-warning);
   background: var(--theme-warning-bg);

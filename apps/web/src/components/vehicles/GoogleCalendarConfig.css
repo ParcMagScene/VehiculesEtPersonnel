@@ -140,24 +140,6 @@
   font-weight: 600;
 }
 
-.btn-copy-small {
-  align-self: flex-start;
-  padding: 6px var(--space-3);
-  background: var(--theme-warning);
-  color: var(--theme-text-inverse);
-  border: none;
-  border-radius: var(--btn-radius);
-  cursor: pointer;
-  font-size: var(--font-sm);
-  font-weight: var(--btn-font-weight);
-  transition: var(--btn-transition);
-}
-
-.btn-copy-small:hover {
-  background: var(--theme-warning-dark);
-  transform: translateY(-1px);
-}
-
 .env-warning small {
   display: block;
   margin-top: var(--space-2);
@@ -217,34 +199,6 @@
   margin-top: 6px;
   font-size: var(--font-sm);
   color: var(--theme-text-gray);
-}
-
-.client-id-help {
-  margin-top: var(--space-3);
-  border: 1px solid var(--theme-border-medium);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.client-id-help summary {
-  padding: var(--space-3) var(--space-4);
-  background: var(--theme-bg-secondary);
-  cursor: pointer;
-  font-size: var(--font-base);
-  font-weight: 500;
-  color: var(--theme-text-body);
-  user-select: none;
-  transition: background 0.2s;
-}
-
-.client-id-help summary:hover {
-  background: var(--theme-bg-tertiary);
-}
-
-.client-id-help[open] summary {
-  border-bottom: 1px solid var(--theme-border-medium);
-  background: var(--theme-info-bg);
-  color: var(--theme-info-dark);
 }
 
 .help-content {

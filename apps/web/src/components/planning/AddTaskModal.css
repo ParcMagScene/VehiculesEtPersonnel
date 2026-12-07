@@ -309,50 +309,12 @@
   padding: 14px var(--space-5);
   border-top: 1px solid var(--border-color, var(--border-default));
 }
-.atm-btn-cancel {
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--border-color, var(--border-default));
-  border-radius: var(--radius-md);
-  background: var(--bg-card, var(--surface-primary));
-  color: var(--text-secondary, var(--text-muted));
-  font-size: var(--font-base);
-  cursor: pointer;
-  font-weight: 500;
-}
-.atm-btn-cancel:hover {
-  background: var(--bg-hover, var(--border-subtle));
-}
-
-.atm-btn-submit {
-  padding: var(--space-2) 18px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--primary, var(--interactive-primary));
-  color: var(--text-inverse);
-  font-size: var(--font-base);
-  cursor: pointer;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  transition: background 0.15s;
-}
-.atm-btn-submit:hover:not(:disabled) {
-  background: var(--primary-dark, var(--interactive-hover));
-}
-.atm-btn-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 
 /* ═══ Responsive ═══ */
 @media (max-width: 640px) {
   .atm-modal {
     width: 98vw;
     max-height: 92vh;
-  }
-  .atm-section-grid {
-    grid-template-columns: repeat(2, 1fr);
   }
   .atm-row {
     flex-direction: column;

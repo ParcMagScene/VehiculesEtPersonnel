@@ -1137,47 +1137,6 @@
   margin-left: auto;
 }
 
-.dual-print-btn-action,
-.dual-print-btn-print {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 14px;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    opacity 0.15s,
-    background-color 0.15s;
-  border: none;
-}
-
-.dual-print-btn-action {
-  background: var(--theme-bg-secondary);
-  color: var(--theme-text-secondary);
-  border: 1px solid var(--theme-border);
-}
-
-.dual-print-btn-action:hover:not(:disabled) {
-  background: var(--theme-bg-hover);
-}
-
-.dual-print-btn-print {
-  background: var(--theme-primary);
-  color: #fff;
-}
-
-.dual-print-btn-print:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.dual-print-btn-action:disabled,
-.dual-print-btn-print:disabled {
-  opacity: 0.5;
-  cursor: wait;
-}
-
 .dual-print-close {
   display: flex;
   align-items: center;

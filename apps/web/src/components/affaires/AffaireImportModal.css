@@ -515,24 +515,6 @@
   color: var(--theme-text-primary);
 }
 
-.btn-reset-batch {
-  background: none;
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-sm);
-  padding: 6px var(--space-3);
-  font-size: var(--font-base);
-  cursor: pointer;
-  color: var(--theme-text-secondary);
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.btn-reset-batch:hover {
-  background: var(--theme-bg-hover);
-  color: var(--theme-text-primary);
-}
-
 .batch-results-list {
   display: flex;
   flex-direction: column;

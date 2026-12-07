@@ -144,25 +144,6 @@
   color: var(--theme-text-muted);
 }
 
-.affaires-tb-search-clear {
-  background: none;
-  border: none;
-  color: var(--theme-text-muted);
-  cursor: pointer;
-  padding: 2px;
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-full);
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-
-.affaires-tb-search-clear:hover {
-  color: var(--theme-text-dark);
-  background: var(--theme-border);
-}
-
 .affaires-type-selector {
   display: flex;
   gap: 3px;
@@ -218,35 +199,6 @@
   flex-shrink: 0;
 }
 
-.affaires-tb-view-selector {
-  display: flex;
-  gap: 2px;
-  background: var(--theme-border);
-  border-radius: var(--radius-sm);
-  padding: 2px;
-  flex-shrink: 0;
-}
-
-.affaires-tb-view-btn {
-  padding: var(--space-1) 10px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--theme-text-secondary);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    color 0.2s,
-    box-shadow 0.2s;
-  white-space: nowrap;
-}
-
-.affaires-tb-view-btn:hover {
-  color: var(--theme-text-dark);
-}
-
 .affaires-tb-view-btn.active {
   background: var(
     --theme-gradient,
@@ -256,53 +208,10 @@
   box-shadow: 0 1px 3px var(--btn-primary-shadow);
 }
 
-.affaires-tb-nav-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-sm);
-  background: var(--theme-bg-card);
-  color: var(--theme-text-primary);
-  font-size: var(--font-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.affaires-tb-nav-btn:hover {
-  background: var(--theme-border-light);
-  border-color: var(--theme-text-muted);
-}
-
 .affaires-tb-nav-btn.today-hl {
   background: var(--theme-info-bg);
   border-color: var(--theme-info);
   color: var(--theme-info-dark);
-}
-
-.affaires-tb-date-label {
-  font-size: var(--font-base);
-  font-weight: 600;
-  color: var(--theme-text-primary);
-  cursor: pointer;
-  white-space: nowrap;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-  flex-shrink: 0;
-}
-
-.affaires-tb-date-label:hover {
-  background: var(--theme-border-light);
-  color: var(--theme-primary);
 }
 
 .affaires-tb-toggle {
@@ -385,35 +294,6 @@
   gap: 10px;
   margin-bottom: var(--space-2);
   padding: var(--space-1) 0;
-}
-
-.affaires-count-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 56px;
-  padding: var(--space-1) 10px;
-  background: var(--theme-border-light);
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
-  line-height: 1.2;
-}
-
-.affaires-count-number {
-  font-size: var(--font-lg);
-  font-weight: 800;
-  color: var(--theme-text-dark);
-  letter-spacing: -0.5px;
-}
-
-.affaires-count-label {
-  font-size: 9px;
-  font-weight: 600;
-  color: var(--theme-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 /* ═══ Bouton Nouvelle affaire (info-bar) ═══ */
@@ -1177,17 +1057,8 @@
     max-width: 160px;
   }
 
-  .affaires-tb-date-label {
-    font-size: var(--font-xs);
-  }
-
   .affaires-stats {
     gap: var(--space-2);
-  }
-
-  .affaires-stat-card {
-    min-width: 80px;
-    padding: var(--space-2) var(--space-3);
   }
 
   .stat-value {
@@ -1197,26 +1068,6 @@
   .affaires-toolbar {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .affaires-sort-controls {
-    margin-left: 0;
-    justify-content: flex-start;
-  }
-
-  .affaires-filters-panel {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .affaire-card-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .affaire-card-body {
-    flex-direction: column;
-    align-items: flex-start;
   }
 
   .affaire-counters {
@@ -1246,11 +1097,6 @@
 
   .affaires-type-btn {
     padding: var(--space-1) var(--space-2);
-  }
-
-  .affaires-stat-card {
-    min-width: 60px;
-    padding: 6px var(--space-2);
   }
 
   .stat-value {

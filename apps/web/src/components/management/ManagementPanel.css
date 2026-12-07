@@ -51,10 +51,6 @@
 }
 
 /* ── Mode modal centré (Settings) ── */
-.management-overlay--modal {
-  justify-content: center;
-  align-items: center;
-}
 
 .management-panel--modal {
   max-width: 1120px;
@@ -882,8 +878,7 @@
   gap: 0.5rem;
 }
 
-.save-button,
-.cancel-edit-button {
+.save-button {
   padding: 0.5rem 1rem;
   border: none;
   border-radius: var(--btn-radius);
@@ -891,9 +886,6 @@
   cursor: pointer;
   font-size: var(--font-base);
   transition: var(--btn-transition);
-}
-
-.save-button {
   background: var(--btn-success-gradient);
   color: var(--theme-text-inverse);
   flex: 1;
@@ -902,15 +894,6 @@
 .save-button:hover {
   box-shadow: 0 4px 12px var(--success-tint-medium);
   transform: translateY(-1px);
-}
-
-.cancel-edit-button {
-  background: var(--btn-secondary-bg);
-  color: var(--btn-secondary-color);
-}
-
-.cancel-edit-button:hover {
-  background: var(--btn-secondary-hover-bg);
 }
 
 .empty-state {
@@ -1103,23 +1086,6 @@
   font-family: var(--font-mono);
   display: inline-block;
   margin: 0.25rem 0;
-}
-
-.origins-box {
-  background: var(--theme-bg-dark);
-  color: var(--theme-success-alt);
-  padding: 0.75rem;
-  border-radius: var(--radius-sm);
-  margin: 0.5rem 0;
-  font-family: var(--font-mono);
-  font-size: var(--font-base);
-  border: 2px solid var(--theme-success-alt);
-}
-
-.origins-box code {
-  background: transparent;
-  color: var(--theme-success-alt);
-  padding: 0;
 }
 
 /* Styles pour les lieux avec Google Maps */

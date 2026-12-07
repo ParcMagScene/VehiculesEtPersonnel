@@ -189,15 +189,6 @@
   color: var(--theme-primary-dark);
 }
 
-.pdp-inactive-badge {
-  background: var(--theme-bg-tertiary) !important;
-  color: var(--theme-text-gray) !important;
-}
-
-.pdp-contract-badge {
-  border: 1px solid var(--shadow-sm);
-}
-
 /* Coordonnées */
 .pdp-contact-grid {
   display: flex;

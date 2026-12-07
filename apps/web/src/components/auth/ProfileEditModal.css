@@ -21,15 +21,6 @@
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 
-.profile-edit-header-title {
-  margin: 0;
-  font-size: var(--font-lg);
-  color: var(--theme-text-inverse);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .profile-edit-content {
   padding: var(--space-6);
 }

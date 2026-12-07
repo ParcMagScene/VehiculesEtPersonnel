@@ -172,11 +172,6 @@
   font-size: var(--font-base);
 }
 
-.msg-empty-icon {
-  margin-bottom: var(--space-3);
-  opacity: 0.4;
-}
-
 /* ═══ Vue chat (conversation) ═══ */
 .msg-chat-view {
   display: flex;

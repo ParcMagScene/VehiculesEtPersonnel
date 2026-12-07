@@ -494,22 +494,6 @@
   font-weight: 700;
 }
 
-.vdp-tag-km {
-  background: var(--theme-info-bg);
-  color: var(--theme-info-text);
-  border: 1px solid var(--theme-info-border);
-}
-.vdp-tag-cost {
-  background: var(--theme-success-bg);
-  color: #15803d;
-  border: 1px solid var(--theme-success-border);
-}
-.vdp-tag-garage {
-  background: var(--theme-bg-page);
-  color: var(--theme-text-subtle);
-  border: 1px solid var(--theme-border);
-}
-
 .vdp-empty {
   text-align: center;
   padding: var(--space-5);

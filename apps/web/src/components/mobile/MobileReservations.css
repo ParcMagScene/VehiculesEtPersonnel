@@ -271,35 +271,6 @@
   }
 }
 
-.vehicle-picker-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-5) var(--space-5) 14px;
-  border-bottom: 1px solid var(--theme-border);
-}
-
-.vehicle-picker-modal-header h3 {
-  margin: 0;
-  font-size: var(--font-lg);
-  font-weight: 700;
-  color: var(--theme-text-primary);
-}
-
-.vehicle-picker-modal-header button {
-  background: var(--theme-border-light);
-  border: none;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: var(--font-md);
-  color: var(--theme-text-secondary);
-}
-
 .vehicle-picker-list {
   overflow-y: auto;
   flex: 1;

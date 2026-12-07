@@ -1157,46 +1157,6 @@
   border-top: 1px solid var(--theme-border-light);
 }
 
-.stock-btn-cancel {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2) 18px;
-  border: var(--btn-secondary-border);
-  background: var(--btn-secondary-bg);
-  color: var(--btn-secondary-color);
-  font-size: var(--font-base);
-  font-weight: var(--btn-font-weight);
-  border-radius: var(--btn-radius);
-  cursor: pointer;
-  transition: var(--btn-transition);
-}
-
-.stock-btn-cancel:hover {
-  background: var(--btn-secondary-hover-bg);
-}
-
-.stock-btn-save {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: var(--space-2) var(--space-5);
-  border: none;
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-color);
-  font-size: var(--font-base);
-  font-weight: var(--btn-font-weight);
-  border-radius: var(--btn-radius);
-  cursor: pointer;
-  box-shadow: var(--btn-primary-shadow);
-  transition: var(--btn-transition);
-}
-
-.stock-btn-save:hover {
-  box-shadow: var(--btn-primary-hover-shadow);
-  transform: translateY(-1px);
-}
-
 /* ═══ Pickers (icône, couleur) ═══ */
 .stock-icon-picker {
   display: flex;
@@ -1691,22 +1651,6 @@
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--theme-border);
   align-items: center;
-}
-
-.stock-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 6px var(--space-3);
-  background: var(--theme-bg-card);
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: 0.82rem;
-  color: var(--theme-text);
-}
-.stock-btn-secondary:hover {
-  background: var(--theme-bg-hover);
 }
 
 .stock-slide-open-btn {

@@ -85,20 +85,6 @@
   background: var(--glass-medium);
 }
 
-.lrp-close-btn {
-  background: var(--glass-light);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 6px;
-  cursor: pointer;
-  color: var(--theme-text-inverse);
-  display: flex;
-}
-
-.lrp-close-btn:hover {
-  background: var(--glass-medium);
-}
-
 /* ─── BALANCE BAR ─── */
 .lrp-balance-bar {
   display: flex;

@@ -236,16 +236,6 @@
   font-size: var(--font-md);
 }
 
-.reject-dialog-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--theme-overlay);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-overlay);
-}
-
 .reject-dialog {
   background: var(--theme-bg-card);
   border-radius: var(--radius-md);
@@ -268,21 +258,6 @@
   font-family: inherit;
   font-size: var(--font-base);
   resize: vertical;
-}
-
-.reject-dialog-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: var(--space-4);
-}
-
-.reject-dialog-actions button {
-  flex: 1;
-  padding: 10px;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-weight: 600;
 }
 
 .reject-dialog-actions .cancel {

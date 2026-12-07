@@ -431,18 +431,6 @@
   font-weight: 500;
 }
 
-.coordinate-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.5rem 0;
-  font-size: var(--font-base);
-  color: var(--theme-text-body);
-}
-
-.coordinate-item strong {
-  color: var(--theme-bg-dark);
-}
-
 .route-info {
   background: linear-gradient(
     135deg,

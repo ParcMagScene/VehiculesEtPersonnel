@@ -1,15 +1,3 @@
-.overdue-intervention-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background-color: var(--surface-overlay);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-popover);
-  animation: oi-fade-in 0.2s ease-out;
-  isolation: isolate;
-}
-
 @keyframes oi-fade-in {
   from {
     opacity: 0;
@@ -43,22 +31,6 @@
   }
 }
 
-.overdue-intervention-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-5) var(--space-6);
-  background: var(--theme-danger-gradient);
-  color: var(--text-inverse);
-  border-radius: var(--modal-header-border-radius);
-}
-
-.overdue-intervention-modal-header h2 {
-  font-size: var(--font-xl);
-  font-weight: 600;
-  margin: 0;
-}
-
 .close-button {
   background: var(--close-btn-bg);
   border: 1px solid var(--close-btn-border);
@@ -77,32 +49,6 @@
 .close-button:hover {
   background: var(--close-btn-hover-bg);
   border-color: var(--close-btn-hover-border);
-}
-
-.overdue-intervention-modal-content {
-  padding: var(--space-6);
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-}
-
-.overdue-intervention-modal-content::-webkit-scrollbar {
-  width: var(--scrollbar-width-thin);
-}
-
-.overdue-intervention-modal-content::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
-  border-radius: var(--scrollbar-radius);
-  margin: var(--space-2) 0;
-}
-
-.overdue-intervention-modal-content::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: var(--scrollbar-radius);
-}
-
-.overdue-intervention-modal-content::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
 }
 
 .intervention-info {
@@ -273,14 +219,6 @@
   .overdue-intervention-modal {
     width: 95%;
     max-height: 90vh;
-  }
-
-  .overdue-intervention-modal-header {
-    padding: var(--space-4) var(--space-5);
-  }
-
-  .overdue-intervention-modal-content {
-    padding: var(--space-5);
   }
 
   .action-button {

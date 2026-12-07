@@ -410,16 +410,6 @@
 }
 
 /* Modal nouvelle conversation */
-.mmsg-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--theme-overlay);
-  z-index: var(--z-overlay);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  animation: sheet-fade-in 0.2s ease;
-}
 
 .mmsg-modal {
   background: var(--theme-bg-card);
@@ -479,11 +469,6 @@
   text-align: center;
   color: var(--theme-text-muted);
   padding: var(--space-8);
-}
-
-.mmsg-modal-actions {
-  display: flex;
-  gap: var(--space-2-5);
 }
 
 .mmsg-cancel {

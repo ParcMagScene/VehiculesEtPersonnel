@@ -129,18 +129,6 @@
 }
 
 /* ---------- ACTION BADGES ---------- */
-.pi-action-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-lg);
-  font-size: var(--font-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
 
 .pi-action-badge.create {
   background: var(--success-tint);
@@ -158,29 +146,6 @@
 }
 
 /* ---------- TYPE TAGS ---------- */
-.pi-type-tag {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-lg);
-  font-size: var(--font-xs);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.pi-type-salari {
-  background: var(--primary-tint);
-  color: var(--theme-info-dark);
-}
-
-.pi-type-intermittent {
-  background: rgba(139, 92, 246, 0.12);
-  color: var(--theme-purple-accent);
-}
-
-.pi-type-autoentrepreneur {
-  background: rgba(236, 72, 153, 0.12);
-  color: var(--theme-danger);
-}
 
 /* ---------- COLLISION MATCH ---------- */
 .pi-collision-match {
@@ -252,21 +217,6 @@
 [data-theme='dark'] .pi-action-badge.conflict {
   background: var(--danger-tint);
   color: var(--theme-danger);
-}
-
-[data-theme='dark'] .pi-type-salari {
-  background: rgba(59, 130, 246, 0.2);
-  color: var(--theme-info);
-}
-
-[data-theme='dark'] .pi-type-intermittent {
-  background: rgba(139, 92, 246, 0.2);
-  color: var(--theme-secondary);
-}
-
-[data-theme='dark'] .pi-type-autoentrepreneur {
-  background: rgba(236, 72, 153, 0.2);
-  color: var(--theme-pink);
 }
 
 /* ---------- RESPONSIVE ---------- */

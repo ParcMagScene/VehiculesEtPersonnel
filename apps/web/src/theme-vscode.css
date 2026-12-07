@@ -377,18 +377,6 @@
   padding: 8px 0;
   gap: 4px;
 }
-
-[data-palette^='vscode'] .vsc-activitybar-item {
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.6;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-[data-palette^='vscode'] .vsc-activitybar-item:hover,
 [data-palette^='vscode'] .vsc-activitybar-item.active {
   opacity: 1;
 }
@@ -454,14 +442,6 @@
 }
 
 /* Minimap indicator */
-[data-palette^='vscode'] .vsc-minimap-bar {
-  width: 4px;
-  border-radius: 2px;
-  background: var(--vscode-scrollbar);
-}
-[data-palette^='vscode'] .vsc-minimap-bar:hover {
-  background: var(--vscode-scrollbar-hover);
-}
 
 /* Breadcrumb */
 [data-palette^='vscode'] .vsc-breadcrumb {
@@ -474,31 +454,10 @@
   background: var(--vscode-tab-active-bg);
   border-bottom: 1px solid var(--vscode-panel-border);
 }
-[data-palette^='vscode'] .vsc-breadcrumb-sep::after {
-  content: '›';
-  color: var(--theme-text-gray);
-  margin: 0 2px;
-}
-[data-palette^='vscode'] .vsc-breadcrumb-item {
-  cursor: pointer;
-  transition: color 0.15s;
-}
-[data-palette^='vscode'] .vsc-breadcrumb-item:hover {
-  color: var(--theme-text-primary);
-}
 
 /* Status indicators */
 [data-palette^='vscode'] .vsc-status-error {
   color: var(--vscode-error);
-}
-[data-palette^='vscode'] .vsc-status-warning {
-  color: var(--vscode-warning);
-}
-[data-palette^='vscode'] .vsc-status-info {
-  color: var(--vscode-info);
-}
-[data-palette^='vscode'] .vsc-status-success {
-  color: var(--vscode-success);
 }
 
 /* Scrollbar customized */

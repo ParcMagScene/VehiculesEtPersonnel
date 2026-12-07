@@ -148,13 +148,6 @@
 }
 
 /* Header variants */
-.access-request-header-success {
-  background: linear-gradient(135deg, var(--theme-success-alt) 0%, var(--theme-success-dark) 100%);
-}
-
-.access-request-header-pending {
-  background: linear-gradient(135deg, var(--theme-warning) 0%, var(--theme-warning-dark) 100%);
-}
 
 /* Success banner */
 .success-banner {
@@ -202,17 +195,6 @@
   color: var(--theme-text-gray);
   line-height: 1.6;
   margin: 0 0 1rem;
-}
-
-.pending-email-info {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: var(--theme-bg-tertiary);
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-2xl);
-  font-weight: 500;
-  color: var(--theme-text-body);
 }
 
 /* Disabled input */

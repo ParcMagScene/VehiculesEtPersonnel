@@ -6,7 +6,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Button,
   SearchBar,
-  Spinner,
+  Skeleton,
   Table,
   Tooltip,
   useResizableColumns,
@@ -19,10 +19,14 @@ import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { loadFromIndexedDB } from '../../utils/indexedDB';
+import { loadModuleResource, subscribeModuleCache } from '../../utils/moduleCache';
 import { refreshBus } from '../../utils/refresh-bus';
 import LocationDialog from '../vehicles/LocationDialog';
 
 const LocationsMapPanel = lazy(() => import('../locations/LocationsMapPanel'));
+
+// TTL du cache inter-modules pour la liste des lieux (cf. utils/moduleCache.js).
+const LOCATIONS_CACHE_TTL = 60_000;
 
 const LOCATION_TYPES = [
   'Salle de spectacle',
@@ -49,18 +53,27 @@ function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }
   const LOCATIONS_COLS = { name: 240, type: 140, address: 320, coords: 180, actions: 130 };
   const { getColProps, getResizerProps } = useResizableColumns('locations-list', LOCATIONS_COLS);
 
-  const loadLocations = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await api.getLocations();
-      setLocations(data);
-    } catch (err) {
-      console.error('Erreur chargement lieux:', err);
-      toast.error('Erreur lors du chargement des lieux');
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+  // Cache inter-modules : les lieux sont relus à chaque retour sur l'onglet ;
+  // le cache mémoire évite la requête tant que le TTL court est valide.
+  const loadLocations = useCallback(
+    async (options = {}) => {
+      const force = options === true || options?.force === true;
+      try {
+        setLoading(true);
+        const data = await loadModuleResource('annuaire:locations', () => api.getLocations(), {
+          ttl: LOCATIONS_CACHE_TTL,
+          force,
+        });
+        setLocations(data);
+      } catch (err) {
+        console.error('Erreur chargement lieux:', err);
+        toast.error('Erreur lors du chargement des lieux');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [toast],
+  );
 
   useEffect(() => {
     loadLocations();
@@ -71,7 +84,14 @@ function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }
       .catch(() => {});
   }, [loadLocations]);
 
-  useRefreshSubscription('annuaire', loadLocations);
+  const handleBusRefresh = useCallback(() => {
+    loadLocations({ force: true });
+  }, [loadLocations]);
+  useRefreshSubscription('annuaire', handleBusRefresh);
+
+  // Revalidation en arrière-plan : la liste des lieux rafraîchie en tâche de
+  // fond met à jour l'affichage sans repasser par le squelette.
+  useEffect(() => subscribeModuleCache('annuaire:locations', (next) => setLocations(next)), []);
 
   // Carte ouverte depuis la fiche d'un lieu (volet de détail) : focus sur ce lieu
   useEffect(() => {
@@ -135,7 +155,7 @@ function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }
       onConfirm: async () => {
         try {
           await api.deleteLocation(loc.id);
-          await loadLocations();
+          await loadLocations({ force: true });
           refreshBus.publish('annuaire');
           toast.success('Lieu supprimé');
         } catch (err) {
@@ -147,9 +167,9 @@ function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }
 
   if (loading) {
     return (
-      <div className="annuaire-loading">
-        <Spinner size="lg" />
-        <p>Chargement...</p>
+      <div className="annuaire-loading annuaire-loading--skeleton" aria-busy="true">
+        <Skeleton count={8} height={38} gap={10} />
+        <span className="sr-only">Chargement des lieux…</span>
       </div>
     );
   }

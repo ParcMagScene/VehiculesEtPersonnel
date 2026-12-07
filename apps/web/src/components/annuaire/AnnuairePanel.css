@@ -217,6 +217,16 @@
   color: var(--text-secondary, var(--theme-text-muted));
 }
 
+/* Squelette de chargement : lignes pleine largeur au lieu du spinner centré. */
+.annuaire-loading--skeleton {
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5);
+}
+
 .annuaire-empty {
   display: flex;
   align-items: center;

@@ -34,6 +34,7 @@ import {
   SearchBar,
   SectionHeader,
   Select,
+  Skeleton,
   Spinner,
   Table,
   Textarea,
@@ -48,6 +49,12 @@ import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
+import {
+  invalidateModuleCache,
+  loadModuleResource,
+  readModuleCache,
+  subscribeModuleCache,
+} from '../../utils/moduleCache';
 import { refreshBus } from '../../utils/refresh-bus';
 import AnnuaireDetailPanel, {
   ContactDetailContent,
@@ -118,6 +125,28 @@ function contactEntityLabel(c) {
   return 'Sans entité';
 }
 
+// TTL du cache inter-modules (cf. utils/moduleCache.js) : la liste change
+// souvent, les référentiels et les stats beaucoup moins.
+const ANNUAIRE_CACHE_TTL = 60_000;
+const ANNUAIRE_LOOKUP_TTL = 5 * 60_000;
+const ANNUAIRE_STATS_TTL = 30_000;
+
+/** Requête de page d'annuaire selon l'onglet actif. */
+function fetchAnnuairePage(tab, params) {
+  switch (tab) {
+    case 'clients':
+      return api.getAnnuaireClients(params);
+    case 'suppliers':
+      return api.getAnnuaireSuppliers(params);
+    case 'prestataires':
+      return api.getAnnuairePrestataires(params);
+    case 'contacts':
+      return api.getAnnuaireContacts(params);
+    default:
+      return Promise.resolve({ data: [], total: 0 });
+  }
+}
+
 // ═══ Composant Principal ═══
 function AnnuairePanel({ currentUser }) {
   const toast = useToast();
@@ -171,18 +200,24 @@ function AnnuairePanel({ currentUser }) {
   });
 
   // ═══ Fonctions stables de chargement (lookups/stats) ═══
-  const loadLookups = useCallback(async () => {
+  const loadLookups = useCallback(async (force = false) => {
     try {
-      const refs = await api.getAnnuaireRefAll();
+      const refs = await loadModuleResource('annuaire:lookups', () => api.getAnnuaireRefAll(), {
+        ttl: ANNUAIRE_LOOKUP_TTL,
+        force,
+      });
       setLookups(refs);
     } catch (e) {
       console.error('Erreur chargement référentiels:', e);
     }
   }, []);
 
-  const loadStats = useCallback(async () => {
+  const loadStats = useCallback(async (force = false) => {
     try {
-      const s = await api.getAnnuaireStats();
+      const s = await loadModuleResource('annuaire:stats', () => api.getAnnuaireStats(), {
+        ttl: ANNUAIRE_STATS_TTL,
+        force,
+      });
       setStats(s);
     } catch (e) {
       console.error('Erreur chargement stats:', e);
@@ -195,12 +230,26 @@ function AnnuairePanel({ currentUser }) {
     loadStats();
   }, [loadLookups, loadStats]);
 
+  // Revalidation en arrière-plan : une entrée servie depuis le cache est
+  // rafraîchie en tâche de fond ; la valeur fraîche arrive ici (donc aussi les
+  // modifications faites par un autre utilisateur).
+  useEffect(
+    () =>
+      subscribeModuleCache('annuaire:', (next, key) => {
+        if (key === 'annuaire:lookups') setLookups(next);
+        else if (key === 'annuaire:stats') setStats(next);
+      }),
+    [],
+  );
+
   // Auto-refresh quand l'annuaire change ailleurs (autre onglet/composant)
   const bumpAll = useCallback(() => {
+    // Mutation (locale ou autre module) : le cache du module devient obsolète.
+    invalidateModuleCache('annuaire:');
     setDataVersion((v) => v + 1);
     setRefVersion((v) => v + 1);
-    loadStats();
-    loadLookups();
+    loadStats(true);
+    loadLookups(true);
   }, [loadStats, loadLookups]);
   useRefreshSubscription('annuaire', bumpAll);
 
@@ -219,35 +268,33 @@ function AnnuairePanel({ currentUser }) {
   useEffect(() => {
     if (activeTab === 'referentiels') return;
 
+    const params = { page, limit: 50 };
+    if (searchTerm) params.search = searchTerm;
+    if (typeFilter) params.type = typeFilter;
+    if (sectorFilter) params.activity_sector = sectorFilter;
+    if (activeTab === 'contacts' && contactParentType && contactParentId) {
+      params[`${contactParentType}_id`] = contactParentId;
+    }
+    // Cache inter-modules : clé = onglet + pagination + filtres. Un aller-retour
+    // vers un autre module réaffiche la dernière liste sans nouvelle requête.
+    const cacheKey = `annuaire:list:${activeTab}:${JSON.stringify(params)}`;
+
     let cancelled = false;
     const fetchData = async () => {
+      const cached = readModuleCache(cacheKey, ANNUAIRE_CACHE_TTL);
+      if (cached) {
+        setData(cached.data || []);
+        setTotal(cached.total || 0);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
-        const params = { page, limit: 50 };
-        if (searchTerm) params.search = searchTerm;
-        if (typeFilter) params.type = typeFilter;
-        if (sectorFilter) params.activity_sector = sectorFilter;
-        if (activeTab === 'contacts' && contactParentType && contactParentId) {
-          params[`${contactParentType}_id`] = contactParentId;
-        }
-
-        let result;
-        switch (activeTab) {
-          case 'clients':
-            result = await api.getAnnuaireClients(params);
-            break;
-          case 'suppliers':
-            result = await api.getAnnuaireSuppliers(params);
-            break;
-          case 'prestataires':
-            result = await api.getAnnuairePrestataires(params);
-            break;
-          case 'contacts':
-            result = await api.getAnnuaireContacts(params);
-            break;
-          default:
-            result = { data: [], total: 0 };
-        }
+        const result = await loadModuleResource(
+          cacheKey,
+          () => fetchAnnuairePage(activeTab, params),
+          { ttl: ANNUAIRE_CACHE_TTL },
+        );
         if (!cancelled) {
           setData(result.data || []);
           setTotal(result.total || 0);
@@ -258,9 +305,14 @@ function AnnuairePanel({ currentUser }) {
         if (!cancelled) setLoading(false);
       }
     };
+    const unsubscribe = subscribeModuleCache(cacheKey, (next) => {
+      setData(next.data || []);
+      setTotal(next.total || 0);
+    });
     fetchData();
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [
     activeTab,
@@ -277,11 +329,20 @@ function AnnuairePanel({ currentUser }) {
   useEffect(() => {
     if (activeTab !== 'referentiels') return;
 
+    const cacheKey = `annuaire:refs:${refTab}`;
     let cancelled = false;
     const fetchRefData = async () => {
+      const cached = readModuleCache(cacheKey, ANNUAIRE_LOOKUP_TTL);
+      if (cached) {
+        setRefData(cached);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
-        const d = await api.getAnnuaireRef(refTab);
+        const d = await loadModuleResource(cacheKey, () => api.getAnnuaireRef(refTab), {
+          ttl: ANNUAIRE_LOOKUP_TTL,
+        });
         if (!cancelled) setRefData(d);
       } catch (e) {
         if (!cancelled) toastRef.current?.error('Erreur chargement référentiels');
@@ -289,9 +350,11 @@ function AnnuairePanel({ currentUser }) {
         if (!cancelled) setLoading(false);
       }
     };
+    const unsubscribe = subscribeModuleCache(cacheKey, (next) => setRefData(next));
     fetchRefData();
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [activeTab, refTab, refVersion]);
 
@@ -806,9 +869,9 @@ function AnnuairePanel({ currentUser }) {
           {activeTab !== 'lieux' && (
             <div className="annuaire-content">
               {loading ? (
-                <div className="annuaire-loading">
-                  <Spinner size="lg" />
-                  <p>Chargement...</p>
+                <div className="annuaire-loading annuaire-loading--skeleton" aria-busy="true">
+                  <Skeleton count={8} height={38} gap={10} />
+                  <span className="sr-only">Chargement de l’annuaire…</span>
                 </div>
               ) : activeTab === 'referentiels' ? (
                 <ReferentielsView

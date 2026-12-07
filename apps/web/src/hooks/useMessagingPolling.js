@@ -6,6 +6,7 @@ import {
   requestNotificationPermission,
   showBrowserNotification,
 } from '../utils/notificationSound';
+import { startVisibilityInterval } from '../utils/visibilityInterval';
 
 /**
  * Hook SSE pour les messages non lus + notifications sonores/navigateur.
@@ -63,12 +64,13 @@ export function useMessagingPolling({ currentUser, userPrefsRef, showMessagingRe
       }
     };
     poll();
-    fallbackIntervalRef.current = setInterval(poll, 10000);
+    fallbackIntervalRef.current = startVisibilityInterval(poll, 10000);
   }, [handleUnreadUpdate]);
 
   const stopPolling = useCallback(() => {
     if (fallbackIntervalRef.current) {
-      clearInterval(fallbackIntervalRef.current);
+      // `startVisibilityInterval` renvoie sa fonction d'arrêt.
+      fallbackIntervalRef.current();
       fallbackIntervalRef.current = null;
     }
   }, []);

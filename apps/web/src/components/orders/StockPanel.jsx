@@ -36,6 +36,7 @@ import {
   ModalLayout,
   SearchBar,
   Select,
+  Skeleton,
   Spinner,
   Table,
   Tag,
@@ -306,9 +307,9 @@ function StockPanel({ currentUser, stockType = 'vente' }) {
         <div className="stock-content-inner">
           <div className="stock-content">
             {loading && !items.length ? (
-              <div className="stock-loading">
-                <Spinner size="lg" />
-                <p>Chargement du stock...</p>
+              <div className="stock-loading stock-loading--skeleton" aria-busy="true">
+                <Skeleton count={8} height={38} gap={10} />
+                <span className="sr-only">Chargement du stock…</span>
               </div>
             ) : dialogItem ? (
               <ItemDetailView
@@ -575,7 +576,14 @@ const StockSlidePanel = ({
 // Dashboard (exporté pour InventoryPanel)
 // ═══════════════════════════════════════════════════════════════
 function _DashboardView({ stats, _items, onSelectItem }) {
-  if (!stats) return <div className="stock-empty">Chargement des statistiques...</div>;
+  if (!stats) {
+    return (
+      <div className="stock-empty" aria-busy="true">
+        <Skeleton count={4} height={28} gap={10} />
+        <span className="sr-only">Chargement des statistiques…</span>
+      </div>
+    );
+  }
 
   return (
     <div className="stock-dashboard">

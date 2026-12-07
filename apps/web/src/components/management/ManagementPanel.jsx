@@ -33,6 +33,7 @@ import { getAvailablePhotos, getPhotosSync } from '../../utils/photoList';
 import { toThumbUrl } from '../../utils/photoThumb';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 import { getExpiredTechnicalControls, hasExpiredTechnicalControl } from '../../utils/vehicleUtils';
+import { startVisibilityInterval } from '../../utils/visibilityInterval';
 import AdminEquipmentUidPanel from '../admin/AdminEquipmentUidPanel.jsx';
 import ChangePassword from '../auth/ChangePassword';
 import MobileAccess from '../auth/MobileAccess';
@@ -197,8 +198,7 @@ const ManagementPanel = ({
     };
 
     loadPendingCount();
-    const interval = setInterval(loadPendingCount, 30000);
-    return () => clearInterval(interval);
+    return startVisibilityInterval(loadPendingCount, 30000);
   }, [currentUser?.isAdmin, activeTab]);
 
   // Charger l'adresse du siège depuis la config

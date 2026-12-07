@@ -88,6 +88,13 @@
   color: var(--text-muted, var(--text-muted));
 }
 
+/* Squelette de lignes : pleine largeur, aligné en haut. */
+.inv-loading--skeleton {
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: var(--space-5);
+}
+
 .inv-empty {
   display: flex;
   align-items: center;

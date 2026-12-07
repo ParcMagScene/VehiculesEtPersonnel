@@ -9,6 +9,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/design-system';
 
 import api from '../../utils/api';
+import { startVisibilityInterval } from '../../utils/visibilityInterval';
 function TVPreviewPanel({ previewOverrides = {}, refreshKey, style }) {
   const iframeRef = useRef(null);
   const previewIframeRef = useRef(null);
@@ -50,8 +51,7 @@ function TVPreviewPanel({ previewOverrides = {}, refreshKey, style }) {
   // Chargement initial + polling toutes les 15s (état admin pour Preview)
   useEffect(() => {
     fetchAdminState();
-    const timer = setInterval(fetchAdminState, 15000);
-    return () => clearInterval(timer);
+    return startVisibilityInterval(fetchAdminState, 15000);
   }, [fetchAdminState, refreshKey]);
 
   // Envoie les overrides du formulaire a l'iframe Preview via postMessage

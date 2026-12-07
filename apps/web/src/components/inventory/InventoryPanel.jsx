@@ -30,6 +30,7 @@ import {
   Card,
   Input,
   Select,
+  Skeleton,
   Spinner,
   Tab,
   Table,
@@ -896,9 +897,9 @@ export default function InventoryPanel({ _currentUser }) {
         {/* Contenu */}
         <div className="inv-content">
           {inv.isLoading ? (
-            <div className="inv-loading">
-              <Spinner size="lg" />
-              <p>Chargement de l'inventaire…</p>
+            <div className="inv-loading inv-loading--skeleton" aria-busy="true">
+              <Skeleton count={8} height={38} gap={10} />
+              <span className="sr-only">Chargement de l’inventaire…</span>
             </div>
           ) : (
             <>

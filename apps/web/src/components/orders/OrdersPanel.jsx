@@ -26,7 +26,7 @@ const ExternalProductsPanel = lazy(() =>
 );
 import './OrdersPanel.css';
 
-import { Button, Checkbox, SearchBar, Select } from '@/design-system';
+import { Button, Checkbox, SearchBar, Select, Skeleton } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -1107,7 +1107,10 @@ function OrdersPanel({ currentUser, isMobile: _isMobile }) {
         <div className="orders-body">
           <div className="orders-list">
             {loading ? (
-              <div className="orders-loading">Chargement...</div>
+              <div className="orders-loading" aria-busy="true">
+                <Skeleton count={8} height={38} gap={10} />
+                <span className="sr-only">Chargement des commandes…</span>
+              </div>
             ) : (
               <>
                 {activeTab === 'orders' && (

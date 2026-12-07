@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import api from '../../utils/api';
 import { getModalRoot } from '../../utils/modalManager';
 import { refreshBus } from '../../utils/refresh-bus';
+import { startVisibilityInterval } from '../../utils/visibilityInterval';
 
 const POLL_INTERVAL_MS = 10000;
 
@@ -74,11 +75,11 @@ function TaskAlertPill({ variant = 'header' }) {
     }
   }, []);
 
-  // Poll toutes les 10 s
+  // Poll toutes les 10 s, sans interroger l'API onglet masqué, et rattrapage
+  // immédiat au retour sur l'onglet.
   useEffect(() => {
     load();
-    const id = setInterval(load, POLL_INTERVAL_MS);
-    return () => clearInterval(id);
+    return startVisibilityInterval(load, POLL_INTERVAL_MS);
   }, [load]);
 
   // Refresh quand une autre partie de l'app publie 'display' ou 'planning'

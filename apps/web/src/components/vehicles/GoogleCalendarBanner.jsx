@@ -30,6 +30,7 @@ import api from '../../utils/api';
 import { capitalizeText } from '../../utils/dateUtils';
 import { invalidateGoogleEventsCache } from '../../utils/googleEventsCache';
 import { computeGridColumnsCss } from '../../utils/planningGridColumns';
+import { startVisibilityInterval } from '../../utils/visibilityInterval';
 import AffaireBadge from '../AffaireBadge';
 import EventDetailsModal from '../planning/EventDetailsModal';
 
@@ -263,9 +264,9 @@ function GoogleCalendarBanner({
       }
     };
     loadAttachmentsIndex();
-    // Rafraîchir toutes les 60s
-    const interval = setInterval(loadAttachmentsIndex, 60000);
-    return () => clearInterval(interval);
+    // Rafraîchir toutes les 60s, sans requête onglet masqué, et rattrapage
+    // immédiat au retour sur l'onglet.
+    return startVisibilityInterval(loadAttachmentsIndex, 60000);
   }, []);
 
   // Notifier le parent quand les événements changent

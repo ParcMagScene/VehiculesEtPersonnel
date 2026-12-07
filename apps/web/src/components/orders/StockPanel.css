@@ -98,6 +98,14 @@
   color: var(--theme-text-muted);
 }
 
+/* Squelette de lignes : pleine largeur, hauteur libre. */
+.stock-loading--skeleton {
+  align-items: stretch;
+  justify-content: flex-start;
+  height: auto;
+  padding: var(--space-4) 0;
+}
+
 .stock-empty {
   display: flex;
   flex-direction: column;

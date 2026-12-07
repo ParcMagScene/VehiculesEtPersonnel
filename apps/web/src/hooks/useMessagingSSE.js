@@ -6,6 +6,7 @@ import {
   requestNotificationPermission,
   showBrowserNotification,
 } from '../utils/notificationSound';
+import { startVisibilityInterval } from '../utils/visibilityInterval';
 
 /**
  * Hook SSE pour la messagerie temps réel — remplace le polling 10s.
@@ -54,12 +55,13 @@ export function useMessagingSSE({ currentUser, onNewMessage, isMessagingOpen }) 
       }
     };
     poll();
-    fallbackIntervalRef.current = setInterval(poll, 10000);
+    fallbackIntervalRef.current = startVisibilityInterval(poll, 10000);
   }, [handleUnreadUpdate]);
 
   const stopPolling = useCallback(() => {
     if (fallbackIntervalRef.current) {
-      clearInterval(fallbackIntervalRef.current);
+      // `startVisibilityInterval` renvoie sa fonction d'arrêt.
+      fallbackIntervalRef.current();
       fallbackIntervalRef.current = null;
     }
   }, []);

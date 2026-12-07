@@ -137,9 +137,13 @@ export function setupMessagingRoutes(app, authenticateToken) {
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      // `no-transform` exclut le flux du middleware `compression` (seuil 1 Ko) :
+      // sans lui, les écritures restent bufferisées et la connexion ne s'ouvre
+      // jamais côté navigateur (même correctif que le SSE du Dashboard TV).
+      'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
     });
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
 
     // Heartbeat toutes les 30s pour garder la connexion
     const heartbeat = setInterval(() => {

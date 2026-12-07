@@ -2,12 +2,24 @@
 import { toSnakeCase } from './base.js';
 
 function normalizeReservationPayload(reservation) {
-  const { date, period, startDate, startPeriod, affaire, affaires, ...fields } = reservation;
+  // `start_date`/`start_period` (déjà en snake_case, ex. modale de tâche) sont
+  // acceptés : sinon le début disparaissait du POST et l'API répondait 500.
+  const {
+    date,
+    period,
+    startDate,
+    startPeriod,
+    start_date,
+    start_period,
+    affaire,
+    affaires,
+    ...fields
+  } = reservation;
   const primaryAffaire = Array.isArray(affaires) ? affaires[0] : '';
   return {
     ...fields,
-    startDate: startDate || date,
-    startPeriod: startPeriod || period,
+    startDate: startDate || start_date || date,
+    startPeriod: startPeriod || start_period || period,
     affaire: affaire || primaryAffaire || '',
   };
 }

@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 
 import { BottomSheet, Button, Skeleton, Spinner } from '@/design-system';
 
-import { useMessagingSSE } from '../../hooks/useMessagingSSE';
+import { useMessagingStream } from '../../hooks/useMessagingStream';
 import useMobileRouter from '../../hooks/useMobileRouter';
 import useSwipeBack from '../../hooks/useSwipeBack';
 import { PALETTES, useTheme } from '../../hooks/useTheme';
@@ -89,7 +89,7 @@ function MobileApp({ onSwitchToDesktop }) {
   const currentScreenRef = useRef('home');
   const coreLoadPromiseRef = useRef(null);
 
-  // SSE messagerie temps réel (fallback polling auto)
+  // SSE messagerie temps réel (flux partagé, repli polling auto)
   const handleNewMessage = useCallback((msg) => {
     if (currentScreenRef.current !== 'messaging') {
       if (msgToastTimerRef.current) clearTimeout(msgToastTimerRef.current);
@@ -102,7 +102,7 @@ function MobileApp({ onSwitchToDesktop }) {
     }
   }, []);
 
-  const { unreadMsgCount } = useMessagingSSE({
+  const { unreadMsgCount } = useMessagingStream({
     currentUser: isAuthenticated ? currentUser : null,
     onNewMessage: handleNewMessage,
     // eslint-disable-next-line react-hooks/refs
@@ -284,7 +284,7 @@ function MobileApp({ onSwitchToDesktop }) {
     if (routerQrRef) setQrEquipmentRef(routerQrRef);
   }, [routerQrRef]);
 
-  // Polling notifications messages non lus — remplacé par SSE (useMessagingSSE)
+  // Notifications messages non lus — flux SSE partagé (useMessagingStream)
 
   const handleLogin = (user) => {
     setIsAuthenticated(true);

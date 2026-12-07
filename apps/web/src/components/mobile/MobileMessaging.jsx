@@ -20,6 +20,7 @@ import { Button, Input, ModalLayout, Spinner } from '@/design-system';
 import { AVATAR_COLORS } from '../../constants/colors';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import api, { getApiUrl } from '../../utils/api';
+import { subscribeMessaging } from '../../utils/messagingStream';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
 const API_BASE_URL = getApiUrl();
@@ -130,7 +131,6 @@ function MobileMessaging({ currentUser, onBack }) {
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const pollRef = useRef(null);
-  const sseRef = useRef(null);
   const activeConversationRef = useRef(null);
   const conversationsRef = useRef([]);
   const convRefreshTimerRef = useRef(null);
@@ -257,34 +257,12 @@ function MobileMessaging({ currentUser, onBack }) {
     { disabled: !!activeConversation },
   );
 
-  // SSE temps réel (rafraîchit la conversation active et la liste)
+  // Flux SSE partagé : on s'abonne au lieu d'ouvrir notre propre connexion.
   useEffect(() => {
-    let reconnectTimer = null;
-    let retries = 0;
-    let closed = false;
-
-    const closeSource = () => {
-      if (sseRef.current) {
-        sseRef.current.close();
-        sseRef.current = null;
-      }
-    };
-
-    const connect = () => {
-      if (closed) return;
-      closeSource();
-
-      const es = new EventSource('/api/messaging/sse', { withCredentials: true });
-      sseRef.current = es;
-
-      es.onopen = () => {
-        retries = 0;
-        setSseReady(true);
-      };
-
-      es.addEventListener('new_message', async (e) => {
+    const unsubscribe = subscribeMessaging({
+      onStatus: (status) => setSseReady(status === 'open'),
+      onNewMessage: async (data) => {
         try {
-          const data = JSON.parse(e.data);
           lastNewMessageEventRef.current = Date.now();
           const currentConv = activeConversationRef.current;
           const targetConvId = Number(data?.conversation_id);
@@ -346,16 +324,8 @@ function MobileMessaging({ currentUser, onBack }) {
         } catch {
           // silencieux
         }
-      });
-
-      es.addEventListener('unread_update', (e) => {
-        let parsed = null;
-        try {
-          parsed = JSON.parse(e?.data || '{}');
-        } catch {
-          parsed = null;
-        }
-
+      },
+      onUnread: (parsed) => {
         if (parsed && Number.isFinite(Number(parsed.conversation_id))) {
           const targetConvId = Number(parsed.conversation_id);
           const nextUnread = Number.isFinite(Number(parsed.conversation_unread))
@@ -375,24 +345,12 @@ function MobileMessaging({ currentUser, onBack }) {
           return;
         }
         scheduleConversationsRefresh();
-      });
-
-      es.onerror = () => {
-        setSseReady(false);
-        closeSource();
-        if (closed) return;
-        retries += 1;
-        const delay = Math.min(retries * 2000, 30000);
-        reconnectTimer = setTimeout(connect, delay);
-      };
-    };
-
-    connect();
+      },
+    });
 
     return () => {
-      closed = true;
+      unsubscribe();
       setSseReady(false);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
       if (convRefreshTimerRef.current) {
         clearTimeout(convRefreshTimerRef.current);
         convRefreshTimerRef.current = null;
@@ -402,7 +360,6 @@ function MobileMessaging({ currentUser, onBack }) {
         readReceiptTimerRef.current = null;
       }
       pendingReadConvRef.current = null;
-      closeSource();
     };
   }, [
     loadMessages,

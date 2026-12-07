@@ -29,7 +29,7 @@ import { useFeedback } from './hooks/useFeedback';
 import useGoogleBannerOrchestration from './hooks/useGoogleBannerOrchestration';
 import { useGoogleCalendar } from './hooks/useGoogleCalendar';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { useMessagingPolling } from './hooks/useMessagingPolling';
+import { useMessagingStream } from './hooks/useMessagingStream';
 import { useSilentRefresh } from './hooks/useSilentRefresh';
 import { useTheme } from './hooks/useTheme';
 import { ToastProvider } from './hooks/useToast';
@@ -268,13 +268,13 @@ function AppContent() {
     }
   }, [toast]);
 
-  // ═══ Messaging polling (hook) ═══
+  // ═══ Messaging temps réel (SSE partagé) ═══
   const showMessagingRef = useRef(false);
   useEffect(() => {
     showMessagingRef.current = showMessaging;
   }, [showMessaging]);
 
-  const { unreadMsgCount } = useMessagingPolling({
+  const { unreadMsgCount } = useMessagingStream({
     currentUser,
     userPrefsRef,
     showMessagingRef,

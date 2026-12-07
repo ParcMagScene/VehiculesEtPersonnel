@@ -307,7 +307,7 @@ function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }
                                 variant="danger"
                                 size="sm"
                                 iconOnly
-                                aria-label="Supprimer le lieu"
+                                aria-label={`Supprimer le lieu ${loc.name}`}
                                 onClick={() => handleDelete(loc)}
                               >
                                 <Trash2 size={14} />

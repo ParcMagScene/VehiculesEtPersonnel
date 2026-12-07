@@ -1229,7 +1229,7 @@ function EntityTable({
                       <Button
                         variant="danger"
                         iconOnly
-                        aria-label="Supprimer"
+                        aria-label={`Supprimer ${contactDisplayName(c)}`}
                         onClick={() => onDelete(c)}
                       >
                         <Trash2 size={14} />
@@ -1344,7 +1344,7 @@ function EntityTable({
                     <Button
                       variant="danger"
                       iconOnly
-                      aria-label="Supprimer"
+                      aria-label={`Supprimer ${item.name}`}
                       onClick={() => onDelete(item)}
                     >
                       <Trash2 size={14} />
@@ -2472,7 +2472,7 @@ function ReferentielsView({
                       <Button
                         variant="danger"
                         iconOnly
-                        aria-label="Supprimer"
+                        aria-label={`Supprimer ${item.name}`}
                         onClick={() => onDelete(item)}
                       >
                         <Trash2 size={14} />

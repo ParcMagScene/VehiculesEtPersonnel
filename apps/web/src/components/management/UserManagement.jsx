@@ -38,6 +38,7 @@ import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { formatDateSimple } from '../../utils/formatUtils';
 import { hasPermissionFlag, setPermissionFlag } from '../../utils/permissions';
+import { startVisibilityInterval } from '../../utils/visibilityInterval';
 import ProfileEditModal from '../auth/ProfileEditModal';
 
 const UserManagement = ({ onAccessRequestChange, onNavigateToPersonnel }) => {
@@ -85,54 +86,14 @@ const UserManagement = ({ onAccessRequestChange, onNavigateToPersonnel }) => {
     loadData();
     loadPersonsMap();
 
-    let interval = null;
-
     const refreshSilent = () => {
       loadData(true);
       loadPersonsMap();
     };
 
-    const startPolling = () => {
-      if (interval) return;
-      interval = setInterval(() => {
-        if (document.visibilityState !== 'visible') return;
-        refreshSilent();
-      }, 30000);
-    };
-
-    const stopPolling = () => {
-      if (!interval) return;
-      clearInterval(interval);
-      interval = null;
-    };
-
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') {
-        stopPolling();
-        return;
-      }
-      refreshSilent();
-      startPolling();
-    };
-
-    const onFocus = () => {
-      if (document.visibilityState !== 'visible') return;
-      refreshSilent();
-      startPolling();
-    };
-
-    if (document.visibilityState === 'visible') {
-      startPolling();
-    }
-
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onFocus);
-
-    return () => {
-      stopPolling();
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onFocus);
-    };
+    // Helper commun : aucune requête onglet masqué, rattrapage immédiat au
+    // retour d'onglet comme au retour de focus (alt-tab), fusionnés en un seul.
+    return startVisibilityInterval(refreshSilent, 30000, { refreshOnFocus: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

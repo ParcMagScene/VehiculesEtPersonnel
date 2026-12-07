@@ -68,7 +68,8 @@ const Header = ({
   // pour grouper les requêtes (compteur demandes interventions/réservations + compteur
   // demandes d'accès admin). Évite un timer redondant et déclenche les 2 fetch en parallèle.
   // [PERF Sprint 3] Timer confié à startVisibilityInterval : pas de requête masqué,
-  // et un seul rafraîchissement au retour de l'onglet.
+  // et un seul rafraîchissement au retour de l'onglet comme au retour de focus
+  // (alt-tab sans masquage, que `visibilitychange` ne signale pas).
   useEffect(() => {
     const loadAdminBadges = async () => {
       if (!currentUser?.isAdmin) return;
@@ -91,7 +92,7 @@ const Header = ({
     };
 
     loadAdminBadges();
-    return startVisibilityInterval(loadAdminBadges, 30000);
+    return startVisibilityInterval(loadAdminBadges, 30000, { refreshOnFocus: true });
   }, [currentUser?.isAdmin]);
 
   // Badge onglet Contrôles : rechargé à l'ouverture, périodiquement, et sur
@@ -116,7 +117,9 @@ const Header = ({
     };
 
     loadControlsBadge();
-    const stopInterval = startVisibilityInterval(loadControlsBadge, 60000);
+    const stopInterval = startVisibilityInterval(loadControlsBadge, 60000, {
+      refreshOnFocus: true,
+    });
     const unsub = refreshBus.subscribe('controls', loadControlsBadge);
     return () => {
       cancelled = true;

@@ -9,19 +9,42 @@
  * intervalle complet avant de voir un compteur à jour : au retour de l'onglet,
  * le rappel part tout de suite.
  *
- * Le retour est une fonction d'arrêt (elle coupe le timer et l'écouteur), à
+ * `refreshOnFocus` couvre le changement d'application (alt-tab, cmd-tab) : la
+ * fenêtre reprend le focus sans que l'onglet soit masqué, donc sans
+ * `visibilitychange`. Un retour d'onglet, lui, émet les deux événements, que
+ * `coalesceMs` fusionne pour qu'un seul rafraîchissement parte.
+ *
+ * Le retour est une fonction d'arrêt (elle coupe le timer et les écouteurs), à
  * appeler dans le nettoyage de l'effet.
  *
  * @param {() => void} callback
  * @param {number} delayMs
- * @returns {() => void} arrêt de l'intervalle et de l'écouteur
+ * @param {{ refreshOnFocus?: boolean, coalesceMs?: number }} [options]
+ * @returns {() => void} arrêt de l'intervalle et des écouteurs
  */
-export function startVisibilityInterval(callback, delayMs) {
-  let masked = document.visibilityState !== 'visible';
+const DEFAULT_COALESCE_MS = 2000;
 
-  const timerId = setInterval(() => {
-    if (document.visibilityState === 'visible') callback();
-  }, delayMs);
+export function startVisibilityInterval(
+  callback,
+  delayMs,
+  { refreshOnFocus = false, coalesceMs = DEFAULT_COALESCE_MS } = {},
+) {
+  let masked = document.visibilityState !== 'visible';
+  // L'appelant vient en général de charger les données au montage : le focus
+  // que le navigateur émet à l'ouverture est donc absorbé.
+  let lastRunAt = Date.now();
+
+  // Toutes les sources (tick, retour d'onglet, focus) passent par ici : deux
+  // déclencheurs rapprochés ne produisent qu'un seul rafraîchissement.
+  const refresh = () => {
+    if (document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    if (now - lastRunAt < coalesceMs) return;
+    lastRunAt = now;
+    callback();
+  };
+
+  const timerId = setInterval(refresh, delayMs);
 
   const onVisibilityChange = () => {
     if (document.visibilityState === 'hidden') {
@@ -29,17 +52,24 @@ export function startVisibilityInterval(callback, delayMs) {
       return;
     }
     // Retour sur l'onglet après une période masquée : rafraîchissement immédiat.
-    if (masked) {
-      masked = false;
-      callback();
-    }
+    if (!masked) return;
+    masked = false;
+    refresh();
   };
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 
+  const onFocus = () => {
+    if (masked) return;
+    refresh();
+  };
+
+  if (refreshOnFocus) window.addEventListener('focus', onFocus);
+
   return () => {
     clearInterval(timerId);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    if (refreshOnFocus) window.removeEventListener('focus', onFocus);
   };
 }
 

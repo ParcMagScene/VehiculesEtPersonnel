@@ -8,6 +8,7 @@ import { Button, Tag } from '@/design-system';
 import { STATUS_COLORS } from '../../constants/colors';
 import api from '../../utils/api';
 import { formatDateSimple } from '../../utils/formatUtils';
+import { toThumbUrl } from '../../utils/photoThumb';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 
 /* ═══════════════════════════════════════════════
@@ -124,7 +125,7 @@ const VehicleDetailContent = ({ vehicle, maintenances = [], currentUser, onActio
         <div className="vdp-photo-block">
           {vehicle.photo ? (
             <img
-              src={`/Photos/${vehicle.photo}`}
+              src={toThumbUrl(`/Photos/${vehicle.photo}`, 720)}
               alt={vehicle.name}
               loading="lazy"
               className="vdp-photo"

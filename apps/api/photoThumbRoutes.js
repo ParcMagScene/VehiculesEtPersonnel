@@ -15,7 +15,10 @@ const PHOTOS_ROOT = path.resolve(__dirname, '..', '..', 'public', 'Photos');
 const THUMBS_ROOT = path.join(PHOTOS_ROOT, '.thumbs');
 
 // Liste blanche : évite la création d'un nombre arbitraire de variantes.
-const ALLOWED_SIZES = new Set([60, 80, 120, 160, 240]);
+// 60 à 240 = vignettes carrées (listes) ; 720 = grande variante du panneau
+// détail, qui conserve le cadrage d'origine (fit inside, pas de recadrage).
+const ALLOWED_SIZES = new Set([60, 80, 120, 160, 240, 720]);
+const LARGE_SIZE_FROM = 480;
 
 // In-flight dedup : plusieurs requêtes simultanées sur la même vignette
 // partagent la même génération.
@@ -25,10 +28,11 @@ async function ensureThumb(srcPath, thumbFile, size) {
   if (inFlight.has(thumbFile)) return inFlight.get(thumbFile);
   const p = (async () => {
     await fs.promises.mkdir(path.dirname(thumbFile), { recursive: true });
+    const isLarge = size >= LARGE_SIZE_FROM;
     await sharp(srcPath)
       .rotate() // auto-orient depuis EXIF
-      .resize(size, size, { fit: 'cover', withoutEnlargement: false })
-      .webp({ quality: 75 })
+      .resize(size, size, isLarge ? { fit: 'inside', withoutEnlargement: true } : { fit: 'cover' })
+      .webp({ quality: isLarge ? 82 : 75 })
       .toFile(thumbFile);
   })();
   inFlight.set(thumbFile, p);
@@ -44,7 +48,7 @@ export function setupPhotoThumbRoutes(app) {
     try {
       const size = Number(req.query.size) || 80;
       if (!ALLOWED_SIZES.has(size)) {
-        return res.status(400).json({ error: 'size invalide (60/80/120/160/240)' });
+        return res.status(400).json({ error: 'size invalide (60/80/120/160/240/720)' });
       }
       const relPath = String(req.query.p || '');
       if (!relPath || relPath.includes('\0') || relPath.includes('..')) {

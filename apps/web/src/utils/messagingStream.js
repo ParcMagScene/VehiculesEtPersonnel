@@ -25,6 +25,8 @@ import { startVisibilityInterval } from './visibilityInterval';
 const POLL_INTERVAL_MS = 10000;
 const MAX_SSE_RETRIES = 8;
 const SSE_RETRY_FROM_POLLING_MS = 120000;
+// Délai au-delà duquel une connexion encore fermée est considérée comme muette.
+const STREAM_OPEN_TIMEOUT_MS = 5000;
 
 const unreadListeners = new Set();
 const messageListeners = new Set();
@@ -37,6 +39,7 @@ let subscriberCount = 0;
 let retries = 0;
 let reconnectTimer = null;
 let pollingRetryTimer = null;
+let openTimeoutTimer = null;
 let stopFallbackPolling = null;
 
 function emitUnread(payload) {
@@ -78,7 +81,15 @@ function parseEvent(event) {
   }
 }
 
+function clearOpenTimeout() {
+  if (openTimeoutTimer) {
+    clearTimeout(openTimeoutTimer);
+    openTimeoutTimer = null;
+  }
+}
+
 function closeSource() {
+  clearOpenTimeout();
   if (source) {
     source.close();
     source = null;
@@ -127,11 +138,23 @@ function connect() {
 
   es.onopen = () => {
     retries = 0;
+    clearOpenTimeout();
     stopFallback();
     emitStatus('open');
   };
 
+  // Un flux bufferisé (compression, proxy) n'ouvre jamais la connexion et
+  // n'émet aucune erreur : sans ce garde-fou, les notifications resteraient
+  // muettes. On bascule alors sur le polling, sans abandonner la connexion.
+  clearOpenTimeout();
+  openTimeoutTimer = setTimeout(() => {
+    openTimeoutTimer = null;
+    if (!streamStarted || source !== es || streamOpen) return;
+    startFallback();
+  }, STREAM_OPEN_TIMEOUT_MS);
+
   es.onerror = () => {
+    clearOpenTimeout();
     es.close();
     if (source === es) source = null;
     emitStatus('closed');
@@ -156,6 +179,7 @@ function connect() {
 
 export function closeMessagingStream() {
   streamStarted = false;
+  clearOpenTimeout();
   closeSource();
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);

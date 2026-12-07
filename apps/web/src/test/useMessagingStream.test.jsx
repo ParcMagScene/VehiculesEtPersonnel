@@ -107,6 +107,39 @@ describe('messagingStream — connexion SSE partagée', () => {
     expect(onMessage).toHaveBeenCalledWith({ id: 12, content: 'Salut' });
   });
 
+  it('bascule sur le polling si le flux ne s’ouvre pas', async () => {
+    vi.useFakeTimers();
+    try {
+      const onUnread = vi.fn();
+      modules.manager.subscribeMessaging({ onUnread });
+
+      // Aucun onopen ni onerror : connexion muette (flux bufferisé).
+      await vi.advanceTimersByTimeAsync(6000);
+
+      expect(mockApi.getUnreadCount).toHaveBeenCalled();
+      expect(onUnread).toHaveBeenCalledWith({ unread: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('arrête le polling une fois le flux ouvert', async () => {
+    vi.useFakeTimers();
+    try {
+      modules.manager.subscribeMessaging({});
+      await vi.advanceTimersByTimeAsync(6000);
+      const callsAprèsRepli = mockApi.getUnreadCount.mock.calls.length;
+      expect(callsAprèsRepli).toBeGreaterThan(0);
+
+      MockEventSource.instances[0].onopen();
+      await vi.advanceTimersByTimeAsync(30000);
+
+      expect(mockApi.getUnreadCount.mock.calls.length).toBe(callsAprèsRepli);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('signale l’état de la connexion aux nouveaux abonnés', () => {
     modules.manager.subscribeMessaging({});
     const onStatus = vi.fn();

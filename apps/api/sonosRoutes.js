@@ -3,6 +3,8 @@
 // (Contrôle d'enceintes Sonos sur le réseau local via lib sonos npm)
 // ═══════════════════════════════════════════════════════════════
 
+import net from 'node:net';
+
 import { execFile } from 'child_process';
 import rateLimit from 'express-rate-limit';
 import { promisify } from 'util';
@@ -254,10 +256,46 @@ function toSonosArtworkUrl(rawUrl, coordinatorIP) {
   return rawUrl;
 }
 
+// ── Sonde de disponibilité ──────────────────────────────────────
+const SONOS_TCP_PORT = 1400;
+const SONOS_PROBE_TIMEOUT_MS = 1200;
+
+/**
+ * Teste l'ouverture TCP vers l'enceinte avant d'entrer dans la lib `sonos`.
+ *
+ * Quand l'enceinte est éteinte, la lib laisse filer une promesse interne qui
+ * rejette après coup (`EHOSTDOWN`). Notre `withTimeout` a déjà rendu la main,
+ * donc ce rejet n'est rattaché à aucune chaîne et `server.js` arrête le
+ * process (unhandledRejection) : l'API entière tombait à cause d'un Sonos
+ * injoignable. Répondre « injoignable » sans appeler la lib évite ce rejet
+ * orphelin.
+ */
+function isSonosReachable(ip) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: ip, port: SONOS_TCP_PORT });
+    let settled = false;
+    const finish = (reachable) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(reachable);
+    };
+    socket.setTimeout(SONOS_PROBE_TIMEOUT_MS, () => finish(false));
+    socket.once('connect', () => finish(true));
+    socket.once('error', () => finish(false));
+  });
+}
+
 /**
  * Crée un device Sonos et résout le coordinateur de groupe
  */
 async function getSonosDevice(Sonos, ip) {
+  if (!(await isSonosReachable(ip))) {
+    const error = new Error(`Sonos injoignable (${ip}:${SONOS_TCP_PORT})`);
+    error.code = 'SONOS_UNREACHABLE';
+    throw error;
+  }
+
   let device = new Sonos(ip);
   let coordinatorIP = ip;
 

@@ -44,6 +44,16 @@ function armTimer() {
   timerId = setTimeout(runDue, Math.max(0, nextDueAt - Date.now()));
 }
 
+// Un rappel qui lève ne doit priver les autres tâches du lot de leur tick :
+// l'erreur reste visible dans la console, le scheduler continue de battre.
+function runTask(task) {
+  try {
+    task.callback();
+  } catch (error) {
+    console.error('[pollScheduler] rappel de polling en échec :', error);
+  }
+}
+
 function runDue() {
   timerId = null;
   if (masked || tasks.size === 0 || !isVisible()) return;
@@ -64,7 +74,7 @@ function runDue() {
     task.lastRunAt = now;
   }
   armTimer();
-  for (const task of due) task.callback();
+  for (const task of due) runTask(task);
 }
 
 function runBatch(batch, now) {
@@ -73,7 +83,7 @@ function runBatch(batch, now) {
     task.nextDueAt = now + task.delayMs;
   }
   armTimer();
-  for (const task of batch) task.callback();
+  for (const task of batch) runTask(task);
 }
 
 function onVisibilityChange() {

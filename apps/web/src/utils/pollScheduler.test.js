@@ -36,6 +36,7 @@ describe('pollScheduler', () => {
   afterEach(() => {
     for (const stop of stops) stop();
     stops = [];
+    vi.restoreAllMocks();
     vi.useRealTimers();
     delete document.visibilityState;
   });
@@ -62,6 +63,29 @@ describe('pollScheduler', () => {
     vi.advanceTimersByTime(500);
 
     expect(calls).toEqual(['a', 'b']);
+  });
+
+  it('isole un rappel qui lève : les autres tâches du lot partent quand même', () => {
+    const error = new Error('polling cassé');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const second = vi.fn();
+    const third = vi.fn();
+    start(() => {
+      throw error;
+    }, 500);
+    start(second, 500);
+    start(third, 500, { refreshOnFocus: true });
+
+    vi.advanceTimersByTime(500);
+
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(third).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('[pollScheduler] rappel de polling en échec :', error);
+
+    // Le scheduler continue de battre pour tout le monde après l'échec.
+    vi.advanceTimersByTime(500);
+    expect(second).toHaveBeenCalledTimes(2);
+    expect(third).toHaveBeenCalledTimes(2);
   });
 
   it('garde la cadence de chaque tâche malgré le minuteur commun', () => {

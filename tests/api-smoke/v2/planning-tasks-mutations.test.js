@@ -21,6 +21,7 @@ import {
   createTask,
   deleteTask,
   getTaskById,
+  normalizeTaskPeriodPatch,
   PlanningV2ValidationError,
   TASK_SECTIONS,
   TASK_STATUS_TRANSITIONS,
@@ -72,6 +73,22 @@ after(() => {
 });
 
 describe('services/planning/tasks mutations (T-P0-04)', () => {
+  it('normalizeTaskPeriodPatch convertit JOURNEE en AM + all_day', () => {
+    assert.deepEqual(
+      normalizeTaskPeriodPatch({ period: 'JOURNEE', time: '09:00', end_time: '17:00' }),
+      { period: 'AM', time: null, end_time: null, all_day: 1 },
+    );
+  });
+
+  it('normalizeTaskPeriodPatch ne modifie pas AM/PM', () => {
+    assert.deepEqual(normalizeTaskPeriodPatch({ period: 'PM', time: '14:00', all_day: 0 }), {
+      period: 'PM',
+      time: '14:00',
+      end_time: undefined,
+      all_day: 0,
+    });
+  });
+
   it('TASK_STATUS_TRANSITIONS couvre les 4 statuts et refuse identité', () => {
     for (const status of ['pending', 'in_progress', 'done', 'cancelled']) {
       assert.ok(TASK_STATUS_TRANSITIONS[status], `manque ${status}`);

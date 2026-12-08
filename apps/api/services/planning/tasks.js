@@ -77,6 +77,23 @@ export const TASK_STATUS_TRANSITIONS = Object.freeze({
 });
 
 /**
+ * Normalise une période de report pour la colonne `task_assignments.period`.
+ * Le modal Planning envoie `JOURNEE` pour une tâche sans horaire, alors que
+ * la contrainte SQLite n'accepte que `AM`, `PM` ou `NULL` : une journée
+ * entière est stockée comme `AM` avec `all_day = 1` et sans horaire.
+ *
+ * @param {{ period?: string, time?: string|null, end_time?: string|null, all_day?: number|boolean }} fields
+ * @returns {{ period?: string, time?: string|null, end_time?: string|null, all_day?: number|boolean }}
+ */
+export function normalizeTaskPeriodPatch({ period, time, end_time, all_day }) {
+  if (period !== 'JOURNEE') {
+    return { period, time, end_time, all_day };
+  }
+
+  return { period: 'AM', time: null, end_time: null, all_day: 1 };
+}
+
+/**
  * Colonnes de `task_assignments` que le service v2 autorise à écrire
  * (create/update). L'`id` et les colonnes d'audit gérées côté serveur
  * (`created_at`, `modified_at`) ne figurent JAMAIS ici.

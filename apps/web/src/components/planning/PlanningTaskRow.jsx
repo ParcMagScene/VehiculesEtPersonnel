@@ -248,7 +248,9 @@ export const PlanningTaskRow = React.memo(
 
     const [showActionsModal, setShowActionsModal] = React.useState(false);
     const [postponeDate, setPostponeDate] = React.useState(task.date || selectedDate || '');
-    const [postponePeriod, setPostponePeriod] = React.useState(task.period || 'AM');
+    const [postponePeriod, setPostponePeriod] = React.useState(
+      task.allDay === 1 || task.all_day === 1 ? 'JOURNEE' : task.period || 'AM',
+    );
     const [linkTaskSearchQuery, setLinkTaskSearchQuery] = React.useState('');
     const [selectedGoogleEventId, setSelectedGoogleEventId] = React.useState(
       String(
@@ -262,7 +264,7 @@ export const PlanningTaskRow = React.memo(
     React.useEffect(() => {
       if (!showActionsModal) return;
       setPostponeDate(task.date || selectedDate || '');
-      setPostponePeriod(task.period || 'AM');
+      setPostponePeriod(task.allDay === 1 || task.all_day === 1 ? 'JOURNEE' : task.period || 'AM');
       setSelectedGoogleEventId(
         String(
           (task.sourceType || task.source_type) === 'google_event'
@@ -380,7 +382,7 @@ export const PlanningTaskRow = React.memo(
           </span>
 
           <span
-            className={`ev-col ev-col-nom ${isDone ? 'done' : ''}`}
+            className={`ev-col ev-col-nom ${isDone ? 'done' : ''} ${taskLocation ? 'has-location' : ''}`}
             title={[
               fullTitle,
               showEventType && taskEventType,
@@ -392,22 +394,39 @@ export const PlanningTaskRow = React.memo(
               .filter(Boolean)
               .join('\n')}
           >
-            {displayNom}
-            {inlineNotes && <span className="task-notes-inline">({inlineNotes})</span>}
-            {rolledTask && (
-              <span
-                className="task-rolled-badge"
-                title={
-                  rolledFromDisplay ? `Tâche reportée du ${rolledFromDisplay}` : 'Tâche reportée'
-                }
+            <span className="task-nom-main">
+              <span className="task-nom-title">{displayNom}</span>
+              {inlineNotes && <span className="task-notes-inline">({inlineNotes})</span>}
+              {rolledTask && (
+                <span
+                  className="task-rolled-badge"
+                  title={
+                    rolledFromDisplay ? `Tâche reportée du ${rolledFromDisplay}` : 'Tâche reportée'
+                  }
+                >
+                  Reportée{rolledFromDisplay ? ` du ${rolledFromDisplay}` : ''}
+                </span>
+              )}
+              {isGoogle && (
+                <Tooltip content="Google Calendar" position="bottom">
+                  <span className="google-mini-badge google-mini-badge-end">G</span>
+                </Tooltip>
+              )}
+            </span>
+            {taskLocation && (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(taskLocation)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="task-location-badge"
+                title={`📍 ${taskLocation}`}
+                onClick={(e) => e.stopPropagation()}
               >
-                Reportée{rolledFromDisplay ? ` du ${rolledFromDisplay}` : ''}
-              </span>
-            )}
-            {isGoogle && (
-              <Tooltip content="Google Calendar" position="bottom">
-                <span className="google-mini-badge google-mini-badge-end">G</span>
-              </Tooltip>
+                <MapPin size={11} />
+                <span className="task-location-label">
+                  {taskLocation.length > 30 ? taskLocation.slice(0, 30) + '…' : taskLocation}
+                </span>
+              </a>
             )}
           </span>
 
@@ -433,20 +452,6 @@ export const PlanningTaskRow = React.memo(
             )}
           </span>
           <span className="ev-col ev-col-spacer" />
-
-          {taskLocation && (
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(taskLocation)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ev-col task-location-badge ev-col-location"
-              title={`📍 ${taskLocation}`}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <MapPin size={11} />{' '}
-              {taskLocation.length > 30 ? taskLocation.slice(0, 30) + '…' : taskLocation}
-            </a>
-          )}
 
           <span className="ev-col ev-col-time">
             {task.allDay === 1 || task.all_day === 1 ? (

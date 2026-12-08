@@ -933,8 +933,15 @@ function TaskPlanningPanel({
     async (taskId, date, period) => {
       try {
         const currentTask = (tasks || []).find((t) => String(t.id) === String(taskId));
-        const payload = { date };
-        if (period) payload.period = period;
+        const isAllDay = period === 'JOURNEE';
+        const payload = { date, all_day: isAllDay ? 1 : 0 };
+        if (isAllDay) {
+          payload.period = 'AM';
+          payload.time = null;
+          payload.end_time = null;
+        } else if (period) {
+          payload.period = period;
+        }
 
         const prevDate = currentTask?.date || '';
         if (prevDate && prevDate !== date) {

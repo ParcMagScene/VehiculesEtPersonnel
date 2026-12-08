@@ -15,6 +15,7 @@ import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
 import { getTaskLocation, resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
 import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
+import { normalizeTaskPeriodPatch } from '../services/planning/tasks.js';
 import { safeContentDispositionName } from '../utils/safeFilename.js';
 
 // Validation dates/heures (copie locale depuis planningRoutes.js)
@@ -1980,6 +1981,12 @@ export function setupTaskRoutes(app, authenticateToken) {
           client_name,
         } = req.body;
 
+        const normalizedPeriod = normalizeTaskPeriodPatch({ period, time, end_time, all_day });
+        const effectivePeriod = normalizedPeriod.period;
+        const effectiveTime = normalizedPeriod.time;
+        const effectiveEndTime = normalizedPeriod.end_time;
+        const effectiveAllDay = normalizedPeriod.all_day;
+
         if (date && !isValidDate(date)) {
           return res
             .status(400)
@@ -2001,12 +2008,12 @@ export function setupTaskRoutes(app, authenticateToken) {
               .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
           }
         }
-        if (time && !isValidTime(time)) {
+        if (effectiveTime && !isValidTime(effectiveTime)) {
           return res
             .status(400)
             .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
         }
-        if (end_time && !isValidTime(end_time)) {
+        if (effectiveEndTime && !isValidTime(effectiveEndTime)) {
           return res
             .status(400)
             .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
@@ -2036,9 +2043,9 @@ export function setupTaskRoutes(app, authenticateToken) {
             display_event_id !== undefined ? display_event_id : existing.display_event_id,
             person_id !== undefined ? person_id : existing.person_id,
             date || existing.date,
-            period !== undefined ? period : existing.period,
-            time !== undefined ? time : existing.time,
-            end_time !== undefined ? end_time : existing.end_time,
+            effectivePeriod !== undefined ? effectivePeriod : existing.period,
+            effectiveTime !== undefined ? effectiveTime : existing.time,
+            effectiveEndTime !== undefined ? effectiveEndTime : existing.end_time,
             section || existing.section,
             title !== undefined ? title : existing.title,
             notes !== undefined ? notes : existing.notes,
@@ -2052,7 +2059,7 @@ export function setupTaskRoutes(app, authenticateToken) {
             effectiveLocationAddress,
             location_lat !== undefined ? location_lat : existing.location_lat,
             location_lng !== undefined ? location_lng : existing.location_lng,
-            all_day !== undefined ? (all_day ? 1 : 0) : existing.all_day,
+            effectiveAllDay !== undefined ? (effectiveAllDay ? 1 : 0) : existing.all_day,
             client_name !== undefined ? client_name : existing.client_name,
             req.user.id,
             targetId,

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -325,5 +325,27 @@ describe('PlanningTaskRow', () => {
     expect(screen.queryByPlaceholderText(/Rechercher AF, client/i)).not.toBeInTheDocument();
     await user.click(container.querySelector('.task-row-clickable'));
     expect(screen.getByPlaceholderText(/Rechercher AF, client/i)).toBeInTheDocument();
+  });
+
+  it('reporter une tâche journée transmet la date et JOURNEE', async () => {
+    const user = userEvent.setup();
+    const onPostponeTask = vi.fn();
+    const { container } = render(
+      <PlanningTaskRow
+        {...baseProps}
+        onPostponeTask={onPostponeTask}
+        task={makeTask({ id: 7, date: '2026-12-08', all_day: 1 })}
+      />,
+    );
+
+    await user.click(container.querySelector('.task-row-clickable'));
+
+    expect(container.querySelector('.task-actions-modal-select')).toHaveValue('JOURNEE');
+    fireEvent.change(container.querySelector('input[type="date"]'), {
+      target: { value: '2026-12-09' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Appliquer' }));
+
+    expect(onPostponeTask).toHaveBeenCalledWith(7, '2026-12-09', 'JOURNEE');
   });
 });

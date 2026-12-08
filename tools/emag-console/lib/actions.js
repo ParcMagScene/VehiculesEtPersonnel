@@ -46,9 +46,12 @@ export function buildCommand(config, action, target) {
       // un fichier. Sans `</dev/null`, `ssh host '…'` garde le canal ouvert et
       // tue le process (ou le laisse en zombie) à la déconnexion — le DEV ne
       // survivait pas à fermeture du terminal depuis le Mac personnel.
+      // Les ports viennent de la configuration de la console : le script et
+      // Vite les lisent via EMAG_DEV_API_PORT / EMAG_DEV_WEB_PORT.
       return (
         `${dir} && mkdir -p logs && ` +
-        `( nohup npm run dev:start </dev/null >logs/dev-console.log 2>&1 & echo "DEV lancé (pid $!, log logs/dev-console.log)" )`
+        `( nohup env EMAG_DEV_API_PORT=${config.ports.devApi} EMAG_DEV_WEB_PORT=${config.ports.devWeb} npm run dev:start ` +
+        `</dev/null >logs/dev-console.log 2>&1 & echo "DEV lancé (pid $!, log logs/dev-console.log)" )`
       )
     case 'dev:stop': {
       // Deux pièges d'lsof : `lsof -ti tcp:A tcp:B` ne garde que A (B est lu

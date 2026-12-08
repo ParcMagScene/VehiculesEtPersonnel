@@ -25,17 +25,36 @@
     </header>
 
     <main>
-      <section class="card">
-        <div class="card-head">
-          <h2>État des services</h2>
-          <span id="status-meta" class="meta">—</span>
-        </div>
-        <div id="probes" class="chips"></div>
-        <div id="pm2" class="apps"></div>
-      </section>
+      <nav class="tabs" role="tablist" aria-label="Sections de la console">
+        <button class="tab" role="tab" id="tab-btn-services" aria-controls="tab-services" aria-selected="true" data-tab="services">
+          Services
+        </button>
+        <button class="tab" role="tab" id="tab-btn-acces" aria-controls="tab-acces" aria-selected="false" data-tab="acces">
+          Accès
+        </button>
+        <button class="tab" role="tab" id="tab-btn-reseau" aria-controls="tab-reseau" aria-selected="false" data-tab="reseau">
+          Réseau &amp; pare-feu
+        </button>
+        <button class="tab" role="tab" id="tab-btn-journaux" aria-controls="tab-journaux" aria-selected="false" data-tab="journaux">
+          Journaux
+        </button>
+        <button class="tab" role="tab" id="tab-btn-config" aria-controls="tab-config" aria-selected="false" data-tab="config">
+          Configuration
+        </button>
+      </nav>
 
-      <section class="card">
-        <div class="card-head"><h2>Commandes</h2></div>
+      <section class="tab-panel" id="tab-services" role="tabpanel" aria-labelledby="tab-btn-services">
+        <section class="card">
+          <div class="card-head">
+            <h2>État des services</h2>
+            <span id="status-meta" class="meta">—</span>
+          </div>
+          <div id="probes" class="chips"></div>
+          <div id="pm2" class="apps"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Commandes</h2></div>
         <div class="groups">
           <div class="group">
             <h3>PROD</h3>
@@ -63,20 +82,52 @@
             </div>
           </div>
         </div>
-        <pre id="action-output" class="output" hidden></pre>
+          <pre id="action-output" class="output" hidden></pre>
+        </section>
       </section>
 
-      <section class="card">
-        <div class="card-head">
-          <h2>Accès</h2>
-          <span class="meta">Prod · Dev · Mobile · DashboardTV</span>
+      <section class="tab-panel" id="tab-acces" role="tabpanel" aria-labelledby="tab-btn-acces" hidden>
+        <section class="card">
+          <div class="card-head">
+            <h2>Accès</h2>
+            <span class="meta">Prod · Dev · Mobile · DashboardTV</span>
+          </div>
+          <div id="links" class="links"></div>
+        </section>
+      </section>
+
+      <section class="tab-panel" id="tab-reseau" role="tabpanel" aria-labelledby="tab-btn-reseau" hidden>
+        <section class="card">
+          <div class="card-head">
+            <h2>Réseau &amp; pare-feu</h2>
+          <div class="row">
+            <span class="meta">Tous les ports d'accès de l'application</span>
+            <a class="btn primary" href="/api/report.pdf" download>Télécharger le PDF</a>
+          </div>
         </div>
-        <div id="links" class="links"></div>
+          <div class="table-wrap">
+            <table class="access">
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Adresse</th>
+                  <th>Port</th>
+                  <th>Protocole</th>
+                  <th>Écoute</th>
+                  <th>Exposition</th>
+                  <th>Règle pare-feu</th>
+                </tr>
+              </thead>
+              <tbody id="access-body"></tbody>
+            </table>
+          </div>
+        </section>
       </section>
 
-      <section class="card">
-        <div class="card-head">
-          <h2>Journaux</h2>
+      <section class="tab-panel" id="tab-journaux" role="tabpanel" aria-labelledby="tab-btn-journaux" hidden>
+        <section class="card">
+          <div class="card-head">
+            <h2>Journaux</h2>
           <div class="row">
             <select id="logs-which">
               <option value="prod">PROD (pm2)</option>
@@ -85,28 +136,54 @@
             <button id="logs-load" class="btn">Charger</button>
           </div>
         </div>
-        <pre id="logs" class="output">—</pre>
+          <pre id="logs" class="output">—</pre>
+        </section>
       </section>
 
-      <details class="card" id="config-card">
-        <summary><h2>Configuration</h2></summary>
-        <form id="config-form" class="config-grid">
+      <section class="tab-panel" id="tab-config" role="tabpanel" aria-labelledby="tab-btn-config" hidden>
+        <details class="card" id="config-card" open>
+          <summary><h2>Configuration</h2></summary>
+          <form id="config-form" class="config-grid">
           <label>Utilisateur SSH<input name="serverUser" autocomplete="off" /></label>
           <label>Hôte SSH (Mac mini)<input name="serverHost" autocomplete="off" /></label>
           <label>Clé SSH (optionnel)<input name="sshIdentity" placeholder="~/.ssh/id_ed25519" autocomplete="off" /></label>
-          <label>Projet sur le serveur<input name="serverProjectDir" autocomplete="off" /></label>
-          <label>Projet local<input name="localProjectDir" autocomplete="off" /></label>
+          <label>Projet sur le serveur
+            <span class="field-row">
+              <input name="serverProjectDir" autocomplete="off" />
+              <button type="button" class="btn" data-browse="server" data-field="serverProjectDir">Parcourir…</button>
+            </span>
+          </label>
+          <label>Projet local
+            <span class="field-row">
+              <input name="localProjectDir" autocomplete="off" />
+              <button type="button" class="btn" data-browse="local" data-field="localProjectDir">Parcourir…</button>
+            </span>
+          </label>
           <label>Nom public PROD<input name="publicHost" autocomplete="off" /></label>
           <label>Nom LAN du serveur<input name="lanHost" autocomplete="off" /></label>
           <label>Port console<input name="consolePort" type="number" min="1024" max="65535" /></label>
           <fieldset>
-            <legend>Ports</legend>
-            <label>Caddy<input name="ports.caddy" type="number" /></label>
-            <label>PROD front<input name="ports.prodFront" type="number" /></label>
-            <label>PROD API HTTPS<input name="ports.prodHttpsApi" type="number" /></label>
-            <label>PROD API HTTP<input name="ports.prodHttpApi" type="number" /></label>
-            <label>DEV front<input name="ports.devWeb" type="number" /></label>
+            <legend>Ports appliqués par la console (DEV)</legend>
+            <label>DEV front (Vite)<input name="ports.devWeb" type="number" /></label>
             <label>DEV API<input name="ports.devApi" type="number" /></label>
+          </fieldset>
+          <fieldset class="fixed-ports-fieldset">
+            <legend>Ports PROD &amp; infrastructure (non modifiables)</legend>
+            <p class="meta fixed-ports-note">
+              Lecture seule : ces ports sont fixés par le serveur. Les modifier ici n'aurait aucun effet et
+              fausserait le PDF de pare-feu — réglez-les à l'endroit indiqué.
+            </p>
+            <div id="fixed-ports" class="fixed-ports"></div>
+            <div class="row">
+              <button type="button" class="btn primary" id="ports-open">Modifier les ports PROD…</button>
+              <span class="meta">Écrit les fichiers, recharge Caddy et redémarre les services, avec sauvegardes.</span>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Infrastructure (mode guidé)</legend>
+            <label>Caddyfile<input name="caddyfilePath" autocomplete="off" /></label>
+            <label>Binaire Caddy<input name="caddyBin" autocomplete="off" /></label>
           </fieldset>
           <fieldset>
             <legend>Processus pm2</legend>
@@ -114,14 +191,61 @@
             <label>Front<input name="pm2.web" /></label>
             <label>Médias<input name="pm2.media" /></label>
           </fieldset>
-          <div class="row">
-            <button type="submit" class="btn primary">Enregistrer</button>
-            <button type="button" id="ssh-test" class="btn">Tester le SSH</button>
-            <span id="config-message" class="meta"></span>
-          </div>
-        </form>
-      </details>
+            <div class="row">
+              <button type="submit" class="btn primary">Enregistrer</button>
+              <button type="button" id="ssh-test" class="btn">Tester le SSH</button>
+              <span id="config-message" class="meta"></span>
+            </div>
+          </form>
+        </details>
+      </section>
     </main>
+
+    <dialog id="ports-dialog" class="browser ports-dialog">
+      <div class="browser-head">
+        <div>
+          <strong>Modifier les ports PROD &amp; infrastructure</strong>
+          <div id="ports-target" class="browser-path">—</div>
+        </div>
+        <button type="button" class="btn" id="ports-close">Fermer</button>
+      </div>
+      <div class="ports-body">
+        <p class="meta">
+          Modifie <code>apps/api/ecosystem.config.cjs</code>, le <code>Caddyfile</code>,
+          <code>mediamtx.yml</code> et <code>scripts/safe-deploy.sh</code>, puis redémarre l'API, le front et
+          MediaMTX et recharge Caddy. Sauvegardes <code>*.emag-bak</code>. Le port TV et le SSH restent hors
+          de ce mode.
+        </p>
+        <div id="ports-fields" class="ports-grid"></div>
+        <div id="ports-warnings" class="ports-warnings"></div>
+        <pre id="ports-diff" class="output" hidden></pre>
+        <pre id="ports-result" class="output" hidden></pre>
+      </div>
+      <div class="browser-foot">
+        <span id="ports-status" class="meta"></span>
+        <button type="button" class="btn" id="ports-plan">Vérifier les changements</button>
+        <button type="button" class="btn danger" id="ports-apply" disabled>Écrire et redémarrer</button>
+      </div>
+    </dialog>
+
+    <dialog id="browser" class="browser">
+      <div class="browser-head">
+        <div>
+          <strong id="browser-title">Choisir un dossier</strong>
+          <div id="browser-path" class="browser-path">—</div>
+        </div>
+        <button type="button" class="btn" id="browser-close">Fermer</button>
+      </div>
+      <div class="browser-body">
+        <div class="browser-places" id="browser-places"></div>
+        <div class="browser-list" id="browser-list"></div>
+      </div>
+      <div class="browser-foot">
+        <button type="button" class="btn" id="browser-up">↑ Parent</button>
+        <span id="browser-status" class="meta">—</span>
+        <button type="button" class="btn primary" id="browser-pick">Choisir ce dossier</button>
+      </div>
+    </dialog>
 
     <script type="module" src="/app.js"></script>
   </body>

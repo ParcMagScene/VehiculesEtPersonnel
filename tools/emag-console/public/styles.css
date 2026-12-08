@@ -97,6 +97,49 @@ main {
   padding: 20px 22px 60px;
   display: grid;
   gap: 16px;
+  align-content: start;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0e1520;
+}
+
+.tab {
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: #1b2534;
+}
+
+.tab[aria-selected='true'] {
+  color: var(--text);
+  background: #1d4f86;
+  border-color: #2f6fb8;
+}
+
+.tab-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.tab-panel[hidden] {
+  display: none;
 }
 
 .card {
@@ -176,6 +219,76 @@ input {
 
 .btn.danger:hover {
   background: #4a242a;
+}
+
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table.access {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+table.access th,
+table.access td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+table.access th {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+table.access td.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--accent);
+  word-break: break-all;
+}
+
+table.access td.port {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.badge.wan {
+  background: #3a1d22;
+  border-color: #6b2a33;
+  color: #ffd7db;
+}
+
+.badge.lan {
+  background: #1d3145;
+  border-color: #2f5170;
+  color: #cfe4ff;
+}
+
+.badge.local {
+  background: #1b2534;
 }
 
 .chips {
@@ -326,6 +439,236 @@ summary {
   gap: 4px;
   font-size: 12px;
   color: var(--muted);
+  /* Sans cela, un label voisin d'un bloc plus haut (fieldset DEV) étire son
+     input sur toute la hauteur de la ligne. */
+  align-content: start;
+  align-self: start;
+}
+
+/* Les grilles doivent pouvoir rétrécir : sans min-width: 0, une ligne de
+   ports en lecture seule débordait de sa colonne et passait sur le bloc
+   « Processus pm2 » voisin. */
+.config-grid > fieldset {
+  min-width: 0;
+}
+
+.fixed-ports-fieldset {
+  grid-column: 1 / -1;
+}
+
+.field-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.field-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-row .btn {
+  white-space: nowrap;
+}
+
+.browser {
+  width: min(760px, 92vw);
+  max-height: 82vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.browser::backdrop {
+  background: rgba(4, 8, 13, 0.68);
+}
+
+.browser-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.browser-path {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--accent);
+  word-break: break-all;
+}
+
+.browser-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 320px;
+  max-height: 55vh;
+}
+
+.browser-places {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+
+.browser-list {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px;
+  overflow: auto;
+}
+
+.browser-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.browser-entry:hover {
+  background: #1b2534;
+}
+
+.browser-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.ports-dialog {
+  width: min(840px, 94vw);
+}
+
+.ports-body {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  max-height: 62vh;
+  overflow: auto;
+}
+
+.ports-body p {
+  margin: 0;
+}
+
+.ports-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.ports-grid label {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+  align-content: start;
+}
+
+.ports-grid label .meta {
+  font-size: 11px;
+}
+
+.ports-warnings {
+  display: grid;
+  gap: 4px;
+}
+
+.ports-warnings .warn {
+  padding: 6px 10px;
+  border: 1px solid #6b2a33;
+  border-radius: 8px;
+  background: #3a1d22;
+  color: #ffd7db;
+  font-size: 12px;
+}
+
+.browser-foot .meta {
+  flex: 1;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .browser-body {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .browser-places {
+    grid-auto-flow: column;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+.fixed-ports-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.fixed-ports {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fixed-port {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'svc port'
+    'where where';
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: baseline;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: #0e1520;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.fixed-port .svc {
+  grid-area: svc;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.fixed-port .port {
+  grid-area: port;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.fixed-port .where {
+  grid-area: where;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 fieldset {

@@ -6,10 +6,12 @@
 # 
 # Ce script :
 # 1. Copie la DB de prod vers vehicules-dev.db (si elle n'existe pas)
-# 2. Lance le backend DEV sur le port 3003
-# 3. Lance le frontend DEV sur le port 5174
+# 2. Lance le backend DEV sur le port 3003 (ou EMAG_DEV_API_PORT)
+# 3. Lance le frontend DEV sur le port 5174 (ou EMAG_DEV_WEB_PORT)
 #
 # La production (PM2 ports 3002/4173) n'est PAS affectée.
+# La console d'administration passe ces deux variables pour appliquer les
+# ports configurés ; sans elles, les valeurs historiques restent utilisées.
 # ═══════════════════════════════════════════════════
 
 set -e
@@ -19,6 +21,15 @@ SERVER_DIR="$PROJ_DIR/apps/api"
 WEB_DIR="$PROJ_DIR/apps/web"
 DEV_DB="$SERVER_DIR/vehicules-dev.db"
 PROD_DB="$SERVER_DIR/vehicules.db"
+
+DEV_API_PORT="${EMAG_DEV_API_PORT:-3003}"
+DEV_WEB_PORT="${EMAG_DEV_WEB_PORT:-5174}"
+is_port() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+}
+is_port "$DEV_API_PORT" || DEV_API_PORT=3003
+is_port "$DEV_WEB_PORT" || DEV_WEB_PORT=5174
 
 # Attend qu'une URL réponde (max « tries » secondes). Si un PID est fourni, abandonne
 # dès que le process meurt. Évite de se fier à un simple `sleep` après le lancement.
@@ -70,8 +81,8 @@ free_port() {
   sleep 2
 }
 
-free_port 3003
-free_port 5174
+free_port "$DEV_API_PORT"
+free_port "$DEV_WEB_PORT"
 
 # 4. Vérifier que la production tourne toujours
 echo ""
@@ -88,29 +99,29 @@ else
 fi
 
 echo ""
-echo "🚀 Lancement du backend DEV (port 3003)..."
+echo "🚀 Lancement du backend DEV (port $DEV_API_PORT)..."
 echo "   DB: vehicules-dev.db"
 echo ""
 
 # 5. Lancer le backend dev en arrière-plan
-# PORT=3003 est explicite : .env.development contient PORT=0 (port éphémère),
+# PORT explicite : .env.development contient PORT=0 (port éphémère),
 # ce qui rendait le proxy Vite (/api → localhost:3003) injoignable.
 cd "$SERVER_DIR"
-PORT=3003 NODE_ENV=development node server.js --dev &
+PORT="$DEV_API_PORT" NODE_ENV=development node server.js --dev &
 DEV_BACKEND_PID=$!
 
 # Attendre que /api/health réponde vraiment (max 30 s) plutôt qu'un simple sleep.
-if wait_for_health "http://127.0.0.1:3003/api/health" "$DEV_BACKEND_PID" 30; then
-  echo "   ✅ Backend dev prêt sur http://127.0.0.1:3003 (PID: $DEV_BACKEND_PID)"
+if wait_for_health "http://127.0.0.1:$DEV_API_PORT/api/health" "$DEV_BACKEND_PID" 30; then
+  echo "   ✅ Backend dev prêt sur http://127.0.0.1:$DEV_API_PORT (PID: $DEV_BACKEND_PID)"
 else
-  echo "   ❌ Le backend dev ne répond pas sur /api/health (port 3003). Vérifiez les erreurs ci-dessus."
+  echo "   ❌ Le backend dev ne répond pas sur /api/health (port $DEV_API_PORT). Vérifiez les erreurs ci-dessus."
   kill $DEV_BACKEND_PID 2>/dev/null
   exit 1
 fi
 
 echo ""
-echo "🚀 Lancement du frontend DEV (port 5174)..."
-echo "   Proxy /api → http://localhost:3003"
+echo "🚀 Lancement du frontend DEV (port $DEV_WEB_PORT)..."
+echo "   Proxy /api → http://localhost:$DEV_API_PORT"
 echo ""
 
 # 6. Lancer le frontend dev (en premier plan)
@@ -118,15 +129,15 @@ cd "$WEB_DIR"
 
 # Vérification du proxy /api une fois Vite prêt (tâche de fond, ne bloque pas le front).
 (
-  if wait_for_health "http://127.0.0.1:5174/api/health" "" 60; then
-    echo "   ✅ Proxy Vite → API DEV opérationnel (http://127.0.0.1:5174/api/health)"
+  if wait_for_health "http://127.0.0.1:$DEV_WEB_PORT/api/health" "" 60; then
+    echo "   ✅ Proxy Vite → API DEV opérationnel (http://127.0.0.1:$DEV_WEB_PORT/api/health)"
   else
-    echo "   ⚠️  Proxy Vite → API DEV indisponible après 60 s (API sur 3003 ?)"
+    echo "   ⚠️  Proxy Vite → API DEV indisponible après 60 s (API sur $DEV_API_PORT ?)"
   fi
 ) &
 PROXY_CHECK_PID=$!
 
-npx vite
+EMAG_DEV_API_PORT="$DEV_API_PORT" EMAG_DEV_WEB_PORT="$DEV_WEB_PORT" npx vite
 
 # Quand vite est arrêté (Ctrl+C), arrêter aussi le backend dev
 echo ""

@@ -38,13 +38,23 @@ export function defaultConfig() {
     lanHost: host,
     consolePort: 4319,
     ports: {
+      // Internet (Caddy)
       prodHttps: 443,
+      caddyHttp: 80,
       caddy: 4173,
+      // PROD (pm2 / vite preview)
       prodFront: 4273,
       prodHttpsApi: 3443,
       prodHttpApi: 3002,
+      tvLegacy: 3001,
+      // DEV (appliqués au lancement par la console)
       devWeb: 5174,
       devApi: 3003,
+      // Système / médias
+      ssh: 22,
+      mediaRtsp: 8554,
+      mediaWebrtc: 8889,
+      mediaApi: 9997,
     },
     pm2: {
       bin: 'pm2',
@@ -52,6 +62,9 @@ export function defaultConfig() {
       web: 'vehicules',
       media: 'mediamtx',
     },
+    // Fichiers/binaires utilisés par le mode guidé des ports PROD.
+    caddyfilePath: '/opt/homebrew/etc/Caddyfile',
+    caddyBin: '/opt/homebrew/bin/caddy',
   }
 }
 
@@ -64,9 +77,20 @@ function asPort(value, fallback) {
   return Number.isInteger(port) && port > 0 && port < 65536 ? port : fallback
 }
 
+/**
+ * Seuls les ports que la console applique réellement sont modifiables. Les
+ * autres sont figés dans le code/l’infrastructure (pm2, Caddy, mediamtx.yml,
+ * macOS) : les accepter depuis le formulaire produirait un PDF de pare-feu
+ * faux. Toute valeur fournie pour ces ports est donc ignorée.
+ */
+export const EDITABLE_PORT_KEYS = new Set(['devWeb', 'devApi'])
+
 /** Fusionne un objet partiel (fichier ou formulaire) avec les défauts, en validant. */
 export function normalizeConfig(raw = {}) {
   const base = defaultConfig()
+  // Tous les ports sont lus depuis le fichier (le mode guidé y écrit les
+  // valeurs réellement appliquées) ; le formulaire, lui, ne peut modifier que
+  // EDITABLE_PORT_KEYS via `sanitizeConfigInput`.
   const ports = { ...base.ports }
   for (const key of Object.keys(ports)) ports[key] = asPort(raw?.ports?.[key], ports[key])
   const pm2 = { ...base.pm2 }
@@ -83,7 +107,23 @@ export function normalizeConfig(raw = {}) {
     consolePort: asPort(raw?.consolePort, base.consolePort),
     ports,
     pm2,
+    caddyfilePath: asString(raw?.caddyfilePath, base.caddyfilePath),
+    caddyBin: asString(raw?.caddyBin, base.caddyBin),
   }
+}
+
+/**
+ * Enregistre une configuration venue du formulaire : seuls les ports que la
+ * console applique elle-même peuvent y être changés. Les ports PROD passent
+ * exclusivement par le mode guidé (après écriture réelle des fichiers).
+ */
+export function sanitizeConfigInput(raw, current = loadConfig()) {
+  const input = raw?.config ?? raw ?? {}
+  const ports = { ...current.ports }
+  for (const key of EDITABLE_PORT_KEYS) {
+    if (input?.ports?.[key] !== undefined) ports[key] = input.ports[key]
+  }
+  return normalizeConfig({ ...current, ...input, ports })
 }
 
 export function loadConfig() {
@@ -100,6 +140,201 @@ export function saveConfig(raw) {
   fs.mkdirSync(CONFIG_DIR, { recursive: true })
   fs.writeFileSync(CONFIG_PATH, `${JSON.stringify(config, null, 2)}\n`, 'utf8')
   return config
+}
+
+/**
+ * Inventaire complet des ports d'accès, utilisé par le tableau « Réseau &
+ * pare-feu » et par le PDF. `source` indique qui applique réellement le port :
+ * la console/le script DEV le font au lancement, les autres sont déclaratifs
+ * (pm2, Caddy, mediamtx.yml, macOS).
+ */
+export function buildAccessMatrix(config) {
+  const { lanHost, publicHost, ports, serverUser, serverHost, consolePort } = config
+  const web = (host, port) => (port === 80 || port === 443 ? host : `${host}:${port}`)
+  return [
+    {
+      id: 'caddy-https',
+      service: 'Caddy — PROD publique',
+      editable: false,
+      where: 'Caddyfile (+ Caddy :443)',
+      address: `https://${web(publicHost, ports.prodHttps)}/`,
+      port: ports.prodHttps,
+      protocol: 'HTTPS / TCP',
+      bind: '0.0.0.0',
+      exposure: 'Internet',
+      rule: 'Autoriser WAN → mini (indispensable)',
+      source: 'Caddy',
+    },
+    {
+      id: 'caddy-http',
+      service: 'Caddy — HTTP (ACME)',
+      editable: false,
+      where: 'Caddyfile (+ Caddy :80)',
+      address: `http://${web(publicHost, ports.caddyHttp)}/`,
+      port: ports.caddyHttp,
+      protocol: 'HTTP / TCP',
+      bind: '0.0.0.0',
+      exposure: 'Internet',
+      rule: 'Autoriser WAN → mini (TLS et redirection)',
+      source: 'Caddy',
+    },
+    {
+      id: 'caddy-alt',
+      service: 'Caddy — port alternatif du site',
+      editable: false,
+      where: 'Caddyfile (bloc de site)',
+      address: `http://${lanHost}:${ports.caddy}/`,
+      port: ports.caddy,
+      protocol: 'HTTP / TCP',
+      bind: '0.0.0.0',
+      exposure: 'LAN',
+      rule: 'Optionnel : LAN → mini (nom Caddyfile)',
+      source: 'Caddy',
+    },
+    {
+      id: 'prod-api-https',
+      service: 'PROD API — HTTPS',
+      editable: false,
+      where: 'ecosystem.config.cjs (HTTPS_PORT)',
+      address: `https://${lanHost}:${ports.prodHttpsApi}/api/health`,
+      port: ports.prodHttpsApi,
+      protocol: 'HTTPS / TCP',
+      bind: '0.0.0.0',
+      exposure: 'LAN',
+      rule: 'LAN → mini (proxy), jamais WAN',
+      source: 'pm2',
+    },
+    {
+      id: 'prod-api-http',
+      service: 'PROD API — HTTP → HTTPS',
+      editable: false,
+      where: 'ecosystem.config.cjs (PORT)',
+      address: `http://${lanHost}:${ports.prodHttpApi}/api/health`,
+      port: ports.prodHttpApi,
+      protocol: 'HTTP / TCP',
+      bind: '0.0.0.0',
+      exposure: 'LAN',
+      rule: 'LAN → mini uniquement, jamais WAN',
+      source: 'pm2',
+    },
+    {
+      id: 'tv-legacy',
+      service: 'PROD TV — kiosque historique',
+      editable: false,
+      where: 'apps/api/server.js (TV_PORT)',
+      address: `http://${lanHost}:${ports.tvLegacy}/tv-client/`,
+      port: ports.tvLegacy,
+      protocol: 'HTTP / TCP',
+      bind: '0.0.0.0',
+      exposure: 'LAN',
+      rule: 'LAN → mini (écrans existants), jamais WAN',
+      source: 'pm2',
+    },
+    {
+      id: 'dev-web',
+      service: 'DEV — front Vite',
+      editable: true,
+      where: 'Console → Configuration → Ports',
+      address: `http://${lanHost}:${ports.devWeb}/`,
+      port: ports.devWeb,
+      protocol: 'HTTP / TCP',
+      bind: '0.0.0.0',
+      exposure: 'LAN',
+      rule: 'LAN → mini uniquement, jamais WAN',
+      source: 'dev:start',
+    },
+    {
+      id: 'dev-api',
+      service: 'DEV — API',
+      editable: true,
+      where: 'Console → Configuration → Ports',
+      address: `http://${lanHost}:${ports.devApi}/api/health`,
+      port: ports.devApi,
+      protocol: 'HTTP / TCP',
+      bind: '0.0.0.0',
+      exposure: 'LAN',
+      rule: 'LAN → mini uniquement, jamais WAN',
+      source: 'dev:start',
+    },
+    {
+      id: 'ssh',
+      service: 'SSH — administration',
+      editable: false,
+      where: 'macOS → Partage → Connexion à distance',
+      address: `ssh://${serverUser}@${serverHost}:${ports.ssh}`,
+      port: ports.ssh,
+      protocol: 'SSH / TCP',
+      bind: 'macOS',
+      exposure: 'LAN',
+      rule: 'LAN/VPN → mini uniquement',
+      source: 'macOS',
+    },
+    {
+      id: 'media-webrtc',
+      service: 'MediaMTX — WebRTC/WHEP',
+      editable: false,
+      where: 'mediamtx.yml (webrtcAddress)',
+      address: `http://${lanHost}:${ports.mediaWebrtc}/whep/`,
+      port: ports.mediaWebrtc,
+      protocol: 'HTTP / WebRTC',
+      bind: 'mediamtx.yml',
+      exposure: 'LAN',
+      rule: 'LAN → mini (WHEP), jamais WAN',
+      source: 'mediamtx.yml',
+    },
+    {
+      id: 'prod-front',
+      service: 'PROD — front (preview)',
+      editable: false,
+      where: 'ecosystem.config.cjs (vite preview) + Caddyfile',
+      address: `http://127.0.0.1:${ports.prodFront}/`,
+      port: ports.prodFront,
+      protocol: 'HTTP / TCP',
+      bind: '127.0.0.1',
+      exposure: 'Local',
+      rule: 'Loopback uniquement (derrière Caddy)',
+      source: 'pm2',
+    },
+    {
+      id: 'console',
+      service: 'Console eM@g',
+      editable: true,
+      where: 'Console → Configuration (port console)',
+      address: `http://127.0.0.1:${consolePort}/`,
+      port: consolePort,
+      protocol: 'HTTP / TCP',
+      bind: '127.0.0.1',
+      exposure: 'Local',
+      rule: 'Aucune règle : loopback uniquement',
+      source: 'console',
+    },
+    {
+      id: 'media-api',
+      service: 'MediaMTX — API REST',
+      editable: false,
+      where: 'mediamtx.yml (apiAddress)',
+      address: `http://127.0.0.1:${ports.mediaApi}/v3/config/global/get`,
+      port: ports.mediaApi,
+      protocol: 'HTTP / TCP',
+      bind: 'mediamtx.yml',
+      exposure: 'Local',
+      rule: 'Refuser WAN ; bind 127.0.0.1 recommandé',
+      source: 'mediamtx.yml',
+    },
+    {
+      id: 'media-rtsp',
+      service: 'MediaMTX — RTSP',
+      editable: false,
+      where: 'mediamtx.yml (rtspAddress)',
+      address: `rtsp://127.0.0.1:${ports.mediaRtsp}/`,
+      port: ports.mediaRtsp,
+      protocol: 'RTSP / TCP',
+      bind: 'mediamtx.yml',
+      exposure: 'Local',
+      rule: 'Refuser WAN ; bind 127.0.0.1 recommandé',
+      source: 'mediamtx.yml',
+    },
+  ]
 }
 
 /** Liste des accès affichés dans la console (Prod, Dev, Mobile, DashboardTV…). */

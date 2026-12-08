@@ -4,6 +4,7 @@ const statusMeta = $('#status-meta')
 const probesEl = $('#probes')
 const appsEl = $('#pm2')
 const linksEl = $('#links')
+const accessBody = $('#access-body')
 const outputEl = $('#action-output')
 const logsEl = $('#logs')
 
@@ -71,6 +72,219 @@ function renderApps(status) {
     .join('')
 }
 
+function esc(value) {
+  return String(value ?? '').replace(
+    /[&<>"']/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
+  )
+}
+
+function renderAccess(access = []) {
+  const badge = { Internet: 'wan', LAN: 'lan', Local: 'local' }
+  accessBody.innerHTML = access
+    .map(
+      (row) => `<tr>
+        <td>${esc(row.service)}</td>
+        <td class="mono">${esc(row.address)}</td>
+        <td class="port">${esc(row.port)}</td>
+        <td>${esc(row.protocol)}</td>
+        <td>${esc(row.bind)}</td>
+        <td><span class="badge ${badge[row.exposure] || ''}">${esc(row.exposure)}</span></td>
+        <td>${esc(row.rule)}</td>
+      </tr>`,
+    )
+    .join('')
+}
+
+let browserState = null
+let portsPlan = null
+
+function renderPortFields() {
+  const ports = window.__config?.ports || {}
+  const list = window.__guidedPorts || []
+  $('#ports-fields').innerHTML = list
+    .map(
+      (port) => `<label>${esc(port.label)}
+        <input type="number" min="1" max="65535" data-port="${esc(port.key)}" value="${esc(ports[port.key])}" />
+        <span class="meta">${esc(port.where)}</span>
+      </label>`,
+    )
+    .join('')
+  $('#ports-target').textContent = `Cible : ${
+    currentTarget === 'server' ? 'Mac mini (SSH)' : 'cette machine'
+  }`
+  $('#ports-diff').hidden = true
+  $('#ports-result').hidden = true
+  $('#ports-warnings').innerHTML = ''
+  $('#ports-status').textContent = ''
+  $('#ports-apply').disabled = true
+  portsPlan = null
+}
+
+function readPortFields() {
+  const ports = {}
+  for (const input of document.querySelectorAll('#ports-fields input[data-port]')) {
+    ports[input.dataset.port] = Number(input.value)
+  }
+  return ports
+}
+
+async function planPorts() {
+  const status = $('#ports-status')
+  status.textContent = 'lecture des fichiers…'
+  $('#ports-apply').disabled = true
+  try {
+    const plan = await api('/api/ports/plan', {
+      method: 'POST',
+      body: JSON.stringify({ target: currentTarget, ports: readPortFields() }),
+    })
+    portsPlan = plan
+    const diff = $('#ports-diff')
+    diff.hidden = false
+    diff.textContent = plan.files
+      .map((file) => {
+        const head = `${file.label} — ${file.path}`
+        if (file.error) return `${head}\n  ⚠️ ${file.error}`
+        if (!file.edits.length) return `${head}\n  (inchangé)`
+        return `${head}\n${file.edits
+          .map(
+            (edit) =>
+              `  • ${edit.label} : ${edit.from} → ${edit.to}${edit.missing ? ' (motif introuvable)' : ''}`,
+          )
+          .join('\n')}`
+      })
+      .join('\n\n')
+    $('#ports-warnings').innerHTML = (plan.warnings || [])
+      .map((warning) => `<div class="warn">⚠️ ${esc(warning)}</div>`)
+      .join('')
+    status.textContent = !plan.ok
+      ? `❌ ${plan.error || 'plan invalide'}`
+      : plan.changed
+        ? `${plan.files.reduce((total, file) => total + file.edits.length, 0)} modification(s) à appliquer`
+        : 'Aucun changement : fichiers déjà à jour.'
+    $('#ports-apply').disabled = !(plan.ok && plan.changed)
+  } catch (error) {
+    status.textContent = `❌ ${error.message}`
+  }
+}
+
+async function applyPorts() {
+  if (!portsPlan?.ok || !portsPlan.changed) return
+  const files = portsPlan.files.filter((file) => file.changed).map((file) => file.label)
+  const confirmed = window.confirm(
+    `Écrire les fichiers et redémarrer les services PROD ?\n\n${files.join('\n')}\n\n` +
+      'Le site, l’API et les flux vidéo seront brièvement indisponibles. Un rollback est tenté en cas d’échec.',
+  )
+  if (!confirmed) return
+
+  const status = $('#ports-status')
+  const result = $('#ports-result')
+  status.textContent = 'application en cours…'
+  $('#ports-apply').disabled = true
+  result.hidden = false
+  result.classList.remove('error')
+  result.textContent = ''
+  try {
+    const data = await api('/api/ports/apply', {
+      method: 'POST',
+      body: JSON.stringify({ target: currentTarget, ports: readPortFields(), confirm: true }),
+    })
+    result.textContent = [data.applied ? '✅ appliqué' : '❌ échec', data.output, data.error]
+      .filter(Boolean)
+      .join('\n')
+    result.classList.toggle('error', !data.applied)
+    status.textContent = data.applied
+      ? '✅ ports appliqués — tableau et PDF mis à jour'
+      : `❌ ${data.error || 'échec'}`
+    if (data.applied) {
+      const config = await loadConfig()
+      for (const input of document.querySelectorAll('#ports-fields input[data-port]')) {
+        input.value = config.ports[input.dataset.port]
+      }
+      $('#ports-apply').disabled = true
+      portsPlan = null
+    }
+  } catch (error) {
+    result.classList.add('error')
+    result.textContent = error.message
+    status.textContent = `❌ ${error.message}`
+  }
+}
+
+function setFieldValue(name, value) {
+  const field = $('#config-form').elements.namedItem(name)
+  if (field) field.value = value
+}
+
+function renderBrowserPlaces(places = []) {
+  $('#browser-places').innerHTML = places
+    .map(
+      (place) => `<button type="button" class="browser-entry" data-place="${esc(place.path)}">
+        <span>${esc(place.label)}</span>
+      </button>`,
+    )
+    .join('')
+}
+
+function renderBrowserEntries(entries = []) {
+  $('#browser-list').innerHTML = entries
+    .map(
+      (entry) => `<button type="button" class="browser-entry" data-dir="${esc(entry.path)}">
+        <span>${esc(entry.name)}</span>
+        ${entry.kind === 'project' ? '<span class="badge lan">projet eM@g</span>' : ''}
+        ${entry.kind === 'git' ? '<span class="badge">git</span>' : ''}
+      </button>`,
+    )
+    .join('')
+}
+
+async function loadBrowser(dir = '') {
+  if (!browserState) return
+  const status = $('#browser-status')
+  status.textContent = 'chargement…'
+  $('#browser-list').innerHTML = ''
+  try {
+    const data = await api(
+      `/api/browse?target=${browserState.target}&path=${encodeURIComponent(dir)}`,
+    )
+    if (!data.ok) {
+      status.textContent = `❌ ${data.error}`
+      return
+    }
+    browserState.path = data.path
+    browserState.parent = data.parent
+    $('#browser-title').textContent =
+      browserState.target === 'server' ? 'Dossier sur le Mac mini (SSH)' : 'Dossier sur cette machine'
+    $('#browser-path').textContent = data.path
+    $('#browser-up').disabled = !data.parent
+    renderBrowserPlaces(data.places)
+    renderBrowserEntries(data.entries)
+    status.textContent = `${data.entries.length} dossier(s)`
+  } catch (error) {
+    status.textContent = `❌ ${error.message}`
+  }
+}
+
+function openBrowser(target, fieldName) {
+  browserState = { target, fieldName, path: '', parent: null }
+  const dialog = $('#browser')
+  if (!dialog.open) dialog.showModal()
+  loadBrowser('')
+}
+
+function renderFixedPorts(access = []) {
+  const fixed = access.filter((row) => row.editable === false)
+  $('#fixed-ports').innerHTML = fixed
+    .map(
+      (row) => `<div class="fixed-port">
+        <span class="svc">${esc(row.service)}</span>
+        <span class="port">${esc(row.port)}</span>
+        <span class="where">${esc(row.where)}</span>
+      </div>`,
+    )
+    .join('')
+}
+
 function renderLinks(links) {
   linksEl.innerHTML = links
     .map(
@@ -103,7 +317,7 @@ function fillForm(config) {
 
 function readForm() {
   const form = $('#config-form')
-  const next = structuredClone(config ?? {})
+  const next = structuredClone(window.__config ?? {})
   for (const field of form.elements) {
     if (!field.name) continue
     const path = field.name.split('.')
@@ -122,7 +336,10 @@ function readForm() {
 async function loadConfig() {
   const data = await api('/api/config')
   window.__config = data.config
+  window.__guidedPorts = data.guidedPorts || []
   renderLinks(data.links)
+  renderAccess(data.access)
+  renderFixedPorts(data.access)
   fillForm(data.config)
   return data.config
 }
@@ -198,6 +415,18 @@ document.addEventListener('click', async (event) => {
     window.open(button.dataset.open, '_blank', 'noopener')
     return
   }
+  if (button.dataset.browse) {
+    openBrowser(button.dataset.browse, button.dataset.field)
+    return
+  }
+  if (button.dataset.dir) {
+    loadBrowser(button.dataset.dir)
+    return
+  }
+  if (button.dataset.place) {
+    loadBrowser(button.dataset.place)
+    return
+  }
   if (button.dataset.copy) {
     await navigator.clipboard.writeText(button.dataset.copy)
     const previous = button.textContent
@@ -206,9 +435,71 @@ document.addEventListener('click', async (event) => {
   }
 })
 
+const TABS = ['services', 'acces', 'reseau', 'journaux', 'config']
+const TAB_KEY = 'emag.console.tab'
+
+function selectTab(name) {
+  const active = TABS.includes(name) ? name : 'services'
+  for (const button of document.querySelectorAll('[data-tab]')) {
+    const selected = button.dataset.tab === active
+    button.setAttribute('aria-selected', String(selected))
+    button.tabIndex = selected ? 0 : -1
+  }
+  for (const panel of document.querySelectorAll('.tab-panel')) {
+    panel.hidden = panel.id !== `tab-${active}`
+  }
+  // La configuration est un onglet : on l'ouvre à la sélection (repliable).
+  if (active === 'config') $('#config-card').open = true
+  try {
+    sessionStorage.setItem(TAB_KEY, active)
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+document.querySelector('.tabs').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-tab]')
+  if (button) selectTab(button.dataset.tab)
+})
+
+document.querySelector('.tabs').addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  const current = TABS.indexOf(document.querySelector('[data-tab][aria-selected="true"]')?.dataset.tab)
+  const next = (Math.max(current, 0) + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length
+  selectTab(TABS[next])
+  document.querySelector(`[data-tab="${TABS[next]}"]`)?.focus()
+})
+
+let savedTab = 'services'
+try {
+  savedTab = sessionStorage.getItem(TAB_KEY) || 'services'
+} catch {
+  /* stockage indisponible */
+}
+selectTab(savedTab)
+
 targetSelect.addEventListener('change', () => {
   currentTarget = targetSelect.value
   refreshStatus()
+})
+
+$('#ports-open').addEventListener('click', () => {
+  renderPortFields()
+  $('#ports-dialog').showModal()
+})
+$('#ports-close').addEventListener('click', () => $('#ports-dialog').close())
+$('#ports-plan').addEventListener('click', planPorts)
+$('#ports-apply').addEventListener('click', applyPorts)
+
+$('#browser-close').addEventListener('click', () => $('#browser').close())
+$('#browser-up').addEventListener('click', () => {
+  if (browserState?.parent) loadBrowser(browserState.parent)
+})
+$('#browser-pick').addEventListener('click', () => {
+  if (!browserState?.path) return
+  setFieldValue(browserState.fieldName, browserState.path)
+  $('#browser').close()
 })
 
 $('#refresh').addEventListener('click', () => refreshStatus())
@@ -225,6 +516,9 @@ $('#config-form').addEventListener('submit', async (event) => {
     })
     window.__config = data.config
     renderLinks(data.links)
+    renderAccess(data.access)
+    renderFixedPorts(data.access)
+    fillForm(data.config)
     message.textContent = '✅ enregistré'
     refreshStatus({ quiet: true })
   } catch (error) {

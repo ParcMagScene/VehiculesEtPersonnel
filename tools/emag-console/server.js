@@ -14,7 +14,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { CONFIG_PATH, buildLinks, loadConfig, saveConfig } from './lib/config.js'
+import {
+  CONFIG_PATH,
+  buildAccessMatrix,
+  buildLinks,
+  loadConfig,
+  sanitizeConfigInput,
+  saveConfig,
+} from './lib/config.js'
+import { buildAccessPdf } from './lib/pdf.js'
+import { FIXED_PORTS, GUIDED_PORTS, applyPortChanges, planPortChanges } from './lib/ports.js'
+import { MAX_ENTRIES, buildBrowseCommand, parseBrowseOutput, placeLabel } from './lib/browse.js'
 import { runOnTarget, sshTarget } from './lib/remote.js'
 import {
   ACTIONS,
@@ -181,14 +191,66 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && pathname === '/api/config') {
       const config = loadConfig()
-      return json(res, 200, { config, links: buildLinks(config), configPath: CONFIG_PATH })
+      return json(res, 200, {
+        config,
+        links: buildLinks(config),
+        access: buildAccessMatrix(config),
+        guidedPorts: GUIDED_PORTS,
+        fixedPorts: FIXED_PORTS,
+        configPath: CONFIG_PATH,
+      })
     }
 
     if (req.method === 'PUT' && pathname === '/api/config') {
       if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
       const body = await readBody(req)
-      const config = saveConfig(body?.config ?? body)
-      return json(res, 200, { config, links: buildLinks(config), configPath: CONFIG_PATH })
+      const config = saveConfig(sanitizeConfigInput(body))
+      return json(res, 200, {
+        config,
+        links: buildLinks(config),
+        access: buildAccessMatrix(config),
+        guidedPorts: GUIDED_PORTS,
+        fixedPorts: FIXED_PORTS,
+        configPath: CONFIG_PATH,
+      })
+    }
+
+    // Mode guidé PROD : aperçu sans écriture, puis application confirmée.
+    if (req.method === 'POST' && pathname === '/api/ports/plan') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
+      const body = await readBody(req)
+      const target = body.target || 'local'
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      return json(res, 200, await planPortChanges(loadConfig(), target, body.ports))
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ports/apply') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
+      const body = await readBody(req)
+      const target = body.target || 'local'
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      if (body.confirm !== true) return json(res, 400, { error: 'confirmation requise' })
+      const config = loadConfig()
+      const result = await applyPortChanges(config, target, body.ports)
+      if (result.applied) {
+        saveConfig({ ...config, ports: { ...config.ports, ...result.values } })
+      }
+      return json(res, 200, result)
+    }
+
+    // Récapitulatif imprimable : tous les ports/adresses + règles pare-feu.
+    if (req.method === 'GET' && pathname === '/api/report.pdf') {
+      const config = loadConfig()
+      const pdf = buildAccessPdf(config, buildAccessMatrix(config))
+      const date = new Date().toISOString().slice(0, 10)
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="emag-acces-pare-feu-${date}.pdf"`,
+        'Content-Length': pdf.length,
+        'Cache-Control': 'no-store',
+      })
+      res.end(pdf)
+      return
     }
 
     if (req.method === 'GET' && pathname === '/api/status') {
@@ -222,6 +284,45 @@ const server = http.createServer(async (req, res) => {
         which,
         ok: result.code === 0,
         output: (result.stdout || result.stderr || '').trim(),
+      })
+    }
+
+    // Navigation de dossiers (locale ou sur le Mac mini) pour renseigner les
+    // chemins du projet sans les taper. Lecture seule, dossiers uniquement.
+    if (req.method === 'GET' && pathname === '/api/browse') {
+      const target = searchParams.get('target') || 'local'
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      const requested = (searchParams.get('path') || '').trim().slice(0, 4096)
+      if (/[\u0000-\u001f]/.test(requested)) return json(res, 400, { error: 'chemin invalide' })
+
+      const config = loadConfig()
+      const start =
+        requested || (target === 'local' ? config.localProjectDir : config.serverProjectDir)
+      const result = await runOnTarget(
+        config,
+        target,
+        buildBrowseCommand(start, { fallbackToHome: !requested }),
+        { timeoutMs: 20_000, cwd: '/' },
+      )
+      if (result.code !== 0) {
+        const message = (result.stderr || result.stdout || 'lecture impossible').trim().slice(-400)
+        return json(res, 200, { ok: false, target, error: message.replace(/^__ERR__/, '') })
+      }
+
+      const parsed = parseBrowseOutput(result.stdout)
+      const home = parsed.places[0] || ''
+      const entries = parsed.entries
+        .map((entry) => ({ ...entry, path: path.posix.join(parsed.path, entry.name) }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        .slice(0, MAX_ENTRIES)
+      const parent = !parsed.path || parsed.path === '/' ? null : path.posix.dirname(parsed.path)
+      return json(res, 200, {
+        ok: true,
+        target,
+        path: parsed.path,
+        parent,
+        places: parsed.places.map((place) => ({ path: place, label: placeLabel(place, home) })),
+        entries,
       })
     }
 

@@ -3,6 +3,11 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import { defineConfig } from 'vite'
 
+// Ports DEV surchargeables par la console d'administration (Configuration →
+// Ports) ; valeurs historiques si les variables ne sont pas fournies.
+const DEV_API_PORT = Number(process.env.EMAG_DEV_API_PORT) || 3003
+const DEV_WEB_PORT = Number(process.env.EMAG_DEV_WEB_PORT) || 5174
+
 /**
  * Erreur du proxy `/api` → réponse explicite.
  *
@@ -144,18 +149,18 @@ export default defineConfig(({ mode }) => ({
     pure: mode === 'production' ? ['console.log', 'console.debug', 'console.info'] : [],
   },
   server: {
-    // MODE DEV — proxy vers le backend DEV sur port 3003
+    // MODE DEV — proxy vers le backend DEV (port configurable)
     host: '0.0.0.0',
-    port: 5174,
+    port: DEV_WEB_PORT,
     open: true,
     allowedHosts: true,
     proxy: {
       '/api': withProxyErrors({
-        target: 'http://localhost:3003',
+        target: `http://localhost:${DEV_API_PORT}`,
         changeOrigin: true
       }),
       '/tv-client': withProxyErrors({
-        target: 'http://localhost:3003',
+        target: `http://localhost:${DEV_API_PORT}`,
         changeOrigin: true
       })
     }

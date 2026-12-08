@@ -14,6 +14,28 @@ La configuration vit **hors du dépôt** : `~/.emag-console/config.json`
 (utilisateur SSH, hôte, répertoires, ports, noms pm2, nom public). Elle est
 modifiable depuis l'onglet « Configuration » de l'interface.
 
+## Service macOS (démarrage automatique)
+
+```bash
+bash tools/emag-console/install-macos-service.sh
+bash tools/emag-console/install-macos-service.sh --uninstall
+```
+
+Le script installe un LaunchAgent `com.emag.console`
+(`~/Library/LaunchAgents/com.emag.console.plist`) : la console démarre à
+l'ouverture de session et est relancée automatiquement si le processus
+s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
+(ou le port de `~/.emag-console/config.json`) tant que la session est ouverte.
+
+- journaux : `~/Library/Logs/emag-console/console.log` et `.error.log` ;
+- le service lance `node server.js --no-open` (pas d’onglet ouvert à chaque
+  connexion) ;
+- si le port est déjà utilisé par un autre programme, le script s’arrête avec
+  un message clair (PID et commande) sans toucher au service en place ;
+- ne pas lancer `npm run console` en parallèle sur le même port ;
+- après un changement de « Port console » dans l'interface, recharger le
+  service : `launchctl kickstart -k gui/$(id -u)/com.emag.console`.
+
 ## Ce que fait la console
 
 - **Cible** : `Mac mini (SSH)` (commandes envoyées par `ssh`, `BatchMode`) ou
@@ -25,8 +47,29 @@ modifiable depuis l'onglet « Configuration » de l'interface.
   - DEV : démarrer (`npm run dev:start` en arrière-plan) / redémarrer / arrêter ;
   - Médias : redémarrer `mediamtx`.
 - **Journaux** : `pm2 logs` (PROD) ou `logs/dev-console.log` (DEV).
+- **Mode guidé PROD** : « Modifier les ports PROD… » affiche les ports
+  d’`ecosystem.config.cjs` (API, preview, origines CORS, URLs MediaMTX), du
+  `Caddyfile` (http_port/https_port, port alternatif, reverse_proxy) et de
+  `mediamtx.yml`, avec `scripts/safe-deploy.sh` pour que les smoke tests suivent.
+  « Vérifier les changements » montre les remplacements sans rien écrire ;
+  « Écrire et redémarrer » demande confirmation, sauvegarde les fichiers en
+  `*.emag-bak`, valide la configuration Caddy, redémarre l’API, le front et
+  MediaMTX, recharge Caddy et tente un rollback en cas d’échec. Le port TV et
+  le SSH restent hors de ce mode.
+- **Chemins** : les boutons « Parcourir… » ouvrent un navigateur de dossiers
+  (sur le Mac mini via SSH, ou sur cette machine) : dossiers, volumes montés
+  (disques réseau compris) et identification des dossiers projet eM@g
+  (`package.json` + `apps/api`). Le dossier choisi remplit `Projet sur le
+  serveur` / `Projet local` sans taper de chemin.
 - **Accès** : tous les liens prêts à ouvrir/copier, y compris `ssh` et
   `code --remote ssh-remote+…` pour VS Code.
+- **Réseau & pare-feu** : tableau de tous les ports (adresse, protocole,
+  écoute, exposition, règle conseillée) et **PDF récapitulatif**
+  (`/api/report.pdf`) à imprimer pour configurer le pare-feu du routeur et du
+  mini. Seuls les ports DEV et console sont modifiables dans « Configuration →
+  Ports » et **appliqués au lancement** ; les ports PROD/infrastructure y sont
+  en **lecture seule** (avec l’endroit où les régler) pour que le PDF ne puisse
+  pas afficher de valeurs fausses.
 
 ### Sécurité
 
@@ -44,15 +87,31 @@ le Mac personnel administre et développe à distance (SSH / VS Code Remote-SSH)
 
 ## 0. Vue d'ensemble des ports
 
-| Service | Où | Port |
-| --- | --- | --- |
-| Caddy (TLS, `magsav.duckdns.org`) | mini | 443 / 80 / 4173 |
-| PROD front (`vite preview`) | mini, loopback | 4273 |
-| PROD API (HTTP → redirect HTTPS) | mini | 3002 |
-| PROD API (HTTPS) | mini | 3443 |
-| DEV front (Vite) | mini, LAN | 5174 |
-| DEV API (`server.js --dev`) | mini, LAN | 3003 |
-| mediamtx (vidéo) | mini | selon `mediamtx.yml` |
+| Service | Écoute | Exposition | Port |
+| --- | --- | --- | --- |
+| Caddy HTTPS (PROD, API, TV, PWA) | 0.0.0.0 | Internet | 443 |
+| Caddy HTTP (ACME + redirection) | 0.0.0.0 | Internet | 80 |
+| Caddy port alternatif du site | 0.0.0.0 | LAN (optionnel) | 4173 |
+| PROD front (`vite preview`) | 127.0.0.1 | loopback | 4273 |
+| PROD API (HTTPS) | 0.0.0.0 | LAN | 3443 |
+| PROD API (HTTP → redirect HTTPS) | 0.0.0.0 | LAN | 3002 |
+| PROD TV (ancien kiosque) | 0.0.0.0 | LAN | 3001 |
+| DEV front (Vite) | 0.0.0.0 | LAN | 5174 (ou `EMAG_DEV_WEB_PORT`) |
+| DEV API (`server.js --dev`) | 0.0.0.0 | LAN | 3003 (ou `EMAG_DEV_API_PORT`) |
+| Console d'administration | 127.0.0.1 | loopback | 4319 |
+| SSH | macOS | LAN/VPN | 22 |
+| MediaMTX WebRTC/WHEP | `mediamtx.yml` | LAN | 8889 |
+| MediaMTX RTSP | `mediamtx.yml` | loopback (recommandé) | 8554 |
+| MediaMTX API REST | `mediamtx.yml` | loopback (recommandé) | 9997 |
+
+Le PDF « Récapitulatif des accès réseau » (bouton de la console) reprend ce
+tableau avec les adresses complètes et les règles de pare-feu recommandées.
+Pour le pare-feu : ne rediriger que **80 et 443** depuis le routeur ; les
+ports DEV, API directe, TV et médias restent sur le LAN/VPN ; le loopback ne
+nécessite aucune règle. Seuls les ports DEV/console se changent dans
+« Configuration → Ports » de la console (appliqués au redémarrage du DEV) ; les
+autres sont affichés en lecture seule et se règlent dans
+`apps/api/ecosystem.config.cjs`, le `Caddyfile`, `mediamtx.yml` et macOS.
 
 ## 1. Préparer le Mac mini
 
@@ -160,7 +219,10 @@ comme PROD restent sur le serveur, cohérent avec la console.
 
 `npm run dev:start` sur le mini lance Vite sur `0.0.0.0:5174` et l'API sur
 `3003` : `http://mac-mini-de-reunion.local:5174` fonctionne tel quel sur le LAN.
-Le proxy `/api` du front pointe sur `localhost:3003`, donc tout passe par le mini.
+La console peut déplacer ces ports (`EMAG_DEV_WEB_PORT` / `EMAG_DEV_API_PORT`) :
+le script et le proxy Vite les lisent, il suffit de redémarrer le DEV depuis
+l'interface. Le proxy `/api` du front pointe sur l'API du mini, donc tout passe
+par le serveur.
 
 ### Hors du LAN (mobile, déplacements)
 

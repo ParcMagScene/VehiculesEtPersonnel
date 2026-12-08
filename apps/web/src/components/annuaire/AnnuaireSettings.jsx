@@ -6,7 +6,7 @@ import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
-import { ReferentielsView, RefFormModal } from './AnnuairePanel';
+import { ReferentielsView, RefFormModal } from './AnnuaireReferentiels';
 
 // ═══════════════════════════════════════════════════════════════
 // Gestion de l'annuaire — Référentiels

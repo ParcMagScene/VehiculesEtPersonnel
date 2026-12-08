@@ -32,6 +32,7 @@ import {
   recurringTaskUpdateSchema,
 } from './schemas/planning.js';
 import { copyTaskAssignments } from './services/planning/taskAssignments.js';
+import { normalizeTaskPeriodPatch } from './services/planning/tasks.js';
 import {
   formatLocalDate,
   shouldRunDailyRollover,
@@ -858,6 +859,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
       try {
         const { title, section, time, period, recurrence, day_of_week, day_of_month, notes } =
           req.body;
+        const normalizedPeriod = normalizeTaskPeriodPatch({ period, time });
         const id = crypto.randomUUID().replace(/-/g, '');
         db.prepare(
           `
@@ -868,8 +870,8 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
           id,
           title.trim(),
           section || 'manual',
-          time || null,
-          period || null,
+          normalizedPeriod.time || null,
+          normalizedPeriod.period || null,
           recurrence || 'daily',
           day_of_week ?? null,
           day_of_month ?? null,
@@ -879,6 +881,9 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
         const created = db.prepare('SELECT * FROM recurring_tasks WHERE id = ?').get(id);
         res.status(201).json(created);
       } catch (error) {
+        if (error?.code === 'PLANNING_V2_VALIDATION') {
+          return res.status(400).json({ success: false, error: error.message });
+        }
         logger.error('POST /api/planning/recurring-tasks error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
@@ -904,6 +909,7 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
           notes,
           active,
         } = req.body;
+        const normalizedPeriod = normalizeTaskPeriodPatch({ period, time });
         db.prepare(
           `
         UPDATE recurring_tasks SET title = ?, section = ?, time = ?, period = ?, recurrence = ?, day_of_week = ?, day_of_month = ?, notes = ?, active = ?
@@ -912,8 +918,8 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
         ).run(
           title,
           section || 'manual',
-          time || null,
-          period || null,
+          normalizedPeriod.time || null,
+          normalizedPeriod.period || null,
           recurrence || 'daily',
           day_of_week ?? null,
           day_of_month ?? null,
@@ -926,6 +932,9 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
           return res.status(404).json({ success: false, error: 'Tâche récurrente introuvable' });
         res.json(updated);
       } catch (error) {
+        if (error?.code === 'PLANNING_V2_VALIDATION') {
+          return res.status(400).json({ success: false, error: error.message });
+        }
         logger.error('PUT /api/planning/recurring-tasks/:id error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
@@ -1307,8 +1316,25 @@ export function setupPlanningRoutes(app, authenticateToken, _requireAdmin) {
         .get(rt.id, dateStr);
       if (existing) continue;
 
+      let normalized;
+      try {
+        normalized = normalizeTaskPeriodPatch(rt);
+      } catch (error) {
+        logger.warn(`[planning] récurrence ${rt.id} ignorée: ${error.message}`);
+        continue;
+      }
+
       const id = crypto.randomUUID().replace(/-/g, '');
-      insertStmt.run(id, dateStr, rt.period, rt.time, rt.section, rt.title, rt.notes, rt.id);
+      insertStmt.run(
+        id,
+        dateStr,
+        normalized.period,
+        normalized.time,
+        rt.section,
+        rt.title,
+        rt.notes,
+        rt.id,
+      );
       count++;
     }
     return count;

@@ -86,11 +86,37 @@ export const TASK_STATUS_TRANSITIONS = Object.freeze({
  * @returns {{ period?: string, time?: string|null, end_time?: string|null, all_day?: number|boolean }}
  */
 export function normalizeTaskPeriodPatch({ period, time, end_time, all_day }) {
-  if (period !== 'JOURNEE') {
+  // Champ absent : ne pas écraser la valeur existante lors d'un PUT partiel.
+  if (period === undefined) {
     return { period, time, end_time, all_day };
   }
 
-  return { period: 'AM', time: null, end_time: null, all_day: 1 };
+  if (period === null) {
+    return { period: null, time, end_time, all_day };
+  }
+
+  const normalized = String(period)
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+
+  if (!normalized) {
+    return { period: null, time, end_time, all_day };
+  }
+
+  if (normalized === 'JOURNEE') {
+    return { period: 'AM', time: null, end_time: null, all_day: 1 };
+  }
+
+  if (normalized === 'AM' || normalized === 'PM') {
+    return { period: normalized, time, end_time, all_day };
+  }
+
+  throw new PlanningV2ValidationError(
+    `Période invalide: ${period}. Valeurs acceptées: AM, PM, JOURNEE.`,
+    'period',
+  );
 }
 
 /**

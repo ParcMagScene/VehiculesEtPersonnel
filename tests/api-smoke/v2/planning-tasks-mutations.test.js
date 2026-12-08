@@ -89,6 +89,33 @@ describe('services/planning/tasks mutations (T-P0-04)', () => {
     });
   });
 
+  it('normalizeTaskPeriodPatch tolère casse, espaces et accents', () => {
+    for (const period of ['journee', 'Journée ', ' JOURNEE']) {
+      assert.deepEqual(normalizeTaskPeriodPatch({ period, time: '09:00' }), {
+        period: 'AM',
+        time: null,
+        end_time: null,
+        all_day: 1,
+      });
+    }
+  });
+
+  it('normalizeTaskPeriodPatch laisse un champ absent intact', () => {
+    assert.deepEqual(normalizeTaskPeriodPatch({ time: '09:00' }), {
+      period: undefined,
+      time: '09:00',
+      end_time: undefined,
+      all_day: undefined,
+    });
+  });
+
+  it('normalizeTaskPeriodPatch rejette une période inconnue', () => {
+    assert.throws(
+      () => normalizeTaskPeriodPatch({ period: 'MATIN' }),
+      (error) => error.code === 'PLANNING_V2_VALIDATION',
+    );
+  });
+
   it('TASK_STATUS_TRANSITIONS couvre les 4 statuts et refuse identité', () => {
     for (const status of ['pending', 'in_progress', 'done', 'cancelled']) {
       assert.ok(TASK_STATUS_TRANSITIONS[status], `manque ${status}`);

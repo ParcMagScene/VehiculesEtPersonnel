@@ -102,11 +102,18 @@ export function setupTaskRoutes(app, authenticateToken) {
           shouldGenerate = true;
         if (!shouldGenerate) continue;
         if (existsStmt.get(rt.id, dateStr)) continue;
+        let normalized;
+        try {
+          normalized = normalizeTaskPeriodPatch(rt);
+        } catch (e) {
+          logger.warn(`[planning] récurrence ${rt.id} ignorée: ${e.message}`);
+          continue;
+        }
         insertStmt.run(
           crypto.randomUUID().replace(/-/g, ''),
           dateStr,
-          rt.period,
-          rt.time,
+          normalized.period,
+          normalized.time,
           rt.section,
           rt.title,
           rt.notes,
@@ -1758,6 +1765,9 @@ export function setupTaskRoutes(app, authenticateToken) {
 
         res.status(201).json(created);
       } catch (error) {
+        if (error?.code === 'PLANNING_V2_VALIDATION') {
+          return res.status(400).json({ success: false, error: error.message });
+        }
         logger.error('POST /api/planning/tasks error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
@@ -1871,6 +1881,9 @@ export function setupTaskRoutes(app, authenticateToken) {
           res.status(201).json([]);
         }
       } catch (error) {
+        if (error?.code === 'PLANNING_V2_VALIDATION') {
+          return res.status(400).json({ success: false, error: error.message });
+        }
         logger.error('POST /api/planning/tasks/batch error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
@@ -2105,6 +2118,9 @@ export function setupTaskRoutes(app, authenticateToken) {
         }
         res.json(updated);
       } catch (error) {
+        if (error?.code === 'PLANNING_V2_VALIDATION') {
+          return res.status(400).json({ success: false, error: error.message });
+        }
         logger.error('PUT /api/planning/tasks/:id error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }

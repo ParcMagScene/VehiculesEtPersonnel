@@ -24,6 +24,7 @@ const ADMIN = {
 };
 
 const createdIds = new Set();
+const createdRecurringIds = new Set();
 let server;
 let baseUrl;
 
@@ -72,6 +73,13 @@ before(async () => {
 after(async () => {
   const remove = db.prepare('DELETE FROM task_assignments WHERE id = ?');
   for (const id of createdIds) remove.run(id);
+  const removeRecurring = db.prepare('DELETE FROM recurring_tasks WHERE id = ?');
+  for (const id of createdRecurringIds) {
+    db.prepare(
+      "DELETE FROM task_assignments WHERE source_type = 'recurring' AND source_id = ?",
+    ).run(id);
+    removeRecurring.run(id);
+  }
   stopPlanningRolloverCron();
   if (server) await new Promise((resolve) => server.close(resolve));
 });
@@ -95,6 +103,63 @@ describe('planning — normalisation de la période JOURNEE', () => {
     assert.equal(body.all_day, 1);
     assert.equal(body.time, null);
     assert.equal(body.end_time, null);
+  });
+
+  it('crée un lot JOURNEE en AM + all_day sans erreur SQLite', async () => {
+    const { status, body } = await send('POST', '/api/planning/tasks/batch', {
+      tasks: [
+        {
+          date: '2099-02-04',
+          section: 'manual',
+          title: 'Test batch normalisation JOURNEE',
+          period: 'journée ',
+          time: '08:00',
+          all_day: 0,
+        },
+      ],
+    });
+
+    assert.equal(status, 201, body?.error);
+    assert.equal(body.length, 1);
+    createdIds.add(body[0].id);
+    assert.equal(body[0].period, 'AM');
+    assert.equal(body[0].all_day, 1);
+    assert.equal(body[0].time, null);
+  });
+
+  it('rejette une période inconnue en 400', async () => {
+    const { status } = await send('POST', '/api/planning/tasks', {
+      date: '2099-02-04',
+      section: 'manual',
+      title: 'Test période invalide',
+      period: 'MATIN',
+    });
+
+    assert.equal(status, 400);
+  });
+
+  it('normalise la période des tâches récurrentes et leur matérialisation', async () => {
+    const recurringTitle = 'Test récurrence JOURNEE';
+    const created = await send('POST', '/api/planning/recurring-tasks', {
+      title: recurringTitle,
+      section: 'manual',
+      period: 'JOURNEE',
+      time: '10:00',
+      recurrence: 'daily',
+    });
+
+    assert.equal(created.status, 201, created.body?.error);
+    createdRecurringIds.add(created.body.id);
+    assert.equal(created.body.period, 'AM');
+    assert.equal(created.body.time, null);
+
+    const tasks = await send('GET', '/api/planning/tasks?date=2099-02-05');
+    assert.equal(tasks.status, 200, tasks.body?.error);
+    const materialized = tasks.body.find((task) => task.title === recurringTitle);
+    assert.ok(materialized, 'la récurrence doit être matérialisée');
+    createdIds.add(materialized.id);
+    assert.equal(materialized.period, 'AM');
+    assert.equal(materialized.time, null);
   });
 
   it('reporte une tâche en JOURNEE en AM + all_day', async () => {

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Boxes,
   Calendar,
   ChevronDown,
@@ -56,6 +57,7 @@ import { Button, Input, Modal, ModalBody, ModalHeader, Select, Spinner } from '@
 const EquipmentManagement = React.lazy(() => import('../equipment/EquipmentManagement'));
 const StockManagement = React.lazy(() => import('../orders/StockManagement'));
 const VideoCamerasAdmin = React.lazy(() => import('../video/VideoCamerasAdmin'));
+const AnnuaireSettings = React.lazy(() => import('../annuaire/AnnuaireSettings'));
 
 import { ACCENT_COLORS, MANAGEMENT_PALETTE, STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -350,6 +352,12 @@ const ManagementPanel = ({
             items: [
               // Gestion : chaque entrée affiche son écran dans cet onglet.
               { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
+              {
+                id: 'manage-annuaire',
+                label: 'Annuaire',
+                icon: BookOpen,
+                color: ACCENT_COLORS.indigo,
+              },
               {
                 id: 'manage-equipment',
                 label: 'Équipements',
@@ -1127,7 +1135,10 @@ const ManagementPanel = ({
       open={true}
       onClose={onClose}
       size={
-        panelType === 'settings' && activeTab !== 'vehicles' && activeTab !== 'manage-video'
+        panelType === 'settings' &&
+        activeTab !== 'vehicles' &&
+        activeTab !== 'manage-video' &&
+        activeTab !== 'manage-annuaire'
           ? 'lg'
           : 'xl'
       }
@@ -1176,6 +1187,7 @@ const ManagementPanel = ({
             activeTab !== 'mobile' &&
             activeTab !== 'requests' &&
             activeTab !== 'depot-map' &&
+            activeTab !== 'manage-annuaire' &&
             activeTab !== 'manage-equipment' &&
             activeTab !== 'manage-stock' &&
             activeTab !== 'manage-video' && (
@@ -1443,10 +1455,12 @@ const ManagementPanel = ({
           {activeTab === 'account' && <ChangePassword currentUser={currentUser} />}
 
           {/* Gestion — écrans rendus dans cette même fenêtre */}
-          {(activeTab === 'manage-equipment' ||
+          {(activeTab === 'manage-annuaire' ||
+            activeTab === 'manage-equipment' ||
             activeTab === 'manage-stock' ||
             activeTab === 'manage-video') && (
             <Suspense fallback={<Spinner size="lg" />}>
+              {activeTab === 'manage-annuaire' && <AnnuaireSettings currentUser={currentUser} />}
               {activeTab === 'manage-equipment' && (
                 <EquipmentManagement currentUser={currentUser} />
               )}
@@ -1564,6 +1578,7 @@ const ManagementPanel = ({
             activeTab !== 'requests' &&
             activeTab !== 'rental-reports' &&
             activeTab !== 'depot-map' &&
+            activeTab !== 'manage-annuaire' &&
             activeTab !== 'manage-equipment' &&
             activeTab !== 'manage-stock' &&
             activeTab !== 'manage-video' && (

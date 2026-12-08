@@ -2,7 +2,6 @@ import './AnnuairePanel.css';
 
 import {
   ArrowLeft,
-  BookOpen,
   Building,
   Building2,
   Check,
@@ -80,12 +79,6 @@ const ENTITY_TABS = [
   },
   { id: 'contacts', label: 'Contacts', icon: Contact, color: ANNUAIRE_TAB_COLORS.contacts },
   { id: 'lieux', label: 'Lieux', icon: MapPin, color: ANNUAIRE_TAB_COLORS.lieux },
-  {
-    id: 'referentiels',
-    label: 'Référentiels',
-    icon: BookOpen,
-    color: ANNUAIRE_TAB_COLORS.referentiels,
-  },
 ];
 
 const CLIENT_TYPES = [
@@ -177,11 +170,6 @@ function AnnuairePanel({ currentUser }) {
   // Contact form linked entity
   const [contactParentType, setContactParentType] = useState('');
   const [contactParentId, setContactParentId] = useState('');
-  // Referentiels
-  const [refTab, setRefTab] = useState('legal-structures');
-  const [refData, setRefData] = useState([]);
-  const [showRefForm, setShowRefForm] = useState(false);
-  const [editingRef, setEditingRef] = useState(null);
   // Import CSV contacts
   const [showContactsImport, setShowContactsImport] = useState(false);
   // Matching lieux
@@ -195,7 +183,6 @@ function AnnuairePanel({ currentUser }) {
   const [mergingGroupIndex, setMergingGroupIndex] = useState(null);
   // Compteurs de version pour déclencher un refresh après CRUD
   const [dataVersion, setDataVersion] = useState(0);
-  const [refVersion, setRefVersion] = useState(0);
   // Ref pour le toast (éviter les dépendances instables dans les effets)
   const toastRef = useRef(toast);
   useEffect(() => {
@@ -250,7 +237,6 @@ function AnnuairePanel({ currentUser }) {
     // Mutation (locale ou autre module) : le cache du module devient obsolète.
     invalidateModuleCache('annuaire:');
     setDataVersion((v) => v + 1);
-    setRefVersion((v) => v + 1);
     loadStats(true);
     loadLookups(true);
   }, [loadStats, loadLookups]);
@@ -274,8 +260,6 @@ function AnnuairePanel({ currentUser }) {
 
   // ═══ Chargement des données (liste) — un seul effet propre ═══
   useEffect(() => {
-    if (activeTab === 'referentiels') return;
-
     const params = { page, limit: 50 };
     if (searchTerm) params.search = searchTerm;
     if (typeFilter) params.type = typeFilter;
@@ -335,40 +319,6 @@ function AnnuairePanel({ currentUser }) {
     contactParentId,
     dataVersion,
   ]);
-
-  // ═══ Chargement référentiels ═══
-  useEffect(() => {
-    if (activeTab !== 'referentiels') return;
-
-    const cacheKey = `annuaire:refs:${refTab}`;
-    let cancelled = false;
-    const fetchRefData = async () => {
-      // Même logique que la liste : afficher le cache, puis revalider en fond.
-      const cached = readModuleCache(cacheKey, ANNUAIRE_LOOKUP_TTL);
-      if (cached) {
-        setRefData(cached);
-        setLoading(false);
-      } else {
-        setLoading(true);
-      }
-      try {
-        const d = await loadModuleResource(cacheKey, () => api.getAnnuaireRef(refTab), {
-          ttl: ANNUAIRE_LOOKUP_TTL,
-        });
-        if (!cancelled) setRefData(d);
-      } catch (e) {
-        if (!cancelled) toastRef.current?.error('Erreur chargement référentiels');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    const unsubscribe = subscribeModuleCache(cacheKey, (next) => setRefData(next));
-    fetchRefData();
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, [activeTab, refTab, refVersion]);
 
   // ═══ CRUD handlers ═══
   const handleSave = async (formData) => {
@@ -611,42 +561,6 @@ function AnnuairePanel({ currentUser }) {
     }
   };
 
-  const handleRefSave = async (formData) => {
-    try {
-      if (editingRef) {
-        await api.updateAnnuaireRef(refTab, editingRef.id, formData);
-      } else {
-        await api.createAnnuaireRef(refTab, formData);
-      }
-      toast?.success('Référentiel sauvegardé');
-      setShowRefForm(false);
-      setEditingRef(null);
-      setRefVersion((v) => v + 1);
-      loadLookups();
-      refreshBus.publish('annuaire');
-    } catch (e) {
-      toast?.error(e.message || 'Erreur');
-    }
-  };
-
-  const handleRefDelete = (item) => {
-    confirm({
-      title: 'Supprimer',
-      message: `Supprimer « ${item.name} » ?`,
-      onConfirm: async () => {
-        try {
-          await api.deleteAnnuaireRef(refTab, item.id);
-          toast?.success('Supprimé');
-          setRefVersion((v) => v + 1);
-          loadLookups();
-          refreshBus.publish('annuaire');
-        } catch (e) {
-          toast?.error('Erreur');
-        }
-      },
-    });
-  };
-
   // ═══ Helpers ═══
   const getLookupName = (key, code) => {
     const list = lookups[key] || [];
@@ -713,7 +627,7 @@ function AnnuairePanel({ currentUser }) {
           onClose={() => setShowGlobalSearch(false)}
         />
 
-        {activeTab !== 'referentiels' && activeTab !== 'lieux' && (
+        {activeTab !== 'lieux' && (
           <div className="annuaire-toolbar-actions-row">
             <SearchBar
               value={searchTerm}
@@ -809,59 +723,56 @@ function AnnuairePanel({ currentUser }) {
       </div>
 
       {/* Filters bar */}
-      {showFilters &&
-        activeTab !== 'referentiels' &&
-        activeTab !== 'contacts' &&
-        activeTab !== 'lieux' && (
-          <div className="annuaire-filters">
-            {activeTab === 'clients' && (
-              <Select
-                value={typeFilter}
-                onChange={(e) => {
-                  setTypeFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">Tous les types</option>
-                {CLIENT_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            )}
-            {activeTab === 'suppliers' && (
-              <Select
-                value={typeFilter}
-                onChange={(e) => {
-                  setTypeFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">Tous les types</option>
-                {SUPPLIER_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            )}
+      {showFilters && activeTab !== 'contacts' && activeTab !== 'lieux' && (
+        <div className="annuaire-filters">
+          {activeTab === 'clients' && (
             <Select
-              value={sectorFilter}
+              value={typeFilter}
               onChange={(e) => {
-                setSectorFilter(e.target.value);
+                setTypeFilter(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">Tous les secteurs</option>
-              {(lookups.activity_sectors || []).map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.name}
+              <option value="">Tous les types</option>
+              {CLIENT_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
                 </option>
               ))}
             </Select>
-          </div>
-        )}
+          )}
+          {activeTab === 'suppliers' && (
+            <Select
+              value={typeFilter}
+              onChange={(e) => {
+                setTypeFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Tous les types</option>
+              {SUPPLIER_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          )}
+          <Select
+            value={sectorFilter}
+            onChange={(e) => {
+              setSectorFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Tous les secteurs</option>
+            {(lookups.activity_sectors || []).map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
 
       {/* Zone de travail : liste à gauche, volet de détail docké à droite */}
       <div className="annuaire-split">
@@ -885,23 +796,6 @@ function AnnuairePanel({ currentUser }) {
                   <Skeleton count={8} height={38} gap={10} />
                   <span className="sr-only">Chargement de l’annuaire…</span>
                 </div>
-              ) : activeTab === 'referentiels' ? (
-                <ReferentielsView
-                  refTab={refTab}
-                  setRefTab={setRefTab}
-                  refData={refData}
-                  loading={loading}
-                  currentUser={currentUser}
-                  onAdd={() => {
-                    setEditingRef(null);
-                    setShowRefForm(true);
-                  }}
-                  onEdit={(item) => {
-                    setEditingRef(item);
-                    setShowRefForm(true);
-                  }}
-                  onDelete={handleRefDelete}
-                />
               ) : (
                 <>
                   <EntityTable
@@ -1015,18 +909,6 @@ function AnnuairePanel({ currentUser }) {
           onClose={() => {
             setShowForm(false);
             setEditingItem(null);
-          }}
-        />
-      )}
-
-      {/* Ref Form Modal */}
-      {showRefForm && (
-        <RefFormModal
-          item={editingRef}
-          onSave={handleRefSave}
-          onClose={() => {
-            setShowRefForm(false);
-            setEditingRef(null);
           }}
         />
       )}
@@ -2450,7 +2332,7 @@ function EntityFormModal({
 // ═══════════════════════════════════════════════════════════════
 const REF_COLS = { code: 120, name: 280, order: 80, active: 80, actions: 130 };
 
-function ReferentielsView({
+export function ReferentielsView({
   refTab,
   setRefTab,
   refData,
@@ -2576,7 +2458,7 @@ function ReferentielsView({
 // ═══════════════════════════════════════════════════════════════
 // REF FORM MODAL
 // ═══════════════════════════════════════════════════════════════
-function RefFormModal({ item, onSave, onClose }) {
+export function RefFormModal({ item, onSave, onClose }) {
   const [form, setForm] = useState({
     code: item?.code || '',
     name: item?.name || '',

@@ -1104,6 +1104,20 @@
   padding: var(--space-4) var(--space-5);
 }
 
+/* Écran Paramètres → Gestion → Annuaire */
+.annuaire-settings {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.annuaire-settings .referentiels-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+}
+
 .ref-tabs {
   display: flex;
   gap: 6px;

@@ -1,0 +1,270 @@
+#!/usr/bin/env node
+/**
+ * eM@g — console d'administration locale.
+ *
+ * Sert une petite UI sur 127.0.0.1 uniquement, qui pilote le Mac mini (serveur)
+ * en SSH : état PROD/DEV, démarrage/arrêt/redémarrage, déploiement, journaux,
+ * et liste des accès (Prod, Dev, Mobile, DashboardTV).
+ *
+ * Aucune commande libre n'est exposée : seules les actions de lib/actions.js
+ * peuvent être lancées, avec des commandes dérivées de la configuration.
+ */
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { CONFIG_PATH, buildLinks, loadConfig, saveConfig } from './lib/config.js'
+import { runOnTarget, sshTarget } from './lib/remote.js'
+import {
+  ACTIONS,
+  buildCommand,
+  buildLogsCommand,
+  buildStatusCommand,
+  isAction,
+} from './lib/actions.js'
+import { probeAll } from './lib/probes.js'
+
+const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
+const TARGETS = new Set(['server', 'local'])
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+}
+
+/** Une seule action mutante à la fois par cible (pas de double déploiement). */
+const busy = new Map()
+
+function json(res, status, payload) {
+  const body = JSON.stringify(payload)
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  })
+  res.end(body)
+}
+
+function readBody(req, limit = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let raw = ''
+    req.on('data', (chunk) => {
+      raw += chunk
+      if (raw.length > limit) {
+        reject(new Error('corps de requête trop volumineux'))
+        req.destroy()
+      }
+    })
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {})
+      } catch {
+        reject(new Error('JSON invalide'))
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin
+  if (!origin) return true // curl / CLI local
+  try {
+    const url = new URL(origin)
+    return url.hostname === '127.0.0.1' || url.hostname === 'localhost'
+  } catch {
+    return false
+  }
+}
+
+function parsePm2(stdout) {
+  const start = stdout.indexOf('[')
+  if (start === -1) throw new Error('sortie pm2 illisible')
+  return JSON.parse(stdout.slice(start)).map((proc) => ({
+    name: proc.name,
+    status: proc?.pm2_env?.status || 'unknown',
+    restarts: proc?.pm2_env?.restart_time ?? null,
+    uptimeMs: proc?.pm2_env?.pm_uptime ? Date.now() - proc.pm2_env.pm_uptime : null,
+    cpu: proc?.monit?.cpu ?? null,
+    memory: proc?.monit?.memory ?? null,
+    port: proc?.pm2_env?.PORT ? Number(proc.pm2_env.PORT) : null,
+  }))
+}
+
+async function collectStatus(target) {
+  const config = loadConfig()
+  const [pm2Result, probes] = await Promise.all([
+    runOnTarget(config, target, buildStatusCommand(config), { timeoutMs: 15_000 }),
+    probeAll(config),
+  ])
+
+  let apps = []
+  let error = null
+  if (pm2Result.code === 0) {
+    try {
+      apps = parsePm2(pm2Result.stdout)
+    } catch (parseError) {
+      error = parseError.message
+    }
+  } else {
+    error = (pm2Result.stderr || pm2Result.stdout || 'échec de pm2 jlist').trim().slice(-800)
+  }
+
+  return {
+    target,
+    checkedAt: new Date().toISOString(),
+    ssh: {
+      ok: pm2Result.code === 0,
+      durationMs: pm2Result.durationMs,
+      error,
+      host: target === 'local' ? 'local' : sshTarget(config),
+    },
+    apps,
+    probes,
+    busy: busy.get(target) || null,
+  }
+}
+
+async function runAction(target, action) {
+  if (!isAction(action)) throw new Error(`Action inconnue : ${action}`)
+  if (busy.has(target)) throw new Error(`Une action est déjà en cours (${busy.get(target)})`)
+
+  const config = loadConfig()
+  const command = buildCommand(config, action, target)
+  busy.set(target, action)
+  try {
+    const result = await runOnTarget(config, target, command, {
+      timeoutMs: ACTIONS[action].timeoutMs,
+    })
+    return {
+      action,
+      target,
+      command,
+      ok: result.code === 0,
+      code: result.code,
+      durationMs: result.durationMs,
+      output: `${result.stdout}`.trim(),
+      error: `${result.stderr}`.trim(),
+    }
+  } finally {
+    busy.delete(target)
+  }
+}
+
+function serveStatic(req, res, pathname) {
+  const safe = pathname === '/' ? '/index.html' : pathname
+  const filePath = path.join(PUBLIC_DIR, path.normalize(safe))
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== PUBLIC_DIR) {
+    res.writeHead(403).end('Forbidden')
+    return
+  }
+  fs.readFile(filePath, (error, content) => {
+    if (error) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found')
+      return
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+    })
+    res.end(content)
+  })
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`)
+  const { pathname, searchParams } = url
+
+  try {
+    if (req.method === 'GET' && pathname === '/api/config') {
+      const config = loadConfig()
+      return json(res, 200, { config, links: buildLinks(config), configPath: CONFIG_PATH })
+    }
+
+    if (req.method === 'PUT' && pathname === '/api/config') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
+      const body = await readBody(req)
+      const config = saveConfig(body?.config ?? body)
+      return json(res, 200, { config, links: buildLinks(config), configPath: CONFIG_PATH })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/status') {
+      const target = searchParams.get('target') || 'local'
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      return json(res, 200, await collectStatus(target))
+    }
+
+    if (req.method === 'POST' && pathname === '/api/action') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
+      const body = await readBody(req)
+      const target = body.target || 'local'
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      return json(res, 200, await runAction(target, body.action))
+    }
+
+    if (req.method === 'GET' && pathname === '/api/logs') {
+      const target = searchParams.get('target') || 'local'
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      const which = searchParams.get('which') === 'dev' ? 'dev' : 'prod'
+      const lines = Math.min(Math.max(Number(searchParams.get('lines')) || 120, 20), 500)
+      const config = loadConfig()
+      const result = await runOnTarget(
+        config,
+        target,
+        buildLogsCommand(config, target, which, lines),
+        { timeoutMs: 20_000 },
+      )
+      return json(res, 200, {
+        target,
+        which,
+        ok: result.code === 0,
+        output: (result.stdout || result.stderr || '').trim(),
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ssh-test') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
+      const config = loadConfig()
+      const result = await runOnTarget(config, 'server', 'echo ok && uname -n', {
+        timeoutMs: 15_000,
+      })
+      return json(res, 200, {
+        ok: result.code === 0,
+        host: sshTarget(config),
+        durationMs: result.durationMs,
+        output: `${result.stdout}${result.stderr}`.trim(),
+      })
+    }
+
+    if (req.method === 'GET') return serveStatic(req, res, pathname)
+
+    return json(res, 405, { error: 'méthode non supportée' })
+  } catch (error) {
+    return json(res, 500, { error: String(error?.message || error) })
+  }
+})
+
+const config = loadConfig()
+const port = Number(process.env.EMAG_CONSOLE_PORT) || config.consolePort
+const url = `http://127.0.0.1:${port}/`
+
+server.listen(port, '127.0.0.1', () => {
+  console.log(`🖥️  Console eM@g — ${url}`)
+  console.log(`   Configuration : ${CONFIG_PATH}`)
+  console.log(`   Serveur       : ${sshTarget(config)} (projet ${config.serverProjectDir})`)
+  if (!process.argv.includes('--no-open')) {
+    spawn('open', [url], { stdio: 'ignore', detached: true }).unref()
+  }
+})
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`❌ Port ${port} déjà utilisé — lancez avec EMAG_CONSOLE_PORT=4320.`)
+  } else {
+    console.error('❌ Erreur serveur console :', error)
+  }
+  process.exit(1)
+})

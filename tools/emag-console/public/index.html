@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>eM@g — Console d'administration</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">eM@g</span>
+        <span class="sub">Console d'administration</span>
+      </div>
+      <div class="topbar-actions">
+        <label class="target">
+          Cible
+          <select id="target">
+            <option value="server">Mac mini (SSH)</option>
+            <option value="local">Cette machine</option>
+          </select>
+        </label>
+        <button id="refresh" class="btn">Rafraîchir</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="card-head">
+          <h2>État des services</h2>
+          <span id="status-meta" class="meta">—</span>
+        </div>
+        <div id="probes" class="chips"></div>
+        <div id="pm2" class="apps"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Commandes</h2></div>
+        <div class="groups">
+          <div class="group">
+            <h3>PROD</h3>
+            <div class="row" data-group="prod">
+              <button class="btn" data-action="prod:start">Démarrer</button>
+              <button class="btn" data-action="prod:restart">Redémarrer</button>
+              <button class="btn danger" data-action="prod:stop">Arrêter</button>
+              <button class="btn primary" data-action="prod:deploy" data-confirm="Déployer en PROD ? (build + pm2 restart + smoke test)">
+                Déployer
+              </button>
+            </div>
+          </div>
+          <div class="group">
+            <h3>DEV</h3>
+            <div class="row" data-group="dev">
+              <button class="btn" data-action="dev:start">Démarrer</button>
+              <button class="btn" data-action="dev:restart">Redémarrer</button>
+              <button class="btn danger" data-action="dev:stop">Arrêter</button>
+            </div>
+          </div>
+          <div class="group">
+            <h3>Médias</h3>
+            <div class="row" data-group="media">
+              <button class="btn" data-action="media:restart">Redémarrer mediamtx</button>
+            </div>
+          </div>
+        </div>
+        <pre id="action-output" class="output" hidden></pre>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Accès</h2>
+          <span class="meta">Prod · Dev · Mobile · DashboardTV</span>
+        </div>
+        <div id="links" class="links"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Journaux</h2>
+          <div class="row">
+            <select id="logs-which">
+              <option value="prod">PROD (pm2)</option>
+              <option value="dev">DEV (dev-console.log)</option>
+            </select>
+            <button id="logs-load" class="btn">Charger</button>
+          </div>
+        </div>
+        <pre id="logs" class="output">—</pre>
+      </section>
+
+      <details class="card" id="config-card">
+        <summary><h2>Configuration</h2></summary>
+        <form id="config-form" class="config-grid">
+          <label>Utilisateur SSH<input name="serverUser" autocomplete="off" /></label>
+          <label>Hôte SSH (Mac mini)<input name="serverHost" autocomplete="off" /></label>
+          <label>Clé SSH (optionnel)<input name="sshIdentity" placeholder="~/.ssh/id_ed25519" autocomplete="off" /></label>
+          <label>Projet sur le serveur<input name="serverProjectDir" autocomplete="off" /></label>
+          <label>Projet local<input name="localProjectDir" autocomplete="off" /></label>
+          <label>Nom public PROD<input name="publicHost" autocomplete="off" /></label>
+          <label>Nom LAN du serveur<input name="lanHost" autocomplete="off" /></label>
+          <label>Port console<input name="consolePort" type="number" min="1024" max="65535" /></label>
+          <fieldset>
+            <legend>Ports</legend>
+            <label>Caddy<input name="ports.caddy" type="number" /></label>
+            <label>PROD front<input name="ports.prodFront" type="number" /></label>
+            <label>PROD API HTTPS<input name="ports.prodHttpsApi" type="number" /></label>
+            <label>PROD API HTTP<input name="ports.prodHttpApi" type="number" /></label>
+            <label>DEV front<input name="ports.devWeb" type="number" /></label>
+            <label>DEV API<input name="ports.devApi" type="number" /></label>
+          </fieldset>
+          <fieldset>
+            <legend>Processus pm2</legend>
+            <label>API<input name="pm2.api" /></label>
+            <label>Front<input name="pm2.web" /></label>
+            <label>Médias<input name="pm2.media" /></label>
+          </fieldset>
+          <div class="row">
+            <button type="submit" class="btn primary">Enregistrer</button>
+            <button type="button" id="ssh-test" class="btn">Tester le SSH</button>
+            <span id="config-message" class="meta"></span>
+          </div>
+        </form>
+      </details>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

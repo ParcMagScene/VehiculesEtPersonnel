@@ -8,6 +8,7 @@ journaux, et liste des accès (Prod, Dev, Mobile, DashboardTV, SSH, VS Code).
 npm run console          # → http://127.0.0.1:4319  (ouvre le navigateur)
 EMAG_CONSOLE_PORT=4320 npm run console   # si le port est pris
 npm run console -- --no-open             # sans ouvrir le navigateur
+npm run test:console                     # tests de régression (ports + rollback)
 ```
 
 La configuration vit **hors du dépôt** : `~/.emag-console/config.json`

@@ -478,7 +478,7 @@ function rollbackCommands(config, needs) {
   return lines
 }
 
-function buildApplyScript(config, target, plan) {
+function buildApplyScript(config, target, plan, { healthAttempts = 30, frontAttempts = 20 } = {}) {
   const dir = projectDir(config, target)
   const usable = plan.files.filter((file) => !file.error && file.changed)
   const paths = usable.map((file) => file.path)
@@ -538,7 +538,7 @@ function buildApplyScript(config, target, plan) {
   // Vérifications post-redémarrage (échec => rollback via trap).
   lines.push(
     'ok=0',
-    `for i in $(seq 1 30); do`,
+    `for i in $(seq 1 ${healthAttempts}); do`,
     `  curl -fsSk -o /dev/null "https://127.0.0.1:${plan.values.prodHttpsApi}/api/health" && ok=1 && break`,
     `  curl -fsS -o /dev/null "http://127.0.0.1:${plan.values.prodHttpApi}/api/health" && ok=1 && break`,
     '  sleep 1',
@@ -548,7 +548,7 @@ function buildApplyScript(config, target, plan) {
   if (needs.front) {
     lines.push(
       'front_ok=0',
-      'for i in $(seq 1 20); do',
+      `for i in $(seq 1 ${frontAttempts}); do`,
       `  curl -fsS -o /dev/null "http://127.0.0.1:${plan.values.prodFront}/" && front_ok=1 && break`,
       '  sleep 1',
       'done',
@@ -565,7 +565,12 @@ function buildApplyScript(config, target, plan) {
   return lines.join('\n')
 }
 
-export async function applyPortChanges(config, target, rawValues, { timeoutMs = 240_000 } = {}) {
+export async function applyPortChanges(
+  config,
+  target,
+  rawValues,
+  { timeoutMs = 240_000, healthAttempts = 30, frontAttempts = 20 } = {},
+) {
   const plan = await computePlan(config, target, rawValues)
   if (!plan.ok) return { ...publicPlan(plan), applied: false }
   if (!plan.changed) {
@@ -575,10 +580,12 @@ export async function applyPortChanges(config, target, rawValues, { timeoutMs = 
       message: 'Aucun changement : les fichiers sont déjà à jour.',
     }
   }
-  const result = await runOnTarget(config, target, buildApplyScript(config, target, plan), {
-    timeoutMs,
-    cwd: '/',
-  })
+  const result = await runOnTarget(
+    config,
+    target,
+    buildApplyScript(config, target, plan, { healthAttempts, frontAttempts }),
+    { timeoutMs, cwd: '/' },
+  )
   return {
     ...publicPlan(plan),
     applied: result.code === 0,

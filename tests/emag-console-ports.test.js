@@ -1,0 +1,307 @@
+/**
+ * Tests de régression du mode guidé « ports » de la console eM@g.
+ *
+ * Couvre les transformations de fichiers, la validation des ports et le
+ * rollback réel (fichiers restaurés, services relancés, temporaires nettoyés)
+ * avec des binaires pm2/Caddy factices et des ports libres.
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import {
+  applyPortChanges,
+  transformCaddyfile,
+  transformDeployScript,
+  transformEcosystem,
+  transformMediamtx,
+  validateGuidedValues,
+} from '../tools/emag-console/lib/ports.js'
+import { defaultConfig } from '../tools/emag-console/lib/config.js'
+
+const ECOSYSTEM = `module.exports = {
+  apps: [
+    {
+      name: "vehicules-backend",
+      env: {
+        NODE_ENV: "production",
+        ALLOWED_ORIGINS:
+          "http://localhost:4173,http://localhost:4273,http://127.0.0.1:3002,http://magsav.duckdns.org:3002,https://magsav.duckdns.org:3443,https://magsav.duckdns.org",
+      },
+    },
+    {
+      name: "vehicules",
+      args: ["vite", "preview", "--host", "127.0.0.1", "--port", "4273", "--strictPort"],
+    },
+  ],
+}
+`
+
+const CADDY = `{
+    servers {
+        protocols h1 h2
+    }
+}
+
+magsav.duckdns.org, magsav.duckdns.org:4173 {
+    reverse_proxy localhost:4273
+}
+`
+
+const MEDIAMTX = `apiAddress: :9997
+webrtcAddress: :8889
+rtspAddress: :8554
+`
+
+const DEPLOY = `#!/bin/bash
+curl -fsS http://localhost:3002/api/health
+curl -fsSk https://localhost:3443/api/health
+`
+
+function values(patch = {}) {
+  return { ...defaultConfig().ports, ...patch }
+}
+
+function makeSandbox({ caddyFails = false } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'emag-console-test-'))
+  const files = {
+    ecosystem: path.join(dir, 'apps/api/ecosystem.config.cjs'),
+    caddy: path.join(dir, 'Caddyfile'),
+    mediamtx: path.join(dir, 'mediamtx.yml'),
+    deploy: path.join(dir, 'scripts/safe-deploy.sh'),
+  }
+  fs.mkdirSync(path.dirname(files.ecosystem), { recursive: true })
+  fs.mkdirSync(path.dirname(files.deploy), { recursive: true })
+  fs.mkdirSync(path.join(dir, 'bin'), { recursive: true })
+  fs.writeFileSync(files.ecosystem, ECOSYSTEM)
+  fs.writeFileSync(files.caddy, CADDY)
+  fs.writeFileSync(files.mediamtx, MEDIAMTX)
+  fs.writeFileSync(files.deploy, DEPLOY)
+
+  const log = path.join(dir, 'commands.log')
+  const pm2 = path.join(dir, 'bin/pm2')
+  const caddy = path.join(dir, 'bin/caddy')
+  fs.writeFileSync(pm2, `#!/bin/bash\necho "pm2 $*" >> ${JSON.stringify(log)}\nexit 0\n`, {
+    mode: 0o755,
+  })
+  fs.writeFileSync(
+    caddy,
+    caddyFails
+      ? `#!/bin/bash\necho "caddy $*" >> ${JSON.stringify(log)}\necho "Caddyfile invalide (test)" >&2\nexit 1\n`
+      : `#!/bin/bash\necho "caddy $*" >> ${JSON.stringify(log)}\nexit 0\n`,
+    { mode: 0o755 },
+  )
+  fs.chmodSync(pm2, 0o755)
+  fs.chmodSync(caddy, 0o755)
+
+  const base = defaultConfig()
+  const config = {
+    ...base,
+    localProjectDir: dir,
+    caddyfilePath: files.caddy,
+    caddyBin: caddy,
+    pm2: { ...base.pm2, bin: pm2 },
+  }
+
+  return {
+    dir,
+    files,
+    config,
+    log,
+    read(key) {
+      return fs.readFileSync(files[key], 'utf8')
+    },
+    cleanup() {
+      fs.rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
+function startHttpServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200)
+      res.end('ok')
+    })
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }))
+  })
+}
+
+async function freePort() {
+  const { server, port } = await startHttpServer()
+  await new Promise((resolve) => server.close(resolve))
+  return port
+}
+
+test('ecosystem : preview, env, origines locales et publiques', () => {
+  const ports = values({
+    prodFront: 5000,
+    prodHttpApi: 5001,
+    prodHttpsApi: 5002,
+    prodHttps: 8443,
+  })
+  const { content } = transformEcosystem(ECOSYSTEM, defaultConfig(), ports)
+
+  assert.match(content, /"--port", "5000"/)
+  assert.match(content, /PORT: "5001"/)
+  assert.match(content, /HTTPS_PORT: "5002"/)
+  assert.match(content, /MEDIAMTX_API_URL: "http:\/\/127\.0\.0\.1:9997"/)
+  assert.match(content, /MEDIAMTX_WEBRTC_URL: "http:\/\/127\.0\.0\.1:8889"/)
+
+  const origins = content.match(/ALLOWED_ORIGINS:\s*\n?\s*"([^"]*)"/)[1].split(',')
+  for (const origin of [
+    'http://localhost:5000',
+    'http://localhost:4173',
+    'http://127.0.0.1:5001',
+    'http://magsav.duckdns.org:5001',
+    'https://magsav.duckdns.org:5002',
+    'https://magsav.duckdns.org:8443',
+  ]) {
+    assert.ok(origins.includes(origin), `origine absente : ${origin}`)
+  }
+  assert.ok(!origins.includes('http://localhost:4273'))
+  assert.ok(!origins.includes('http://127.0.0.1:3002'))
+
+  // Une seconde passe ne doit pas dupliquer les variables d’environnement.
+  assert.equal(transformEcosystem(content, defaultConfig(), ports).content, content)
+})
+
+test('Caddyfile : ports globaux, site et reverse_proxy', () => {
+  const ports = values({ prodHttps: 8443, caddyHttp: 8080, caddy: 5000, prodFront: 5000 })
+  const { content } = transformCaddyfile(CADDY, defaultConfig(), ports)
+
+  assert.match(content, /https_port 8443/)
+  assert.match(content, /http_port 8080/)
+  assert.match(content, /magsav\.duckdns\.org, magsav\.duckdns\.org:5000 \{/)
+  assert.match(content, /reverse_proxy localhost:5000/)
+})
+
+test('mediamtx et smoke tests du script de déploiement', () => {
+  const media = transformMediamtx(
+    MEDIAMTX,
+    defaultConfig(),
+    values({ mediaRtsp: 9554, mediaWebrtc: 9889, mediaApi: 9998 }),
+  ).content
+  assert.match(media, /rtspAddress: :9554/)
+  assert.match(media, /webrtcAddress: :9889/)
+  assert.match(media, /apiAddress: :9998/)
+
+  const deploy = transformDeployScript(
+    DEPLOY,
+    defaultConfig(),
+    values({ prodHttpApi: 4001, prodHttpsApi: 4002 }),
+  ).content
+  assert.match(deploy, /http:\/\/localhost:4001\/api\/health/)
+  assert.match(deploy, /https:\/\/localhost:4002\/api\/health/)
+  assert.ok(!deploy.includes('localhost:3002'))
+})
+
+test('validation : ports invalides et doublons avec les ports fixes', () => {
+  const config = defaultConfig()
+  assert.equal(validateGuidedValues(values(), config).ok, true)
+
+  const tv = validateGuidedValues(values({ prodHttpApi: 3001 }), config)
+  assert.equal(tv.ok, false)
+  assert.match(tv.error, /tvLegacy et prodHttpApi/)
+
+  const dev = validateGuidedValues(values({ prodHttpApi: 3003 }), config)
+  assert.equal(dev.ok, false)
+  assert.match(dev.error, /devApi et prodHttpApi/)
+
+  const consolePort = validateGuidedValues(values({ mediaApi: 4319 }), config)
+  assert.equal(consolePort.ok, false)
+  assert.match(consolePort.error, /consolePort et mediaApi/)
+
+  assert.equal(validateGuidedValues(values({ prodHttps: 70000 }), config).ok, false)
+})
+
+test('application réussie : seuls les services utiles sont redémarrés', async (t) => {
+  const sandbox = makeSandbox()
+  const { server, port: httpPort } = await startHttpServer()
+  t.after(() => {
+    sandbox.cleanup()
+    return new Promise((resolve) => server.close(resolve))
+  })
+  let httpsPort = await freePort()
+  while (httpsPort === httpPort) httpsPort = await freePort()
+
+  const result = await applyPortChanges(
+    sandbox.config,
+    'local',
+    values({ prodHttpApi: httpPort, prodHttpsApi: httpsPort }),
+    { timeoutMs: 30_000, healthAttempts: 1 },
+  )
+
+  assert.equal(result.applied, true)
+  assert.equal(result.code, 0)
+  assert.match(sandbox.read('ecosystem'), new RegExp(`PORT: "${httpPort}"`))
+  assert.match(sandbox.read('caddy'), /https_port 443/)
+  assert.ok(fs.existsSync(`${sandbox.files.ecosystem}.emag-bak`))
+  assert.ok(!fs.existsSync(`${sandbox.files.ecosystem}.emag-new`))
+
+  const log = fs.readFileSync(sandbox.log, 'utf8')
+  assert.match(log, /pm2 restart vehicules-backend/)
+  assert.match(log, /caddy reload/)
+  assert.ok(!log.includes('pm2 delete vehicules'), 'le front ne devait pas être redémarré')
+  assert.ok(!log.includes('restart mediamtx'), 'MediaMTX ne devait pas être redémarré')
+})
+
+test('échec de santé : rollback complet et services restaurés', async (t) => {
+  const sandbox = makeSandbox()
+  t.after(() => sandbox.cleanup())
+  const httpPort = await freePort()
+  let httpsPort = await freePort()
+  let frontPort = await freePort()
+  while (httpsPort === httpPort) httpsPort = await freePort()
+  while (frontPort === httpPort || frontPort === httpsPort) frontPort = await freePort()
+
+  const result = await applyPortChanges(
+    sandbox.config,
+    'local',
+    values({ prodHttpApi: httpPort, prodHttpsApi: httpsPort, prodFront: frontPort }),
+    { timeoutMs: 30_000, healthAttempts: 1 },
+  )
+
+  assert.equal(result.applied, false)
+  assert.equal(result.code, 4)
+  assert.match(result.output, /Configuration précédente restaurée/)
+
+  assert.equal(sandbox.read('ecosystem'), ECOSYSTEM)
+  assert.equal(sandbox.read('caddy'), CADDY)
+  assert.equal(sandbox.read('deploy'), DEPLOY)
+  assert.ok(!fs.existsSync(`${sandbox.files.ecosystem}.emag-new`))
+  assert.ok(!fs.existsSync(`${sandbox.files.caddy}.emag-new`))
+  assert.ok(fs.existsSync(`${sandbox.files.ecosystem}.emag-bak`))
+  assert.ok(fs.existsSync(`${sandbox.files.caddy}.emag-bak`))
+
+  const log = fs.readFileSync(sandbox.log, 'utf8')
+  assert.match(log, /pm2 delete vehicules vehicules-backend/)
+  assert.match(log, /pm2 start .*--only vehicules-backend/)
+  assert.match(log, /pm2 start .*--only vehicules/)
+  assert.ok(!log.includes('restart mediamtx'), 'MediaMTX ne devait pas être relancé')
+})
+
+test('validation Caddy en échec : aucun fichier remplacé ni service touché', async (t) => {
+  const sandbox = makeSandbox({ caddyFails: true })
+  t.after(() => sandbox.cleanup())
+
+  const result = await applyPortChanges(
+    sandbox.config,
+    'local',
+    values({ prodHttps: 8443 }),
+    { timeoutMs: 30_000, healthAttempts: 1 },
+  )
+
+  assert.equal(result.applied, false)
+  assert.equal(result.code, 1)
+  assert.match(result.error, /Caddyfile invalide/)
+  assert.equal(sandbox.read('ecosystem'), ECOSYSTEM)
+  assert.equal(sandbox.read('caddy'), CADDY)
+  assert.ok(!fs.existsSync(`${sandbox.files.ecosystem}.emag-bak`))
+  assert.ok(!fs.existsSync(`${sandbox.files.caddy}.emag-bak`))
+  const log = fs.existsSync(sandbox.log) ? fs.readFileSync(sandbox.log, 'utf8') : ''
+  assert.ok(!log.includes('pm2'), 'aucune commande pm2 ne devait être lancée')
+})

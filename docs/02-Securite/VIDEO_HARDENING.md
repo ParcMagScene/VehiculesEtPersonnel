@@ -1,7 +1,8 @@
 # SPEC — Sécurisation du module Vidéo (MediaMTX + proxy backend)
 
-> **Version** : 0.1.0 (T-P0-17)
+> **Version** : 1.0.0
 > **Statut** : `Actif — durcissement continu`
+> **Dernière MÀJ** : 8 décembre 2026
 > **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) — T-P0-17.
 
 ---
@@ -11,128 +12,134 @@
 Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
 `mediamtx.yml`) expose trois surfaces :
 
-- **API REST MediaMTX** (`:9997`) — administration des paths, publication,
-  contrôle.
-- **RTSP source pull** (`:8554`) — MediaMTX tire les flux depuis les caméras
-  IP internes (NVR Dahua, EZVIZ, Hikvision).
-- **WebRTC WHEP** (`:8889`) — clients web reçoivent le flux via WHEP.
-
-Risques identifiés :
+- **API REST MediaMTX** (`:9997`) — administration des paths.
+- **RTSP source pull** (`:8554`) — MediaMTX tire les flux des caméras/NVR.
+- **WebRTC WHEP** (`:8889`) — le backend y négocie les flux pour le navigateur.
 
 | # | Menace | Vecteur | Contrôle |
 |---|--------|---------|----------|
-| V1 | **SSRF** via URI RTSP fabriquée | Utilisateur admin qui saisit `rtsp://127.0.0.1:22/` ou `rtsp://169.254.169.254/` | `isBlockedIP()` dans `videoProxyService.js` (IPv4 loopback + link-local + IPv6 loopback + fc00::/fd00::) |
-| V2 | **Fuite credentials caméra** | Injection SQL, dump DB, log accidentel | Chiffrement AES-256-GCM (`VIDEO_CIPHER_KEY`) avant persistance en DB, jamais loggé |
-| V3 | **Publication arbitraire** sur MediaMTX | Publish RTSP depuis Internet → écrasement d'un path caméra | Bind API et publication sur loopback (`127.0.0.1`), pas d'exposition WAN |
-| V4 | **Fuite URI RTSP** dans les logs | Log `console.log(rtsp://user:pass@ip)` | Masquage systématique (`***@ip`) dans `video_access_logs.resource_uri` et logs applicatifs |
-| V5 | **Abus de rate** (start/stop stream) | Utilisateur ou script en boucle qui démarre/arrête un flux | Rate limit backend sur endpoints de contrôle (voir §4) |
-| V6 | **Traçabilité insuffisante** | Un accès vidéo légitime ne peut pas être retracé (qui, quand, pourquoi) | Table `video_access_logs` enrichie (user_id, user_name, camera_id, action, ip_address, user_agent, request_id, resource_uri masquée, response_status) |
+| V1 | **SSRF** via URI RTSP fabriquée | Admin saisissant `rtsp://127.0.0.1:22/` ou une IP link-local | `isBlockedIP()` (loopback IPv4/IPv6, link-local, ULA, `10.*`, `172.16-31.*`, `169.254.*`) |
+| V2 | **Fuite credentials caméra** | Dump DB, log accidentel, réponse API | Chiffrement AES-256-GCM (`VIDEO_CIPHER_KEY`), `rtsp_url` et `password_encrypted` absents des réponses, drapeaux `has_password` / `has_custom_rtsp_url`, masquage `***@` |
+| V3 | **Publication arbitraire** sur MediaMTX | Publish RTSP depuis le LAN/WAN | Bind loopback en production, pas d’exposition WAN, auth interne si publication légitime |
+| V4 | **Fuite URI RTSP** dans les logs | Log d’une URL complète | Masquage systématique dans `video_access_logs.resource_uri` et les logs |
+| V5 | **Abus de rate** | Boucle start/stop ou WHEP | 120 requêtes/min/utilisateur, reconnexions front bornées |
+| V6 | **Traçabilité insuffisante** | Accès non attribuable | `video_access_logs` : utilisateur, caméra, action, IP, user-agent, request-id, URI masquée, statut |
 
 ---
 
-## 2. Contrôles en place (état 2026-07-09)
+## 2. État constaté au 8 décembre 2026
 
-- **V1 SSRF** : `apps/api/videoProxyService.js::isBlockedIP` bloque IPv4
-  (`127.*`, `10.*`, `172.16-31.*`, `169.254.*`, `0.*`, `255.*`) et IPv6
-  loopback + link-local + ULA. À invoquer avant tout `fetch()` ou
-  démarrage de stream.
-- **V2 cred chiffrement** : `videoProxyService.js::getKeyBuffer()` charge
-  la clé depuis `VIDEO_CIPHER_KEY` (fail-fast en prod si absente,
-  génération auto en dev). Passwords caméras jamais loggés en clair.
-- **V4 URI masquée** : les inserts dans `video_access_logs.details`
-  utilisent le pattern `rtsp://***@<host>:<port>/<path>` (voir §5).
-- **V6 traçabilité de base** : `video_access_logs` avec `user_id`,
-  `camera_id`, `action`, `ip_address`, `details`, `created_at`
-  (migration `apps/api/migrations/video-v1.js`).
+- **API MediaMTX** : le `mediamtx.yml` local écoute encore sur `:9997`
+  (toutes interfaces), et non `127.0.0.1:9997`.
+- **RTSP** : le fichier local écoute sur `:8554` (toutes interfaces), alors que
+  le canevas `mediamtx.yml.example` cible `127.0.0.1:8554`.
+- **WHEP** : `:8889` est exposé sur toutes interfaces pour permettre aux
+  clients du LAN de lire les flux ; il doit rester derrière le reverse proxy
+  et ne jamais être publié sur le WAN.
+- **Paths** : `cam-<id>` et `playback-<id>` sont créés dynamiquement par le
+  backend via l’API MediaMTX, avec `sourceOnDemand`. Aucun credential n’est
+  stocké dans `mediamtx.yml`.
+- **Credentials** : les mots de passe sont chiffrés en base. Une URL RTSP
+  personnalisée peut contenir d’anciens identifiants ; depuis le correctif
+  `buildRtspUrl`, un mot de passe fourni remplace ceux de l’URL avant
+  publication dans MediaMTX.
 
----
-
-## 3. Contrôles à ajouter (roadmap T-P0-17)
-
-- **V3 isolation réseau** — voir §4 (mediamtx.yml + firewall externe).
-- **V5 rate limit publication / control** — voir §4.
-- **V6 enrichissement `video_access_logs`** — voir §5.
+> ⚠️ Le fichier `mediamtx.yml` local n’est pas encore aligné sur la cible
+> loopback. C’est un point à corriger avant toute exposition du proxy au WAN.
 
 ---
 
-## 4. Isolation réseau MediaMTX
+## 3. Isolation réseau
 
-Le fichier `mediamtx.yml` est **hors dépôt Git** (voir `.gitignore`).
-Chaque déploiement doit suivre le canevas
-`mediamtx.yml.example` avec les recommandations suivantes :
+Le fichier `mediamtx.yml` est **hors dépôt Git** (voir `.gitignore`). Chaque
+déploiement doit suivre le canevas `mediamtx.yml.example` :
 
-- **Bind API sur loopback uniquement** :
-  ```yaml
-  apiAddress: 127.0.0.1:9997
-  ```
-  Aucun accès admin depuis le LAN, sauf via SSH tunnel.
+```yaml
+api: yes
+apiAddress: 127.0.0.1:9997
 
-- **Bind publication RTSP sur loopback uniquement** si les caméras sont
-  toutes tirées en mode `pull` (source distante) — ce qui est notre cas :
-  ```yaml
-  rtspAddress: 127.0.0.1:8554
-  ```
-  Si un flux `push` légitime est nécessaire, ajouter `authMethod: internal`
-  + `authInternalUsers` avec IPs restreintes.
+webrtc: yes
+webrtcAddress: :8889
 
-- **Firewall externe** : reverse proxy TLS (Caddy) doit être le seul
-  point d'entrée public. Ne jamais exposer 9997 / 8554 / 8889 sur le WAN.
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
 
-- **Rate limit publication (application)** : `POST /api/cameras/:id/start-stream`
-  et `POST /api/cameras/:id/stop-stream` doivent être limités
-  (par ex. 10 requêtes / minute / user) via `express-rate-limit`. Cette
-  limite est plus pertinente que celle offerte nativement par MediaMTX.
+rtmp: no
+hls: no
+srt: no
+```
+
+- **API** : loopback uniquement. Un accès distant passe par un tunnel SSH.
+- **RTSP** : loopback uniquement tant que toutes les sources sont en `pull`.
+  Pour un `push` légitime, ajouter `authMethod: internal` et des utilisateurs
+  restreints par IP.
+- **WHEP** : ne pas exposer 8889 directement sur Internet. Le reverse proxy
+  TLS doit être le seul point d’entrée.
+- **Firewall** : vérifier depuis l’extérieur que 9997 / 8554 / 8889 sont
+  fermés (`nmap`).
 
 ---
 
-## 5. Enrichissement `video_access_logs`
+## 4. Credentials et rotation
 
-Colonnes existantes : `id`, `user_id`, `user_name`, `camera_id`,
-`camera_name`, `action`, `ip_address`, `details`, `created_at`.
+1. Le mot de passe est saisi dans **Paramètres → Gestion → Caméras vidéo →
+   Configurer → Mot de passe RTSP**, puis chiffré en base. Un champ vide
+   conserve le secret existant ; une valeur le définit ou le remplace.
+2. La liste et la fiche caméra ne renvoient jamais `password_encrypted` ni
+   `rtsp_url` ; elles exposent `username`, `has_password` et
+   `has_custom_rtsp_url` pour que le formulaire reste utilisable sans fuite.
+3. `buildRtspUrl(camera, password)` construit l’URL :
+   - URL personnalisée + mot de passe fourni → remplace `username` et
+     `password` dans l’URL ;
+   - URL personnalisée sans mot de passe → conserve l’URL existante ;
+   - pas d’URL personnalisée → construit le chemin selon la marque et le
+     profil (`main`/`sub`).
+4. Le path MediaMTX est ajouté ou patché avec cette URL.
+5. En cas de `401`, le compte NVR est peut-être verrouillé après plusieurs
+   échecs. Ne pas lancer de boucle de reconnexion agressive ; attendre le
+   déverrouillage ou vérifier le compte dans l’interface du NVR.
 
-Colonnes ajoutées (T-P0-17) :
+Ne jamais journaliser l’URL complète : utiliser `maskRtspUri()`.
 
-| Colonne | Type | Description |
-|---------|------|-------------|
-| `user_agent` | TEXT | En-tête HTTP `User-Agent` du client. |
-| `request_id` | TEXT | UUID de traçabilité inter-service (corrélation logs). |
-| `resource_uri` | TEXT | URI RTSP masquée (`rtsp://***@host:port/path`) — jamais l'URI complète. |
-| `response_status` | INTEGER | Code HTTP de la réponse (200, 401, 403, 500, ...). |
+---
 
-Migration : `ALTER TABLE video_access_logs ADD COLUMN <name>` idempotent
-via `pragma table_info(video_access_logs)` — voir
-`apps/api/migrations/video-v1.js`.
+## 5. Journalisation
 
-Enum `action` reste identique (`view`, `snapshot`, `ptz`, `start_stream`,
-`stop_stream`).
+Colonnes de `video_access_logs` : `id`, `user_id`, `user_name`, `camera_id`,
+`camera_name`, `action`, `ip_address`, `details`, `user_agent`, `request_id`,
+`resource_uri`, `response_status`, `created_at`.
+
+`resource_uri` contient uniquement `rtsp://***@host:port/path`.
+Actions : `view`, `snapshot`, `ptz`, `start_stream`, `stop_stream`,
+`playback`.
 
 ---
 
 ## 6. Checklist déploiement production
 
-- [ ] `VIDEO_CIPHER_KEY` défini dans `.env` prod (32 bytes hex).
-- [ ] `mediamtx.yml` prod utilise `apiAddress: 127.0.0.1:9997`.
-- [ ] Aucun port MediaMTX (9997, 8554, 8889) accessible depuis le WAN
-      (vérification `nmap` externe).
-- [ ] Rate limit `express-rate-limit` actif sur les endpoints de
-      contrôle stream.
-- [ ] Table `video_access_logs` contient les 4 nouvelles colonnes
-      (`pragma table_info(video_access_logs)` → 13 colonnes).
-- [ ] Tests unitaires `videoProxyService` verts en CI (SSRF, chiffrement,
-      parsing URI).
+- [ ] `VIDEO_CIPHER_KEY` défini dans `.env` prod (64 caractères hex).
+- [ ] `mediamtx.yml` prod : `apiAddress: 127.0.0.1:9997`,
+      `rtspAddress: 127.0.0.1:8554`.
+- [ ] Aucun port MediaMTX accessible depuis le WAN (9997, 8554, 8889).
+- [ ] WHEP derrière le reverse proxy TLS, jamais exposé en clair.
+- [ ] Rate limit actif sur les routes WHEP / snapshots.
+- [ ] `video_access_logs` contient les colonnes d’audit (13 colonnes).
+- [ ] Tests `video-proxy-service` verts (SSRF, chiffrement, URL personnalisée).
+- [ ] Un flux réel a été testé après rotation de mot de passe, sans boucle de
+      reconnexion.
 
 ---
 
 ## 7. Rollback
 
-Aucun impact fonctionnel si :
+- Les colonnes d’audit supplémentaires sont additives ; les anciens inserts
+  restent valides.
+- Le rate limit peut être désactivé par configuration sans changer le schéma.
+- Une rotation de mot de passe peut être annulée en ressaisissant l’ancien
+  mot de passe dans la fiche caméra ; le path MediaMTX est patché à la
+  prochaine négociation WHEP.
+- Le fichier `mediamtx.yml` n’est jamais modifié automatiquement par le code :
+  seul `mediamtx.yml.example` documente la cible.
 
-- Les nouvelles colonnes de `video_access_logs` restent vides (les inserts
-  qui n'écrivent pas dans ces colonnes restent valides).
-- Le rate limit peut être désactivé via variable d'environnement (voir
-  code du middleware).
-- Le fichier `mediamtx.yml` n'est jamais modifié automatiquement par
-  cette itération : seul `mediamtx.yml.example` est mis à jour.
-
-Ref : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) —
-T-P0-17 · Vidéo — Sécurisation MediaMTX + logs enrichis.
+Réf. : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) —
+T-P0-17.

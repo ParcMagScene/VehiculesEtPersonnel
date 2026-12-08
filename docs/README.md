@@ -48,7 +48,7 @@
 - [SONOS_FULL_GUI_PLAN.md](05-Specs/SONOS_FULL_GUI_PLAN.md) — Plan GUI Sonos complet
 - [UNIFICATION_PERSONS_DRIVERS.md](05-Specs/UNIFICATION_PERSONS_DRIVERS.md) — Design doc unification persons/drivers
 - [Annotations_PDF_ViT.md](05-Specs/Annotations_PDF_ViT.md) — 🔴 Spec future : Annotations PDF + Vision Transformer
-- [MODULE_VIDEO.md](05-Specs/MODULE_VIDEO.md) — 🔴 Spec future : Module vidéo WebRTC
+- [MODULE_VIDEO.md](05-Specs/MODULE_VIDEO.md) — ✅ Implémenté : module vidéo WebRTC (MediaMTX, WHEP, PTZ, replay NVR)
 - [MODE_VS_CODE.md](05-Specs/MODE_VS_CODE.md) — 🟢 Thème VS Code (implémenté)
 - [taxonomie-unifiee.md](05-Specs/taxonomie-unifiee.md) — Référence des 13 familles, catégories, types
 - [taxonomie-fournisseurs.md](05-Specs/taxonomie-fournisseurs.md) — Référence fournisseurs, marques, modèles

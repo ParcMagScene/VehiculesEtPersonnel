@@ -147,3 +147,6 @@ apps/api/display-data/
 
 # Prevent phantom nested apps dir (legacy runtime logs)
 apps/api/apps/
+
+# Secret temporaire de dépannage NVR (jamais versionné)
+apps/api/.nvr-password.tmp

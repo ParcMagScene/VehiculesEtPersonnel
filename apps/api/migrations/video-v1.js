@@ -132,6 +132,7 @@ export function runVideoMigrations(db) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       camera_ids TEXT NOT NULL DEFAULT '[]',
+      size INTEGER NOT NULL DEFAULT 4,
       user_id INTEGER,
       is_shared BOOLEAN DEFAULT 1,
       created_at DATETIME DEFAULT (datetime('now')),
@@ -140,6 +141,38 @@ export function runVideoMigrations(db) {
     logger.info('  ✅ Migration video: table camera_presets OK');
   } catch (e) {
     if (!e.message.includes('already exists')) logger.warn('Migration camera_presets:', e.message);
+  }
+
+  // ─── 6bis. Taille du preset (2 à 8 caméras) ───
+  // Ajout idempotent pour les bases existantes, puis alignement de la taille
+  // sur le nombre de caméras déjà enregistrées (borné à 2..8).
+  try {
+    const cols = db.pragma('table_info(camera_presets)');
+    let sizeAdded = false;
+    if (!cols.some((c) => c.name === 'size')) {
+      db.exec('ALTER TABLE camera_presets ADD COLUMN size INTEGER NOT NULL DEFAULT 4');
+      sizeAdded = true;
+      logger.info('  ✅ Migration video: colonne camera_presets.size ajoutée');
+    }
+    // Ne backfiller qu'une seule fois : une taille choisie par l'utilisateur
+    // (ex. 8 emplacements pour 2 caméras) doit survivre aux redémarrages.
+    if (sizeAdded) {
+      const rows = db.prepare('SELECT id, camera_ids FROM camera_presets').all();
+      const update = db.prepare('UPDATE camera_presets SET size = ? WHERE id = ?');
+      for (const row of rows) {
+        let count = 0;
+        try {
+          const ids = JSON.parse(row.camera_ids || '[]');
+          count = Array.isArray(ids) ? ids.length : 0;
+        } catch {
+          count = 0;
+        }
+        const size = Math.max(2, Math.min(8, count || 4));
+        update.run(size, row.id);
+      }
+    }
+  } catch (e) {
+    logger.warn('Migration camera_presets.size:', e.message);
   }
 
   // ─── 7. Nettoyage sessions expirées (> 24h) ───

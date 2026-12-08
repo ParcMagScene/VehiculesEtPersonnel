@@ -2183,7 +2183,7 @@ L'import CSV crée automatiquement la hiérarchie de catégories avec des icône
 
 ### CRIT-01 · Backups production défaillants (chemins cassés)
 
-**Fichiers** : `apps/api/backup-database.sh:4-5`, `apps/api/backup-on-stop.sh:4-5`, `apps/api/ecosystem.config.js:9`  
+**Fichiers** : `apps/api/backup-database.sh:4-5`, `apps/api/backup-on-stop.sh:4-5`, `apps/api/ecosystem.config.cjs:9`
 **Impact** : ⚠️ **AUCUN BACKUP N'EST CRÉÉ** lors des redémarrages PM2
 
 Les scripts de sauvegarde pointent vers l'ancien chemin `$REPO_ROOT/server/vehicules.db` alors que la DB est en `$REPO_ROOT/apps/api/vehicules.db`. PM2 appelle ces scripts (`post_update`) mais ils échouent silencieusement.
@@ -2756,7 +2756,7 @@ Validation par extension seule (`.jpg.php` passe).
 | MED-12 | Rate limiting vidéo in-memory (volatile) | videoRoutes.js:14 | TTL cleanup |
 | MED-13 | JSON.parse sans try/catch (frontend) | api/base.js:61, AuthContext.jsx:64 | `safeJSONParse()` |
 | MED-14 | Cache version SW manuelle (v45) | public/sw.js:4 | Versionner au build |
-| MED-15 | Log permissions non vérifiées | ecosystem.config.js:12 | `chmod 700 logs/` |
+| MED-15 | Log permissions non vérifiées | ecosystem.config.cjs:12 | `chmod 700 logs/` |
 | MED-16 | Category parent_id cycle possible | equipmentRoutes.js:180 | Cycle detection |
 | MED-17 | Double-assignment équipement | equipmentRoutes.js:850 | Transaction atomique |
 | MED-18 | ReDoS potentiel dans recherche | annuaireRoutes.js:475 | Set lookup au lieu de regex |
@@ -2777,8 +2777,8 @@ Validation par extension seule (`.jpg.php` passe).
 | LOW-07 | Constantes congés hardcodées | leaveRoutes.js:25 |
 | LOW-08 | Coercion implicite de types | equipmentRoutes.js:470 |
 | LOW-09 | Domain production dans logs deploy | safe-deploy.sh:77 |
-| LOW-10 | PM2 chemins absolus user-specific | ecosystem.config.js:3-5 |
-| LOW-11 | Pas d'utilisateur système dédié | ecosystem.config.js |
+| LOW-10 | PM2 chemins absolus user-specific | ecosystem.config.cjs:3-5 |
+| LOW-11 | Pas d'utilisateur système dédié | ecosystem.config.cjs |
 | LOW-12 | Exposition domaine Dynamic DNS | safe-deploy.sh |
 
 ---

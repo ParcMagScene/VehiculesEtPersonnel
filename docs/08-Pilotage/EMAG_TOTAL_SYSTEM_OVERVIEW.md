@@ -152,10 +152,10 @@ eM@g est un monolithe métier documenté, robuste sur ses fondamentaux, entré e
 - **MediaMTX** : proxy vidéo entre RTSP caméras et WebRTC frontend.
   - Configuration : `mediamtx.yml` (dérivé de `mediamtx.yml.example`), API `:9997`, WebRTC/WHEP `:8889`, RTSP `:8554`.
   - Sources caméras : `paths.cam-{id}` avec `sourceOnDemand`, `sourceOnDemandStartTimeout`, `sourceOnDemandCloseAfter`.
-  - Processus PM2 dédié (`mediamtx` dans `ecosystem.config.js`).
+  - Processus PM2 dédié (`mediamtx` dans `ecosystem.config.cjs`).
 - **Backend vidéo** (`videoRoutes.js`, `videoProxyService.js`) :
   - CRUD caméras : `/api/video/cameras`, chiffrement AES-256-GCM des mots de passe RTSP.
-  - Streaming WHEP : `/api/video/cameras/:id/stream`, `whepExchange`, `whepDelete`, `whepPlaybackExchange`.
+  - Streaming WHEP : `/api/video/cameras/:id/whep`, `whepExchange`, `whepDelete`, `whepPlaybackExchange`.
   - Snapshot HTTP, commandes PTZ, recherche d’enregistrements NVR Dahua.
   - Journal d’accès `video_access_logs`.
   - Rate limit dédié 120 req/min/utilisateur.
@@ -607,7 +607,7 @@ Format pour chaque module : rôle, flux, composants, endpoints, tables, interact
 - **Rôle** : intégration vidéosurveillance avec streaming, snapshot, PTZ et recherche d’enregistrements.
 - **Flux métier** : configuration caméra (chiffrement password RTSP) → construction URL RTSP profil marque → publication vers MediaMTX (paths cam-{id}, sourceOnDemand) → exchange WHEP côté frontend (WebRTC) → snapshot HTTP → PTZ → recherche enregistrements NVR (Dahua) → journalisation accès.
 - **Composants clés** : VideoPanel, CameraStreamPlayer, PresetDetachedView, RecordingsSearchModal.
-- **Endpoints** : `/api/video/cameras`, `/api/video/cameras/:id/stream`, `/api/video/cameras/:id/snapshot`, `/api/video/cameras/:id/ptz`, `/api/video/recordings/search`, `/api/video/access-logs`, `/api/video/tv/cameras`, `/api/video/tv/cameras/:id/whep`.
+- **Endpoints** : `/api/video/cameras`, `/api/video/cameras/:id/whep`, `/api/video/cameras/:id/snapshot`, `/api/video/cameras/:id/ptz`, `/api/video/cameras/:id/recordings`, `/api/video/logs`, `/api/video/tv/cameras`, `/api/video/tv/cameras/:id/whep`.
 - **Tables** : `video_cameras` (rtsp_url, rtsp_port, http_port, ptz_supported, brand, model), `video_access_logs`.
 - **Interactions** : MediaMTX, NVR Dahua, MediaMTX PM2, TV-client, auth admin.
 - **Risques techniques** : dépendance forte au réseau local ; MediaMTX peut être un SPOF ; charge WebRTC sur proxy.
@@ -784,7 +784,7 @@ Format pour chaque module : rôle, flux, composants, endpoints, tables, interact
 - Annuaire : `POST /api/annuaire/import`.
 - Display : `GET /api/display/tv-public-state`, `POST /api/display/alarm/test`.
 - Sonos : `GET /api/sonos/now-playing`, `POST /api/sonos/play/:zone`.
-- Vidéo : `GET /api/video/cameras/:id/stream`, `GET /api/video/recordings/search`.
+- Vidéo : `POST /api/video/cameras/:id/whep`, `GET /api/video/cameras/:id/recordings`.
 - Google : `GET /api/google/auth`, `POST /api/google/sync/pull-reservations`.
 - Health : `GET /api/health`.
 

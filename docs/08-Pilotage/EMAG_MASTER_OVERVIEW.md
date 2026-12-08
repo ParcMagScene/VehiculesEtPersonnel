@@ -329,7 +329,7 @@ Le choix est efficace et léger, mais dépend d’une topologie réseau stable e
 - Rôle : exposer un module de vidéosurveillance et de contrôle caméra dans eM@g.
 - Flux métier : configuration d’une caméra, stockage chiffré des secrets RTSP, ouverture de flux WebRTC via proxy, snapshot, PTZ, recherche d’enregistrements NVR, journalisation des accès.
 - Composants clés : vues vidéo, flux détachés, intégration MediaMTX, recherche NVR.
-- Endpoints API : /api/video/cameras, /api/video/cameras/:id/stream, /api/video/cameras/:id/snapshot, /api/video/cameras/:id/ptz, /api/video/recordings/search, /api/video/access-logs, endpoints TV vidéo dédiés.
+- Endpoints API : /api/video/cameras, /api/video/cameras/:id/whep, /api/video/cameras/:id/snapshot, /api/video/cameras/:id/ptz, /api/video/cameras/:id/recordings, /api/video/logs, endpoints TV vidéo dédiés.
 - Tables DB : video_cameras, video_access_logs et structures associées selon l’état documentaire.
 - Interactions : TV-token pour certains flux dédiés, MediaMTX, NVR Dahua, auth admin.
 - Risques : module très dépendant de l’environnement réseau et des équipements externes ; supervision et tests de flux indispensables ; charge possible sur proxy vidéo.

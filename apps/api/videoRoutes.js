@@ -152,6 +152,31 @@ export function maskRtspUri(uri) {
   return uri.replace(/^(rtsp|rtsps|http|https):\/\/[^@/]+@/i, (_m, scheme) => `${scheme}://***@`);
 }
 
+// [CONFIG CAMÉRA] Projection sûre vers le client : jamais de mot de passe
+// chiffré ni d'URL RTSP contenant des identifiants. Les drapeaux permettent au
+// formulaire d'afficher « déjà défini » sans exposer le secret.
+export function toClientCamera(camera) {
+  if (!camera) return camera;
+  const { password_encrypted: passwordEncrypted, rtsp_url: rtspUrl, ...rest } = camera;
+  return {
+    ...rest,
+    has_password: !!passwordEncrypted,
+    has_custom_rtsp_url: !!rtspUrl,
+  };
+}
+
+// Le formulaire ne reçoit pas l'URL complète (elle peut contenir des
+// identifiants) et peut envoyer des champs vides. Une valeur vide conserve la
+// configuration existante au lieu de l'effacer involontairement.
+export function resolveCameraUpdate(existing, input = {}) {
+  const keepExisting = (value, current) =>
+    value === undefined || value === null || value === '' ? current : value;
+  return {
+    rtsp_url: keepExisting(input.rtsp_url, existing.rtsp_url),
+    username: keepExisting(input.username, existing.username),
+  };
+}
+
 export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   // ═══ Garde d'écriture ═══
   // Les presets de caméras portent `requireNotReadOnly` (création, édition,
@@ -171,19 +196,20 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       const cameras = db
         .prepare(
           `
-        SELECT id, name, brand, model, ip, rtsp_url, rtsp_port, http_port, ptz_supported,
-               location, affaire_id, zone, enabled, stream_profile, channel, status,
-               sort_order, notes, last_seen, created_at, updated_at
+        SELECT id, name, brand, model, ip, rtsp_url, rtsp_port, http_port,
+               username, password_encrypted, ptz_supported, location, affaire_id,
+               zone, enabled, stream_profile, channel, status, sort_order, notes,
+               last_seen, created_at, updated_at
         FROM cameras ORDER BY sort_order, name
       `,
         )
         .all();
-      // Ne jamais exposer username/password — ajouter flag playback & retirer rtsp_url
-      const result = cameras.map((c) => {
-        const supportsPlayback = !!extractDahuaChannel(c);
-        const { rtsp_url: _rtsp_url, ...rest } = c;
-        return { ...rest, supports_playback: supportsPlayback };
-      });
+      // `toClientCamera` retire le secret et l'URL complète, mais conserve
+      // l'identifiant et les drapeaux nécessaires à la fiche de configuration.
+      const result = cameras.map((c) => ({
+        ...toClientCamera(c),
+        supports_playback: !!extractDahuaChannel(c),
+      }));
       res.json(result);
     } catch (error) {
       logger.error('GET /api/video/cameras:', error);
@@ -191,8 +217,8 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     }
   });
 
-  // GET /api/video/cameras/:id
-  app.get('/api/video/cameras/:id', authenticateToken, (req, res) => {
+  // GET /api/video/cameras/:id — fiche de configuration (admin uniquement)
+  app.get('/api/video/cameras/:id', authenticateToken, requireAdmin, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
@@ -200,19 +226,15 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         .prepare(
           `
         SELECT id, name, brand, model, ip, rtsp_url, rtsp_port, http_port,
-               username, ptz_supported, location, affaire_id, zone, enabled,
-               stream_profile, snapshot_path, channel, status, sort_order, notes,
-               last_seen, created_at, updated_at
+               username, password_encrypted, ptz_supported, location, affaire_id,
+               zone, enabled, stream_profile, snapshot_path, channel, status,
+               sort_order, notes, last_seen, created_at, updated_at
         FROM cameras WHERE id = ?
       `,
         )
         .get(id);
       if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
-      // Masquer le mot de passe, indiquer seulement s'il existe
-      camera.hasPassword = !!db
-        .prepare('SELECT password_encrypted FROM cameras WHERE id = ?')
-        .get(id)?.password_encrypted;
-      res.json(camera);
+      res.json(toClientCamera(camera));
     } catch (error) {
       logger.error('GET /api/video/cameras/:id:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur' });
@@ -297,7 +319,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         }
 
         logger.info(`📹 Caméra créée: ${name} (${ip})`);
-        res.status(201).json({ ...camera, password_encrypted: undefined });
+        res.status(201).json(toClientCamera(camera));
       } catch (error) {
         logger.error('POST /api/video/cameras:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });
@@ -341,11 +363,14 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
           channel,
         } = req.body;
 
-        // Chiffrer le nouveau mot de passe seulement s'il est fourni
+        // Chiffrer le nouveau mot de passe seulement s'il est fourni.
+        // Une chaîne vide signifie « conserver le secret existant ».
         let passwordEncrypted = existing.password_encrypted;
         if (password !== undefined && password !== null && password !== '') {
           passwordEncrypted = encryptPassword(password);
         }
+
+        const resolved = resolveCameraUpdate(existing, { rtsp_url, username });
 
         db.prepare(
           `
@@ -361,10 +386,10 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
           brand ?? existing.brand,
           model ?? existing.model,
           ip ?? existing.ip,
-          rtsp_url ?? existing.rtsp_url,
+          resolved.rtsp_url,
           rtsp_port ?? existing.rtsp_port,
           http_port ?? existing.http_port,
-          username ?? existing.username,
+          resolved.username,
           passwordEncrypted,
           ptz_supported !== undefined ? (ptz_supported ? 1 : 0) : existing.ptz_supported,
           location ?? existing.location,
@@ -382,13 +407,17 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         // Re-enregistrer dans le proxy
         const updated = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
         if (updated.enabled) {
-          const pwd = password || decryptPassword(passwordEncrypted) || '';
+          const pwd =
+            password ||
+            decryptPassword(passwordEncrypted) ||
+            extractPasswordFromRtspUrl(updated) ||
+            '';
           const rtsp = buildRtspUrl(updated, pwd);
           registerStreamInProxy(id, rtsp).catch(() => {});
         }
 
         logger.info(`📹 Caméra modifiée: ${updated.name} (id=${id})`);
-        res.json({ ...updated, password_encrypted: undefined });
+        res.json(toClientCamera(updated));
       } catch (error) {
         logger.error('PUT /api/video/cameras/:id:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });
@@ -1003,7 +1032,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ═══════════════════════════════════════════════════════════════
-  //  PRESETS — Vues multi-caméras (4 max)
+  //  PRESETS — Vues multi-caméras (2 à 8 caméras)
   // ═══════════════════════════════════════════════════════════════
 
   // GET /api/video/presets — Presets partagés + perso de l'utilisateur
@@ -1013,7 +1042,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       const presets = db
         .prepare(
           `
-        SELECT id, name, camera_ids, user_id, is_shared, created_at, updated_at
+        SELECT id, name, camera_ids, size, user_id, is_shared, created_at, updated_at
         FROM camera_presets
         WHERE is_shared = 1 OR user_id = ?
         ORDER BY name
@@ -1037,17 +1066,28 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       try {
         const { name, camera_ids } = req.body;
         if (!name?.trim()) return res.status(400).json({ success: false, error: 'Nom requis' });
-        if (!Array.isArray(camera_ids) || camera_ids.length === 0 || camera_ids.length > 4) {
-          return res.status(400).json({ success: false, error: 'Sélectionnez 1 à 4 caméras' });
+        if (!Array.isArray(camera_ids) || camera_ids.length < 2 || camera_ids.length > 8) {
+          return res.status(400).json({ success: false, error: 'Sélectionnez 2 à 8 caméras' });
+        }
+        const size = Number(req.body.size) || Math.max(2, Math.min(8, camera_ids.length));
+        if (size < 2 || size > 8) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'La taille doit être comprise entre 2 et 8' });
+        }
+        if (camera_ids.length > size) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Le nombre de caméras dépasse la taille du preset' });
         }
         const result = db
           .prepare(
             `
-        INSERT INTO camera_presets (name, camera_ids, user_id, is_shared)
-        VALUES (?, ?, ?, 1)
+        INSERT INTO camera_presets (name, camera_ids, size, user_id, is_shared)
+        VALUES (?, ?, ?, ?, 1)
       `,
           )
-          .run(name.trim(), JSON.stringify(camera_ids), req.user.id);
+          .run(name.trim(), JSON.stringify(camera_ids), size, req.user.id);
         const preset = db
           .prepare('SELECT * FROM camera_presets WHERE id = ?')
           .get(result.lastInsertRowid);
@@ -1078,16 +1118,35 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
             .json({ success: false, error: 'Vous ne pouvez modifier que vos propres presets' });
         }
         const { name, camera_ids } = req.body;
-        if (camera_ids && (!Array.isArray(camera_ids) || camera_ids.length > 4)) {
-          return res.status(400).json({ success: false, error: 'Maximum 4 caméras' });
+        if (
+          camera_ids &&
+          (!Array.isArray(camera_ids) || camera_ids.length < 2 || camera_ids.length > 8)
+        ) {
+          return res.status(400).json({ success: false, error: 'Sélectionnez 2 à 8 caméras' });
+        }
+        const nextCameraIds = camera_ids || JSON.parse(existing.camera_ids || '[]');
+        const size =
+          Number(req.body.size) ||
+          Number(existing.size) ||
+          Math.max(2, Math.min(8, nextCameraIds.length));
+        if (size < 2 || size > 8) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'La taille doit être comprise entre 2 et 8' });
+        }
+        if (nextCameraIds.length > size) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'Le nombre de caméras dépasse la taille du preset' });
         }
         db.prepare(
           `
-        UPDATE camera_presets SET name = ?, camera_ids = ?, updated_at = datetime('now') WHERE id = ?
+        UPDATE camera_presets SET name = ?, camera_ids = ?, size = ?, updated_at = datetime('now') WHERE id = ?
       `,
         ).run(
           name?.trim() || existing.name,
           camera_ids ? JSON.stringify(camera_ids) : existing.camera_ids,
+          size,
           id,
         );
         const updated = db.prepare('SELECT * FROM camera_presets WHERE id = ?').get(id);

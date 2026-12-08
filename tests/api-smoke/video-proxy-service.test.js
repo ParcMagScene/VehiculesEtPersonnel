@@ -15,7 +15,8 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 
 import db from '../../apps/api/database.js';
-import { maskRtspUri } from '../../apps/api/videoRoutes.js';
+import { cameraUpdateSchema } from '../../apps/api/schemas/video.js';
+import { maskRtspUri, resolveCameraUpdate, toClientCamera } from '../../apps/api/videoRoutes.js';
 import {
   buildRtspUrl,
   decryptPassword,
@@ -83,9 +84,28 @@ describe('videoProxyService.buildRtspUrl (T-P0-17 SSRF)', () => {
     assert.equal(buildRtspUrl(camera2, ''), 'rtsps://camera.local/live');
   });
 
+  it('remplace les identifiants d’une URL personnalisée quand un mot de passe est fourni', () => {
+    const camera = {
+      rtsp_url: 'rtsp://888888:ancien@192.168.1.10:554/cam/realmonitor?channel=2&subtype=0',
+      username: '888888',
+    };
+    assert.equal(
+      buildRtspUrl(camera, 'nouveau'),
+      'rtsp://888888:nouveau@192.168.1.10:554/cam/realmonitor?channel=2&subtype=0',
+    );
+  });
+
+  it('préserve les identifiants d’une URL personnalisée sans mot de passe fourni', () => {
+    const camera = { rtsp_url: 'rtsp://888888:ancien@192.168.1.10:554/stream1' };
+    assert.equal(buildRtspUrl(camera, ''), camera.rtsp_url);
+  });
+
   it('rejette rtsp_url avec scheme invalide', () => {
     assert.throws(() => buildRtspUrl({ rtsp_url: 'http://x/y' }, ''), /rtsp:\/\/|rtsps:\/\//);
-    assert.throws(() => buildRtspUrl({ rtsp_url: 'file:///etc/passwd' }, ''), /rtsp:\/\/|rtsps:\/\//);
+    assert.throws(
+      () => buildRtspUrl({ rtsp_url: 'file:///etc/passwd' }, ''),
+      /rtsp:\/\/|rtsps:\/\//,
+    );
   });
 
   it('throw SSRF quand camera.ip est bloquee', () => {
@@ -114,7 +134,7 @@ describe('videoProxyService.encryptPassword / decryptPassword (T-P0-17 credentia
     assert.equal(decryptPassword(encrypted), secret);
   });
 
-  it("encryptPassword input vide/null renvoie null (pas de chiffrement inutile)", () => {
+  it('encryptPassword input vide/null renvoie null (pas de chiffrement inutile)', () => {
     assert.equal(encryptPassword(''), null);
     assert.equal(encryptPassword(null), null);
     assert.equal(encryptPassword(undefined), null);
@@ -138,6 +158,62 @@ describe('videoProxyService.encryptPassword / decryptPassword (T-P0-17 credentia
   });
 });
 
+describe('videoRoutes.toClientCamera (configuration caméra)', () => {
+  it('conserve username et les drapeaux sans exposer le secret ni l’URL', () => {
+    const client = toClientCamera({
+      id: 7,
+      username: '888888',
+      password_encrypted: 'iv:tag:ciphertext',
+      rtsp_url: 'rtsp://888888:secret@192.168.205.10:554/cam/realmonitor',
+      name: 'NVR canal 1',
+    });
+
+    assert.equal(client.username, '888888');
+    assert.equal(client.has_password, true);
+    assert.equal(client.has_custom_rtsp_url, true);
+    assert.equal(client.password_encrypted, undefined);
+    assert.equal(client.rtsp_url, undefined);
+    assert.equal(client.name, 'NVR canal 1');
+  });
+
+  it('signale une caméra sans secret ni URL personnalisée', () => {
+    const client = toClientCamera({ id: 8, password_encrypted: null, rtsp_url: null });
+    assert.equal(client.has_password, false);
+    assert.equal(client.has_custom_rtsp_url, false);
+  });
+});
+
+describe('videoRoutes.resolveCameraUpdate — formulaire caméra', () => {
+  const existing = {
+    username: '888888',
+    rtsp_url: 'rtsp://888888:ancien@192.168.205.10:554/cam/realmonitor',
+  };
+
+  it('conserve identifiant et URL quand les champs sont vides', () => {
+    assert.deepEqual(resolveCameraUpdate(existing, { username: '', rtsp_url: '' }), {
+      username: '888888',
+      rtsp_url: existing.rtsp_url,
+    });
+  });
+
+  it('accepte une nouvelle URL et un nouvel identifiant', () => {
+    assert.deepEqual(
+      resolveCameraUpdate(existing, { username: 'admin', rtsp_url: 'rtsp://cam.local/live' }),
+      { username: 'admin', rtsp_url: 'rtsp://cam.local/live' },
+    );
+  });
+});
+
+describe('cameraUpdateSchema — mot de passe RTSP', () => {
+  it('accepte une chaîne vide (conserver le secret existant)', () => {
+    assert.equal(cameraUpdateSchema.parse({ password: '' }).password, '');
+  });
+
+  it('ne trime pas le mot de passe saisi', () => {
+    assert.equal(cameraUpdateSchema.parse({ password: '  secret  ' }).password, '  secret  ');
+  });
+});
+
 describe('videoRoutes.maskRtspUri (T-P0-17 log leak)', () => {
   it('masque user:pass@ dans rtsp://', () => {
     assert.equal(
@@ -151,17 +227,11 @@ describe('videoRoutes.maskRtspUri (T-P0-17 log leak)', () => {
   });
 
   it('preserve URI sans credentials', () => {
-    assert.equal(
-      maskRtspUri('rtsp://192.168.1.10:554/stream1'),
-      'rtsp://192.168.1.10:554/stream1',
-    );
+    assert.equal(maskRtspUri('rtsp://192.168.1.10:554/stream1'), 'rtsp://192.168.1.10:554/stream1');
   });
 
   it('gere rtsps://, http://, https:// (defense en profondeur)', () => {
-    assert.equal(
-      maskRtspUri('rtsps://u:p@cam.local/live'),
-      'rtsps://***@cam.local/live',
-    );
+    assert.equal(maskRtspUri('rtsps://u:p@cam.local/live'), 'rtsps://***@cam.local/live');
     assert.equal(maskRtspUri('http://u:p@example.com/'), 'http://***@example.com/');
   });
 

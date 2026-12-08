@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 const optStr = (max = 255) => z.string().max(max).trim().optional().or(z.literal('')).or(z.null());
+// Ne pas trimmer un mot de passe : certains équipements acceptent des espaces
+// significatifs en début/fin. Une chaîne vide reste valide et signifie
+// « conserver le mot de passe existant » côté route PUT.
+const optPassword = () => z.string().max(255).optional().nullable();
 const optInt = z.coerce.number().int().optional().nullable();
 
 // ── Camera Create ──
@@ -14,7 +18,7 @@ export const cameraCreateSchema = z
     rtsp_port: z.coerce.number().int().min(1).max(65535).optional().default(554),
     http_port: z.coerce.number().int().min(1).max(65535).optional().default(80),
     username: optStr(100),
-    password: optStr(255),
+    password: optPassword(),
     ptz_supported: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
     location: optStr(255),
     affaire_id: optStr(255),
@@ -38,7 +42,7 @@ export const cameraUpdateSchema = z
     rtsp_port: z.coerce.number().int().min(1).max(65535).optional().nullable(),
     http_port: z.coerce.number().int().min(1).max(65535).optional().nullable(),
     username: optStr(100),
-    password: optStr(255),
+    password: optPassword(),
     ptz_supported: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
     location: optStr(255),
     affaire_id: optStr(255),
@@ -77,11 +81,13 @@ export const playbackSchema = z.object({
 // ── Preset Create ──
 export const presetCreateSchema = z.object({
   name: z.string().min(1, 'Nom requis').max(255).trim(),
-  camera_ids: z.array(z.coerce.number().int().positive()).min(1).max(4),
+  camera_ids: z.array(z.coerce.number().int().positive()).min(2).max(8),
+  size: z.coerce.number().int().min(2).max(8).optional(),
 });
 
 // ── Preset Update ──
 export const presetUpdateSchema = z.object({
   name: z.string().max(255).trim().optional(),
-  camera_ids: z.array(z.coerce.number().int().positive()).max(4).optional(),
+  camera_ids: z.array(z.coerce.number().int().positive()).min(2).max(8).optional(),
+  size: z.coerce.number().int().min(2).max(8).optional(),
 });

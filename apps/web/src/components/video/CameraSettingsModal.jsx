@@ -5,7 +5,16 @@
 import { Save, TestTube2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button, Checkbox, FormField, Input, ModalLayout, Select, Textarea } from '@/design-system';
+import {
+  Button,
+  Checkbox,
+  FormField,
+  InlineAlert,
+  Input,
+  ModalLayout,
+  Select,
+  Textarea,
+} from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
@@ -39,6 +48,9 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const hasStoredPassword = !!camera?.hasPassword;
+  const hasCustomRtspUrl = !!camera?.hasCustomRtspUrl;
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -48,8 +60,11 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
     e.preventDefault();
     if (!form.name.trim() || !form.ip.trim()) return;
     setSaving(true);
+    setSaveError(null);
     try {
       await onSave(form);
+    } catch (error) {
+      setSaveError(error?.message || "Impossible d'enregistrer la caméra.");
     } finally {
       setSaving(false);
     }
@@ -104,6 +119,7 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
         }
       >
         <form onSubmit={handleSubmit}>
+          {saveError && <InlineAlert>{saveError}</InlineAlert>}
           <div className="form-row">
             <FormField className="form-group" label="Nom" required>
               <Input
@@ -189,24 +205,41 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
                 autoComplete="off"
               />
             </FormField>
-            <div className="form-group">
-              <label>Mot de passe {camera?.hasPassword && '(déjà défini)'}</label>
+            <FormField
+              className="form-group"
+              label={`Mot de passe RTSP${hasStoredPassword ? ' (défini)' : ''}`}
+              hint="Saisir un mot de passe pour le définir ou le remplacer. Laisser vide pour conserver l’actuel."
+            >
               <Input
                 type="password"
                 value={form.password}
                 onChange={(e) => handleChange('password', e.target.value)}
                 autoComplete="new-password"
-                placeholder={camera?.hasPassword ? '••••••• (laisser vide pour conserver)' : ''}
+                placeholder={
+                  hasStoredPassword ? '••••••• (laisser vide pour conserver)' : 'Mot de passe RTSP'
+                }
               />
-            </div>
+            </FormField>
           </div>
 
-          <FormField className="form-group" label="URL RTSP personnalisée (optionnel)">
+          <FormField
+            className="form-group"
+            label="URL RTSP personnalisée (optionnel)"
+            hint={
+              hasCustomRtspUrl
+                ? 'Une URL personnalisée est déjà enregistrée. Elle n’est pas affichée pour protéger les identifiants : laisser vide pour la conserver.'
+                : 'Laisser vide pour construire automatiquement l’URL selon la marque et le canal.'
+            }
+          >
             <Input
               type="text"
               value={form.rtspUrl}
               onChange={(e) => handleChange('rtspUrl', e.target.value)}
-              placeholder="rtsp://... (laisser vide = auto selon marque)"
+              placeholder={
+                hasCustomRtspUrl
+                  ? 'Laisser vide pour conserver l’URL actuelle'
+                  : 'rtsp://... (laisser vide = auto selon marque)'
+              }
             />
           </FormField>
 

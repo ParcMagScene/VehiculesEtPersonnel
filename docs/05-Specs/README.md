@@ -9,12 +9,12 @@
 | Spec | Description | Statut |
 |------|-------------|--------|
 | [Annotations_PDF_ViT.md](Annotations_PDF_ViT.md) | Annotations PDF + Vision Transformer | 🔴 À faire |
-| [MODULE_VIDEO.md](MODULE_VIDEO.md) | Module vidéo WebRTC (caméras, enregistrement) | 🔴 À faire |
 
 ## Specs actives
 
 | Spec | Description | Statut |
 |------|-------------|--------|
+| [MODULE_VIDEO.md](MODULE_VIDEO.md) | Module vidéo WebRTC (MediaMTX, WHEP, PTZ, replay NVR) | ✅ Implémenté |
 | [MODE_VS_CODE.md](MODE_VS_CODE.md) | Thème VS Code (Dark+/Light+) | 🟢 Implémenté |
 | [SONOS_FULL_GUI_PLAN.md](SONOS_FULL_GUI_PLAN.md) | Plan GUI Sonos complet | 🟢 Implémenté |
 | [UNIFICATION_PERSONS_DRIVERS.md](UNIFICATION_PERSONS_DRIVERS.md) | Design doc unification persons/drivers | 📋 En cours |

@@ -172,7 +172,7 @@ rm -f apps/api/vehicules.db-wal apps/api/vehicules.db-shm
 cd apps/web && npx vite build
 
 # 6. Relancer tout
-pm2 start apps/api/ecosystem.config.js
+pm2 start apps/api/ecosystem.config.cjs
 pm2 save
 
 # 7. Vérifier

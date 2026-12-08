@@ -5,6 +5,35 @@ Format : [Keep a Changelog](https://keepachangelog.com)
 
 ---
 
+## [1.35.0] — 2026-12-08
+
+### Changed — Vidéo : documentation alignée sur l’implémentation réelle
+
+- **`docs/api/video.md`** : réécriture complète autour du flux WHEP réel
+  (`/cameras/:id/whep`), des sessions, des erreurs typées, des presets 2–8,
+  du client TV et de la maintenance MediaMTX.
+- **`docs/05-Specs/MODULE_VIDEO.md`** : remplacement de l’ancien prompt de
+  génération par une spécification implémentée (architecture, données,
+  sécurité, configuration, diagnostic, limites).
+- **`docs/02-Securite/VIDEO_HARDENING.md`** : état réseau constaté, chemins
+  dynamiques, rotation des credentials et diagnostic des `401` NVR.
+- **`docs/README.md`** et **`docs/05-Specs/README.md`** : le module Vidéo passe
+  de « spec future » à « implémenté ».
+- **`docs/04-Operations/ROLLBACK_PLAN.md`** et
+  **`docs/08-Pilotage/EMAG_TOTAL_SYSTEM_OVERVIEW.md`** : références PM2
+  alignées sur `ecosystem.config.cjs`, endpoint WHEP corrigé.
+
+### Removed — Nettoyage
+
+- Captures de vérification Vidéo générées localement.
+- Scripts de diagnostic NVR ignorés (`scripts/_*nvr*.py`) contenant des
+  identifiants en dur.
+- Doublon PM2 `apps/api/ecosystem.config.js` (le `.cjs` est la configuration
+  utilisée par PM2, la console et les scripts de déploiement).
+- `docs/.DS_Store` et couverture de tests générée `apps/web/coverage/`.
+
+---
+
 ## [1.34.0] — 2026-07-13
 
 ### Added — SAV v2 : section Panel pièces ticket (T-P1-07c)

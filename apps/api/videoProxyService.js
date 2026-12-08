@@ -236,6 +236,16 @@ export function buildRtspUrl(camera, password) {
   if (camera.rtsp_url) {
     if (!/^rtsp[s]?:\/\//.test(camera.rtsp_url))
       throw new Error('rtsp_url doit commencer par rtsp:// ou rtsps://');
+    // Une URL personnalisée peut contenir d'anciens identifiants. Dès qu'un
+    // mot de passe est fourni (saisie UI ou mot de passe chiffré en base), il
+    // doit remplacer celui de l'URL, sinon une rotation de mot de passe reste
+    // sans effet et MediaMTX continue de renvoyer 401.
+    if (password) {
+      const url = new URL(camera.rtsp_url);
+      url.username = camera.username || url.username;
+      url.password = password;
+      return url.toString();
+    }
     return camera.rtsp_url;
   }
   if (isBlockedIP(camera.ip)) throw new Error('Adresse IP bloquée (SSRF)');

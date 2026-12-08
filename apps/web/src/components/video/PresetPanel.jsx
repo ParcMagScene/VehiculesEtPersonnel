@@ -1,8 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
-// PresetPanel.jsx — Vue preset multi-caméras (1-4 caméras)
+// PresetPanel.jsx — Vue preset multi-caméras (2-8 caméras)
 // ═══════════════════════════════════════════════════════════════
 
-import { Edit2, ExternalLink, Plus, Save, Trash2, X } from 'lucide-react';
+import { Camera, Edit2, ExternalLink, Plus, Save, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button, Input, Select, Tooltip } from '@/design-system';
@@ -13,6 +13,30 @@ import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
 import CameraPlayerWebRTC from './CameraPlayerWebRTC';
+import { normalizePresetSize, PRESET_SIZES, presetColumns, presetSlots } from './presetLayout';
+
+const CameraThumbnail = ({ camera, className = '', onDragStart }) => (
+  <div
+    className={`preset-panel__thumb ${className}`}
+    draggable={Boolean(onDragStart)}
+    onDragStart={onDragStart}
+    title={camera.name}
+  >
+    <span className="preset-panel__thumb-fallback">
+      <Camera size={18} />
+    </span>
+    <img
+      src={api.getSnapshotUrl(camera.id)}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      onError={(e) => {
+        e.currentTarget.style.visibility = 'hidden';
+      }}
+    />
+    <span className="preset-panel__thumb-name">{camera.name}</span>
+  </div>
+);
 
 const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
   const toast = useToast();
@@ -21,7 +45,10 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
   const [activePresetId, setActivePresetId] = useState(null);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
-  const [editCameraIds, setEditCameraIds] = useState([]);
+  const [editSize, setEditSize] = useState(4);
+  const [editSlots, setEditSlots] = useState([]);
+  const [draggingCameraId, setDraggingCameraId] = useState(null);
+  const [dragOverSlot, setDragOverSlot] = useState(null);
   const [creating, setCreating] = useState(false);
   const isMountedRef = useRef(true);
 
@@ -56,21 +83,31 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
   useRefreshSubscription('video-presets', loadPresets);
 
   const activePreset = presets.find((p) => p.id === activePresetId);
-  const presetCameras = activePreset
-    ? activePreset.cameraIds.map((id) => cameras.find((c) => c.id === id)).filter(Boolean)
-    : [];
-
-  const cols = presetCameras.length <= 1 ? 1 : 2;
+  const activeSize = activePreset
+    ? normalizePresetSize(activePreset.size, activePreset.cameraIds.length)
+    : 4;
+  const activeSlots = activePreset ? presetSlots(activePreset.cameraIds, activeSize) : [];
+  const cols = presetColumns(activeSize);
+  const selectedCount = editSlots.filter(Boolean).length;
 
   // Créer / mettre à jour un preset
   const handleSave = useCallback(async () => {
-    if (!editName.trim() || editCameraIds.length === 0) return;
+    const cameraIds = editSlots.filter(Boolean);
+    if (!editName.trim() || cameraIds.length < 2 || cameraIds.length > editSize) return;
     try {
       if (creating) {
-        const created = await api.createVideoPreset({ name: editName, cameraIds: editCameraIds });
+        const created = await api.createVideoPreset({
+          name: editName,
+          cameraIds,
+          size: editSize,
+        });
         setActivePresetId(created.id);
       } else {
-        await api.updateVideoPreset(activePresetId, { name: editName, cameraIds: editCameraIds });
+        await api.updateVideoPreset(activePresetId, {
+          name: editName,
+          cameraIds,
+          size: editSize,
+        });
       }
       await loadPresets();
       refreshBus.publish('video-presets');
@@ -81,7 +118,7 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
       console.error('Erreur sauvegarde preset:', err);
       toast.error('Erreur lors de la sauvegarde');
     }
-  }, [editName, editCameraIds, creating, activePresetId, loadPresets, toast]);
+  }, [editName, editSlots, editSize, creating, activePresetId, loadPresets, toast]);
 
   const handleDelete = useCallback(() => {
     if (!activePresetId) return;
@@ -106,28 +143,77 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
   }, [activePresetId, loadPresets, confirm, toast]);
 
   const startCreate = () => {
+    const defaultSize = Math.max(2, Math.min(4, enabledCameras.length || 4));
     setEditName('');
-    setEditCameraIds([]);
+    setEditSize(defaultSize);
+    setEditSlots(Array.from({ length: defaultSize }, () => null));
+    setDraggingCameraId(null);
+    setDragOverSlot(null);
     setCreating(true);
     setEditing(true);
   };
 
   const startEdit = () => {
     if (!activePreset) return;
+    const size = normalizePresetSize(activePreset.size, activePreset.cameraIds.length);
     setEditName(activePreset.name);
-    setEditCameraIds([...activePreset.cameraIds]);
+    setEditSize(size);
+    setEditSlots(presetSlots(activePreset.cameraIds, size));
+    setDraggingCameraId(null);
+    setDragOverSlot(null);
     setCreating(false);
     setEditing(true);
   };
 
-  const toggleCameraInEdit = (camId) => {
-    setEditCameraIds((prev) =>
-      prev.includes(camId)
-        ? prev.filter((id) => id !== camId)
-        : prev.length < 4
-          ? [...prev, camId]
-          : prev,
-    );
+  const handleSizeChange = (nextSize) => {
+    setEditSize(nextSize);
+    setEditSlots((prev) => Array.from({ length: nextSize }, (_, index) => prev[index] ?? null));
+  };
+
+  const assignCameraToSlot = (cameraId, slotIndex) => {
+    if (!cameraId) return;
+    setEditSlots((prev) => {
+      const next = [...prev];
+      const previousIndex = next.indexOf(cameraId);
+      // Réorganisation : échange les deux emplacements au lieu d'écraser
+      // la caméra déjà présente dans l'emplacement cible.
+      const displaced = next[slotIndex] ?? null;
+      if (previousIndex >= 0) next[previousIndex] = displaced;
+      next[slotIndex] = cameraId;
+      return next;
+    });
+  };
+
+  const removeCameraFromSlot = (slotIndex) => {
+    setEditSlots((prev) => prev.map((id, index) => (index === slotIndex ? null : id)));
+  };
+
+  const handleCameraClick = (cameraId) => {
+    const existingIndex = editSlots.indexOf(cameraId);
+    if (existingIndex >= 0) {
+      removeCameraFromSlot(existingIndex);
+      return;
+    }
+    const emptyIndex = editSlots.findIndex((id) => !id);
+    if (emptyIndex < 0) {
+      toast.warning('Le preset est complet. Retirez une caméra ou agrandissez-le.');
+      return;
+    }
+    assignCameraToSlot(cameraId, emptyIndex);
+  };
+
+  const handleDragStart = (event, cameraId) => {
+    event.dataTransfer.setData('text/plain', String(cameraId));
+    event.dataTransfer.effectAllowed = 'move';
+    setDraggingCameraId(cameraId);
+  };
+
+  const handleDropOnSlot = (event, slotIndex) => {
+    event.preventDefault();
+    const droppedId = Number.parseInt(event.dataTransfer.getData('text/plain'), 10);
+    assignCameraToSlot(Number.isInteger(droppedId) ? droppedId : draggingCameraId, slotIndex);
+    setDraggingCameraId(null);
+    setDragOverSlot(null);
   };
 
   // Mode édition
@@ -161,21 +247,115 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
             />
           </div>
 
-          <div className="preset-panel__editor-cameras">
-            <label>Caméras ({editCameraIds.length}/4)</label>
-            <div className="preset-panel__camera-list">
-              {enabledCameras.map((cam) => (
+          <div className="preset-panel__editor-size">
+            <label>Taille du preset</label>
+            <div className="preset-panel__size-options" role="group" aria-label="Taille du preset">
+              {PRESET_SIZES.map((size) => (
                 <Button
-                  key={cam.id}
-                  variant="ghost"
+                  key={size}
+                  variant={editSize === size ? 'primary' : 'secondary'}
                   size="sm"
-                  className={`preset-panel__camera-chip ${editCameraIds.includes(cam.id) ? 'selected' : ''}`}
-                  onClick={() => toggleCameraInEdit(cam.id)}
-                  disabled={!editCameraIds.includes(cam.id) && editCameraIds.length >= 4}
+                  className={`preset-panel__size-btn ${editSize === size ? 'active' : ''}`}
+                  onClick={() => handleSizeChange(size)}
                 >
-                  {cam.name}
+                  {size} caméras
                 </Button>
               ))}
+            </div>
+          </div>
+
+          <div className="preset-panel__editor-mosaic">
+            <div className="preset-panel__editor-column">
+              <label>Miniatures disponibles</label>
+              <p className="preset-panel__editor-hint">
+                Glissez une miniature dans un emplacement, ou cliquez-la pour l’ajouter.
+              </p>
+              <div className="preset-panel__source-grid">
+                {enabledCameras.map((cam) => {
+                  const selected = editSlots.includes(cam.id);
+                  return (
+                    <div
+                      key={cam.id}
+                      className={`preset-panel__source-card ${selected ? 'selected' : ''}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleCameraClick(cam.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleCameraClick(cam.id);
+                        }
+                      }}
+                    >
+                      <CameraThumbnail
+                        camera={cam}
+                        onDragStart={(e) => handleDragStart(e, cam.id)}
+                      />
+                    </div>
+                  );
+                })}
+                {enabledCameras.length === 0 && (
+                  <div className="preset-panel__editor-empty">Aucune caméra activée</div>
+                )}
+              </div>
+            </div>
+
+            <div className="preset-panel__editor-column">
+              <label>
+                Preset ({selectedCount}/{editSize})
+              </label>
+              <p className="preset-panel__editor-hint">
+                Les emplacements vides resteront visibles dans la mosaïque.
+              </p>
+              <div
+                className="preset-panel__slot-grid"
+                style={{ gridTemplateColumns: `repeat(${presetColumns(editSize)}, 1fr)` }}
+              >
+                {editSlots.map((cameraId, index) => {
+                  const camera = enabledCameras.find((cam) => cam.id === cameraId);
+                  const isOver = dragOverSlot === index;
+                  return (
+                    <div
+                      key={`slot-${index}`}
+                      className={`preset-panel__slot ${isOver ? 'drag-over' : ''}`}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = 'move';
+                        if (dragOverSlot !== index) setDragOverSlot(index);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverSlot === index) setDragOverSlot(null);
+                      }}
+                      onDrop={(event) => handleDropOnSlot(event, index)}
+                    >
+                      {camera ? (
+                        <>
+                          <CameraThumbnail
+                            camera={camera}
+                            className="preset-panel__thumb--slot"
+                            onDragStart={(e) => handleDragStart(e, camera.id)}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="preset-panel__slot-remove"
+                            aria-label={`Retirer ${camera.name}`}
+                            onClick={() => removeCameraFromSlot(index)}
+                          >
+                            <X size={12} />
+                          </Button>
+                        </>
+                      ) : (
+                        <div className="preset-panel__slot-empty">
+                          <Plus size={18} />
+                          <span>Glisser ici</span>
+                        </div>
+                      )}
+                      <span className="preset-panel__slot-index">{index + 1}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -184,7 +364,7 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
               variant="primary"
               size="sm"
               onClick={handleSave}
-              disabled={!editName.trim() || editCameraIds.length === 0}
+              disabled={!editName.trim() || selectedCount < 2 || selectedCount > editSize}
             >
               <Save size={14} /> Sauvegarder
             </Button>
@@ -225,7 +405,7 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
         >
           {presets.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name} ({p.cameraIds.length} cam)
+              {p.name} ({p.cameraIds.length}/{normalizePresetSize(p.size, p.cameraIds.length)} cam)
             </option>
           ))}
         </Select>
@@ -260,27 +440,42 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
         </div>
       </div>
 
-      {/* Grille 2×2 des caméras du preset */}
+      {/* Mosaïque du preset (la taille choisie reste visible, même incomplète) */}
       <div className="preset-panel__grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-        {presetCameras.map((cam, idx) => (
-          <CameraPlayerWebRTC
-            key={cam.id}
-            camera={cam}
-            autoConnect={proxyAvailable}
-            connectDelay={idx * 500}
-          />
-        ))}
-        {Array.from({
-          length: Math.max(0, (activePreset?.cameraIds?.length || 0) - presetCameras.length),
-        }).map((_, i) => (
-          <div key={`missing-${i}`} className="camera-player camera-player--empty">
-            <div className="camera-player__viewport">
-              <div className="camera-player__overlay">
-                <span style={{ opacity: 0.4 }}>Caméra introuvable</span>
-              </div>
-            </div>
-          </div>
-        ))}
+        {activePreset &&
+          activeSlots.map((cameraId, index) => {
+            if (!cameraId) {
+              return (
+                <div key={`empty-${index}`} className="camera-player camera-player--empty">
+                  <div className="camera-player__viewport">
+                    <div className="camera-player__overlay">
+                      <span style={{ opacity: 0.4 }}>Emplacement libre</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            const camera = cameras.find((c) => c.id === cameraId);
+            if (!camera) {
+              return (
+                <div key={`missing-${index}`} className="camera-player camera-player--empty">
+                  <div className="camera-player__viewport">
+                    <div className="camera-player__overlay">
+                      <span style={{ opacity: 0.4 }}>Caméra introuvable</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <CameraPlayerWebRTC
+                key={camera.id}
+                camera={camera}
+                autoConnect={proxyAvailable}
+                connectDelay={index * 500}
+              />
+            );
+          })}
       </div>
     </div>
   );

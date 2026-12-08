@@ -3,6 +3,42 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import { defineConfig } from 'vite'
 
+/**
+ * Erreur du proxy `/api` → réponse explicite.
+ *
+ * Par défaut, quand l'API est injoignable (redémarrage pm2, coupure), le proxy
+ * du front renvoie un 500 « Internal Server Error » : le client TV et le front
+ * lisent alors une panne de la route appelée (le kiosque affichait
+ * `Erreur Sonos: HTTP 500` à chaque redéploiement) alors que l'API n'a jamais
+ * répondu. On répond 503 (ou 502 si l'upstream a répondu de travers) avec un
+ * corps JSON court.
+ */
+function onProxyError(error, _req, res) {
+  const unavailable = ['ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENOTFOUND', 'ETIMEDOUT'].includes(
+    error?.code
+  )
+  if (!res || res.headersSent || res.writableEnded) return
+  res.writeHead(unavailable ? 503 : 502, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  })
+  res.end(
+    JSON.stringify({
+      error: 'API indisponible',
+      code: 'API_UNAVAILABLE',
+      detail: error?.code || 'proxy'
+    })
+  )
+}
+
+/** Ajoute la gestion d'erreur ci-dessus à une entrée de proxy. */
+function withProxyErrors(options) {
+  return {
+    ...options,
+    configure: (proxy) => proxy.on('error', onProxyError)
+  }
+}
+
 // Plugin : redirection auto quand le navigateur demande un asset périmé (ancien hash)
 function staleAssetReload() {
   const distAssets = join(import.meta.dirname, 'dist', 'assets');
@@ -114,14 +150,14 @@ export default defineConfig(({ mode }) => ({
     open: true,
     allowedHosts: true,
     proxy: {
-      '/api': {
+      '/api': withProxyErrors({
         target: 'http://localhost:3003',
         changeOrigin: true
-      },
-      '/tv-client': {
+      }),
+      '/tv-client': withProxyErrors({
         target: 'http://localhost:3003',
         changeOrigin: true
-      }
+      })
     }
   },
   preview: {
@@ -148,16 +184,16 @@ export default defineConfig(({ mode }) => ({
       ].join('; '),
     },
     proxy: {
-      '/api': {
+      '/api': withProxyErrors({
         target: 'https://localhost:3443',
         changeOrigin: true,
         secure: false
-      },
-      '/tv-client': {
+      }),
+      '/tv-client': withProxyErrors({
         target: 'https://localhost:3443',
         changeOrigin: true,
         secure: false
-      }
+      })
     }
   },
   resolve: {

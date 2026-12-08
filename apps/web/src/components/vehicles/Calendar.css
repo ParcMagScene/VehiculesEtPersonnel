@@ -424,8 +424,6 @@
   overflow: auto;
   position: relative;
   min-height: 0;
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }

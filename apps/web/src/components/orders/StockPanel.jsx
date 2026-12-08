@@ -50,6 +50,7 @@ import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
+import { useRetainedValue } from '../../hooks/useRetainedValue';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { formatCurrency, formatDateTime as formatDate } from '../../utils/formatUtils';
@@ -454,9 +455,10 @@ const StockSlidePanel = ({
   _depotZones,
   _allDepotZones,
 }) => {
-  if (!item) return null;
+  // Garde l'article pendant la transition de fermeture du volet.
+  const current = useRetainedValue(item);
+  if (!current) return null;
 
-  const current = item;
   const isLow = current.min_quantity > 0 && current.quantity <= current.min_quantity;
   const isOut = current.quantity === 0;
   const locationLabel = current.location_zone
@@ -877,9 +879,17 @@ function ItemsListView({
                 return (
                   <tr
                     key={item.id}
+                    tabIndex={0}
+                    aria-selected={isSelected}
                     className={`stock-row ${isOut ? 'out-of-stock' : isLow ? 'low-stock' : ''} ${isSelected ? 'selected' : ''}`}
                     onClick={() => onSelect(item)}
                     onDoubleClick={() => onDoubleClick?.(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelect(item);
+                      }
+                    }}
                   >
                     <td className="stock-ref">{item.reference}</td>
                     <td className="stock-name">

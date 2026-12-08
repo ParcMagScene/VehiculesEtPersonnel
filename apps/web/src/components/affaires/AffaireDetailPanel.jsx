@@ -66,6 +66,7 @@ import { useAnnotateBP } from '../../hooks/useAnnotateBP';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
+import { useRetainedValue } from '../../hooks/useRetainedValue';
 import { AFFAIRE_TYPE_SECTIONS, AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
 import { AFFAIRE_STATUS_MAP, getAvailableTransitions } from '../../utils/affaireWorkflow';
 import api, { getApiUrl } from '../../utils/api';
@@ -3107,6 +3108,8 @@ const AffaireSlidePanel = ({
   const [showBLImport, setShowBLImport] = useState(false);
   const [showDisplayDialog, setShowDisplayDialog] = useState(false);
   const [hasBLImports, setHasBLImports] = useState(false);
+  // Garde la fiche pendant l'animation de fermeture du volet.
+  const currentAffaire = useRetainedValue(affaire);
 
   // Fetch missions et BL imports quand une affaire est sélectionnée
   useEffect(() => {
@@ -3133,9 +3136,8 @@ const AffaireSlidePanel = ({
     };
   }, [affaire]);
 
-  if (!affaire) return null;
+  if (!currentAffaire) return null;
 
-  const currentAffaire = affaire;
   const typeInfo = getTypeInfo(currentAffaire.type);
   const statusInfo = AFFAIRE_STATUS_MAP[currentAffaire.status || 'brouillon'];
 

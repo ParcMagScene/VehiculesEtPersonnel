@@ -47,6 +47,7 @@ import { ANNUAIRE_TAB_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
+import { useRetainedValue } from '../../hooks/useRetainedValue';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import {
@@ -161,6 +162,8 @@ function AnnuairePanel({ currentUser }) {
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
+  // Garde la fiche affichée pendant l'animation de fermeture du volet.
+  const panelItem = useRetainedValue(selectedItem);
   // Demande d'ouverture de la carte des lieux centrée sur un lieu précis.
   // Consommée par LocationsTab (onMapRequestHandled) pour éviter qu'elle soit
   // rejouée au remontage de l'onglet (réouverture fantôme du modal).
@@ -262,6 +265,11 @@ function AnnuairePanel({ currentUser }) {
     setSectorFilter('');
     setSelectedItem(null);
     setShowForm(false);
+  }, []);
+
+  // Même règle que les autres listes : recliquer l'élément sélectionné le referme.
+  const handleSelectItem = useCallback((item) => {
+    setSelectedItem((prev) => (prev && item && prev.id === item.id ? null : item));
   }, []);
 
   // ═══ Chargement des données (liste) — un seul effet propre ═══
@@ -649,13 +657,12 @@ function AnnuairePanel({ currentUser }) {
   const totalPages = Math.ceil(total / 50);
 
   // Titre du volet de détail (clic sur une ligne)
-  const selectedLabel = !selectedItem
+  const selectedLabel = !panelItem
     ? ''
     : activeTab === 'contacts'
-      ? [selectedItem.first_name, selectedItem.last_name].filter(Boolean).join(' ') || 'Contact'
-      : selectedItem.name || 'Détail';
-  const selectedSubtitle =
-    selectedItem?.code_libre || (selectedItem?.is_active === 0 ? 'Inactif' : '');
+      ? [panelItem.first_name, panelItem.last_name].filter(Boolean).join(' ') || 'Contact'
+      : panelItem.name || 'Détail';
+  const selectedSubtitle = panelItem?.code_libre || (panelItem?.is_active === 0 ? 'Inactif' : '');
 
   // ═══ RENDU ═══
   return (
@@ -863,7 +870,8 @@ function AnnuairePanel({ currentUser }) {
           {activeTab === 'lieux' && (
             <LocationsTab
               currentUser={currentUser}
-              onSelect={setSelectedItem}
+              selectedId={selectedItem?.id}
+              onSelect={handleSelectItem}
               mapRequest={mapRequest}
               onMapRequestHandled={handleMapRequestHandled}
             />
@@ -900,8 +908,9 @@ function AnnuairePanel({ currentUser }) {
                     data={data}
                     entityType={activeTab}
                     currentUser={currentUser}
+                    selectedId={selectedItem?.id}
                     getLookupName={getLookupName}
-                    onSelect={setSelectedItem}
+                    onSelect={handleSelectItem}
                     onEdit={(item) => {
                       setEditingItem(item);
                       setShowForm(true);
@@ -936,64 +945,62 @@ function AnnuairePanel({ currentUser }) {
         </div>
 
         {/* Volet de détail docké — ouvert au clic sur une ligne */}
-        {selectedItem && (
-          <AnnuaireDetailPanel
-            inline
-            open
-            onClose={() => setSelectedItem(null)}
-            title={selectedLabel}
-            subtitle={selectedSubtitle}
-            color={ANNUAIRE_TAB_COLORS[activeTab]}
-            footer={
-              currentUser?.isAdmin && activeTab !== 'lieux' ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setEditingItem(selectedItem);
-                    setShowForm(true);
-                    setSelectedItem(null);
-                  }}
-                >
-                  <Edit2 size={14} /> Modifier
-                </Button>
-              ) : null
-            }
-          >
-            {activeTab === 'contacts' ? (
-              <ContactDetailContent item={selectedItem} />
-            ) : activeTab === 'lieux' ? (
-              <LocationDetailContent
-                item={selectedItem}
-                onOpenMap={() => setMapRequest({ location: selectedItem })}
-              />
-            ) : (
-              <DetailView
-                embedded
-                item={selectedItem}
-                entityType={activeTab}
-                lookups={lookups}
-                getLookupName={getLookupName}
-                currentUser={currentUser}
-                onBack={() => setSelectedItem(null)}
-                onEdit={(item) => {
-                  setEditingItem(item);
+        <AnnuaireDetailPanel
+          inline
+          open={!!selectedItem}
+          onClose={() => setSelectedItem(null)}
+          title={selectedLabel}
+          subtitle={selectedSubtitle}
+          color={ANNUAIRE_TAB_COLORS[activeTab]}
+          footer={
+            currentUser?.isAdmin && activeTab !== 'lieux' ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEditingItem(panelItem);
                   setShowForm(true);
                   setSelectedItem(null);
                 }}
-                onAddContact={(parentType, parentId) => {
-                  handleTabChange('contacts');
-                  setContactParentType(parentType);
-                  setContactParentId(parentId);
-                  setTimeout(() => {
-                    setEditingItem(null);
-                    setShowForm(true);
-                  }, 100);
-                }}
-                toast={toast}
-              />
-            )}
-          </AnnuaireDetailPanel>
-        )}
+              >
+                <Edit2 size={14} /> Modifier
+              </Button>
+            ) : null
+          }
+        >
+          {!panelItem ? null : activeTab === 'contacts' ? (
+            <ContactDetailContent item={panelItem} />
+          ) : activeTab === 'lieux' ? (
+            <LocationDetailContent
+              item={panelItem}
+              onOpenMap={() => setMapRequest({ location: panelItem })}
+            />
+          ) : (
+            <DetailView
+              embedded
+              item={panelItem}
+              entityType={activeTab}
+              lookups={lookups}
+              getLookupName={getLookupName}
+              currentUser={currentUser}
+              onBack={() => setSelectedItem(null)}
+              onEdit={(item) => {
+                setEditingItem(item);
+                setShowForm(true);
+                setSelectedItem(null);
+              }}
+              onAddContact={(parentType, parentId) => {
+                handleTabChange('contacts');
+                setContactParentType(parentType);
+                setContactParentId(parentId);
+                setTimeout(() => {
+                  setEditingItem(null);
+                  setShowForm(true);
+                }, 100);
+              }}
+              toast={toast}
+            />
+          )}
+        </AnnuaireDetailPanel>
       </div>
 
       {/* Form Modal */}
@@ -1178,6 +1185,7 @@ function EntityTable({
   data,
   entityType,
   currentUser,
+  selectedId,
   _getLookupName,
   onSelect,
   onEdit,
@@ -1242,8 +1250,9 @@ function EntityTable({
             {sorted.map((c) => (
               <tr
                 key={c.id}
-                className="is-clickable"
+                className={`is-clickable${selectedId === c.id ? ' selected' : ''}`}
                 tabIndex={0}
+                aria-selected={selectedId === c.id}
                 onClick={() => onSelect(c)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -1361,8 +1370,9 @@ function EntityTable({
           {sorted.map((item) => (
             <tr
               key={item.id}
-              className={`is-clickable${item.is_active === 0 ? ' inactive-row' : ''}`}
+              className={`is-clickable${item.is_active === 0 ? ' inactive-row' : ''}${selectedId === item.id ? ' selected' : ''}`}
               tabIndex={0}
+              aria-selected={selectedId === item.id}
               onClick={() => onSelect(item)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {

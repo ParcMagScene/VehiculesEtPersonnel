@@ -26,6 +26,7 @@ import { Button, EmptyState, SearchBar, Tooltip } from '@/design-system';
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { useOverlayScrollbar } from '../../hooks/useOverlayScrollbar';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import { useToast } from '../../hooks/useToast';
 import useWindowWidth from '../../hooks/useWindowWidth';
@@ -83,6 +84,7 @@ export const PlanningTab = ({
   const scrollAreaRef = useRef(null);
   const headerScrollRef = useRef(null);
   const personColumnRef = useRef(null);
+  useOverlayScrollbar(scrollAreaRef);
   const [personColumnWidth, setPersonColumnWidth] = useState(250);
   const columnResizingRef = useRef(false);
   const [collapsedSections, setCollapsedSections] = useState({
@@ -1471,7 +1473,7 @@ export const PlanningTab = ({
 
               <div className="pp-scroll-area" ref={scrollAreaRef}>
                 <div
-                  className={`pp-grid ${view}-view${dragHandlers.dragCreate ? ' pp-dragging' : ''}${dragHandlers.resizeState ? ' pp-resizing' : ''}${dragHandlers.dragMove ? ' pp-dragging' : ''}`}
+                  className={`pp-grid ${view}-view no-drag-resize${dragHandlers.dragCreate ? ' pp-dragging' : ''}${dragHandlers.resizeState ? ' pp-resizing' : ''}${dragHandlers.dragMove ? ' pp-dragging' : ''}`}
                   style={{ gridTemplateColumns: gridColumns }}
                 >
                   {!collapsedSections.permanents && permanents.map(renderPersonRow)}

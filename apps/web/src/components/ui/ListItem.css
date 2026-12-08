@@ -13,7 +13,7 @@
   width: 100%;
   text-align: left;
   font-family: inherit;
-  transition: background var(--duration-fast);
+  transition: var(--list-row-transition);
 }
 
 /* Clickable */
@@ -31,8 +31,9 @@
 
 /* Selected */
 .ui-list-item--selected {
-  background: var(--theme-bg-selected);
-  border-color: var(--theme-primary);
+  background: var(--list-row-selected-bg);
+  border-color: var(--list-row-selected-accent);
+  box-shadow: inset 3px 0 0 var(--list-row-selected-accent);
 }
 
 /* ─── Visual (icon / avatar) ─── */

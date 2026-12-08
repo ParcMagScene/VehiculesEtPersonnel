@@ -11,12 +11,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import React from 'react';
+import React, { useRef } from 'react';
 
 import { Button, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { GOOGLE_COLORS, STATUS_COLORS } from '../../constants/colors';
+import { useOverlayScrollbar } from '../../hooks/useOverlayScrollbar';
 import { AFFAIRE_TYPE_INFO } from '../../utils/affaireConstants';
 import { safeParseDate } from '../../utils/dateUtils';
 import AffaireBadge from '../AffaireBadge';
@@ -291,6 +292,9 @@ const PlanningWeekViewInner = ({
   onOpenEventTaskModal,
   onHideAffaire,
 }) => {
+  const scrollRef = useRef(null);
+  useOverlayScrollbar(scrollRef);
+
   const miniCardProps = {
     affaireByNum,
     processedGoogleIds,
@@ -401,7 +405,7 @@ const PlanningWeekViewInner = ({
   };
 
   return (
-    <div className="wk-split-layout">
+    <div className="wk-split-layout" ref={scrollRef}>
       {/* ── Colonnes des jours ── */}
       <div className="wk-days-row">
         {weekDays.map((d) => {

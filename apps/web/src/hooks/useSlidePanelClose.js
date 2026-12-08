@@ -25,7 +25,7 @@ import { useCallback, useEffect, useState } from 'react';
  *   handleClose: () => void,
  * }}
  */
-export function useSlidePanelClose(item, onClose, closeDelayMs = 350) {
+export function useSlidePanelClose(item, onClose, closeDelayMs = 220) {
   const [isVisible, setIsVisible] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);

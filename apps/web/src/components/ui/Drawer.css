@@ -8,7 +8,7 @@
   inset: 0;
   z-index: var(--z-modal);
   background: transparent;
-  transition: background var(--duration-normal, 0.25s) var(--ease-out);
+  transition: background var(--panel-duration, 220ms) var(--panel-ease, ease-out);
 }
 
 .ui-drawer-backdrop--visible {
@@ -25,7 +25,7 @@
   display: flex;
   flex-direction: column;
   max-width: 96vw;
-  transition: transform var(--duration-normal, 0.3s) var(--ease-out, cubic-bezier(0.33, 1, 0.68, 1));
+  transition: transform var(--panel-duration, 220ms) var(--panel-ease, ease-out);
   will-change: transform;
   z-index: var(--z-base);
 }
@@ -33,21 +33,21 @@
 /* ── Right side (default) ── */
 .ui-drawer--right {
   right: 0;
-  transform: translateX(100%);
+  transform: translate3d(100%, 0, 0);
   border-left: 1px solid var(--theme-border);
 }
 .ui-drawer--right.ui-drawer--open {
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
 }
 
 /* ── Left side ── */
 .ui-drawer--left {
   left: 0;
-  transform: translateX(-100%);
+  transform: translate3d(-100%, 0, 0);
   border-right: 1px solid var(--theme-border);
 }
 .ui-drawer--left.ui-drawer--open {
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
 }
 
 /* ═══════════════════════════════════════
@@ -68,35 +68,35 @@
   flex-shrink: 0;
   max-width: 100%;
   box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.1));
-  /* Largeur animée pour produire un vrai split (la liste rétrécit) au lieu
-     d'une superposition. La transition translate sert de fallback subtil. */
+  /* On n'anime que transform/opacity : animer la largeur relançait un layout
+     complet à chaque frame (liste + tableau), d'où les saccades. La largeur
+     est fixe, le volet glisse et la liste garde ses colonnes stables. */
   transition:
-    width var(--duration-normal, 0.3s) var(--ease-out, cubic-bezier(0.33, 1, 0.68, 1)),
-    transform var(--duration-normal, 0.3s) var(--ease-out, cubic-bezier(0.33, 1, 0.68, 1)),
-    opacity var(--duration-normal, 0.3s) var(--ease-out);
+    transform var(--panel-duration, 220ms) var(--panel-ease, ease-out),
+    opacity var(--panel-duration, 220ms) var(--panel-ease, ease-out);
 }
 
-/* Animation d'entrée / sortie docked : la largeur grandit/rétrécit + léger
-   slide horizontal. La classe .ui-drawer--open est ajoutée après mount. */
+/* Animation d'entrée / sortie docked : léger slide horizontal + fondu.
+   La classe .ui-drawer--open est ajoutée après mount. */
 .ui-drawer--inline.ui-drawer--right {
   border-left: 1px solid var(--theme-border);
   border-right: none;
-  transform: translateX(8px);
+  transform: translate3d(8px, 0, 0);
   opacity: 0;
 }
 .ui-drawer--inline.ui-drawer--right.ui-drawer--open {
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
   opacity: 1;
 }
 
 .ui-drawer--inline.ui-drawer--left {
   border-right: 1px solid var(--theme-border);
   border-left: none;
-  transform: translateX(-8px);
+  transform: translate3d(-8px, 0, 0);
   opacity: 0;
 }
 .ui-drawer--inline.ui-drawer--left.ui-drawer--open {
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
   opacity: 1;
 }
 
@@ -181,6 +181,14 @@
   border-top: 1px solid var(--theme-border);
   background: var(--theme-bg-secondary);
   flex-shrink: 0;
+}
+
+/* ── Accessibilité : pas d'animation pour qui la refuse ── */
+@media (prefers-reduced-motion: reduce) {
+  .ui-drawer,
+  .ui-drawer-backdrop {
+    transition: none;
+  }
 }
 
 /* ── Responsive ── */

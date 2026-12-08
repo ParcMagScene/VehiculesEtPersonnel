@@ -38,6 +38,7 @@ import {
 } from '@/design-system';
 
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
+import { useRetainedValue } from '../../hooks/useRetainedValue';
 import api from '../../utils/api';
 import { safeDate } from '../../utils/formatUtils';
 import { resolveGenericImage } from '../../utils/genericImages';
@@ -635,9 +636,10 @@ const EquipmentSlidePanel = ({
   isAdmin,
   onOpenDepotMap,
 }) => {
-  if (!eq) return null;
+  // Garde le dernier équipement pendant l'animation de fermeture.
+  const currentEq = useRetainedValue(eq);
+  if (!currentEq) return null;
 
-  const currentEq = eq;
   const _st = EQUIPMENT_STATUS[currentEq.status] || EQUIPMENT_STATUS.available;
 
   return (

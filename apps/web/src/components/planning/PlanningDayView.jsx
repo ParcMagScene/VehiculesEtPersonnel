@@ -10,11 +10,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import React from 'react';
+import React, { useRef } from 'react';
 
 import { Accordion, Button, Divider, Input, Select, Tooltip } from '@/design-system';
 
 import { STATUS_COLORS } from '../../constants/colors';
+import { useOverlayScrollbar } from '../../hooks/useOverlayScrollbar';
 import { DAYS_FR, OPS_SECTION_KEYS, SECTIONS } from './planningConstants';
 
 // ═══════════════════════════════════════════════════════════════
@@ -524,6 +525,9 @@ const PlanningDayView = React.memo(function PlanningDayView({
   onDeleteIcal,
   onRefreshIcal,
 }) {
+  const scrollRef = useRef(null);
+  useOverlayScrollbar(scrollRef);
+
   const sectionProps = {
     grouped,
     affairesBySection,
@@ -547,7 +551,7 @@ const PlanningDayView = React.memo(function PlanningDayView({
   };
 
   return (
-    <div className="sections-container">
+    <div className="sections-container" ref={scrollRef}>
       {/* ── En-têtes de colonnes (sticky) ── */}
       <div className="tp-columns-header">
         <span className="ev-col-h ev-col-h-status">✔</span>

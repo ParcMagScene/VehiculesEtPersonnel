@@ -30,6 +30,7 @@ export default function ListItem({
       type={onClick ? 'button' : undefined}
       className={`ui-list-item ${selected ? 'ui-list-item--selected' : ''} ${onClick ? 'ui-list-item--clickable' : ''} ${className}`}
       onClick={onClick}
+      aria-pressed={onClick ? selected : undefined}
       {...props}
     >
       {(icon || avatar) && <span className="ui-list-item__visual">{icon || avatar}</span>}

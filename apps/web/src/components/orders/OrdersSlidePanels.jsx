@@ -19,6 +19,7 @@ import React from 'react';
 import { Button, Drawer, ProgressBar, StatusBadge, Table, Tag, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
+import { useRetainedValue } from '../../hooks/useRetainedValue';
 import { formatCurrency, formatDateSimple as formatDate } from '../../utils/formatUtils';
 import AffaireBadge from '../AffaireBadge';
 import { formatPhoneDisplay } from '../PhoneInput';
@@ -32,13 +33,15 @@ import {
 
 // ═══ Volet latéral Commande (clic simple) ═══
 export const OrderSlidePanel = React.memo(
-  ({ order, onClose, onOpenDialog, onEdit, onDelete, onStatusChange }) => {
+  ({ order: orderProp, onClose, onOpenDialog, onEdit, onDelete, onStatusChange }) => {
+    // Conserve la commande pendant l'animation de fermeture.
+    const order = useRetainedValue(orderProp);
     if (!order) return null;
     const status = ORDER_STATUS[order.status] || ORDER_STATUS.draft;
     const items = order.items || [];
     return (
       <Drawer
-        open={!!order}
+        open={!!orderProp}
         onClose={onClose}
         side="right"
         width={420}
@@ -187,13 +190,14 @@ export const OrderSlidePanel = React.memo(
 
 // ═══ Volet latéral Devis (clic simple) ═══
 export const QuoteSlidePanel = React.memo(
-  ({ quote, onClose, onOpenDialog, onEdit, onDelete, onConvert }) => {
+  ({ quote: quoteProp, onClose, onOpenDialog, onEdit, onDelete, onConvert }) => {
+    const quote = useRetainedValue(quoteProp);
     if (!quote) return null;
     const status = QUOTE_STATUS[quote.status] || QUOTE_STATUS.draft;
     const items = quote.items || [];
     return (
       <Drawer
-        open={!!quote}
+        open={!!quoteProp}
         onClose={onClose}
         side="right"
         width={420}
@@ -300,13 +304,14 @@ export const QuoteSlidePanel = React.memo(
 
 // ═══ Volet latéral Demande (clic simple) ═══
 export const RequestSlidePanel = React.memo(
-  ({ request, onClose, onOpenDialog, isAdmin, onValidate, onEdit }) => {
+  ({ request: requestProp, onClose, onOpenDialog, isAdmin, onValidate, onEdit }) => {
+    const request = useRetainedValue(requestProp);
     if (!request) return null;
     const status = REQUEST_STATUS[request.status] || REQUEST_STATUS.pending;
     const priority = REQUEST_PRIORITY[request.priority] || REQUEST_PRIORITY.normal;
     return (
       <Drawer
-        open={!!request}
+        open={!!requestProp}
         onClose={onClose}
         side="right"
         width={420}
@@ -432,122 +437,125 @@ export const RequestSlidePanel = React.memo(
 );
 
 // ═══ Volet latéral Fournisseur (clic simple) ═══
-export const SupplierSlidePanel = React.memo(({ supplier, onClose, onViewDetail, onViewOrder }) => {
-  if (!supplier) return null;
-  return (
-    <Drawer
-      open={!!supplier}
-      onClose={onClose}
-      side="right"
-      width={420}
-      inline
-      overlay={false}
-      className="orders-slide-panel"
-      icon={<Building2 size={16} />}
-      title={supplier.name}
-      headerActions={
-        <Tooltip content="Détail complet" position="bottom">
-          <Button
-            variant="ghost"
-            className="action-btn small"
-            onClick={() => {
-              onClose?.();
-              onViewDetail(supplier);
-            }}
-          >
-            <Eye size={14} />
-          </Button>
-        </Tooltip>
-      }
-    >
-      <div className="slide-fields">
-        {supplier.contact_name && (
-          <div className="slide-field">
-            <span>Contact</span>
-            <strong>{supplier.contact_name}</strong>
-          </div>
-        )}
-        {supplier.email && (
-          <div className="slide-field">
-            <span>Email</span>
-            <strong>{supplier.email}</strong>
-          </div>
-        )}
-        {supplier.phone && (
-          <div className="slide-field">
-            <span>Tél.</span>
-            <strong>{formatPhoneDisplay(supplier.phone)}</strong>
-          </div>
-        )}
-      </div>
-      {supplier.catalogs?.length > 0 && (
-        <>
-          <h4>
-            <BookOpen size={14} /> Catalogues importés ({supplier.catalogs.length})
-          </h4>
-          <div className="supplier-catalogs-list">
-            {supplier.catalogs.map((cat) => (
-              <a
-                key={cat.id}
-                className="catalog-link-card"
-                href={`/api/catalogues/${encodeURIComponent(cat.filename)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <FileText size={14} />
-                <span className="catalog-name">{cat.filename}</span>
-                <span className="catalog-meta">
-                  {cat.items_count || 0} article{(cat.items_count || 0) > 1 ? 's' : ''}
-                </span>
-              </a>
-            ))}
-          </div>
-        </>
-      )}
-      <h4>Commandes en cours ({supplier.orders?.length || 0})</h4>
-      {!supplier.orders?.length ? (
-        <p className="no-items">Aucune commande en cours</p>
-      ) : (
-        <div className="supplier-orders-list">
-          {supplier.orders.map((order) => {
-            const status = ORDER_STATUS[order.status] || ORDER_STATUS.draft;
-            const completion =
-              order.item_count > 0
-                ? Math.round((order.completed_items / order.item_count) * 100)
-                : 0;
-            return (
-              <div
-                key={order.id}
-                className="supplier-order-card"
-                role="button"
-                tabIndex={0}
-                onClick={() => onViewOrder(order)}
-              >
-                <div className="order-card-top">
-                  <span className="order-ref">
-                    <Hash size={14} /> {order.reference}
-                  </span>
-                  <StatusBadge color={status.color} size="sm">
-                    {status.icon} {status.label}
-                  </StatusBadge>
-                </div>
-                <div className="order-card-meta">
-                  <span>{formatDate(order.order_date)}</span>
-                  <span>{order.item_count} article(s)</span>
-                  <span>{formatCurrency(order.total_ht)} HT</span>
-                </div>
-                <div className="order-progress">
-                  <ProgressBar
-                    value={completion}
-                    color="success"
-                    label={`${completion}% réceptionné`}
-                  />
-                </div>
-              </div>
-            );
-          })}
+export const SupplierSlidePanel = React.memo(
+  ({ supplier: supplierProp, onClose, onViewDetail, onViewOrder }) => {
+    const supplier = useRetainedValue(supplierProp);
+    if (!supplier) return null;
+    return (
+      <Drawer
+        open={!!supplierProp}
+        onClose={onClose}
+        side="right"
+        width={420}
+        inline
+        overlay={false}
+        className="orders-slide-panel"
+        icon={<Building2 size={16} />}
+        title={supplier.name}
+        headerActions={
+          <Tooltip content="Détail complet" position="bottom">
+            <Button
+              variant="ghost"
+              className="action-btn small"
+              onClick={() => {
+                onClose?.();
+                onViewDetail(supplier);
+              }}
+            >
+              <Eye size={14} />
+            </Button>
+          </Tooltip>
+        }
+      >
+        <div className="slide-fields">
+          {supplier.contact_name && (
+            <div className="slide-field">
+              <span>Contact</span>
+              <strong>{supplier.contact_name}</strong>
+            </div>
+          )}
+          {supplier.email && (
+            <div className="slide-field">
+              <span>Email</span>
+              <strong>{supplier.email}</strong>
+            </div>
+          )}
+          {supplier.phone && (
+            <div className="slide-field">
+              <span>Tél.</span>
+              <strong>{formatPhoneDisplay(supplier.phone)}</strong>
+            </div>
+          )}
         </div>
-      )}
-    </Drawer>
-  );
-});
+        {supplier.catalogs?.length > 0 && (
+          <>
+            <h4>
+              <BookOpen size={14} /> Catalogues importés ({supplier.catalogs.length})
+            </h4>
+            <div className="supplier-catalogs-list">
+              {supplier.catalogs.map((cat) => (
+                <a
+                  key={cat.id}
+                  className="catalog-link-card"
+                  href={`/api/catalogues/${encodeURIComponent(cat.filename)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <FileText size={14} />
+                  <span className="catalog-name">{cat.filename}</span>
+                  <span className="catalog-meta">
+                    {cat.items_count || 0} article{(cat.items_count || 0) > 1 ? 's' : ''}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+        <h4>Commandes en cours ({supplier.orders?.length || 0})</h4>
+        {!supplier.orders?.length ? (
+          <p className="no-items">Aucune commande en cours</p>
+        ) : (
+          <div className="supplier-orders-list">
+            {supplier.orders.map((order) => {
+              const status = ORDER_STATUS[order.status] || ORDER_STATUS.draft;
+              const completion =
+                order.item_count > 0
+                  ? Math.round((order.completed_items / order.item_count) * 100)
+                  : 0;
+              return (
+                <div
+                  key={order.id}
+                  className="supplier-order-card"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onViewOrder(order)}
+                >
+                  <div className="order-card-top">
+                    <span className="order-ref">
+                      <Hash size={14} /> {order.reference}
+                    </span>
+                    <StatusBadge color={status.color} size="sm">
+                      {status.icon} {status.label}
+                    </StatusBadge>
+                  </div>
+                  <div className="order-card-meta">
+                    <span>{formatDate(order.order_date)}</span>
+                    <span>{order.item_count} article(s)</span>
+                    <span>{formatCurrency(order.total_ht)} HT</span>
+                  </div>
+                  <div className="order-progress">
+                    <ProgressBar
+                      value={completion}
+                      color="success"
+                      label={`${completion}% réceptionné`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Drawer>
+    );
+  },
+);

@@ -3,12 +3,13 @@ import './Calendar.css';
 import { format, isSameDay, isSameMonth, isSameWeek, isSameYear, setMonth } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Briefcase, ChevronLeft, ChevronRight, Link, Plus } from 'lucide-react';
-import React, { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, EntityCombobox, Tooltip } from '@/design-system';
 
 import { TIMING } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { useOverlayScrollbar } from '../../hooks/useOverlayScrollbar';
 import useWindowWidth from '../../hooks/useWindowWidth';
 import api from '../../utils/api';
 import { formatDateSimple } from '../../utils/formatUtils';
@@ -69,6 +70,8 @@ const Calendar = ({
   const [affairesList, setAffairesList] = useState([]);
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const windowWidth = useWindowWidth();
+  const scrollAreaRef = useRef(null);
+  useOverlayScrollbar(scrollAreaRef);
 
   // Charger les affaires une fois pour le sélecteur "Vue par affaire".
   useEffect(() => {
@@ -620,9 +623,9 @@ const Calendar = ({
             onMaintenanceClick={onMaintenanceClick}
           />
 
-          <div className="calendar-scroll-area" onScroll={handleScroll}>
+          <div className="calendar-scroll-area" ref={scrollAreaRef} onScroll={handleScroll}>
             <div
-              className={`calendar-grid ${effectiveView}-view u-relative`}
+              className={`calendar-grid ${effectiveView}-view u-relative no-drag-resize`}
               style={{ gridTemplateColumns: gridColumns }}
             >
               {!collapsedSections.company &&

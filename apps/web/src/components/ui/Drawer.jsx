@@ -6,6 +6,9 @@ import { createPortal } from 'react-dom';
 
 import { getModalRoot, pop, push, zIndexFor } from '../../utils/modalManager';
 
+// Doit rester aligné sur --panel-duration (theme.css).
+const DRAWER_TRANSITION_MS = 220;
+
 /**
  * Drawer — Panneau latéral glissant (slide-panel).
  * Centralise le pattern instancié dans PersonnelSlidePanel, VehicleDetailPanel,
@@ -58,7 +61,7 @@ function Drawer({
       requestAnimationFrame(() => requestAnimationFrame(() => setAnimating(true)));
     } else if (visible) {
       setAnimating(false);
-      const timer = setTimeout(() => setVisible(false), 320);
+      const timer = setTimeout(() => setVisible(false), DRAWER_TRANSITION_MS);
       return () => clearTimeout(timer);
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps

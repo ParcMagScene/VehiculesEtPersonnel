@@ -40,7 +40,7 @@ const IGNORE_CLASSES = ['toast', 'tooltip', 'popover', 'dropdown', 'snackbar'];
 // feuilles mobiles, dont l'animation d'entrée porte le sens (Drawer,
 // BottomSheet, panneau de messagerie, notifications).
 const NON_DRAGGABLE_RE =
-  /(^|[-_ ])(drawer|bottom-sheet|sheet-panel|messaging-panel|notifications-popover)/;
+  /(^|[-_ ])(drawer|bottom-sheet|sheet-panel|messaging-panel|notifications-popover|calendar-grid|pp-grid|planning-grid)/;
 
 // Classes de sous-éléments d'un modal qui matchent MODAL_SELECTORS par accident
 // (ex: "ui-modal-body", "dialog-body", "task-step-header") — il faut les ignorer

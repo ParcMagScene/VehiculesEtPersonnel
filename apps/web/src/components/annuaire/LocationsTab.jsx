@@ -39,7 +39,7 @@ const LOCATION_TYPES = [
   'Autre',
 ];
 
-function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }) {
+function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequestHandled }) {
   const toast = useToast();
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -255,8 +255,9 @@ function LocationsTab({ currentUser, onSelect, mapRequest, onMapRequestHandled }
                 const renderRow = (loc) => (
                   <tr
                     key={loc.id}
-                    className={`is-clickable${loc.isCompanyLocation ? ' company-location-row' : ''}`}
+                    className={`is-clickable${loc.isCompanyLocation ? ' company-location-row' : ''}${selectedId === loc.id ? ' selected' : ''}`}
                     tabIndex={0}
+                    aria-selected={selectedId === loc.id}
                     onClick={() => onSelect?.(loc)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {

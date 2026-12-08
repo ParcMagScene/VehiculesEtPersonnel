@@ -344,7 +344,7 @@ const VehicleSlidePanel = ({
       const timer = setTimeout(() => {
         setIsVisible(false);
         setIsClosing(false);
-      }, 350);
+      }, 220);
       return () => clearTimeout(timer);
     }
   }, [vehicle]);
@@ -352,7 +352,7 @@ const VehicleSlidePanel = ({
   const handleClose = useCallback(() => {
     setIsOpen(false);
     setIsClosing(true);
-    setTimeout(() => onClose(), 300);
+    setTimeout(() => onClose(), 220);
   }, [onClose]);
 
   // Clic extérieur

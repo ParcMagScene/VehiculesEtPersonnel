@@ -1431,7 +1431,22 @@
 
 .calendar-grid {
   display: grid;
-  overflow-x: auto;
+  /* Le scroll horizontal et vertical est porté par .calendar-scroll-area.
+     Laisser overflow-x:auto ici créait un second scroll vertical interne :
+     sa barre réduisait la grille de ~11 px par rapport aux en-têtes. */
+  overflow: visible;
+}
+
+/* Sécurité : une grille ne doit jamais être transformée en fenêtre déplaçable
+   par useDraggableModals (poignée + resize handles + overflow vertical). */
+.calendar-grid.modal-draggable-enhanced {
+  display: grid;
+  overflow: visible;
+}
+
+.calendar-grid > .modal-grip-bar,
+.calendar-grid > .modal-resize-handle {
+  display: none;
 }
 
 .calendar-header {

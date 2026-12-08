@@ -80,7 +80,7 @@ table.app-data-table tbody tr:last-child td {
 }
 
 table.app-data-table tbody tr {
-  transition: background 0.15s;
+  transition: var(--list-row-transition);
 }
 
 table.app-data-table tbody tr:hover td {
@@ -94,8 +94,8 @@ table.app-data-table tbody tr.clickable-row {
 
 table.app-data-table tbody tr.is-selected td,
 table.app-data-table tbody tr.selected td {
-  background: var(--theme-bg-indigo-light);
-  box-shadow: inset 3px 0 0 var(--theme-primary);
+  background: var(--list-row-selected-bg);
+  box-shadow: inset 3px 0 0 var(--list-row-selected-accent);
 }
 
 table.app-data-table tbody tr.is-disabled,

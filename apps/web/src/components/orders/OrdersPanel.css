@@ -111,10 +111,10 @@
 
 /* ═══ Selected row highlight ═══ */
 .orders-table tr.clickable-row.selected {
-  background: color-mix(in srgb, var(--theme-primary) 12%, transparent);
+  background: var(--list-row-selected-bg);
 }
 .orders-table tr.clickable-row.selected td:first-child {
-  box-shadow: inset 3px 0 0 var(--theme-primary);
+  box-shadow: inset 3px 0 0 var(--list-row-selected-accent);
 }
 
 /* ═══ Detail Dialog (double-clic overlay) ═══ */

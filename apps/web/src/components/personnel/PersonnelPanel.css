@@ -1335,17 +1335,10 @@
 
 .pp-headers-scroll {
   flex: 1;
-  /* Barre verticale réservée (transparente), comme .pp-scroll-area : sans elle
-     l'en-tête est plus large que le corps et les colonnes divergent. Ne pas
-     utiliser scrollbar-gutter:stable ici, il réduit la plage de défilement. */
-  overflow: hidden scroll;
+  /* Barre verticale masquée : elle est dessinée en overlay sur .pp-scroll-area,
+     donc l'en-tête et le corps gardent exactement la même largeur. */
+  overflow: hidden;
   pointer-events: none;
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
-.pp-headers-scroll::-webkit-scrollbar-thumb {
-  background: transparent;
 }
 
 .pp-headers-scroll > * {
@@ -1539,17 +1532,12 @@
 }
 
 /* ── Scroll area + grid ──
-   Barre de défilement verticale fin (thin), identique à celle réservée par
-   .pp-headers-scroll : les deux grilles ont ainsi exactement la même largeur
-   utile et la même plage de défilement horizontal. */
+   La barre verticale est en overlay (useOverlayScrollbar) : aucune largeur
+   n'est réservée et l'en-tête partage toute la largeur de la grille. */
 .pp-scroll-area {
   flex: 1;
-  /* overflow-y: scroll (et non auto) : réserve toujours la barre verticale,
-     comme .pp-headers-scroll, sinon les deux grilles divergent de sa largeur
-     quand aucune barre n'est nécessaire (vue Année par exemple). */
-  overflow: auto scroll;
+  overflow: auto;
   min-width: 0;
-  scrollbar-width: thin;
   isolation: isolate;
   position: relative;
 }

@@ -1682,7 +1682,8 @@
    SELECTED ROW
    ═══════════════════════════════════════════════════════ */
 .stock-row.selected {
-  background: var(--theme-info-bg-strong, var(--primary-tint)) !important;
+  background: var(--list-row-selected-bg) !important;
+  box-shadow: inset 3px 0 0 var(--list-row-selected-accent);
 }
 
 /* ═══════════════════════════════════════════════════════

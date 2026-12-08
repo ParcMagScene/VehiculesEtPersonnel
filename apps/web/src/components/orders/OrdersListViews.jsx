@@ -107,8 +107,16 @@ export const OrdersList = React.memo(
               return (
                 <tr
                   key={order.id}
+                  tabIndex={0}
+                  aria-selected={selectedId === order.id}
                   onClick={() => onView(order)}
                   onDoubleClick={() => onDoubleClick?.(order)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onView(order);
+                    }
+                  }}
                   className={`clickable-row${selectedId === order.id ? ' selected' : ''}`}
                 >
                   <td className="ref-cell">
@@ -218,8 +226,16 @@ export const QuotesList = React.memo(
               return (
                 <tr
                   key={quote.id}
+                  tabIndex={0}
+                  aria-selected={selectedId === quote.id}
                   onClick={() => onView(quote)}
                   onDoubleClick={() => onDoubleClick?.(quote)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onView(quote);
+                    }
+                  }}
                   className={`clickable-row${selectedId === quote.id ? ' selected' : ''}`}
                 >
                   <td className="ref-cell">

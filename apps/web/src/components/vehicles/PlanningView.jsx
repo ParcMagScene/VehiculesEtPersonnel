@@ -3,12 +3,13 @@ import './PlanningView.css';
 import { addDays, endOfWeek, format, parseISO, startOfWeek } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { AlertTriangle, Ban, Briefcase, Calendar, Clock, Users, Wrench } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
+import { useOverlayScrollbar } from '../../hooks/useOverlayScrollbar';
 import api from '../../utils/api';
 
 function PlanningView({
@@ -25,6 +26,10 @@ function PlanningView({
   persons = [],
 }) {
   const [planningMode, setPlanningMode] = useState('vehicles'); // 'vehicles' | 'personnel'
+  const gridScrollRef = useRef(null);
+  const vehiclesScrollRef = useRef(null);
+  useOverlayScrollbar(gridScrollRef);
+  useOverlayScrollbar(vehiclesScrollRef);
   const [personnelData, setPersonnelData] = useState({ missions: [], availabilities: [] });
   const [loadingPersonnel, setLoadingPersonnel] = useState(false);
   // Générer les jours de la semaine
@@ -255,7 +260,7 @@ function PlanningView({
           <div className="planning-column-header">
             {planningMode === 'vehicles' ? 'Véhicules' : 'Personnel'}
           </div>
-          <div className="planning-vehicles-list">
+          <div className="planning-vehicles-list" ref={vehiclesScrollRef}>
             {planningMode === 'vehicles'
               ? vehicles.map((vehicle) => (
                   <div
@@ -295,7 +300,7 @@ function PlanningView({
         </div>
 
         {/* Grille scrollable */}
-        <div className="planning-grid-container">
+        <div className="planning-grid-container" ref={gridScrollRef}>
           <div className="planning-days-header">
             {weekDays.map((day) => (
               <div key={day.toString()} className="planning-day-header">

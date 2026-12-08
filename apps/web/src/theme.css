@@ -322,9 +322,20 @@
   --scrollbar-width-thin: 6px;
   --scrollbar-radius: 10px;
   --scrollbar-bg: transparent;
-  --scrollbar-track: var(--theme-border-light);
-  --scrollbar-thumb: var(--theme-bg-muted);
-  --scrollbar-thumb-hover: var(--theme-text-muted);
+  /* Piste transparente : la barre se lit comme un fin trait posé sur le contenu. */
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: color-mix(in srgb, var(--theme-text-muted) 42%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--theme-text-muted) 68%, transparent);
+
+  /* ─── Lignes de liste : hover / sélection unifiés ─── */
+  --list-row-hover-bg: var(--theme-bg-page);
+  --list-row-selected-bg: color-mix(in srgb, var(--theme-primary) 12%, transparent);
+  --list-row-selected-accent: var(--theme-primary);
+  --list-row-transition: background-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
+
+  /* ─── Volets : une seule durée/easing pour tous les slide-panels ─── */
+  --panel-duration: 220ms;
+  --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* ─── [AUDIT] Table tokens ─── */
   --table-header-bg: var(--theme-bg-tertiary);
@@ -459,9 +470,9 @@
   --shadow-xl: 0 12px 40px rgba(0, 0, 0, 0.6);
 
   /* ─── [AUDIT] Scrollbar dark ─── */
-  --scrollbar-track: rgba(255, 255, 255, 0.05);
-  --scrollbar-thumb: rgba(255, 255, 255, 0.15);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.24);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.42);
 
   /* ─── [AUDIT] Table dark ─── */
   --table-row-stripe: var(--theme-bg-tertiary);
@@ -1127,6 +1138,18 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Entrée des modules (référencée par Orders/EquipmentPanel). */
+@keyframes moduleTransition {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 

@@ -826,7 +826,7 @@
 
 .eq-table-row {
   cursor: pointer;
-  transition: background 0.12s;
+  transition: var(--list-row-transition);
   user-select: none;
 }
 
@@ -835,8 +835,8 @@
 }
 
 .eq-table-row.selected {
-  background: var(--theme-bg-indigo-light);
-  box-shadow: inset 3px 0 0 var(--theme-secondary, var(--theme-secondary));
+  background: var(--list-row-selected-bg);
+  box-shadow: inset 3px 0 0 var(--list-row-selected-accent);
 }
 
 .eq-table-row.selected td:first-child {

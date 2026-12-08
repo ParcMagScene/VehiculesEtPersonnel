@@ -84,14 +84,25 @@ code {
   overflow: hidden;
 }
 
-/* Scrollbar personnalisée — standardisée via tokens */
+/* ═══ Scrollbars transparentes ═══
+   Piste et fond transparents, pouce fin translucide. Le pouce est posé
+dans la gouttière (pas de piste opaque) pour ne plus créer de bande grise.
+   La gouttière stable des conteneurs principaux (voir plus bas) supprime le
+décalage horizontal quand la barre apparaît/disparaît. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
 ::-webkit-scrollbar {
   width: var(--scrollbar-width);
   height: var(--scrollbar-width);
+  background: transparent;
 }
 
-::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -99,6 +110,7 @@ code {
   border-radius: var(--scrollbar-radius);
   border: 2px solid transparent;
   background-clip: padding-box;
+  min-height: 32px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -106,22 +118,93 @@ code {
   background-clip: padding-box;
 }
 
-/* Scrollbar améliorée pour les dialogs/modals */
+/* Certains modules redéfinissaient une piste opaque : on garde la piste
+   transparente partout, y compris dans les palettes VS Code. */
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb) !important;
+  border-color: transparent !important;
+  background-clip: padding-box !important;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover) !important;
+}
+
+/* ═══ Barre overlay des grilles de planning ═══
+   Le conteneur ne réserve aucune largeur pour la barre verticale : elle est
+   dessinée par-dessus la grille, alignée sur le bord droit du viewport. */
+.ui-overlay-scroll-host {
+  position: relative;
+  /* Annule le scrollbar-width global pour laisser le pseudo-élément WebKit
+     réduire uniquement l'axe vertical à zéro. */
+  scrollbar-width: initial !important;
+  scrollbar-color: initial !important;
+}
+
+.ui-overlay-scroll-host::-webkit-scrollbar {
+  width: 0 !important;
+  height: var(--scrollbar-width) !important;
+}
+
+.ui-overlay-scrollbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--scrollbar-width);
+  z-index: var(--z-sticky);
+  opacity: 0;
+  pointer-events: auto;
+  touch-action: none;
+  transition: opacity 0.16s ease;
+}
+
+.ui-overlay-scrollbar[data-hidden='true'] {
+  display: none;
+}
+
+.ui-overlay-scrollbar.is-visible,
+.ui-overlay-scrollbar:hover,
+.ui-overlay-scrollbar.is-dragging {
+  opacity: 1;
+}
+
+.ui-overlay-scrollbar-thumb {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  border: 2px solid transparent;
+  border-radius: var(--scrollbar-radius);
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+  cursor: grab;
+}
+
+.ui-overlay-scrollbar.is-dragging .ui-overlay-scrollbar-thumb {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+  cursor: grabbing;
+}
+
+/* Les modaux héritent du même rendu : plus de piste opaque ni de bordure. */
 .modal-content::-webkit-scrollbar,
 .dialog-content::-webkit-scrollbar,
 [class*='modal']::-webkit-scrollbar,
 [class*='dialog']::-webkit-scrollbar {
   width: var(--scrollbar-width);
   height: var(--scrollbar-width);
+  background: transparent;
 }
 
 .modal-content::-webkit-scrollbar-track,
 .dialog-content::-webkit-scrollbar-track,
 [class*='modal']::-webkit-scrollbar-track,
 [class*='dialog']::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
-  border-radius: var(--scrollbar-radius);
-  margin: 4px 0;
+  background: transparent;
 }
 
 .modal-content::-webkit-scrollbar-thumb,
@@ -130,7 +213,7 @@ code {
 [class*='dialog']::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: var(--scrollbar-radius);
-  border: 2px solid var(--scrollbar-track);
+  border: 2px solid transparent;
   background-clip: padding-box;
 }
 
@@ -139,18 +222,29 @@ code {
 [class*='modal']::-webkit-scrollbar-thumb:hover,
 [class*='dialog']::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
-  border: 2px solid var(--scrollbar-track);
   background-clip: padding-box;
 }
 
-/* Padding pour éviter que le contenu touche les bords avec scrollbar */
 .modal-form,
 .dialog-content,
 [class*='modal-body'],
 [class*='dialog-body'] {
-  padding-right: 4px !important;
   scroll-padding: 8px;
   overflow: hidden auto;
+}
+
+/* Conteneurs à colonnes/listes : la gouttière est réservée une fois pour toutes.
+   L'alignement vertical ne bouge donc plus à l'apparition de la barre. */
+@supports (scrollbar-gutter: stable) {
+  .ui-drawer-body,
+  .ui-modal-body,
+  .dynamic-display-panel .events-container,
+  .eq-table-wrap,
+  .annuaire-table-wrapper,
+  .stock-table-container,
+  .orders-list {
+    scrollbar-gutter: stable;
+  }
 }
 
 /* Overlay standard pour les modaux sans overlay dédié */

@@ -108,6 +108,44 @@ else
   echo "   ⚠️  L'API ne répond pas correctement (HTTP ${HEALTH_STATUS:-inconnu}) — vérifiez pm2 logs vehicules-backend"
 fi
 
+# 6bis. Client TV : le scheduler servi doit rester autonome
+# La route `/tv-client/pollScheduler.js` renvoie un fichier tel quel au
+# navigateur du kiosque, qui n'a ni bundler ni résolution de modules hors de
+# `/tv-client` : un réexport ou un import y produit un 404 silencieux,
+# `main.js` ne s'exécute pas et l'écran TV reste blanc. On échoue explicitement
+# plutôt que de laisser passer.
+echo ""
+echo "🖥️  Contrôle du scheduler servi au client TV..."
+TV_SCHED=""
+for tv_url in "http://localhost:3002/tv-client/pollScheduler.js" "https://localhost:3443/tv-client/pollScheduler.js"; do
+  TV_BODY=$(curl -sSkL --max-time 8 "$tv_url" 2>/dev/null) || TV_BODY=""
+  if [ -n "$TV_BODY" ]; then
+    TV_SCHED="$TV_BODY"
+    TV_SCHED_SOURCE="$tv_url"
+    break
+  fi
+done
+
+TV_SCHED_OK=1
+if [ -z "$TV_SCHED" ]; then
+  echo "   ❌ /tv-client/pollScheduler.js ne répond pas"
+  TV_SCHED_OK=0
+elif ! printf '%s' "$TV_SCHED" | grep -q 'export function registerPoll'; then
+  echo "   ❌ /tv-client/pollScheduler.js ne contient pas l'API du scheduler"
+  TV_SCHED_OK=0
+elif printf '%s' "$TV_SCHED" | grep -Eq "^[[:space:]]*(import|export)[^;]*from[[:space:]]+[\"']"; then
+  echo "   ❌ /tv-client/pollScheduler.js n'est pas autonome (réexport ou import détecté) :"
+  echo "      le kiosque resterait blanc, car il ne peut pas résoudre ce module."
+  TV_SCHED_OK=0
+fi
+
+if [ "$TV_SCHED_OK" -ne 1 ]; then
+  echo "   ↪ La route doit servir shared/pollScheduler.js (apps/api/server.js)."
+  rm -rf "$BACKUP_DIR"
+  exit 1
+fi
+echo "   ✅ Scheduler TV autonome (${TV_SCHED_SOURCE:-route locale})"
+
 # 7. Nettoyage
 rm -rf "$BACKUP_DIR"
 

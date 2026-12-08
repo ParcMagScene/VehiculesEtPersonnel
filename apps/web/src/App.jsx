@@ -172,6 +172,15 @@ function AppContent() {
     }
   }, [isAuthenticated, _setActiveModule]);
 
+  // Un accès direct à un module admin-only (?module=video) est ramené au module
+  // par défaut dès que le profil est connu, plutôt que d'afficher un panneau vide.
+  useEffect(() => {
+    if (!currentUser) return;
+    if (activeModule === 'video' && !currentUser.isAdmin) {
+      setActiveModule(DEFAULT_MODULE);
+    }
+  }, [currentUser, activeModule, setActiveModule]);
+
   // [Sprint B] Miroir localStorage (utile si l'utilisateur ouvre un nouvel onglet
   // depuis un bookmark sans search param). N'est PLUS la source de vérité.
   useEffect(() => {

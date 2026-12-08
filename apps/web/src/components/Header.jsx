@@ -10,7 +10,7 @@ const ImportsHubModal = lazy(() => import('./imports/ImportsHubModal'));
 import { STATUS } from '../constants';
 import { useToast } from '../hooks/useToast';
 import { preloadModule } from '../router/moduleLoaders';
-import { DESKTOP_MODULES } from '../router/routes.config';
+import { DESKTOP_MODULES, isModuleAllowed } from '../router/routes.config';
 import api from '../utils/api';
 import { isApiCoolingDown } from '../utils/api/base';
 import { getPeriodTimestamp } from '../utils/dateUtils';
@@ -270,7 +270,7 @@ const Header = ({
               {(() => {
                 // [Sprint B] Source unique : routes.config.js (évite la dérive entre Header,
                 // UserPreferencesModal et la validation URL).
-                const allTabs = DESKTOP_MODULES;
+                const allTabs = DESKTOP_MODULES.filter((t) => isModuleAllowed(t, currentUser));
                 const hiddenTabs = tabPrefs.hiddenTabs || [];
                 const tabOrder = tabPrefs.tabOrder || allTabs.map((t) => t.id);
                 const orderedTabs = tabOrder

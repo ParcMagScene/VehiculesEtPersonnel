@@ -35,7 +35,7 @@ import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { PALETTES } from '../../hooks/useTheme';
 import { useToast } from '../../hooks/useToast';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
-import { DESKTOP_MODULES } from '../../router/routes.config';
+import { DESKTOP_MODULES, isModuleAllowed } from '../../router/routes.config';
 import api from '../../utils/api';
 import {
   NOTIFICATION_SOUND_VARIANTS,
@@ -79,6 +79,7 @@ const UserPreferencesModal = ({
   onPaletteChange,
   isDark,
   onToggleTheme,
+  currentUser,
 }) => {
   const toast = useToast();
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
@@ -170,7 +171,7 @@ const UserPreferencesModal = ({
 
   const orderedModules = (prefs.tabOrder || DEFAULT_TAB_ORDER)
     .map((id) => ALL_MODULES.find((m) => m.id === id))
-    .filter(Boolean);
+    .filter((m) => m && isModuleAllowed(m, currentUser));
 
   const handleSave = async () => {
     setSaving(true);

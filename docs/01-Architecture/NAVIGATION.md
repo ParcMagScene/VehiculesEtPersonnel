@@ -19,7 +19,8 @@ Aucune liste de modules ne doit être hardcodée ailleurs.
 
 | Export | Usage |
 |---|---|
-| `DESKTOP_MODULES` | Tableau ordonné `{ id, label, icon }` consommé par le `Header` desktop |
+| `DESKTOP_MODULES` | Tableau ordonné `{ id, label, icon, adminOnly? }` consommé par le `Header` desktop |
+| `isModuleAllowed` | Filtre un module selon `adminOnly` et le profil (`Vidéo` = admin) |
 | `ALLOWED_MODULES` | Set des `?module=` valides (validation entrée URL) |
 | `DEFAULT_MODULE` | Module affiché si URL et localStorage vides |
 | `STOCK_SUBTABS` / `DEFAULT_STOCK_SUBTAB` | Validation `?tab=` du module Stocks |

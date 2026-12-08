@@ -212,6 +212,7 @@ function GlobalOverlays({
           <UserPreferencesModal
             isOpen={showPreferences}
             onClose={() => setShowPreferences(false)}
+            currentUser={currentUser}
             palette={palette}
             onPaletteChange={setPalette}
             isDark={isDark}

@@ -36,7 +36,7 @@ export const DESKTOP_MODULES = [
   { id: 'orders', label: 'Commandes', icon: ShoppingCart },
   { id: 'stock', label: 'Stocks', icon: Boxes },
   { id: 'annuaire', label: 'Annuaire', icon: Building2 },
-  { id: 'video', label: 'Vidéo', icon: Video },
+  { id: 'video', label: 'Vidéo', icon: Video, adminOnly: true },
   { id: 'controles', label: 'Contrôles', icon: ShieldCheck },
 ];
 
@@ -45,6 +45,15 @@ export const DESKTOP_MODULES = [
  * par lien direct, p.ex. `sonos` qui s'ouvre en fenêtre détachée).
  */
 export const ALLOWED_MODULES = new Set([...DESKTOP_MODULES.map((m) => m.id), 'sonos']);
+
+/**
+ * Un module `adminOnly` n'est proposé et rendu que pour un administrateur.
+ * L'API reste la garde finale ; ceci évite seulement d'exposer un onglet
+ * dont les routes répondent 403.
+ */
+export function isModuleAllowed(module, user) {
+  return !module?.adminOnly || Boolean(user?.isAdmin);
+}
 
 export const DEFAULT_MODULE = 'vehicles';
 

@@ -784,15 +784,51 @@ function getWeatherIcon(iconCode) {
 // ===============================================
 //  SONOS
 // ===============================================
+
+// Une indisponibilité passagère (API en redémarrage, réseau qui saute) n'est
+// pas une panne Sonos : on garde le dernier état affiché et on ne signale
+// l'incident qu'une fois, puis son retour — plutôt qu'une erreur console à
+// chaque tick de 5 s pendant tout un déploiement.
+let sonosUnavailable = false;
+
+function isTransientFailure(error) {
+  return (
+    error instanceof TypeError ||
+    /failed to fetch|networkerror|load failed/i.test(error?.message || '')
+  );
+}
+
+function noteSonosUnavailable(reason) {
+  if (sonosUnavailable) return;
+  sonosUnavailable = true;
+  console.warn(`Sonos momentanément indisponible (${reason}) — dernier état conservé`);
+}
+
 async function loadSonosNowPlaying() {
   try {
     const response = await tvFetch(`${API_BASE}/api/sonos/now-playing`);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      // 503 est servi par le proxy du front quand l'API est injoignable ;
+      // 5xx/504 relèvent du même cas transitoire côté kiosque.
+      if (response.status >= 500) {
+        noteSonosUnavailable(`HTTP ${response.status}`);
+        return;
+      }
+      throw new Error(`HTTP ${response.status}`);
+    }
     const data = await response.json();
 
     cacheSet(CACHE_KEYS.sonos, data);
     updateSonosWidget(data);
+    if (sonosUnavailable) {
+      sonosUnavailable = false;
+      console.info('Sonos de nouveau disponible');
+    }
   } catch (error) {
+    if (isTransientFailure(error)) {
+      noteSonosUnavailable(error.message || 'réseau');
+      return;
+    }
     console.error('Erreur Sonos:', error);
     const cached = cacheGet(CACHE_KEYS.sonos);
     if (cached && cached.data) {

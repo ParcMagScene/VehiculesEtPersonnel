@@ -4,6 +4,13 @@
 //  Consomme les APIs /api/display/* du serveur eM@g
 // ===============================================
 
+// Horloge, état, météo, Sonos, alarmes et renouvellement du token passent tous
+// par le scheduler partagé du front (servi ici par `apps/api/server.js`, même
+// fichier que `apps/web/src/utils/pollScheduler.js`) : un seul minuteur et un
+// seul écouteur de visibilité pour le kiosque, au lieu d'un `setInterval` par
+// cadence.
+import { registerPoll } from '/tv-client/pollScheduler.js';
+
 const API_BASE = window.location.origin;
 
 // Mode embed : iframe preview/direct du Dashboard admin. Force le rendu
@@ -996,17 +1003,21 @@ async function init() {
   updateDateTime();
   loadWeather();
 
-  // Intervalles de mise à jour
-  setInterval(updateDateTime, 1000);            // Horloge : chaque seconde
-  setInterval(loadTVState, 30000);              // État complet : toutes les 30s
-  setInterval(loadWeather, 600000);             // Météo : toutes les 10 min
-  setInterval(loadSonosNowPlaying, 5000);       // Sonos : toutes les 5s
+  // Intervalles de mise à jour, portés par le scheduler partagé : une seule
+  // échéance armée à la fois, et les rappels dus au même instant partent
+  // groupés. Le kiosque est toujours visible, donc le rattrapage au retour ne
+  // joue qu'en cas de mise en veille ou de prévisualisation masquée.
+  registerPoll({ callback: updateDateTime, delayMs: 1000 }); // Horloge : chaque seconde
+  registerPoll({ callback: loadTVState, delayMs: 30000 }); // État complet : toutes les 30s
+  registerPoll({ callback: loadWeather, delayMs: 600000 }); // Météo : toutes les 10 min
+  registerPoll({ callback: loadSonosNowPlaying, delayMs: 5000 }); // Sonos : toutes les 5s
   if (!IS_PREVIEW) {
     // Pas d'alarme sonore en preview admin.
-    setInterval(checkAlarms, 1000);
+    registerPoll({ callback: checkAlarms, delayMs: 1000 });
   }
 
-  setInterval(refreshTokenSilently, 6 * 60 * 60 * 1000); // Token refresh : toutes les 6h
+  // Token refresh : toutes les 6h
+  registerPoll({ callback: refreshTokenSilently, delayMs: 6 * 60 * 60 * 1000 });
 
   // Démarrer le défilement automatique
   startAutoScroll();

@@ -79,15 +79,24 @@ function readBody(req, limit = 64 * 1024) {
   })
 }
 
+// Port réellement écouté, renseigné au démarrage (EMAG_CONSOLE_PORT ou config).
+let activeConsolePort = 0
+
 function sameOrigin(req) {
   const origin = req.headers.origin
-  if (!origin) return true // curl / CLI local
+  if (!origin) return true // curl / CLI local, pas de navigateur
+  let url
   try {
-    const url = new URL(origin)
-    return url.hostname === '127.0.0.1' || url.hostname === 'localhost'
+    url = new URL(origin)
   } catch {
     return false
   }
+  const port = activeConsolePort || loadConfig().consolePort
+  return (
+    url.protocol === 'http:' &&
+    (url.hostname === '127.0.0.1' || url.hostname === 'localhost') &&
+    Number(url.port || 80) === port
+  )
 }
 
 function parsePm2(stdout) {
@@ -361,6 +370,7 @@ const server = http.createServer(async (req, res) => {
 
 const config = loadConfig()
 const port = Number(process.env.EMAG_CONSOLE_PORT) || config.consolePort
+activeConsolePort = port
 const url = `http://127.0.0.1:${port}/`
 
 server.listen(port, '127.0.0.1', () => {

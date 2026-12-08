@@ -79,7 +79,8 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
 
 - écoute **uniquement sur 127.0.0.1** ;
 - actions limitées aux commandes de `lib/actions.js`, dérivées de la config ;
-- les requêtes mutantes vérifient l'origine (localhost) ;
+- les requêtes mutantes n'acceptent que l'origine exacte de la console
+  (`http://127.0.0.1:<port>` ou `http://localhost:<port>`) ;
 - l'outil ne stocke aucun secret : il s'appuie sur les clés SSH du Mac personnel.
 
 ---

@@ -215,6 +215,10 @@ test('validation : ports invalides et doublons avec les ports fixes', () => {
   assert.equal(consolePort.ok, false)
   assert.match(consolePort.error, /consolePort et mediaApi/)
 
+  const guided = validateGuidedValues(values({ prodFront: 3002 }), config)
+  assert.equal(guided.ok, false)
+  assert.match(guided.error, /prodHttpApi et prodFront/)
+
   assert.equal(validateGuidedValues(values({ prodHttps: 70000 }), config).ok, false)
 })
 
@@ -249,6 +253,47 @@ test('application réussie : seuls les services utiles sont redémarrés', async
   assert.ok(!log.includes('restart mediamtx'), 'MediaMTX ne devait pas être redémarré')
 })
 
+test('dérive config/fichier : le front et Caddy suivent le fichier', async (t) => {
+  const sandbox = makeSandbox()
+  const api = await startHttpServer()
+  const front = await startHttpServer()
+  t.after(async () => {
+    await new Promise((resolve) => api.server.close(resolve))
+    await new Promise((resolve) => front.server.close(resolve))
+    sandbox.cleanup()
+  })
+
+  const frontPort = front.port
+  let httpsPort = await freePort()
+  while (httpsPort === api.port || httpsPort === frontPort) httpsPort = await freePort()
+
+  // La config annonce déjà le nouveau port, mais le fichier est resté à 4273.
+  const config = {
+    ...sandbox.config,
+    ports: { ...sandbox.config.ports, prodFront: frontPort },
+  }
+  assert.notEqual(config.ports.prodFront, 4273)
+
+  const result = await applyPortChanges(
+    config,
+    'local',
+    values({ prodFront: frontPort, prodHttpApi: api.port, prodHttpsApi: httpsPort }),
+    { timeoutMs: 30_000, healthAttempts: 1 },
+  )
+
+  assert.equal(result.applied, true)
+  const ecosystem = sandbox.read('ecosystem')
+  assert.match(ecosystem, new RegExp(`"--port", "${frontPort}"`))
+  assert.match(ecosystem, new RegExp(`http://localhost:${frontPort}`))
+  assert.ok(!ecosystem.includes('localhost:4273'), 'l’ancienne origine du front doit disparaître')
+  assert.match(sandbox.read('caddy'), new RegExp(`reverse_proxy localhost:${frontPort}`))
+
+  const log = fs.readFileSync(sandbox.log, 'utf8')
+  assert.match(log, /pm2 delete vehicules/)
+  assert.match(log, /pm2 start .*--only vehicules/)
+  assert.ok(!log.includes('restart mediamtx'), 'MediaMTX ne devait pas être redémarré')
+})
+
 test('échec de santé : rollback complet et services restaurés', async (t) => {
   const sandbox = makeSandbox()
   t.after(() => sandbox.cleanup())
@@ -274,8 +319,10 @@ test('échec de santé : rollback complet et services restaurés', async (t) => 
   assert.equal(sandbox.read('deploy'), DEPLOY)
   assert.ok(!fs.existsSync(`${sandbox.files.ecosystem}.emag-new`))
   assert.ok(!fs.existsSync(`${sandbox.files.caddy}.emag-new`))
+  assert.ok(!fs.existsSync(`${sandbox.files.deploy}.emag-new`))
   assert.ok(fs.existsSync(`${sandbox.files.ecosystem}.emag-bak`))
   assert.ok(fs.existsSync(`${sandbox.files.caddy}.emag-bak`))
+  assert.ok(fs.existsSync(`${sandbox.files.deploy}.emag-bak`))
 
   const log = fs.readFileSync(sandbox.log, 'utf8')
   assert.match(log, /pm2 delete vehicules vehicules-backend/)

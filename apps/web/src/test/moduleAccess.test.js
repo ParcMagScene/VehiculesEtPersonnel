@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DESKTOP_MODULES, isModuleAllowed } from '../router/routes.config';
+import { DESKTOP_MODULES, isModuleAllowed, moveVisibleModule } from '../router/routes.config';
 
 describe('accès aux modules', () => {
   const video = DESKTOP_MODULES.find((m) => m.id === 'video');
@@ -22,5 +22,18 @@ describe('accès aux modules', () => {
   it('laisse les autres modules accessibles à tous', () => {
     expect(isModuleAllowed(vehicles, { isAdmin: false })).toBe(true);
     expect(isModuleAllowed(vehicles, null)).toBe(true);
+  });
+
+  it('déplace Contrôles au-dessus d’Annuaire sans toucher à Vidéo masquée', () => {
+    const order = DESKTOP_MODULES.map((m) => m.id);
+    const next = moveVisibleModule(order, 'controles', -1, { isAdmin: false });
+
+    expect(next.slice(-3)).toEqual(['controles', 'video', 'annuaire']);
+  });
+
+  it('ne déplace pas un onglet admin-only pour un utilisateur standard', () => {
+    const order = DESKTOP_MODULES.map((m) => m.id);
+
+    expect(moveVisibleModule(order, 'video', -1, { isAdmin: false })).toBeNull();
   });
 });

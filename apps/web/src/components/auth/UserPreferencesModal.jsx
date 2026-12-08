@@ -35,7 +35,7 @@ import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { PALETTES } from '../../hooks/useTheme';
 import { useToast } from '../../hooks/useToast';
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
-import { DESKTOP_MODULES, isModuleAllowed } from '../../router/routes.config';
+import { DESKTOP_MODULES, isModuleAllowed, moveVisibleModule } from '../../router/routes.config';
 import api from '../../utils/api';
 import {
   NOTIFICATION_SOUND_VARIANTS,
@@ -140,19 +140,24 @@ const UserPreferencesModal = ({
     setSaved(false);
   };
 
-  const moveTab = useCallback((tabId, direction) => {
-    setPrefs((prev) => {
-      const order = [...(prev.tabOrder || DEFAULT_TAB_ORDER)];
-      const idx = order.indexOf(tabId);
-      if (idx < 0) return prev;
-      const newIdx = idx + direction;
-      if (newIdx < 0 || newIdx >= order.length) return prev;
-      [order[idx], order[newIdx]] = [order[newIdx], order[idx]];
-      const newPrefs = { ...prev, tabOrder: order };
-      setSaved(false);
-      return newPrefs;
-    });
-  }, []);
+  const moveTab = useCallback(
+    (tabId, direction) => {
+      setPrefs((prev) => {
+        // Ne déplacer que parmi les onglets affichés : sinon un non-admin
+        // échange avec Vidéo masqué et le clic semble sans effet.
+        const nextOrder = moveVisibleModule(
+          [...(prev.tabOrder || DEFAULT_TAB_ORDER)],
+          tabId,
+          direction,
+          currentUser,
+        );
+        if (!nextOrder) return prev;
+        setSaved(false);
+        return { ...prev, tabOrder: nextOrder };
+      });
+    },
+    [currentUser],
+  );
 
   const toggleTabVisibility = useCallback((tabId) => {
     setPrefs((prev) => {

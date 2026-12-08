@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react';
 import { Button } from '@/design-system';
 
 import { LoadingOverlay } from '../../design-system';
-import { isModuleAllowed } from '../../router/routes.config';
+import { DESKTOP_MODULES, isModuleAllowed } from '../../router/routes.config';
 import ErrorBoundary from '../ErrorBoundary';
 import { PlanningModalProvider } from '../planning/PlanningModalContext';
 
@@ -293,13 +293,17 @@ function ModuleHost({
         </ErrorBoundary>
       )}
 
-      {activeModule === 'video' && isModuleAllowed({ adminOnly: true }, currentUser) && (
-        <ErrorBoundary moduleName="Vidéo">
-          <Suspense fallback={<LoadingOverlay label="Chargement de la surveillance vidéo..." />}>
-            <VideoPanel />
-          </Suspense>
-        </ErrorBoundary>
-      )}
+      {activeModule === 'video' &&
+        isModuleAllowed(
+          DESKTOP_MODULES.find((m) => m.id === 'video'),
+          currentUser,
+        ) && (
+          <ErrorBoundary moduleName="Vidéo">
+            <Suspense fallback={<LoadingOverlay label="Chargement de la surveillance vidéo..." />}>
+              <VideoPanel />
+            </Suspense>
+          </ErrorBoundary>
+        )}
 
       {activeModule === 'sonos' && (
         <ErrorBoundary moduleName="Sonos">

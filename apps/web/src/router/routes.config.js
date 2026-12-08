@@ -55,6 +55,26 @@ export function isModuleAllowed(module, user) {
   return !module?.adminOnly || Boolean(user?.isAdmin);
 }
 
+/**
+ * Réordonne les onglets visibles sans déplacer un module masqué (admin-only).
+ * Retourne le nouvel ordre complet, ou null si le déplacement est impossible.
+ */
+export function moveVisibleModule(order, tabId, direction, user) {
+  const visible = order.filter((id) =>
+    isModuleAllowed(
+      DESKTOP_MODULES.find((m) => m.id === id),
+      user,
+    ),
+  );
+  const idx = visible.indexOf(tabId);
+  const newIdx = idx + direction;
+  if (idx < 0 || newIdx < 0 || newIdx >= visible.length) return null;
+
+  [visible[idx], visible[newIdx]] = [visible[newIdx], visible[idx]];
+  let visibleIndex = 0;
+  return order.map((id) => (visible.includes(id) ? visible[visibleIndex++] : id));
+}
+
 export const DEFAULT_MODULE = 'vehicles';
 
 /**

@@ -41,6 +41,8 @@ import {
   DEFAULT_CALENDAR_VIEW,
   DEFAULT_MODULE,
   DEFAULT_STOCK_SUBTAB,
+  DESKTOP_MODULES,
+  isModuleAllowed,
   STOCK_SUBTABS,
 } from './router/routes.config';
 import api from './utils/api';
@@ -176,7 +178,8 @@ function AppContent() {
   // par défaut dès que le profil est connu, plutôt que d'afficher un panneau vide.
   useEffect(() => {
     if (!currentUser) return;
-    if (activeModule === 'video' && !currentUser.isAdmin) {
+    const activeModuleConfig = DESKTOP_MODULES.find((m) => m.id === activeModule);
+    if (activeModuleConfig && !isModuleAllowed(activeModuleConfig, currentUser)) {
       setActiveModule(DEFAULT_MODULE);
     }
   }, [currentUser, activeModule, setActiveModule]);

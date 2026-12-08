@@ -1169,6 +1169,52 @@
 .task-planning-panel .task-location-badge:hover {
   background: rgba(234, 67, 53, 0.18);
 }
+/* La localisation reste dans la colonne Titre/Nom : elle ne doit pas ajouter
+   une colonne flex supplémentaire, sinon l'heure et le personnel dérivent
+   par rapport à l'en-tête. */
+/* Le contenu courant (titre + badges) tient sur une ligne : le titre et le
+   badge de report se partagent la largeur disponible, puis sont tronqués. */
+.task-planning-panel .task-nom-main {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.task-planning-panel .task-nom-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-planning-panel .task-nom-main > .task-rolled-badge {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+/* Deux lignes dans la même colonne : le titre reste sur une seule ligne,
+   l'adresse passe dessous sans décaler les colonnes Heure/Personnels. */
+.task-planning-panel .ev-col-nom.has-location {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  row-gap: var(--space-0-5);
+}
+.task-planning-panel .ev-col-nom.has-location .task-location-badge {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.task-planning-panel .task-location-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Origine (badge compact dans actions) */
 .task-planning-panel .ev-col-origin {
   flex-shrink: 0;

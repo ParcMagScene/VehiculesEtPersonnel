@@ -283,6 +283,22 @@
   align-items: center;
   gap: 2px;
 }
+.mda-task-notes {
+  margin-top: 4px;
+  padding: 4px 6px;
+  border-left: 2px solid var(--theme-info);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: color-mix(in srgb, var(--theme-info) 8%, transparent);
+  color: var(--theme-text-secondary);
+  font-size: var(--font-2xs);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 
 /* ── Messages section ── */
 .mda-messages-section {

@@ -6,13 +6,35 @@
 let audioCtx = null;
 let masterVolume = 0.7; // 0..1
 
+// Chrome bloque la création/reprise d'un AudioContext avant une interaction.
+// L'instance n'existe donc qu'après le premier geste utilisateur ; les sons
+// demandés avant sont ignorés silencieusement (pas d'avertissement).
+const AudioContextCtor =
+  typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
+
 const getAudioContext = () => {
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (!audioCtx) return null;
+  if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
   return audioCtx;
 };
+
+const unlockAudio = () => {
+  if (!AudioContextCtor) return;
+  if (!audioCtx) {
+    try {
+      audioCtx = new AudioContextCtor();
+    } catch {
+      return;
+    }
+  }
+  getAudioContext();
+};
+
+if (typeof window !== 'undefined') {
+  for (const eventName of ['pointerdown', 'keydown']) {
+    window.addEventListener(eventName, unlockAudio, { once: true, capture: true });
+  }
+}
 
 /** Régler le volume global (0..1) */
 export const setVolume = (v) => {
@@ -142,8 +164,10 @@ const NOTIFICATION_SOUND_IDS = new Set(NOTIFICATION_SOUND_VARIANTS.map((v) => v.
  */
 export const playSound = (type = 'notification') => {
   try {
-    const fn = SOUNDS[type] || SOUNDS.notification;
     const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const fn = SOUNDS[type] || SOUNDS.notification;
     fn(ctx, ctx.currentTime);
   } catch (e) {
     console.warn('Son indisponible:', e.message);

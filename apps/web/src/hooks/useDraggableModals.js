@@ -13,7 +13,10 @@ import { useEffect } from 'react';
 
 // Tous les sélecteurs d'overlay connus (issus de l'inventaire 75 modals)
 const OVERLAY_SELECTORS = [
-  '[class*="-overlay"]',
+  // Ne pas confondre les conteneurs de barre overlay (ui-overlay-scroll-*)
+  // avec les vraies fenêtres modales : leur premier enfant serait sinon
+  // transformé en fenêtre déplaçable.
+  '[class*="-overlay"]:not([class*="ui-overlay-scroll"])',
   '[class*="dialog-overlay"]',
   '.modal-overlay',
   '.login-overlay',
@@ -40,7 +43,7 @@ const IGNORE_CLASSES = ['toast', 'tooltip', 'popover', 'dropdown', 'snackbar'];
 // feuilles mobiles, dont l'animation d'entrée porte le sens (Drawer,
 // BottomSheet, panneau de messagerie, notifications).
 const NON_DRAGGABLE_RE =
-  /(^|[-_ ])(drawer|bottom-sheet|sheet-panel|messaging-panel|notifications-popover|calendar-grid|pp-grid|planning-grid)/;
+  /(^|[-_ ])(drawer|bottom-sheet|sheet-panel|messaging-panel|notifications-popover|calendar-grid|pp-grid|planning-grid|wk-days-row)/;
 
 // Classes de sous-éléments d'un modal qui matchent MODAL_SELECTORS par accident
 // (ex: "ui-modal-body", "dialog-body", "task-step-header") — il faut les ignorer

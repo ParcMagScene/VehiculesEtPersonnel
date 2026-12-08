@@ -1036,6 +1036,8 @@ export const PlanningTab = ({
 
   return (
     <div className="personnel-tab-content planning-full">
+      {googleBanner}
+
       <div className="pp-planning-toolbar">
         {setView && setCurrentDate && (
           <PlanningHeader
@@ -1065,8 +1067,6 @@ export const PlanningTab = ({
           totalCount={persons.length}
         />
       </div>
-
-      {googleBanner}
 
       {filteredPersons.length === 0 ? (
         <EmptyState

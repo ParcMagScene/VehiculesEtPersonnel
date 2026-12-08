@@ -74,6 +74,7 @@ import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
 import { capitalizeText } from '../../utils/dateUtils';
 import { formatDateSimple } from '../../utils/formatUtils';
 import { fetchGoogleEventsByIds } from '../../utils/googleEventsCache';
+import { openAttachmentInBrowserTab } from '../../utils/openAttachmentInBrowser';
 import { refreshBus } from '../../utils/refresh-bus';
 import AddressAutocomplete from '../AddressAutocomplete';
 import AffaireBadge from '../AffaireBadge';
@@ -2529,6 +2530,13 @@ const AffaireDetailContent = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="detail-list-item link-item file-item"
+                      title="Ouvrir dans un onglet du navigateur"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        openAttachmentInBrowserTab(
+                          `${API_BASE_URL.replace('/api', '')}${file.url}`,
+                        );
+                      }}
                     >
                       <File size={13} />
                       <span className="link-name">{file.name}</span>

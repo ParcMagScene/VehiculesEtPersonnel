@@ -23,6 +23,14 @@ const draggableModalsSource = readFileSync(
   resolve(__dirname, '../hooks/useDraggableModals.js'),
   'utf8',
 );
+const planningTaskRowSource = readFileSync(
+  resolve(__dirname, '../components/planning/PlanningTaskRow.jsx'),
+  'utf8',
+);
+const planningWeekSource = readFileSync(
+  resolve(__dirname, '../components/planning/PlanningWeekView.jsx'),
+  'utf8',
+);
 
 /** Extrait le premier bloc CSS dont la liste de sélecteurs contient `selector`. */
 function extractBlock(source, selector) {
@@ -50,6 +58,30 @@ describe('Calendrier — garde anti-régression scrollbar', () => {
   it('exclut la grille du gestionnaire de fenêtres déplaçables', () => {
     expect(calendarSource).toMatch(/className=\{`calendar-grid[^`]*no-drag-resize/);
     expect(draggableModalsSource).toMatch(/calendar-grid\|pp-grid\|planning-grid/);
+  });
+
+  it('ne transforme pas les conteneurs de scroll overlay en fenêtres déplaçables', () => {
+    expect(draggableModalsSource).toContain(
+      '[class*="-overlay"]:not([class*="ui-overlay-scroll"])',
+    );
+    expect(draggableModalsSource).toMatch(/wk-days-row/);
+  });
+
+  it('applique l’overlay aux sections Événements/Tâches de la semaine', () => {
+    expect(planningWeekSource).toContain('const WeekScrollSection');
+    expect(planningWeekSource).toContain('useOverlayScrollbar(ref)');
+    expect(planningWeekSource).not.toMatch(/<div\s+className="wk-section\s/);
+  });
+
+  it('garde la localisation dans la colonne Titre/Nom sans colonne flex supplémentaire', () => {
+    const nomIndex = planningTaskRowSource.indexOf('ev-col ev-col-nom');
+    const locationIndex = planningTaskRowSource.indexOf('task-location-badge');
+    const spacerIndex = planningTaskRowSource.indexOf('ev-col-spacer');
+
+    expect(nomIndex).toBeGreaterThan(-1);
+    expect(locationIndex).toBeGreaterThan(nomIndex);
+    expect(spacerIndex).toBeGreaterThan(locationIndex);
+    expect(planningTaskRowSource).not.toContain('ev-col task-location-badge');
   });
 
   it('conserve une barre overlay sans largeur réservée', () => {

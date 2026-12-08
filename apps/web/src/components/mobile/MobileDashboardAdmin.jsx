@@ -284,6 +284,11 @@ function SneakyPhotoSection() {
  * MobileDashboardAdmin — Dashboard admin mobile.
  * Tâches du jour + photo furtive + gestion des messages display.
  */
+const cleanTaskNotes = (notes) =>
+  String(notes || '')
+    .replace(/\s*\[report(?:e|ée)(?:\s+depuis\s+\d{4}-\d{2}-\d{2})?\]/gi, '')
+    .trim();
+
 function MobileDashboardAdmin({ currentUser: _currentUser, onBack }) {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -513,6 +518,9 @@ function MobileDashboardAdmin({ currentUser: _currentUser, onBack }) {
                                 </span>
                               )}
                             </div>
+                            {cleanTaskNotes(task.notes) && (
+                              <div className="mda-task-notes">{cleanTaskNotes(task.notes)}</div>
+                            )}
                           </div>
                         </div>
                       </SwipeableRow>

@@ -267,6 +267,20 @@ const WeekMiniCardInner = ({
 
 export const WeekMiniCard = React.memo(WeekMiniCardInner);
 
+// Chaque demi-colonne Événements/Tâches possède son propre scroll : il doit
+// lui aussi être en overlay pour ne pas rétrécir les cartes par rapport à
+// l'en-tête de la colonne.
+const WeekScrollSection = ({ className = '', style, children }) => {
+  const ref = useRef(null);
+  useOverlayScrollbar(ref);
+
+  return (
+    <div className={`wk-section ${className}`} ref={ref} style={style}>
+      {children}
+    </div>
+  );
+};
+
 // ═══ PlanningWeekView ═══
 // Full week layout with 7 day columns, split events/tasks, expand/collapse
 const PlanningWeekViewInner = ({
@@ -453,13 +467,13 @@ const PlanningWeekViewInner = ({
                 {isExpanded ? (
                   <>
                     {/* ── Section Événements (expanded) ── */}
-                    <div
-                      className="wk-section wk-section-events"
+                    <WeekScrollSection
+                      className="wk-section-events"
                       style={{ flex: `${wkSplitRatio} 0 0` }}
                     >
                       <div className="wk-section-label ev-label">📅 Événements</div>
                       {renderWeekDayExpandedEvents(d)}
-                    </div>
+                    </WeekScrollSection>
                     {/* ── Séparateur draggable ── */}
                     <div
                       className="wk-split-handle"
@@ -469,19 +483,19 @@ const PlanningWeekViewInner = ({
                       <div className="wk-split-handle-grip" />
                     </div>
                     {/* ── Section Tâches (expanded) ── */}
-                    <div
-                      className="wk-section wk-section-tasks"
+                    <WeekScrollSection
+                      className="wk-section-tasks"
                       style={{ flex: `${100 - wkSplitRatio} 0 0` }}
                     >
                       <div className="wk-section-label task-label">📋 Tâches</div>
                       {renderWeekDayExpandedTasks(d)}
-                    </div>
+                    </WeekScrollSection>
                   </>
                 ) : (
                   <>
                     {/* ── Section Événements (compact) ── */}
-                    <div
-                      className="wk-section wk-section-events"
+                    <WeekScrollSection
+                      className="wk-section-events"
                       style={{ flex: `${wkSplitRatio} 0 0` }}
                     >
                       <div className="wk-section-label ev-label">📅 Événements</div>
@@ -522,7 +536,7 @@ const PlanningWeekViewInner = ({
                         </div>
                       )}
                       {evCount === 0 && <div className="wk-empty-mini">—</div>}
-                    </div>
+                    </WeekScrollSection>
 
                     {/* ── Séparateur draggable ── */}
                     <div
@@ -534,8 +548,8 @@ const PlanningWeekViewInner = ({
                     </div>
 
                     {/* ── Section Tâches (compact) ── */}
-                    <div
-                      className="wk-section wk-section-tasks"
+                    <WeekScrollSection
+                      className="wk-section-tasks"
                       style={{ flex: `${100 - wkSplitRatio} 0 0` }}
                     >
                       <div className="wk-section-label task-label">📋 Tâches</div>
@@ -568,7 +582,7 @@ const PlanningWeekViewInner = ({
                         });
                       })()}
                       {taskCount === 0 && <div className="wk-empty-mini">—</div>}
-                    </div>
+                    </WeekScrollSection>
                   </>
                 )}
               </div>

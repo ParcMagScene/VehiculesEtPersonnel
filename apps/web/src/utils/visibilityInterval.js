@@ -15,14 +15,21 @@
  * `coalesceMs` fusionne pour qu'un seul rafraîchissement parte. Le tick
  * périodique, lui, garde sa cadence exacte.
  *
- * Le retour est une fonction d'arrêt (elle coupe le timer et les écouteurs), à
- * appeler dans le nettoyage de l'effet.
+ * Tous les intervalles créés ici passent par le scheduler partagé
+ * (`utils/pollScheduler.js`) : un seul minuteur et un seul écouteur pour
+ * l'ensemble des pollings, et les rappels dus au même instant partent groupés.
+ *
+ * Le retour est une fonction d'arrêt (elle coupe la tâche et, si c'était la
+ * dernière, le minuteur et les écouteurs), à appeler dans le nettoyage de
+ * l'effet.
  *
  * @param {() => void} callback
  * @param {number} delayMs
  * @param {{ refreshOnFocus?: boolean, coalesceMs?: number }} [options]
  * @returns {() => void} arrêt de l'intervalle et des écouteurs
  */
+import { registerPoll } from './pollScheduler';
+
 const DEFAULT_COALESCE_MS = 2000;
 
 export function startVisibilityInterval(
@@ -30,63 +37,7 @@ export function startVisibilityInterval(
   delayMs,
   { refreshOnFocus = false, coalesceMs = DEFAULT_COALESCE_MS } = {},
 ) {
-  let masked = document.visibilityState !== 'visible';
-  // L'appelant vient en général de charger les données au montage : le focus
-  // que le navigateur émet à l'ouverture est donc absorbé.
-  let lastRunAt = Date.now();
-
-  const runNow = () => {
-    if (document.visibilityState !== 'visible') return;
-    lastRunAt = Date.now();
-    callback();
-  };
-
-  // Le tick garde sa cadence exacte : seule une fusion entre événements a du
-  // sens, un intervalle plus court que `coalesceMs` doit continuer à battre.
-  let timerId = null;
-  const startTimer = () => {
-    timerId = setInterval(runNow, delayMs);
-  };
-  startTimer();
-
-  // Déclencheurs événementiels : retour d'onglet et focus fenêtre arrivent
-  // ensemble sur un retour d'onglet, un seul rafraîchissement doit partir.
-  const refreshFromEvent = () => {
-    if (document.visibilityState !== 'visible') return;
-    if (Date.now() - lastRunAt < coalesceMs) return;
-    runNow();
-    // Le tick déjà programmé pouvait tomber juste après ce rattrapage et
-    // produire deux appels coup sur coup : l’intervalle repart de zéro, donc
-    // le prochain tick attend un délai complet après ce rafraîchissement.
-    clearInterval(timerId);
-    startTimer();
-  };
-
-  const onVisibilityChange = () => {
-    if (document.visibilityState === 'hidden') {
-      masked = true;
-      return;
-    }
-    // Retour sur l'onglet après une période masquée : rafraîchissement immédiat.
-    if (!masked) return;
-    masked = false;
-    refreshFromEvent();
-  };
-
-  document.addEventListener('visibilitychange', onVisibilityChange);
-
-  const onFocus = () => {
-    if (masked) return;
-    refreshFromEvent();
-  };
-
-  if (refreshOnFocus) window.addEventListener('focus', onFocus);
-
-  return () => {
-    clearInterval(timerId);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    if (refreshOnFocus) window.removeEventListener('focus', onFocus);
-  };
+  return registerPoll({ callback, delayMs, refreshOnFocus, coalesceMs });
 }
 
 export default startVisibilityInterval;

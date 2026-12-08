@@ -221,6 +221,9 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req)
       const target = body.target || 'local'
       if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      if (busy.has(target)) {
+        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` })
+      }
       return json(res, 200, await planPortChanges(loadConfig(), target, body.ports))
     }
 
@@ -230,12 +233,20 @@ const server = http.createServer(async (req, res) => {
       const target = body.target || 'local'
       if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
       if (body.confirm !== true) return json(res, 400, { error: 'confirmation requise' })
-      const config = loadConfig()
-      const result = await applyPortChanges(config, target, body.ports)
-      if (result.applied) {
-        saveConfig({ ...config, ports: { ...config.ports, ...result.values } })
+      if (busy.has(target)) {
+        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` })
       }
-      return json(res, 200, result)
+      busy.set(target, 'ports:apply')
+      try {
+        const config = loadConfig()
+        const result = await applyPortChanges(config, target, body.ports)
+        if (result.applied) {
+          saveConfig({ ...config, ports: { ...config.ports, ...result.values } })
+        }
+        return json(res, 200, result)
+      } finally {
+        busy.delete(target)
+      }
     }
 
     // Récapitulatif imprimable : tous les ports/adresses + règles pare-feu.

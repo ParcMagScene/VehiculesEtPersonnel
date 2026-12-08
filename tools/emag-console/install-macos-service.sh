@@ -131,8 +131,35 @@ PLIST_EOF
 
 plutil -lint "$PLIST" >/dev/null
 
-launchctl bootstrap "$DOMAIN" "$PLIST"
-launchctl kickstart -k "$DOMAIN/$LABEL"
+if ! launchctl bootstrap "$DOMAIN" "$PLIST"; then
+  echo "❌ launchctl n'a pas pu charger le service $LABEL." >&2
+  exit 1
+fi
+if ! launchctl kickstart -k "$DOMAIN/$LABEL"; then
+  echo "❌ launchctl n'a pas pu démarrer le service $LABEL." >&2
+  exit 1
+fi
+
+# Un port libre ne suffit pas : vérifie que le serveur répond vraiment
+# (configuration invalide, course avec un autre programme, node cassé…).
+READY=0
+for _ in $(seq 1 30); do
+  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
+    READY=1
+    break
+  fi
+  sleep 0.5
+done
+if [[ "$READY" != 1 ]]; then
+  echo "❌ Le service est chargé mais ne répond pas sur http://127.0.0.1:$PORT/." >&2
+  echo "   Dernières lignes des journaux :" >&2
+  tail -n 6 "$LOG_DIR/console.error.log" 2>/dev/null >&2 || true
+  tail -n 6 "$LOG_DIR/console.log" 2>/dev/null >&2 || true
+  launchctl bootout "$DOMAIN/$LABEL" >/dev/null 2>&1 || true
+  rm -f "$PLIST"
+  echo "   Service retiré pour éviter une boucle de relance. Corrige puis relance ce script." >&2
+  exit 1
+fi
 
 echo "✅ Console installée comme service macOS ($LABEL)"
 echo "   URL    : http://127.0.0.1:$PORT/"

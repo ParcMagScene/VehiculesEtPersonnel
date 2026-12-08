@@ -123,7 +123,10 @@ export function sanitizeConfigInput(raw, current = loadConfig()) {
   for (const key of EDITABLE_PORT_KEYS) {
     if (input?.ports?.[key] !== undefined) ports[key] = input.ports[key]
   }
-  return normalizeConfig({ ...current, ...input, ports })
+  // Le formulaire n'envoie que api/web/media : sans fusion, un `bin` pm2
+  // personnalisé serait remplacé par la valeur par défaut à chaque save.
+  const pm2Input = input?.pm2 && typeof input.pm2 === 'object' ? input.pm2 : {}
+  return normalizeConfig({ ...current, ...input, ports, pm2: { ...current.pm2, ...pm2Input } })
 }
 
 export function loadConfig() {

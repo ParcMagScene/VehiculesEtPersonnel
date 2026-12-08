@@ -32,6 +32,8 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
   connexion) ;
 - si le port est déjà utilisé par un autre programme, le script s’arrête avec
   un message clair (PID et commande) sans toucher au service en place ;
+- après le chargement, il vérifie que `http://127.0.0.1:<port>/` répond : sinon
+  il affiche les journaux et retire le service au lieu de laisser une boucle ;
 - ne pas lancer `npm run console` en parallèle sur le même port ;
 - après un changement de « Port console » dans l'interface, recharger le
   service : `launchctl kickstart -k gui/$(id -u)/com.emag.console`.
@@ -54,8 +56,9 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
   « Vérifier les changements » montre les remplacements sans rien écrire ;
   « Écrire et redémarrer » demande confirmation, sauvegarde les fichiers en
   `*.emag-bak`, valide la configuration Caddy, redémarre l’API, le front et
-  MediaMTX, recharge Caddy et tente un rollback en cas d’échec. Le port TV et
-  le SSH restent hors de ce mode.
+  MediaMTX, recharge Caddy et tente un rollback en cas d’échec. Seuls les
+  services concernés sont redémarrés (front, média, Caddy selon les fichiers
+  modifiés). Le port TV et le SSH restent hors de ce mode.
 - **Chemins** : les boutons « Parcourir… » ouvrent un navigateur de dossiers
   (sur le Mac mini via SSH, ou sur cette machine) : dossiers, volumes montés
   (disques réseau compris) et identification des dossiers projet eM@g

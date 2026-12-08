@@ -35,8 +35,6 @@ export const FIXED_PORTS = [
   { key: 'ssh', label: 'SSH', where: 'macOS → Partage → Connexion à distance' },
 ]
 
-const GUIDED_KEYS = new Set(GUIDED_PORTS.map((port) => port.key))
-
 function quote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`
 }
@@ -77,8 +75,31 @@ function ensureEnvValue(content, key, value, edits) {
   return content.replace(anchor, (all) => `${all}        ${key}: "${value}",\n`)
 }
 
+function remapOriginPort(url, config, ports) {
+  const explicitPort = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  const pairs = local
+    ? [
+        [config.ports.prodFront, ports.prodFront],
+        [config.ports.caddy, ports.caddy],
+        [config.ports.prodHttpApi, ports.prodHttpApi],
+        [config.ports.prodHttpsApi, ports.prodHttpsApi],
+      ]
+    : url.hostname === config.publicHost
+      ? [
+          [config.ports.caddy, ports.caddy],
+          [config.ports.prodHttps, ports.prodHttps],
+          [config.ports.prodHttpsApi, ports.prodHttpsApi],
+          [config.ports.prodHttpApi, ports.prodHttpApi],
+          [config.ports.caddyHttp, ports.caddyHttp],
+        ]
+      : []
+  const match = pairs.find(([from]) => from === explicitPort)
+  return match ? match[1] : explicitPort
+}
+
 function rewriteOrigins(originsString, config, ports, edits) {
-  const rewritten = originsString
+  return originsString
     .split(',')
     .map((raw) => {
       const origin = raw.trim()
@@ -90,16 +111,7 @@ function rewriteOrigins(originsString, config, ports, edits) {
         return origin
       }
       const explicitPort = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80
-      const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
-      let nextPort = explicitPort
-      if (local && explicitPort === config.ports.prodFront) nextPort = ports.prodFront
-      else if (local && explicitPort === config.ports.caddy) nextPort = ports.caddy
-      else if (url.hostname === config.publicHost && explicitPort === config.ports.caddy)
-        nextPort = ports.caddy
-      else if (url.hostname === config.publicHost && explicitPort === config.ports.prodHttpsApi)
-        nextPort = ports.prodHttpsApi
-      else if (url.hostname === config.publicHost && explicitPort === config.ports.prodHttpApi)
-        nextPort = ports.prodHttpApi
+      const nextPort = remapOriginPort(url, config, ports)
       if (nextPort === explicitPort) return origin
       const defaultPort = url.protocol === 'https:' ? 443 : 80
       const value = `${url.protocol}//${url.hostname}${nextPort === defaultPort ? '' : `:${nextPort}`}`
@@ -107,7 +119,6 @@ function rewriteOrigins(originsString, config, ports, edits) {
       return value
     })
     .join(',')
-  return rewritten
 }
 
 export function transformEcosystem(content, config, ports) {
@@ -205,7 +216,7 @@ function updateAddress(content, key, port, edits) {
   return content.replace(re, `$1${updated}`)
 }
 
-export function transformMediamtx(content, _config, ports = _config) {
+export function transformMediamtx(content, _config, ports) {
   const edits = []
   let next = updateAddress(content, 'rtspAddress', ports.mediaRtsp, edits)
   next = updateAddress(next, 'webrtcAddress', ports.mediaWebrtc, edits)
@@ -281,13 +292,15 @@ export function validateGuidedValues(values, config) {
     }
     port[key] = value
   }
-  const seen = new Map()
-  const all = { ...config.ports, ...port }
-  for (const [key, value] of Object.entries(all)) {
-    if (seen.has(value) && GUIDED_KEYS.has(key)) {
-      return { ok: false, error: `port ${value} utilisé deux fois (${seen.get(value)} et ${key})` }
+  // Vérifie chaque port guidé contre *tous* les autres (fixes, DEV, console) :
+  // sinon un port PROD pouvait être réglé sur celui de la TV, du SSH ou du DEV.
+  const all = { ...config.ports, ...port, consolePort: config.consolePort }
+  for (const { key } of GUIDED_PORTS) {
+    const value = port[key]
+    for (const [otherKey, otherValue] of Object.entries(all)) {
+      if (otherKey === key || otherValue !== value) continue
+      return { ok: false, error: `port ${value} utilisé deux fois (${otherKey} et ${key})` }
     }
-    seen.set(value, key)
   }
   return { ok: true, values: port }
 }
@@ -303,6 +316,18 @@ async function computePlan(config, target, rawValues) {
     ),
   )
 
+  // Le fichier peut avoir dérivé de la config (bascule serveur/local, édition
+  // manuelle) : on réécrit les anciennes valeurs du front depuis le fichier,
+  // sinon le reverse_proxy Caddy garderait l'ancien port.
+  const ecosystemIndex = files.findIndex((file) => file.id === 'ecosystem')
+  const ecosystemRead = ecosystemIndex >= 0 ? reads[ecosystemIndex] : null
+  const preview = ecosystemRead?.code === 0 ? ecosystemRead.stdout.match(/("--port",\s*")(\d+)(")/) : null
+  const sourceFront = preview ? Number(preview[2]) : config.ports.prodFront
+  const transformConfig =
+    sourceFront === config.ports.prodFront
+      ? config
+      : { ...config, ports: { ...config.ports, prodFront: sourceFront } }
+
   const totalEdits = []
   const warnings = []
   const results = files.map((file, index) => {
@@ -313,7 +338,7 @@ async function computePlan(config, target, rawValues) {
       if (file.required) return { ...base, changed: false, edits: [], error, required: true }
       return { ...base, changed: false, edits: [], error, required: false }
     }
-    const transformed = file.transform(read.stdout, config, ports)
+    const transformed = file.transform(read.stdout, transformConfig, ports)
     for (const edit of transformed.edits) totalEdits.push(edit)
     return {
       ...base,
@@ -349,7 +374,7 @@ async function computePlan(config, target, rawValues) {
       'Le port 80 sert au challenge ACME de Let’s Encrypt : le changer peut empêcher le renouvellement du certificat.',
     )
   }
-  if (ports.prodFront !== config.ports.prodFront) {
+  if (ports.prodFront !== sourceFront) {
     warnings.push('Le front preview est redémarré : quelques secondes d’indisponibilité du site.')
   }
   if (results.find((file) => file.id === 'mediamtx' && file.changed)) {
@@ -391,25 +416,73 @@ export async function planPortChanges(config, target, rawValues) {
 
 /* ─────────────────────────────── application ───────────────────────────── */
 
-function restartCommands(config, ports) {
+function restartNeeds(plan, changedIds) {
+  // Le fichier fait foi : si la config et les fichiers ont dérivé, le port
+  // peut être identique à la config alors que le fichier change quand même.
+  const front = Boolean(
+    plan.files
+      .find((file) => file.id === 'ecosystem')
+      ?.edits.some((edit) => edit.label === 'vite preview --port'),
+  )
+  return {
+    // Le front n'a pas de proxy en production : inutile de le redémarrer si
+    // seul un port API/Caddy change (moins de coupure, moins d'échecs).
+    front,
+    media: changedIds.has('mediamtx'),
+    caddy: changedIds.has('caddy'),
+  }
+}
+
+function restartCommands(config, ports, needs) {
   const { bin } = config.pm2
-  return [
+  const lines = [
     `PORT=${ports.prodHttpApi} HTTPS_PORT=${ports.prodHttpsApi} ` +
       `MEDIAMTX_API_URL=http://127.0.0.1:${ports.mediaApi} ` +
       `MEDIAMTX_WEBRTC_URL=http://127.0.0.1:${ports.mediaWebrtc} ` +
       `${bin} restart ${quote(config.pm2.api)} --update-env`,
-    `${bin} delete ${quote(config.pm2.web)} >/dev/null 2>&1 || true`,
-    `${bin} start apps/api/ecosystem.config.cjs --only ${quote(config.pm2.web)} --update-env`,
-    `${bin} restart ${quote(config.pm2.media)} --update-env`,
-    `${quote(config.caddyBin)} reload --config "$caddy" --adapter caddyfile`,
-  ].join('\n')
+  ]
+  if (needs.front) {
+    lines.push(
+      `${bin} delete ${quote(config.pm2.web)} >/dev/null 2>&1 || true`,
+      `${bin} start apps/api/ecosystem.config.cjs --only ${quote(config.pm2.web)} --update-env`,
+    )
+  }
+  if (needs.media) {
+    lines.push(`${bin} restart ${quote(config.pm2.media)} --update-env`)
+  }
+  if (needs.caddy) {
+    lines.push(`${quote(config.caddyBin)} reload --config "$caddy" --adapter caddyfile`)
+  }
+  return lines.join('\n')
+}
+
+function rollbackCommands(config, needs) {
+  const { bin, api, web, media } = config.pm2
+  const lines = [
+    `  ${bin} delete ${needs.front ? `${quote(web)} ${quote(api)}` : quote(api)} >/dev/null 2>&1`,
+    `  ${bin} start apps/api/ecosystem.config.cjs --only ${quote(api)} --update-env >/dev/null 2>&1`,
+  ]
+  if (needs.front) {
+    lines.push(
+      `  ${bin} start apps/api/ecosystem.config.cjs --only ${quote(web)} --update-env >/dev/null 2>&1`,
+    )
+  }
+  if (needs.media) {
+    lines.push(`  ${bin} restart ${quote(media)} --update-env >/dev/null 2>&1`)
+  }
+  if (needs.caddy) {
+    lines.push(
+      `  ${quote(config.caddyBin)} reload --config "$caddy" --adapter caddyfile >/dev/null 2>&1`,
+    )
+  }
+  return lines
 }
 
 function buildApplyScript(config, target, plan) {
   const dir = projectDir(config, target)
   const usable = plan.files.filter((file) => !file.error && file.changed)
   const paths = usable.map((file) => file.path)
-  const caddyChanged = usable.some((file) => file.id === 'caddy')
+  const needs = restartNeeds(plan, new Set(usable.map((file) => file.id)))
   const lines = [
     'set -e',
     `cd ${quote(dir)}`,
@@ -430,12 +503,11 @@ function buildApplyScript(config, target, plan) {
       `  [ -f ${quote(filePath)}.emag-bak ] && cp ${quote(filePath)}.emag-bak ${quote(filePath)}`,
     )
   }
+  lines.push(...rollbackCommands(config, needs))
+  for (const filePath of paths) {
+    lines.push(`  rm -f ${quote(filePath)}.emag-new`)
+  }
   lines.push(
-    `  ${config.pm2.bin} delete ${quote(config.pm2.web)} ${quote(config.pm2.api)} >/dev/null 2>&1`,
-    `  ${config.pm2.bin} start apps/api/ecosystem.config.cjs --only ${quote(config.pm2.api)} --update-env >/dev/null 2>&1`,
-    `  ${config.pm2.bin} start apps/api/ecosystem.config.cjs --only ${quote(config.pm2.web)} --update-env >/dev/null 2>&1`,
-    `  ${config.pm2.bin} restart ${quote(config.pm2.media)} --update-env >/dev/null 2>&1`,
-    `  ${quote(config.caddyBin)} reload --config "$caddy" --adapter caddyfile >/dev/null 2>&1`,
     '  echo "↩︎ Configuration précédente restaurée (vérifiez pm2 list et Caddy)."',
     '}',
     // EXIT (et non ERR) : les échecs de santé utilisent `exit 4/5`.
@@ -448,17 +520,20 @@ function buildApplyScript(config, target, plan) {
     lines.push(`printf '%s' '${encoded}' | openssl base64 -d -A > "$f.emag-new"`)
   }
 
-  if (caddyChanged) {
+  if (needs.caddy) {
     lines.push(`${quote(config.caddyBin)} validate --config "$caddy.emag-new" --adapter caddyfile`)
   }
 
   for (const filePath of paths) {
     lines.push(`[ ! -f ${quote(filePath)} ] || cp ${quote(filePath)} ${quote(filePath)}.emag-bak`)
   }
+  // `swapped` est posé avant les `mv` : si une bascule échoue à mi-chemin, le
+  // trap restaure toutes les sauvegardes au lieu de laisser un mélange.
+  lines.push('swapped=1')
   for (const filePath of paths) {
     lines.push(`mv ${quote(filePath)}.emag-new ${quote(filePath)}`)
   }
-  lines.push('swapped=1', restartCommands(config, plan.values))
+  lines.push(restartCommands(config, plan.values, needs))
 
   // Vérifications post-redémarrage (échec => rollback via trap).
   lines.push(
@@ -469,10 +544,21 @@ function buildApplyScript(config, target, plan) {
     '  sleep 1',
     'done',
     '[ "$ok" = 1 ] || { echo "❌ API PROD ne répond pas sur le nouveau port"; exit 4; }',
-    `curl -fsS -o /dev/null "http://127.0.0.1:${plan.values.prodFront}/" || { echo "❌ Front preview ne répond pas"; exit 5; }`,
+  )
+  if (needs.front) {
+    lines.push(
+      'front_ok=0',
+      'for i in $(seq 1 20); do',
+      `  curl -fsS -o /dev/null "http://127.0.0.1:${plan.values.prodFront}/" && front_ok=1 && break`,
+      '  sleep 1',
+      'done',
+      '[ "$front_ok" = 1 ] || { echo "❌ Front preview ne répond pas"; exit 5; }',
+    )
+  }
+  lines.push(
     'success=1',
     'trap - EXIT',
-    'echo "✅ Fichiers écrits, Caddy rechargé, services redémarrés."',
+    'echo "✅ Fichiers écrits et services redémarrés."',
     'echo "Sauvegardes : *.emag-bak"',
   )
 

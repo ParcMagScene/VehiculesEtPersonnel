@@ -54,21 +54,24 @@ else
   echo "   💡 Pour rafraîchir depuis la prod: npm run dev:reset-db"
 fi
 
-# 2. Vérifier que rien ne tourne sur le port 3003
-if lsof -ti:3003 > /dev/null 2>&1; then
+# 2-3. Libérer les ports DEV.
+# `lsof -i:PORT` matche aussi les connexions *clientes* vers ce port : sans
+# `-sTCP:LISTEN`, on tuait tout process ayant une socket ouverte vers 3003/5174
+# (la console d'administration qui sonde l'API, un `curl`, un test…), et un
+# `kill` sur un PID déjà mort faisait sortir le script via `set -e`.
+free_port() {
+  local port="$1"
+  local pids
+  pids=$(lsof -ti:"$port" -sTCP:LISTEN 2>/dev/null || true)
+  [ -z "$pids" ] && return 0
   echo ""
-  echo "⚠️  Port 3003 déjà utilisé. Arrêt du processus..."
-  lsof -ti:3003 | xargs kill -9 2>/dev/null
+  echo "⚠️  Port $port déjà utilisé. Arrêt du processus..."
+  for pid in $pids; do kill -9 "$pid" 2>/dev/null || true; done
   sleep 2
-fi
+}
 
-# 3. Vérifier que rien ne tourne sur le port 5174
-if lsof -ti:5174 > /dev/null 2>&1; then
-  echo ""
-  echo "⚠️  Port 5174 déjà utilisé. Arrêt du processus..."
-  lsof -ti:5174 | xargs kill -9 2>/dev/null
-  sleep 2
-fi
+free_port 3003
+free_port 5174
 
 # 4. Vérifier que la production tourne toujours
 echo ""

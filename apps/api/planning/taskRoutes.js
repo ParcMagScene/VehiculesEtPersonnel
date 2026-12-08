@@ -1653,6 +1653,8 @@ export function setupTaskRoutes(app, authenticateToken) {
           client_name,
         } = req.body;
 
+        const normalizedPeriod = normalizeTaskPeriodPatch({ period, time, end_time, all_day });
+
         if (!date) {
           return res.status(400).json({ success: false, error: 'Le champ date est obligatoire' });
         }
@@ -1675,12 +1677,12 @@ export function setupTaskRoutes(app, authenticateToken) {
               .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
           }
         }
-        if (time && !isValidTime(time)) {
+        if (normalizedPeriod.time && !isValidTime(normalizedPeriod.time)) {
           return res
             .status(400)
             .json({ success: false, error: 'Format heure invalide (attendu HH:mm)' });
         }
-        if (end_time && !isValidTime(end_time)) {
+        if (normalizedPeriod.end_time && !isValidTime(normalizedPeriod.end_time)) {
           return res
             .status(400)
             .json({ success: false, error: 'Format end_time invalide (attendu HH:mm)' });
@@ -1712,9 +1714,9 @@ export function setupTaskRoutes(app, authenticateToken) {
             display_event_id || null,
             person_id || null,
             date,
-            period || null,
-            time || null,
-            end_time || null,
+            normalizedPeriod.period || null,
+            normalizedPeriod.time || null,
+            normalizedPeriod.end_time || null,
             effectiveSection,
             title || null,
             notes || '',
@@ -1729,7 +1731,7 @@ export function setupTaskRoutes(app, authenticateToken) {
             effectiveLocationAddress || null,
             location_lat != null ? location_lat : null,
             location_lng != null ? location_lng : null,
-            all_day ? 1 : 0,
+            normalizedPeriod.all_day ? 1 : 0,
             client_name || null,
             req.user.id,
           );
@@ -1806,6 +1808,7 @@ export function setupTaskRoutes(app, authenticateToken) {
             const id = crypto.randomUUID().replace(/-/g, '');
             const sect = t.section || 'manual';
             const vis = EVENT_SECTIONS_BATCH.includes(sect) ? 0 : 1;
+            const normalizedPeriod = normalizeTaskPeriodPatch(t);
             const locationAddress =
               typeof t.location_address === 'string' && t.location_address.trim()
                 ? t.location_address
@@ -1819,9 +1822,9 @@ export function setupTaskRoutes(app, authenticateToken) {
               t.display_event_id || null,
               t.person_id || null,
               t.date,
-              t.period || null,
-              t.time || null,
-              t.end_time || null,
+              normalizedPeriod.period || null,
+              normalizedPeriod.time || null,
+              normalizedPeriod.end_time || null,
               sect,
               t.title || null,
               t.notes || '',
@@ -1835,7 +1838,7 @@ export function setupTaskRoutes(app, authenticateToken) {
               locationAddress || null,
               t.location_lat != null ? t.location_lat : null,
               t.location_lng != null ? t.location_lng : null,
-              t.all_day ? 1 : 0,
+              normalizedPeriod.all_day ? 1 : 0,
               t.client_name || null,
               req.user.id,
             );

@@ -417,13 +417,14 @@ app.use(
   express.static(tvClientDir),
 );
 app.get('/tv', (_req, res) => res.redirect('/tv-client/index.html'));
-// Scheduler de pollings du front, servi tel quel au client TV : une seule
-// implémentation (`apps/web/src/utils/pollScheduler.js`) pour les deux origines,
-// le kiosque n'ayant ni bundler ni accès au dossier `src` du front.
+// Scheduler de pollings, servi tel quel au client TV depuis le module partagé.
+// Il vit dans `shared/` (et non dans `apps/web/src`) pour que le kiosque ne
+// dépende pas d'un refactor du front ; le front l'importe via
+// `apps/web/src/utils/pollScheduler.js`, qui ne fait que le réexporter.
 app.get('/tv-client/pollScheduler.js', (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.type('application/javascript');
-  res.sendFile(path.join(__dirname, '..', 'web', 'src', 'utils', 'pollScheduler.js'));
+  res.sendFile(path.join(__dirname, '..', '..', 'shared', 'pollScheduler.js'));
 });
 
 // ── Compat port 3001 : ancien client calendar-dashboard ──

@@ -12,6 +12,7 @@ import { requireNotReadOnly } from './middleware/authorize.js';
 import { affaireSchema, validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
 import { ensureAffaireOperationsFromBLImports } from './services/affaires/operations.js';
+import { renameAffaireNumber } from './services/planning/affaireRename.js';
 import { syncAffaireTasksAfterUpdate } from './services/planning/affaireTaskSync.js';
 import { getBlLocation } from './services/planning/taskLocations.js';
 
@@ -801,12 +802,14 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
         const { id } = req.params;
         const a = req.body;
 
-        // Lire l'état actuel pour détecter un changement de type et
-        // resynchroniser les tâches de préparation après l'update.
+        // Lire l'état actuel pour détecter un changement de numéro ou de type.
         const before = db.prepare('SELECT * FROM affaires WHERE id = ?').get(id);
 
-        db.prepare(
-          `
+        // Tout se fait en une transaction : l'affaire, ses tâches et les copies
+        // du numéro restent cohérentes, ou rien ne change.
+        const write = db.transaction(() => {
+          db.prepare(
+            `
       UPDATE affaires SET
         numero_affaire = ?, nom = ?, type = ?, client = ?, interlocuteur = ?, tel = ?, fax = ?,
         date_debut = ?, date_fin = ?, devis = ?, adresse_livraison = ?,
@@ -814,52 +817,77 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
         modified_by = ?, modified_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `,
-        ).run(
-          a.numero_affaire || '',
-          a.nom || '',
-          a.type || 'Prestation',
-          a.client || '',
-          a.interlocuteur || '',
-          a.tel || '',
-          a.fax || '',
-          a.date_debut || '',
-          a.date_fin || '',
-          a.devis || '',
-          a.adresse_livraison || '',
-          a.titre || '',
-          a.description || '',
-          a.google_event_id || '',
-          a.event_name || '',
-          req.user.id,
-          id,
-        );
-        const updated = db.prepare('SELECT * FROM affaires WHERE id = ?').get(id);
+          ).run(
+            a.numero_affaire || '',
+            a.nom || '',
+            a.type || 'Prestation',
+            a.client || '',
+            a.interlocuteur || '',
+            a.tel || '',
+            a.fax || '',
+            a.date_debut || '',
+            a.date_fin || '',
+            a.devis || '',
+            a.adresse_livraison || '',
+            a.titre || '',
+            a.description || '',
+            a.google_event_id || '',
+            a.event_name || '',
+            req.user.id,
+            id,
+          );
+          const row = db.prepare('SELECT * FROM affaires WHERE id = ?').get(id);
+          if (!row) return null;
+
+          // Le client et le lieu de l'affaire vivent aussi sur ses tâches :
+          // on propage les changements (préparation, chargement, livraison…).
+          syncAffaireTasksAfterUpdate(db, { before, after: row, userId: req.user.id });
+
+          // Si le type a changé, resynchroniser la section des tâches de préparation.
+          // On cible l'ancien numéro : le renommage se fait juste après.
+          if (before && before.type && row.type && before.type !== row.type) {
+            const changed = syncPrepTasksToAffaireType(
+              before.numero_affaire,
+              row.type,
+              req.user.id,
+            );
+            if (changed > 0) {
+              logger.info(
+                `Affaire ${row.numero_affaire}: type ${before.type} -> ${row.type}, ${changed} tâches de préparation resynchronisées`,
+              );
+            }
+          }
+
+          // Le numéro est une clé métier recopiée en texte (tâches, réservations,
+          // BL, commandes, devis, écrans, incidents) : on le réécrit partout.
+          if (
+            before &&
+            (before.numero_affaire || '').trim().toUpperCase() !==
+              (row.numero_affaire || '').trim().toUpperCase()
+          ) {
+            renameAffaireNumber(db, {
+              oldNumber: before.numero_affaire,
+              newNumber: row.numero_affaire,
+            });
+          }
+
+          return row;
+        });
+
+        const updated = write();
         if (!updated) return res.status(404).json({ success: false, error: 'Affaire non trouvée' });
 
-        // Le client et le lieu de l'affaire vivent aussi sur ses tâches :
-        // on propage les changements (préparation, chargement, livraison…).
-        syncAffaireTasksAfterUpdate(db, { before, after: updated, userId: req.user.id });
-
-        // Si le type a changé, resynchroniser la section des tâches de préparation.
-        // On utilise l'ancien numero_affaire pour cibler les tâches existantes
-        // (cas marginal où numero_affaire changerait aussi : les tâches restent
-        // indexées sur l'ancien numéro à ce moment-là).
-        if (before && before.type && updated.type && before.type !== updated.type) {
-          const changed = syncPrepTasksToAffaireType(
-            before.numero_affaire,
-            updated.type,
-            req.user.id,
-          );
-          if (changed > 0) {
-            logger.info(
-              `Affaire ${updated.numero_affaire}: type ${before.type} -> ${updated.type}, ${changed} tâches de préparation resynchronisées`,
-            );
-          }
-        }
         invalidateEntity('affaires');
         listCache.invalidatePattern(/^planning-affaires/);
         res.json(updated);
       } catch (error) {
+        // `numero_affaire` est UNIQUE : un doublon est une erreur de saisie.
+        if (error?.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+          return res.status(409).json({
+            success: false,
+            error: 'Ce numéro d’affaire est déjà utilisé par une autre affaire',
+          });
+        }
         logger.error('Erreur PUT /api/affaires:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }

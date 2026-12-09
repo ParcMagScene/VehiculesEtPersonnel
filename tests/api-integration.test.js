@@ -32,7 +32,23 @@ async function api(method, path, { body, token } = {}) {
   });
   let data;
   try { data = await res.json(); } catch { data = null; }
-  return { status: res.status, data, ok: res.ok };
+  return { status: res.status, data, ok: res.ok, headers: res.headers };
+}
+
+/**
+ * Le login ne renvoie plus le JWT dans le corps : il part dans un cookie
+ * httpOnly (`auth_token` en prod, `auth_token_dev` en dev). On le relit et on
+ * l'envoie en `Authorization: Bearer`, ce qui évite aussi le contrôle CSRF
+ * réservé aux requêtes à cookie.
+ */
+function tokenFromSetCookie(headers) {
+  const cookies =
+    typeof headers?.getSetCookie === 'function' ? headers.getSetCookie() : [headers?.get('set-cookie')];
+  for (const cookie of cookies || []) {
+    const match = /(?:^|,\s*)auth_token[^=]*=([^;]+)/.exec(cookie || '');
+    if (match) return decodeURIComponent(match[1]);
+  }
+  return null;
 }
 
 // ────────────────────────────────────────────────────
@@ -104,12 +120,12 @@ describe('Auth complète (nécessite TEST_EMAIL / TEST_PASSWORD)', { skip: !TEST
   let token;
 
   before(async () => {
-    const { status, data } = await api('POST', '/auth/login', {
+    const { status, data, headers } = await api('POST', '/auth/login', {
       body: { email: TEST_EMAIL, password: TEST_PASSWORD },
     });
     assert.equal(status, 200, `Login failed: ${JSON.stringify(data)}`);
-    assert.ok(data.token, 'Token manquant');
-    token = data.token;
+    token = tokenFromSetCookie(headers) || data?.token || null;
+    assert.ok(token, 'Token manquant : cookie auth_token absent et corps sans token');
   });
 
   it('Token reçu est un JWT valide (3 segments)', () => {
@@ -123,8 +139,9 @@ describe('Auth complète (nécessite TEST_EMAIL / TEST_PASSWORD)', { skip: !TEST
     assert.ok(Array.isArray(data), 'Devrait être un tableau de véhicules');
   });
 
-  it('GET /personnel avec token → 200', async () => {
-    const { status, data } = await api('GET', '/personnel', { token });
+  // La liste du personnel est servie par `/persons` (pas `/personnel`).
+  it('GET /persons avec token → 200', async () => {
+    const { status, data } = await api('GET', '/persons', { token });
     assert.equal(status, 200);
     assert.ok(Array.isArray(data), 'Devrait être un tableau de personnel');
   });
@@ -134,14 +151,19 @@ describe('Auth complète (nécessite TEST_EMAIL / TEST_PASSWORD)', { skip: !TEST
     assert.equal(status, 200);
   });
 
-  it('GET /display-config avec token → 200', async () => {
-    const { status } = await api('GET', '/display-config', { token });
+  // `/display-config` n'existe plus : les écrans TV se lisent sur `/display/screens`.
+  it('GET /display/screens avec token → 200', async () => {
+    const { status, data } = await api('GET', '/display/screens', { token });
     assert.equal(status, 200);
+    assert.ok(Array.isArray(data), 'Devrait être un tableau d’écrans');
   });
 
-  it('GET /equipment/catalog avec token → 200', async () => {
-    const { status } = await api('GET', '/equipment/catalog', { token });
+  // Le catalogue interne (`/equipment/catalog`) a été supprimé : la liste des
+  // équipements est servie par `/equipment`.
+  it('GET /equipment avec token → 200', async () => {
+    const { status, data } = await api('GET', '/equipment', { token });
     assert.equal(status, 200);
+    assert.ok(Array.isArray(data), 'Devrait être un tableau d’équipements');
   });
 
   it('GET /equipment-all-depot-zones avec token → 200', async () => {

@@ -5,6 +5,23 @@ Format : [Keep a Changelog](https://keepachangelog.com)
 
 ---
 
+## [1.36.0] — 2026-12-09
+
+### Changed — calendrier de dates et renumérotation d'affaire
+
+- **`docs/DesignSystem/DesignSystem.md`** : `DateField` ajouté aux molécules
+  (props, comportement, validation `required` gardée par le champ natif).
+  Compteur d'exports figé retiré de la section « Catalogue complet ».
+- **`docs/03-Guides/GUIDE_UTILISATEUR.md`** : champs de date dans la vue
+  calendrier, astuce sur le numéro d'affaire, version 4.3.
+- **`docs/api/affaires.md`** : `PUT /api/affaires/:id` décrit avec la
+  propagation client/lieu, nouvelle section « Renumérotation d'une affaire »
+  (tables réécrites, 409 si le numéro existe) et tables associées complétées.
+- **`public/guide-utilisation.html`** et **Aide intégrée** alignés sur ces deux
+  changements.
+
+---
+
 ## [1.35.0] — 2026-12-08
 
 ### Changed — Vidéo : documentation alignée sur l’implémentation réelle

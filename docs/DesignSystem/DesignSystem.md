@@ -166,7 +166,7 @@ import { Button, Input, Modal, Tabs, Tab } from '../components/ui';
 
 Tous les composants sont disponibles depuis le barrel `components/ui/index.js`.
 
-### 2.2 Catalogue complet (43 exports)
+### 2.2 Catalogue complet
 
 #### Atomes (10)
 
@@ -183,7 +183,7 @@ Tous les composants sont disponibles depuis le barrel `components/ui/index.js`.
 | `Spinner` | `size`, `color` | Indicateur de chargement rotatif |
 | `LoadingOverlay` | `message` | Overlay avec spinner et texte |
 
-#### Molécules (11)
+#### Molécules (12)
 
 | Composant | Props principales | Description |
 |-----------|-------------------|-------------|
@@ -198,6 +198,7 @@ Tous les composants sont disponibles depuis le barrel `components/ui/index.js`.
 | `SearchBar` | `value`, `onChange`, `placeholder` | Barre de recherche avec icône et clear |
 | `FilterBar` | `filters`, `values`, `onChange` | Barre de filtres multi-critères |
 | `ListItem` | `icon`, `title`, `subtitle`, `actions`, `selected` | Ligne de liste interactive |
+| `DateField` | `value`, `onChange`, `min`, `max`, `required`, `clearable`, `ariaLabel` | Sélecteur de jour unique : date en clair + calendrier mensuel. Remplace les `input type="date"` ; le champ natif reste dans le formulaire, masqué, pour garder la validation `required` |
 
 #### Organismes (16)
 

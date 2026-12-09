@@ -37,6 +37,7 @@
 - **Navigation** : Flèches ← → ou clic sur le sélecteur de période
 - **Créer une réservation** : Clic sur cellule vide → formulaire (véhicule, dates, affaire, conducteur)
 - **Modifier** : Clic sur réservation existante → édition ou suppression
+- **Champs de date** : clic sur le champ → calendrier mensuel ; flèches pour le jour, Page ↑/↓ pour le mois, « Aujourd'hui » pour le jour courant
 
 ### Barre de navigation (Header)
 
@@ -243,6 +244,7 @@ Un admin peut attribuer les droits lors de l'approbation d'une demande d'accès 
 - **Libérez vite** — supprimez les réservations annulées
 - **Soyez précis** — renseignez toujours affaire + conducteur
 - **Notes utiles** — lieu, équipement spécial, contact client
+- **Numéro d'affaire** — le changer met à jour les tâches, réservations, BL et commandes ; un numéro déjà pris est refusé
 
 ### Mobile
 - **Écran d'accueil** — ajoutez la PWA pour accès direct
@@ -267,6 +269,6 @@ Un admin peut attribuer les droits lors de l'approbation d'une demande d'accès 
 
 ---
 
-**Version :** 4.2
-**Dernière mise à jour :** 11 mars 2026
+**Version :** 4.3
+**Dernière mise à jour :** 9 décembre 2026
 © eM@g — Usage interne uniquement

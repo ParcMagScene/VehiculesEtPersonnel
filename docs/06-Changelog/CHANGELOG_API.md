@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com)
 
 ---
 
+## [1.23.0] — 2026-12-09
+
+### Fixed — `PUT /api/affaires/:id` : changement de numéro d'affaire
+
+- Changer `numero_affaire` met maintenant à jour toutes les copies du numéro
+  (tâches, BL importés, écrans, commandes, devis, missions, réservations avec
+  leur tableau JSON `affaires`, incidents de suivi, statut et visibilité
+  planning). Avant, ces lignes restaient sur l'ancien numéro.
+- Le renommage, la mise à jour de l'affaire et la propagation lieu/client aux
+  tâches se font dans une seule transaction.
+- Nouveau code `409` quand le numéro demandé existe déjà, au lieu d'une erreur
+  serveur. Implémentation : `apps/api/services/planning/affaireRename.js`.
+
+---
+
 ## [1.22.0] — 2026-07-10
 
 ### Added — Commandes v2 : réception partielle + conversion devis (T-P1-10)

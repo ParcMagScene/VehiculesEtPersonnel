@@ -73,6 +73,14 @@ const FAQ_ITEMS = [
     a: "Cliquez sur l'icône messagerie (💬) dans le header ou utilisez le raccourci ⌘/Ctrl+M. Créez des conversations avec les autres utilisateurs et partagez des fichiers.",
   },
   {
+    q: 'Comment choisir une date dans un formulaire ?',
+    a: "Cliquez sur le champ de date : un calendrier s'ouvre. Choisissez le jour, ou déplacez-vous aux flèches (Page ↑/↓ pour changer de mois). « Aujourd'hui » remplit le jour courant et « Effacer » vide le champ quand il est facultatif.",
+  },
+  {
+    q: "Comment changer le numéro d'une affaire ?",
+    a: "Ouvrez la fiche de l'affaire, modifiez le numéro puis enregistrez. Les tâches, réservations, BL, commandes et le suivi sont mis à jour automatiquement. Un numéro déjà utilisé est refusé.",
+  },
+  {
     q: 'Comment personnaliser mes préférences ?',
     a: 'Cliquez sur votre avatar en haut à droite, puis Préférences (ou ⌘/Ctrl+,). Vous pouvez changer le thème, le module par défaut et la vue calendrier initiale.',
   },
@@ -133,6 +141,10 @@ const MODULE_GUIDES = [
       {
         title: 'Navigation croisée',
         text: 'Cliquez sur un nom de véhicule ou de personne dans une affaire pour naviguer directement vers sa fiche détaillée.',
+      },
+      {
+        title: "Changer le numéro d'une affaire",
+        text: 'Modifiez le numéro dans la fiche : les tâches, réservations, BL, commandes et le suivi suivent. Un numéro déjà pris est refusé.',
       },
     ],
   },
@@ -205,6 +217,10 @@ const MODULE_GUIDES = [
       {
         title: 'Préférences',
         text: 'Accédez à vos préférences via le menu utilisateur → Préférences. Choisissez votre module et vue par défaut, le thème, etc.',
+      },
+      {
+        title: 'Choisir une date',
+        text: "Tous les champs de date ouvrent un calendrier au clic : flèches pour changer de jour, Page ↑/↓ pour changer de mois, « Aujourd'hui » pour le jour courant.",
       },
     ],
   },
@@ -359,7 +375,7 @@ const HelpModal = ({ isOpen, onClose }) => {
               </div>
             </TabPanel>
 
-            <div className="help-version">eM@g v2.1 — eM@g © {new Date().getFullYear()}</div>
+            <div className="help-version">eM@g © {new Date().getFullYear()}</div>
           </div>
         </Tabs>
       </ModalBody>

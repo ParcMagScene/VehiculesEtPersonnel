@@ -5,6 +5,28 @@ Format : [Keep a Changelog](https://keepachangelog.com)
 
 ---
 
+## [2.29.0] — 2026-12-09
+
+### Added — `DateField` : un seul calendrier pour toutes les dates
+
+- **`apps/web/src/components/ui/DateField.jsx` + `.css`** : sélecteur de jour
+  unique (champ en clair + calendrier mensuel dans une modal `sm`). Clavier :
+  flèches, `Page ↑/↓`, `Échap` ; boutons « Aujourd'hui » et « Effacer »
+  (ce dernier seulement si la date est facultative et déjà remplie).
+- **58 champs de date** remplacés dans 34 écrans (web et mobile) : plus aucun
+  `input type="date"` visible, donc le même rendu partout.
+- Le champ natif reste dans le formulaire, masqué et hors du focus clavier,
+  pour conserver la validation `required` du navigateur.
+- `apps/web/src/components/ui/DateField.test.jsx` : 5 tests (affichage, choix
+  d'un jour, `required` gardé, effacement, bornes `min`/`max`).
+- **`apps/web/src/components/HelpModal.jsx`** : astuces « Choisir une date » et
+  « Changer le numéro d'une affaire », deux questions de FAQ, et retrait du
+  numéro de version figé en pied de fenêtre.
+- **`public/guide-utilisation.html`** : bloc « Saisie des dates » et question
+  sur le changement de numéro d'affaire.
+
+---
+
 ## [2.28.0] — 2026-07-13
 
 ### Added — SAV v2 panel pièces ticket (T-P1-07c)

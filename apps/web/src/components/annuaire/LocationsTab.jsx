@@ -8,6 +8,8 @@ import {
   SearchBar,
   Skeleton,
   Table,
+  Toolbar,
+  ToolbarGroup,
   Tooltip,
   useResizableColumns,
   useSortableData,
@@ -186,8 +188,8 @@ function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequ
       }}
     >
       {/* Toolbar */}
-      <div className="annuaire-toolbar">
-        <div className="annuaire-toolbar-actions-row">
+      <Toolbar label="Navigation des lieux">
+        <ToolbarGroup grow wrap>
           <SearchBar
             value={searchTerm}
             onChange={setSearchTerm}
@@ -214,8 +216,8 @@ function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequ
               <Plus size={15} /> Nouveau lieu
             </Button>
           </div>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {/* Content */}
       <div className="annuaire-content">

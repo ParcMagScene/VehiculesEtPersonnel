@@ -48,8 +48,6 @@
 }
 
 .eq-reports-toolbar {
-  justify-content: space-between;
-  gap: var(--space-3);
   color: var(--theme-text-secondary);
   font-size: var(--font-sm);
 }

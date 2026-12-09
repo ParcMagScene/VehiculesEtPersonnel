@@ -1,7 +1,15 @@
 import { Briefcase, Edit2, Plus, Save, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button, Checkbox, EmptyState, Input, Select } from '@/design-system';
+import {
+  Button,
+  Checkbox,
+  EmptyState,
+  Input,
+  Select,
+  Toolbar,
+  ToolbarGroup,
+} from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useToast } from '../../hooks/useToast';
@@ -62,18 +70,19 @@ const PositionsTab = ({ positions, setPositions, currentUser }) => {
   return (
     <div className="personnel-tab-content">
       {currentUser?.isAdmin && (
-        <div className="personnel-toolbar">
-          <div style={{ flex: 1 }} />
-          <Button
-            variant="primary"
-            onClick={() => {
-              resetForm();
-              setShowForm(true);
-            }}
-          >
-            <Plus size={16} /> Ajouter un poste
-          </Button>
-        </div>
+        <Toolbar className="personnel-toolbar" variant="flush" label="Actions des postes">
+          <ToolbarGroup align="end">
+            <Button
+              variant="primary"
+              onClick={() => {
+                resetForm();
+                setShowForm(true);
+              }}
+            >
+              <Plus size={16} /> Ajouter un poste
+            </Button>
+          </ToolbarGroup>
+        </Toolbar>
       )}
 
       {showForm && currentUser?.isAdmin && (

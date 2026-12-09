@@ -11,25 +11,6 @@
   min-height: 0;
 }
 
-.lpp-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface-2);
-  border-radius: 8px;
-}
-
-.lpp-toolbar-left,
-.lpp-toolbar-right {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
 .lpp-counter {
   font-weight: 600;
   font-size: 0.9rem;

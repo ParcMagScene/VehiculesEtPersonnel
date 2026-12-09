@@ -19,7 +19,17 @@ import { fr } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight, Download, FileText, Printer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Modal, ModalBody, ModalHeader, Select, Table, Tooltip } from '@/design-system';
+import {
+  Button,
+  Modal,
+  ModalBody,
+  ModalHeader,
+  Select,
+  Table,
+  Toolbar,
+  ToolbarGroup,
+  Tooltip,
+} from '@/design-system';
 
 import { STATUS_COLORS } from '../../constants/colors';
 import api from '../../utils/api';
@@ -202,8 +212,8 @@ export default function MaintenanceReportModal({ isOpen, onClose }) {
 
       <ModalBody>
         {/* Toolbar */}
-        <div className="mr-toolbar">
-          <div className="mr-toolbar-left">
+        <Toolbar variant="three-zone" label="Navigation du rapport maintenance">
+          <ToolbarGroup className="mr-toolbar-left">
             {PERIOD_MODES.map((m) => (
               <Button
                 variant="ghost"
@@ -214,8 +224,8 @@ export default function MaintenanceReportModal({ isOpen, onClose }) {
                 {m.label}
               </Button>
             ))}
-          </div>
-          <div className="mr-toolbar-center">
+          </ToolbarGroup>
+          <ToolbarGroup align="center">
             <Button
               variant="ghost"
               className="mr-nav-btn"
@@ -236,8 +246,8 @@ export default function MaintenanceReportModal({ isOpen, onClose }) {
               <ChevronRight size={18} />
             </Button>
             <span className="mr-date-label">{label}</span>
-          </div>
-          <div className="mr-toolbar-right">
+          </ToolbarGroup>
+          <ToolbarGroup align="end">
             <Select
               className="mr-type-select"
               value={reportType}
@@ -264,8 +274,8 @@ export default function MaintenanceReportModal({ isOpen, onClose }) {
                 <Download size={16} /> {exporting ? 'Export...' : 'PDF'}
               </Button>
             </Tooltip>
-          </div>
-        </div>
+          </ToolbarGroup>
+        </Toolbar>
 
         {/* Contenu du rapport */}
         <div className="mr-content">

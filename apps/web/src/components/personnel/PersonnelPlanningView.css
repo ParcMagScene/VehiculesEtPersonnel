@@ -3,64 +3,31 @@
    Planning grid, toolbar, calendar views
    ═══════════════════════════════════════════════════════════════ */
 
-/* ─── Toolbar Container ─── */
-.pp-planning-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--theme-bg-secondary);
-  border-bottom: 1px solid var(--theme-border);
-  flex-shrink: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+/* La bannière Google est déjà dans la zone de contenu du planning.
+   Le sticky global (top: 72px) la faisait glisser sur la toolbar et
+   créait une bande vide entre les sous-onglets et la bannière. */
+.planning-full .google-calendar-banner-grid {
+  position: relative;
+  top: 0;
+  z-index: auto;
 }
 
-.pp-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  flex-wrap: nowrap;
-  flex: 1;
+.pp-planning-filters {
   min-width: max-content;
 }
 
-.pp-toolbar-left {
-  flex: 1;
+.pp-planning-filters-search {
   min-width: 200px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pp-toolbar-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: nowrap;
-}
-
-/* ─── Planning Header (date nav + vue) ─── */
-.pp-planning-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-3);
-  flex-wrap: nowrap;
-  min-width: max-content;
-}
-
-.pp-planning-header-left,
-.pp-planning-header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: nowrap;
 }
 
 .pp-period-label {
   white-space: nowrap;
+}
+
+.pp-today-btn.highlight {
+  background: var(--theme-gradient, var(--theme-primary));
+  border-color: transparent;
+  color: var(--theme-text-inverse);
 }
 
 /* ─── Filter Select Styling ─── */
@@ -112,40 +79,7 @@
   flex-shrink: 0;
 }
 
-/* ─── Responsive: Stack on smaller screens ─── */
 @media (max-width: 768px) {
-  .pp-planning-toolbar {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
-
-  .pp-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .pp-planning-header {
-    flex-direction: column;
-    align-items: stretch;
-    min-width: 0;
-  }
-
-  .pp-planning-header-right {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .pp-toolbar-left {
-    min-width: 100%;
-  }
-
-  .pp-toolbar-right {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .pp-filter-select {
     min-width: 100%;
   }

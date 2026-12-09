@@ -23,7 +23,7 @@
  *                  Dialog, Drawer, BottomSheet, PageHeader,
  *                  FormLayout, FormSection, FormRow, FormActions,
  *                  ModuleLayout, ModuleToolbar, ModuleContent,
- *                  ModuleFooter, SplitLayout
+ *                  ModuleFooter, SplitLayout, Toolbar, ToolbarGroup
  *
  *   LAYOUT         Card, Panel, SectionHeader, Table,
  *                  ScrollArea, FormField, DetailRow
@@ -99,6 +99,8 @@ export {
   Tag,
   Textarea,
   Toggle,
+  Toolbar,
+  ToolbarGroup,
   Tooltip,
   useResizableColumns,
   useSortableData,

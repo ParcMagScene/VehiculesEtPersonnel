@@ -1,0 +1,99 @@
+/* ═══════════════════════════════════════
+   Toolbar — Organisme (Design System)
+   Socle commun des barres d'outils et de navigation.
+   ═══════════════════════════════════════ */
+
+/* Double classe volontaire : le socle doit gagner sur les anciens styles
+   bespoke (.eq-toolbar, etc.) quel que soit l'ordre d'import
+   des feuilles de style. */
+.ui-toolbar.ui-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-1-5) var(--space-4);
+  background: var(--theme-bg-card);
+  border-bottom: 1px solid var(--theme-border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* Barre de filtres intégrée au contenu : pas de seconde surface. */
+.ui-toolbar.ui-toolbar--flush {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border-bottom: 0;
+}
+
+/* Deux rangées empilées (onglets puis filtres/actions). */
+.ui-toolbar.ui-toolbar--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1-5);
+}
+
+/* Trois zones : début / centre / fin. */
+.ui-toolbar.ui-toolbar--three-zone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+
+/* Un groupe trop large passe ses contrôles à la ligne au lieu de déborder
+   hors de la barre (ex. actions du planning des tâches). */
+.ui-toolbar.ui-toolbar--three-zone > .ui-toolbar-group {
+  flex-wrap: wrap;
+  row-gap: var(--space-1-5);
+}
+
+/* ── Groupes ── */
+.ui-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.ui-toolbar-group--end {
+  flex: 0 0 auto;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.ui-toolbar-group--grow {
+  flex: 1 1 auto;
+}
+
+.ui-toolbar-group--wrap {
+  flex-wrap: wrap;
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .ui-toolbar.ui-toolbar {
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .ui-toolbar.ui-toolbar--three-zone {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .ui-toolbar-group {
+    flex-wrap: wrap;
+  }
+
+  .ui-toolbar-group--center {
+    flex: 1 1 auto;
+  }
+
+  .ui-toolbar-group--end {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+}

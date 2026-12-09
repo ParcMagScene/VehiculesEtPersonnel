@@ -1,6 +1,6 @@
 import { Filter } from 'lucide-react';
 
-import { SearchBar, Select } from '@/design-system';
+import { SearchBar, Select, ToolbarGroup } from '@/design-system';
 
 import { PERSON_TYPES } from './personnelConstants';
 
@@ -20,36 +20,34 @@ export const PlanningToolbar = ({
   const typeOptions = [{ value: '', label: 'Tous les types' }, ...PERSON_TYPES];
 
   return (
-    <div className="pp-toolbar">
-      <div className="pp-toolbar-left">
+    <ToolbarGroup align="end" className="pp-planning-filters">
+      <ToolbarGroup className="pp-planning-filters-search" grow>
         <SearchBar
           placeholder="Chercher un prénom, un nom..."
           value={planningSearch}
           onChange={(e) => setPlanningSearch(e.target.value)}
         />
-      </div>
+      </ToolbarGroup>
 
-      <div className="pp-toolbar-right">
-        <Select
-          value={planningFilter}
-          onChange={(e) => setPlanningFilter(e.target.value)}
-          className="pp-filter-select"
-        >
-          {typeOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </Select>
+      <Select
+        value={planningFilter}
+        onChange={(e) => setPlanningFilter(e.target.value)}
+        className="pp-filter-select"
+      >
+        {typeOptions.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </Select>
 
-        {filteredCount !== totalCount && (
-          <span className="pp-filter-badge">
-            <Filter size={14} />
-            {filteredCount} / {totalCount}
-          </span>
-        )}
-      </div>
-    </div>
+      {filteredCount !== totalCount && (
+        <span className="pp-filter-badge">
+          <Filter size={14} />
+          {filteredCount} / {totalCount}
+        </span>
+      )}
+    </ToolbarGroup>
   );
 };
 

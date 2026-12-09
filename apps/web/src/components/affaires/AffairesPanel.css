@@ -83,14 +83,7 @@
 /* ═══ Toolbar (recherche + filtres + navigation dates) ═══ */
 
 .affaires-toolbar-bar {
-  display: flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-3);
-  background: var(--theme-bg-page);
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-md-lg);
   margin-bottom: var(--space-2);
-  flex-shrink: 0;
 }
 
 .affaires-toolbar-actions {

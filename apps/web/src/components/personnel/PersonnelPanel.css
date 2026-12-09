@@ -108,47 +108,7 @@
 /* ═══ Toolbar ═══ */
 
 .personnel-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
   margin-bottom: var(--space-4);
-  flex-wrap: wrap;
-}
-
-.personnel-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: var(--theme-bg-page);
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-md);
-  padding: 6px var(--space-3);
-  flex: 1;
-  min-width: 180px;
-}
-
-.personnel-search input {
-  border: none;
-  background: transparent;
-  outline: none;
-  font-size: var(--font-base);
-  width: 100%;
-  color: var(--theme-text-dark);
-}
-
-.personnel-search svg {
-  color: var(--theme-text-muted);
-  flex-shrink: 0;
-}
-
-.personnel-filter {
-  padding: 6px 10px;
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-md);
-  font-size: var(--font-base);
-  color: var(--theme-text-subtle);
-  background: var(--theme-bg-card);
-  cursor: pointer;
 }
 
 .personnel-add-btn {
@@ -558,11 +518,6 @@
 
 /* Header / Stats */
 .pp-header {
-  margin-bottom: 0;
-}
-
-/* Toolbar */
-.pp-toolbar {
   margin-bottom: 0;
 }
 
@@ -1037,66 +992,6 @@
   min-height: 0;
   border: 1px solid var(--theme-border-medium);
   border-radius: var(--radius-md-lg);
-}
-
-/* ── Planning Toolbar ── */
-.pp-planning-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-1-5) var(--space-3);
-  background: var(--theme-bg-page);
-  border-bottom: 1px solid var(--theme-border);
-  flex-shrink: 0;
-}
-
-.pp-planning-search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--theme-bg-card);
-  border: 1px solid var(--theme-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) 10px;
-  flex: 1;
-  max-width: 280px;
-  color: var(--theme-text-secondary);
-  transition: border-color 0.15s;
-}
-.pp-planning-search:focus-within {
-  border-color: var(--theme-primary);
-  box-shadow: 0 0 0 2px var(--focus-ring);
-}
-.pp-planning-search-input {
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: var(--font-sm);
-  color: var(--theme-text-primary);
-  width: 100%;
-}
-.pp-planning-search-input::placeholder {
-  color: var(--theme-text-muted);
-}
-.pp-planning-search-clear {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--theme-text-muted);
-  padding: 2px;
-  display: flex;
-  border-radius: var(--radius-full);
-}
-.pp-planning-search-clear:hover {
-  color: var(--theme-danger);
-  background: var(--theme-danger-bg);
-}
-
-.pp-planning-filters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--theme-text-secondary);
 }
 
 /* ── Favorite star on person cells ── */
@@ -1847,15 +1742,6 @@
 
   .personnel-edit-form-body .form-row {
     grid-template-columns: 1fr;
-  }
-
-  .personnel-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .personnel-search {
-    min-width: unset;
   }
 
   .skills-grid {

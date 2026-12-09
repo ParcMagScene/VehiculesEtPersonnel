@@ -26,7 +26,7 @@ const ExternalProductsPanel = lazy(() =>
 );
 import './OrdersPanel.css';
 
-import { Button, Checkbox, SearchBar, Select, Skeleton } from '@/design-system';
+import { Button, Checkbox, SearchBar, Select, Skeleton, Toolbar } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -1019,7 +1019,7 @@ function OrdersPanel({ currentUser, isMobile: _isMobile }) {
       )}
 
       {activeTab !== 'catalog' && activeTab !== 'eshop' && activeTab !== 'tracking' && (
-        <div className="orders-toolbar">
+        <Toolbar className="orders-toolbar" label="Navigation des commandes">
           <SearchBar value={searchTerm} onChange={setSearchTerm} placeholder="Rechercher..." />
           {activeTab === 'requests' && (
             <div className="orders-filter">
@@ -1100,7 +1100,7 @@ function OrdersPanel({ currentUser, isMobile: _isMobile }) {
                     : 'Nouveau fournisseur'}
             </Button>
           )}
-        </div>
+        </Toolbar>
       )}
 
       {activeTab !== 'catalog' && activeTab !== 'tracking' && (

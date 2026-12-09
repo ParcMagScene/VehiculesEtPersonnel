@@ -41,6 +41,7 @@ import {
   Table,
   Tag,
   Textarea,
+  Toolbar,
   Tooltip,
   useResizableColumns,
   useSortableData,
@@ -763,7 +764,7 @@ function ItemsListView({
   return (
     <div className="stock-items-view">
       {/* Toolbar */}
-      <div className="stock-toolbar">
+      <Toolbar className="stock-toolbar" variant="flush" label="Navigation du stock">
         <SearchBar
           value={searchTerm}
           onChange={onSearchChange}
@@ -810,7 +811,7 @@ function ItemsListView({
           <Plus size={16} />
           <span>Nouvel article</span>
         </Button>
-      </div>
+      </Toolbar>
 
       {/* Table */}
       {items.length === 0 ? (
@@ -1192,7 +1193,7 @@ function ItemDetailView({
 export function CategoriesView({ categories, onAdd, onEdit, onDelete, isAdmin }) {
   return (
     <div className="stock-categories-view">
-      <div className="stock-toolbar">
+      <Toolbar className="stock-toolbar" variant="flush" label="Navigation des catégories de stock">
         <h3>
           <Layers size={18} /> Catégories ({categories.length})
         </h3>
@@ -1201,7 +1202,7 @@ export function CategoriesView({ categories, onAdd, onEdit, onDelete, isAdmin })
             <Plus size={16} /> Nouvelle catégorie
           </Button>
         )}
-      </div>
+      </Toolbar>
 
       {categories.length === 0 ? (
         <EmptyState

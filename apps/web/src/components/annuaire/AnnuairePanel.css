@@ -13,9 +13,6 @@
 
 /* ═══ Toolbar-top (tabs + stats) ═══ */
 .annuaire-toolbar-top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   overflow-x: auto;
 }
 
@@ -89,23 +86,6 @@
 }
 
 /* ═══ Toolbar ═══ */
-.annuaire-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-5);
-  border-bottom: 1px solid var(--border-color, var(--theme-border));
-  background: var(--bg-secondary, var(--theme-bg-page));
-  flex-shrink: 0;
-}
-
-.annuaire-toolbar-actions-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  flex-wrap: wrap;
-}
-
 .annuaire-search {
   display: flex;
   align-items: center;
@@ -1118,12 +1098,6 @@
   padding: 0;
 }
 
-.ref-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
 .ref-tab {
   padding: 6px 14px;
   border: 1px solid var(--border-color, var(--theme-border-muted));
@@ -1149,15 +1123,7 @@
 }
 
 .ref-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   margin-bottom: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.ref-toolbar > .btn-primary {
-  margin-left: auto;
 }
 
 .empty-cell {
@@ -1169,16 +1135,10 @@
 
 /* ═══ Responsive ═══ */
 @media (max-width: 768px) {
-  .annuaire-toolbar-top {
-    flex-wrap: wrap;
-  }
   .annuaire-header-stats {
     margin-left: 0;
     width: 100%;
     justify-content: flex-start;
-  }
-  .annuaire-toolbar {
-    padding: var(--space-2) var(--space-3);
   }
   .annuaire-filters {
     padding: 6px var(--space-3);

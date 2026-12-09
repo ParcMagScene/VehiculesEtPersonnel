@@ -32,6 +32,7 @@ import {
   Spinner,
   Table,
   Tag,
+  Toolbar,
   Tooltip,
 } from '@/design-system';
 
@@ -320,7 +321,7 @@ export default function SupplierCatalogPanel({ currentUser }) {
       {view === 'articles' && (
         <>
           {/* Toolbar filtres */}
-          <div className="catalog-toolbar">
+          <Toolbar className="catalog-toolbar" label="Filtres du catalogue fournisseurs">
             <SearchBar
               value={search}
               onChange={(val) => {
@@ -382,7 +383,7 @@ export default function SupplierCatalogPanel({ currentUser }) {
             >
               {total} article{total > 1 ? 's' : ''}
             </span>
-          </div>
+          </Toolbar>
 
           {/* Table */}
           {loading ? (

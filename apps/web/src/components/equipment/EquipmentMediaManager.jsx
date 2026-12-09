@@ -2,7 +2,16 @@ import { Edit2, Image as ImageIcon, Link2, QrCode, Trash2, Upload, ZoomIn } from
 import { QRCodeSVG } from 'qrcode.react';
 import { useMemo, useRef, useState } from 'react';
 
-import { Button, Input, Modal, ModalBody, SearchBar, Tooltip } from '@/design-system';
+import {
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  SearchBar,
+  Toolbar,
+  ToolbarGroup,
+  Tooltip,
+} from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useToast } from '../../hooks/useToast';
@@ -140,29 +149,33 @@ const EquipmentMediaManager = ({ photosList, logosList, equipment, onRefresh }) 
         </div>
       </div>
 
-      <div className="eq-media-toolbar">
-        <SearchBar
-          value={mediaSearch}
-          onChange={setMediaSearch}
-          placeholder="Rechercher une photo..."
-          size="sm"
-        />
-        <Button
-          variant="primary"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
-        >
-          <Upload size={16} /> {uploading ? 'Upload...' : 'Ajouter des photos'}
-        </Button>
-        <Input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="eq-media-file-input"
-          onChange={(e) => handleUpload(e.target.files)}
-        />
-      </div>
+      <Toolbar variant="flush" label="Gestion des médias">
+        <ToolbarGroup grow>
+          <SearchBar
+            value={mediaSearch}
+            onChange={setMediaSearch}
+            placeholder="Rechercher une photo..."
+            size="sm"
+          />
+        </ToolbarGroup>
+        <ToolbarGroup align="end">
+          <Button
+            variant="primary"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+          >
+            <Upload size={16} /> {uploading ? 'Upload...' : 'Ajouter des photos'}
+          </Button>
+        </ToolbarGroup>
+      </Toolbar>
+      <Input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="eq-media-file-input"
+        onChange={(e) => handleUpload(e.target.files)}
+      />
 
       <div
         className={`eq-media-dropzone ${dragOver ? 'drag-over' : ''}`}

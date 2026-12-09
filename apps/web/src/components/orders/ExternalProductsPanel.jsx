@@ -30,6 +30,7 @@ import {
   Spinner,
   Tag,
   Textarea,
+  Toolbar,
 } from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -605,7 +606,7 @@ export function ExternalProductsPanel({ currentUser }) {
   // ─── Rendu liste produits ────────────────────────────────────────────────────
   const renderList = () => (
     <div className="eshop-list">
-      <div className="eshop-toolbar">
+      <Toolbar label="Navigation du catalogue e-shop">
         <SearchBar
           value={search}
           onChange={setSearch}
@@ -639,7 +640,7 @@ export function ExternalProductsPanel({ currentUser }) {
             Nouveau produit
           </Button>
         )}
-      </div>
+      </Toolbar>
 
       {error && <InlineAlert variant="error">{error}</InlineAlert>}
 

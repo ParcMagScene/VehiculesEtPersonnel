@@ -12,7 +12,16 @@ import {
 import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { TableVirtuoso } from 'react-virtuoso';
 
-import { Avatar, Button, EmptyState, SearchBar, Select, Tooltip } from '@/design-system';
+import {
+  Avatar,
+  Button,
+  EmptyState,
+  SearchBar,
+  Select,
+  Toolbar,
+  ToolbarGroup,
+  Tooltip,
+} from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -249,8 +258,8 @@ export const PersonsTab = ({
   return (
     <div className="personnel-tab-content">
       {/* Toolbar */}
-      <div className="eq-toolbar pp-toolbar">
-        <div className="eq-toolbar-actions">
+      <Toolbar label="Navigation du personnel">
+        <ToolbarGroup grow wrap>
           <SearchBar
             value={searchTerm}
             onChange={setSearchTerm}
@@ -279,8 +288,8 @@ export const PersonsTab = ({
           <Button variant="primary" onClick={openCreate}>
             <Plus size={14} /> Personnel
           </Button>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {/* Stats row */}
       <div className="eq-header pp-header">

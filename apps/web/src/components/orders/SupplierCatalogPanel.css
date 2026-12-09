@@ -40,15 +40,7 @@
 
 /* ─── Toolbar filtres ─── */
 .catalog-toolbar {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  flex-wrap: wrap;
   margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  background: var(--theme-border-light);
-  border-radius: var(--radius-md-lg);
-  flex-shrink: 0;
 }
 
 .catalog-toolbar input[type='text'],

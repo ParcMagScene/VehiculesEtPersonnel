@@ -19,7 +19,16 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Button, Divider, InlineAlert, LoadingOverlay, Table, Tooltip } from '@/design-system';
+import {
+  Button,
+  Divider,
+  InlineAlert,
+  LoadingOverlay,
+  Table,
+  Toolbar,
+  ToolbarGroup,
+  Tooltip,
+} from '@/design-system';
 
 import { useCameraList } from '../../hooks/useCameraList';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -192,15 +201,15 @@ const VideoPanel = () => {
   return (
     <div className="video-panel">
       {/* Toolbar unifiée */}
-      <div className="video-panel__toolbar">
-        <div className="video-panel__title">
+      <Toolbar label="Navigation de la vidéosurveillance">
+        <ToolbarGroup className="video-panel__title">
           <Video size={20} />
           <h2>Surveillance Vidéo</h2>
           <span className="video-panel__count">
             {enabledCameras.length} caméra{enabledCameras.length !== 1 ? 's' : ''}
           </span>
-        </div>
-        <div className="video-panel__actions">
+        </ToolbarGroup>
+        <ToolbarGroup align="end" wrap>
           {/* Vues */}
           <div className="video-panel__view-toggle">
             <Tooltip content="Vue grille" position="bottom">
@@ -320,8 +329,8 @@ const VideoPanel = () => {
               <RefreshCw size={16} />
             </Button>
           </Tooltip>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {/* Indicateur PTZ clavier */}
       {selectedCamera?.ptzSupported && (

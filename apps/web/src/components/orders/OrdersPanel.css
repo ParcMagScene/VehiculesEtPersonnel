@@ -226,15 +226,6 @@
 }
 
 /* ═══ Toolbar ═══ */
-.orders-toolbar {
-  display: flex;
-  gap: var(--space-3);
-  margin-bottom: 0;
-  padding: var(--space-2) var(--space-4);
-  flex-wrap: wrap;
-  align-items: center;
-  flex-shrink: 0;
-}
 .orders-search {
   display: flex;
   align-items: center;
@@ -962,9 +953,6 @@
 @media (max-width: 768px) {
   .orders-header-stats {
     display: none;
-  }
-  .orders-toolbar {
-    flex-direction: column;
   }
   .orders-search {
     min-width: 100%;

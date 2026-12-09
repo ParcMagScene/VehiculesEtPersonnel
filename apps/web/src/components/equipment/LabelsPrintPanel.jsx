@@ -3,7 +3,15 @@ import './LabelsPrintPanel.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, EmptyState, Input, SearchBar, Spinner } from '@/design-system';
+import {
+  Button,
+  EmptyState,
+  Input,
+  SearchBar,
+  Spinner,
+  Toolbar,
+  ToolbarGroup,
+} from '@/design-system';
 import { api } from '@/utils/api';
 import { MAG_NUMBER_RE } from '@/utils/magNumber';
 
@@ -210,8 +218,8 @@ export default function LabelsPrintPanel() {
 
   return (
     <div className="lpp-container">
-      <div className="lpp-toolbar">
-        <div className="lpp-toolbar-left">
+      <Toolbar label="Navigation des plaques d'étiquettes">
+        <ToolbarGroup grow wrap>
           <SearchBar
             value={search}
             onChange={setSearch}
@@ -226,8 +234,8 @@ export default function LabelsPrintPanel() {
             />
             Sans Numéro Mag
           </label>
-        </div>
-        <div className="lpp-toolbar-right">
+        </ToolbarGroup>
+        <ToolbarGroup align="end" wrap>
           <span className={`lpp-counter ${selectionFull ? 'lpp-counter-warn' : ''}`}>
             {selected.size} / {MAX_PER_PLATE} sélectionnés
           </span>
@@ -239,8 +247,8 @@ export default function LabelsPrintPanel() {
           <Button variant="primary" disabled={selected.size === 0 || generating} onClick={generate}>
             {generating ? 'Génération…' : `Générer plaque (${selected.size})`}
           </Button>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {error && <div className="lpp-error">{error}</div>}
 

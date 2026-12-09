@@ -23,6 +23,8 @@ import {
   SearchBar,
   Select,
   Spinner,
+  Toolbar,
+  ToolbarGroup,
   Tooltip,
 } from '@/design-system';
 
@@ -186,8 +188,8 @@ const EquipmentPanel = ({ currentUser, initialTab, isMobile }) => {
   return (
     <div className="equipment-panel">
       {/* Toolbar unifiée : onglets + filtres + actions */}
-      <div className="eq-toolbar">
-        <div className="eq-toolbar-top">
+      <Toolbar className="eq-toolbar" variant="stacked" label="Navigation du parc matériel">
+        <ToolbarGroup className="eq-toolbar-top" grow>
           <div className="eq-tabs">
             <Button
               variant="ghost"
@@ -212,9 +214,9 @@ const EquipmentPanel = ({ currentUser, initialTab, isMobile }) => {
               <FileText size={14} /> Rapports
             </Button>
           </div>
-        </div>
+        </ToolbarGroup>
 
-        <div className="eq-toolbar-actions">
+        <ToolbarGroup className="eq-toolbar-actions" grow wrap>
           {subTab === 'inventory' && (
             <div className="eq-toolbar-primary-actions">
               <SearchBar
@@ -468,8 +470,8 @@ const EquipmentPanel = ({ currentUser, initialTab, isMobile }) => {
               </Tooltip>
             )}
           </div>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {/* Contenu */}
       <div className="eq-content-wrapper">

@@ -10,6 +10,8 @@ import {
   Input,
   ModalLayout,
   Table,
+  Toolbar,
+  ToolbarGroup,
   Tooltip,
   useResizableColumns,
   useSortableData,
@@ -51,8 +53,8 @@ export function ReferentielsView({
   });
   return (
     <div className="referentiels-view">
-      <div className="ref-toolbar">
-        <div className="ref-tabs">
+      <Toolbar className="ref-toolbar" label="Navigation des référentiels">
+        <ToolbarGroup grow wrap>
           {REFERENTIEL_TABS.map((t) => (
             <Button
               variant="ghost"
@@ -63,13 +65,13 @@ export function ReferentielsView({
               {t.label}
             </Button>
           ))}
-        </div>
+        </ToolbarGroup>
         {currentUser?.isAdmin && (
           <Button variant="primary" onClick={onAdd}>
             <Plus size={15} /> Ajouter
           </Button>
         )}
-      </div>
+      </Toolbar>
 
       <div className="annuaire-table-wrapper">
         <Table className="annuaire-table app-data-table">

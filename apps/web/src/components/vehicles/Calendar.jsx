@@ -5,7 +5,7 @@ import { fr } from 'date-fns/locale';
 import { Briefcase, ChevronLeft, ChevronRight, Link, Plus } from 'lucide-react';
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, EntityCombobox, Tooltip } from '@/design-system';
+import { Button, EntityCombobox, Toolbar, ToolbarGroup, Tooltip } from '@/design-system';
 
 import { TIMING } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -451,8 +451,8 @@ const Calendar = ({
       onMouseUp={handleGlobalMouseUp}
     >
       {/* Toolbar */}
-      <div className="cal-nav-toolbar">
-        <div className="cal-nav-views">
+      <Toolbar label="Navigation du calendrier des véhicules">
+        <ToolbarGroup className="cal-nav-views">
           <Button
             variant="ghost"
             className={`cal-nav-view-btn ${view === 'day' ? 'active' : ''}`}
@@ -482,8 +482,8 @@ const Calendar = ({
           >
             <Briefcase size={14} /> Affaire
           </Button>
-        </div>
-        <div className="cal-nav-date">
+        </ToolbarGroup>
+        <ToolbarGroup align="end" className="cal-nav-date">
           <Button
             variant="ghost"
             className="cal-nav-btn"
@@ -524,8 +524,8 @@ const Calendar = ({
           >
             {getDateLabel()}
           </span>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {view === 'affaire' && (
         <div className="cal-affaire-selector">

@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { Button } from '@/design-system';
+import { Button, Toolbar, ToolbarGroup } from '@/design-system';
 
 export const PersonnelAgendaToolbar = ({
   selectedPerson,
@@ -11,15 +11,15 @@ export const PersonnelAgendaToolbar = ({
   onToday,
 }) => {
   return (
-    <div className="agenda-toolbar">
-      <div className="agenda-toolbar-left">
+    <Toolbar variant="three-zone" label="Navigation de l'agenda">
+      <ToolbarGroup className="agenda-toolbar-left">
         <h2 className="agenda-person-title">
           {selectedPerson
             ? `${selectedPerson.first_name} ${selectedPerson.last_name}`
             : 'Sélectionnez une personne'}
         </h2>
-      </div>
-      <div className="agenda-toolbar-center">
+      </ToolbarGroup>
+      <ToolbarGroup align="center">
         <Button variant="ghost" className="agenda-nav-btn" onClick={() => onNavigate('prev')}>
           <ChevronLeft size={18} />
         </Button>
@@ -30,8 +30,8 @@ export const PersonnelAgendaToolbar = ({
         <Button variant="ghost" className="agenda-today-btn" onClick={onToday}>
           Aujourd'hui
         </Button>
-      </div>
-      <div className="agenda-toolbar-right">
+      </ToolbarGroup>
+      <ToolbarGroup align="end">
         <div className="agenda-view-toggle">
           <Button
             variant="ghost"
@@ -55,8 +55,8 @@ export const PersonnelAgendaToolbar = ({
             Mois
           </Button>
         </div>
-      </div>
-    </div>
+      </ToolbarGroup>
+    </Toolbar>
   );
 };
 

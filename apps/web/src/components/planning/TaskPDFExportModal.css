@@ -100,15 +100,6 @@
   flex-shrink: 0;
 }
 
-.selection-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2-5) var(--space-4);
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-secondary);
-}
-
 .select-all-btn {
   display: flex;
   align-items: center;

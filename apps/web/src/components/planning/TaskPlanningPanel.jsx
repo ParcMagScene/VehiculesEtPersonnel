@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Tooltip } from '@/design-system';
+import { Button, Toolbar, ToolbarGroup, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -1166,8 +1166,8 @@ function TaskPlanningPanel({
   return (
     <div className="task-planning-panel">
       {/* ── Toolbar ── */}
-      <div className="tp-toolbar">
-        <div className="tp-toolbar-left">
+      <Toolbar variant="three-zone" label="Navigation du planning des tâches">
+        <ToolbarGroup className="tp-toolbar-left">
           <div className="tp-view-toggle">
             <Tooltip content="Vue jour" position="bottom">
               <Button
@@ -1193,11 +1193,11 @@ function TaskPlanningPanel({
               {doneTasks}/{totalTasks} terminée{doneTasks > 1 ? 's' : ''}
             </span>
           )}
-        </div>
-        <div className="tp-toolbar-date" aria-label="Navigation par date">
+        </ToolbarGroup>
+        <ToolbarGroup align="center" className="tp-toolbar-date" aria-label="Navigation par date">
           <div className="tp-date-nav">
             <Button
-              variant="secondary"
+              variant="ghost"
               className="tp-nav-arrow"
               aria-label={viewMode === 'week' ? 'Semaine précédente' : 'Jour précédent'}
               title={viewMode === 'week' ? 'Semaine précédente' : 'Jour précédent'}
@@ -1205,18 +1205,27 @@ function TaskPlanningPanel({
             >
               <ChevronLeft size={16} />
             </Button>
-            <span className="tp-current-date" aria-live="polite">
-              {viewMode === 'week'
-                ? `${formatDateShort(weekDays[0])} → ${formatDateShort(weekDays[6])}`
-                : formatDateFr(selectedDate)}
-            </span>
             <Button
-              variant="secondary"
+              variant="ghost"
               className="tp-today-btn"
               onClick={() => setSelectedDate(todayStr())}
             >
               <CalendarDays size={15} /> Aujourd'hui
             </Button>
+            <Button
+              variant="ghost"
+              className="tp-nav-arrow"
+              aria-label={viewMode === 'week' ? 'Semaine suivante' : 'Jour suivant'}
+              title={viewMode === 'week' ? 'Semaine suivante' : 'Jour suivant'}
+              onClick={() => setSelectedDate((d) => addDays(d, viewMode === 'week' ? 7 : 1))}
+            >
+              <ChevronRight size={16} />
+            </Button>
+            <span className="tp-current-date" aria-live="polite">
+              {viewMode === 'week'
+                ? `${formatDateShort(weekDays[0])} → ${formatDateShort(weekDays[6])}`
+                : formatDateFr(selectedDate)}
+            </span>
             <Tooltip content="Choisir une date" position="bottom">
               <span className="tp-calendar-picker">
                 <CalendarDays size={16} aria-hidden="true" />
@@ -1230,18 +1239,9 @@ function TaskPlanningPanel({
                 />
               </span>
             </Tooltip>
-            <Button
-              variant="secondary"
-              className="tp-nav-arrow"
-              aria-label={viewMode === 'week' ? 'Semaine suivante' : 'Jour suivant'}
-              title={viewMode === 'week' ? 'Semaine suivante' : 'Jour suivant'}
-              onClick={() => setSelectedDate((d) => addDays(d, viewMode === 'week' ? 7 : 1))}
-            >
-              <ChevronRight size={16} />
-            </Button>
           </div>
-        </div>
-        <div className="tp-toolbar-right">
+        </ToolbarGroup>
+        <ToolbarGroup align="end" className="tp-toolbar-right">
           <Tooltip content="Reporter les tâches non terminées au lendemain" position="bottom">
             <Button variant="secondary" className="btn-toolbar-action" onClick={handleRollover}>
               <SkipForward size={16} /> Reporter
@@ -1286,8 +1286,8 @@ function TaskPlanningPanel({
               <Plus size={16} /> Nouvelle tâche
             </Button>
           </Tooltip>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {/* ── Recurring Panel ── */}
       {showRecurring && (

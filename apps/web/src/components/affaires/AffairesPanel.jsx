@@ -25,6 +25,8 @@ import {
   InlineAlert,
   SearchBar,
   Spinner,
+  Toolbar,
+  ToolbarGroup,
   Tooltip,
   useResizableColumns,
 } from '@/design-system';
@@ -728,8 +730,8 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
       </div>
 
       {/* Toolbar : recherche + filtres + navigation dates */}
-      <div className="affaires-toolbar-bar">
-        <div className="affaires-toolbar-actions">
+      <Toolbar className="affaires-toolbar-bar" label="Navigation des affaires">
+        <ToolbarGroup className="affaires-toolbar-actions" grow wrap>
           {/* Recherche */}
           <SearchBar
             value={searchTerm}
@@ -864,8 +866,8 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
           >
             {filteredAffaires.length}/{enrichedAffaires.length}
           </span>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {/* Corps : liste + volet détail côte à côte */}
       <div className="affaires-body">

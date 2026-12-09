@@ -61,18 +61,7 @@
 }
 
 /* Toolbar */
-.mr-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2-5) var(--space-4);
-  background: var(--theme-bg-page);
-  border-bottom: 1px solid var(--theme-border-medium);
-  flex-wrap: wrap;
-}
-
 .mr-toolbar-left {
-  display: flex;
   gap: 2px;
   background: var(--theme-border-medium);
   border-radius: var(--radius-sm);
@@ -98,14 +87,6 @@
   background: var(--theme-bg-card);
   color: var(--theme-text-dark);
   box-shadow: var(--shadow-sm);
-}
-
-.mr-toolbar-center {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  justify-content: center;
 }
 
 .mr-nav-btn {
@@ -154,12 +135,6 @@
   color: var(--theme-text-dark);
   min-width: 200px;
   text-align: center;
-}
-
-.mr-toolbar-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .mr-type-select {
@@ -326,20 +301,6 @@
     max-width: 100vw;
     max-height: 100dvh;
     border-radius: 0;
-  }
-
-  .mr-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-  }
-
-  .mr-toolbar-center {
-    justify-content: center;
-  }
-
-  .mr-toolbar-right {
-    justify-content: flex-end;
   }
 
   .mr-date-label {

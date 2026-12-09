@@ -33,6 +33,8 @@ import {
   Select,
   Spinner,
   Table,
+  Toolbar,
+  ToolbarGroup,
 } from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -464,7 +466,7 @@ export default function ControlsDashboard({ user, onNavigateToEntity }) {
         {/* Filtres uniquement. Les actions « Actualiser » / « Recalcul global »
             ont été retirées : le rechargement est automatique au retour sur
             l'onglet/fenêtre et après toute mutation via refreshBus. */}
-        <div className="ctrl-toolbar">
+        <Toolbar className="ctrl-toolbar" variant="flush" label="Filtres des contrôles">
           <div className="ctrl-filters">
             <Select
               size="sm"
@@ -526,7 +528,7 @@ export default function ControlsDashboard({ user, onNavigateToEntity }) {
               <option value="upcoming">À venir</option>
             </Select>
           </div>
-          <div className="ctrl-toolbar-actions">
+          <ToolbarGroup align="end">
             <Button
               variant="secondary"
               size="sm"
@@ -546,8 +548,8 @@ export default function ControlsDashboard({ user, onNavigateToEntity }) {
                 <Upload size={14} /> Importer PV PDF
               </Button>
             )}
-          </div>
-        </div>
+          </ToolbarGroup>
+        </Toolbar>
 
         {/* Stats */}
         <div className="ctrl-stats-grid">

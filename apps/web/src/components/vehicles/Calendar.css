@@ -12,16 +12,6 @@
 }
 
 /* ═══ TOOLBAR NAVIGATION CALENDRIER ═══ */
-.cal-nav-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-1-5) var(--space-4);
-  background: var(--theme-bg-card);
-  border-bottom: 1px solid var(--theme-border);
-  flex-shrink: 0;
-}
-
 .cal-affaire-selector {
   display: flex;
   align-items: center;
@@ -157,11 +147,6 @@
 }
 
 /* Dark mode toolbar navigation */
-[data-theme='dark'] .cal-nav-toolbar {
-  background: var(--theme-bg-card);
-  border-bottom-color: var(--theme-border);
-}
-
 [data-theme='dark'] .cal-nav-views {
   background: var(--theme-bg-tertiary);
 }
@@ -190,11 +175,6 @@
 
 /* Responsive */
 @media (max-width: 768px) {
-  .cal-nav-toolbar {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: 6px 10px;
-  }
   .cal-nav-view-btn {
     padding: var(--space-1) 10px;
     font-size: var(--font-xs);

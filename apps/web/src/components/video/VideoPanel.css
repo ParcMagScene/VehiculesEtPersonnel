@@ -12,22 +12,6 @@
   color: var(--text-primary, var(--theme-text-primary));
 }
 
-.video-panel__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-secondary, var(--theme-bg-card));
-  border-bottom: 1px solid var(--border-color, var(--theme-border));
-  flex-shrink: 0;
-  gap: var(--space-3);
-}
-
-.video-panel__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 .video-panel__title h2 {
   margin: 0;
   font-size: var(--font-lg);
@@ -39,13 +23,6 @@
   background: var(--bg-accent, var(--theme-bg-selected));
   padding: 2px var(--space-2);
   border-radius: var(--radius-md-lg);
-}
-
-.video-panel__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 /* Séparateur vertical entre groupes */
@@ -267,14 +244,6 @@
   background: var(--theme-bg-darker);
 }
 
-.camera-grid__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) 0;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
 .camera-grid__layout-btn.active {
   background: var(--color-primary, var(--theme-primary));
   color: var(--theme-text-inverse);
@@ -576,10 +545,6 @@
 
 /* ── Responsive (mobile) ── */
 @media (max-width: 768px) {
-  .video-panel__toolbar {
-    flex-wrap: wrap;
-    padding: var(--space-2) var(--space-3);
-  }
   .camera-grid__grid {
     grid-template-columns: 1fr !important;
   }

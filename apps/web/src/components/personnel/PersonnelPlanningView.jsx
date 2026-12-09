@@ -21,7 +21,7 @@ import { fr } from 'date-fns/locale';
 import { CalendarDays, Clock, Plus, Star, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, EmptyState, SearchBar, Tooltip } from '@/design-system';
+import { Button, EmptyState, SearchBar, Toolbar, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
@@ -1038,7 +1038,7 @@ export const PlanningTab = ({
     <div className="personnel-tab-content planning-full">
       {googleBanner}
 
-      <div className="pp-planning-toolbar">
+      <Toolbar variant="three-zone" label="Navigation du planning du personnel">
         {setView && setCurrentDate && (
           <PlanningHeader
             view={view}
@@ -1066,7 +1066,7 @@ export const PlanningTab = ({
           filteredCount={filteredPersons.length}
           totalCount={persons.length}
         />
-      </div>
+      </Toolbar>
 
       {filteredPersons.length === 0 ? (
         <EmptyState

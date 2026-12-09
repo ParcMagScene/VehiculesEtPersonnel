@@ -29,18 +29,6 @@
   background: linear-gradient(135deg, var(--theme-info), var(--theme-info-dark));
 }
 
-/* ─── Barre sous-onglets + actions ─── */
-.display-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-4);
-  background: var(--theme-bg-card);
-  border-bottom: var(--space-px) solid var(--theme-border);
-  flex-shrink: 0;
-  gap: var(--space-3);
-}
-
 .display-subtabs {
   display: flex;
   gap: var(--space-0-5);
@@ -616,11 +604,6 @@
 
 /* ─── Responsive ─── */
 @media (max-width: 768px) {
-  .display-toolbar {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: var(--space-2) 12px;
-  }
   .display-subtabs {
     order: 2;
     width: 100%;

@@ -16,7 +16,7 @@ import QRCode from 'qrcode';
 import { QRCodeSVG } from 'qrcode.react';
 import { useMemo, useState } from 'react';
 
-import { Button, SearchBar } from '@/design-system';
+import { Button, SearchBar, Toolbar } from '@/design-system';
 
 import { APP_BASE_URL } from './equipmentConstants';
 import { analyzeQrBaseUrl } from './qrSafety';
@@ -533,7 +533,7 @@ const EquipmentBatchLabels = ({ equipment = [], _onPrintSingle }) => {
       </div>
 
       {/* Barre de sélection */}
-      <div className="ebl-toolbar">
+      <Toolbar label="Sélection des étiquettes">
         <SearchBar
           value={search}
           onChange={setSearch}
@@ -587,7 +587,7 @@ const EquipmentBatchLabels = ({ equipment = [], _onPrintSingle }) => {
             {totalSelected > 0 ? `— ${totalSelected} étiquette${totalSelected > 1 ? 's' : ''}` : ''}
           </Button>
         </div>
-      </div>
+      </Toolbar>
 
       {/* Info sélection */}
       <div className="ebl-selection-info">

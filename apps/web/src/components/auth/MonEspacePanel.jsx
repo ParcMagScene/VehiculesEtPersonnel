@@ -34,6 +34,8 @@ import {
   Modal,
   ModalBody,
   ModalHeader,
+  Toolbar,
+  ToolbarGroup,
 } from '@/design-system';
 
 import { STATUS } from '../../constants';
@@ -399,8 +401,8 @@ const MonEspacePanel = ({ currentUser, onClose }) => {
               )}
 
               {/* ─── Stats + Filtres ─── */}
-              <div className="mep-toolbar">
-                <div className="mep-stats-row">
+              <Toolbar variant="flush" label="Filtres des congés">
+                <ToolbarGroup className="mep-stats-row" grow wrap>
                   <span className="mep-stat">
                     {stats.total} demande{stats.total > 1 ? 's' : ''}
                   </span>
@@ -412,8 +414,8 @@ const MonEspacePanel = ({ currentUser, onClose }) => {
                       ✓ {stats.accepted} acceptée{stats.accepted > 1 ? 's' : ''}
                     </span>
                   )}
-                </div>
-                <div className="mep-filters">
+                </ToolbarGroup>
+                <ToolbarGroup align="end" className="mep-filters" wrap>
                   <Filter size={13} />
                   {['all', 'pending', 'accepted', 'refused', 'cancelled'].map((f) => (
                     <Button
@@ -425,8 +427,8 @@ const MonEspacePanel = ({ currentUser, onClose }) => {
                       {f === 'all' ? 'Toutes' : STATUS_CONFIG[f]?.label || f}
                     </Button>
                   ))}
-                </div>
-              </div>
+                </ToolbarGroup>
+              </Toolbar>
 
               {/* ─── Liste ─── */}
               {loading ? (

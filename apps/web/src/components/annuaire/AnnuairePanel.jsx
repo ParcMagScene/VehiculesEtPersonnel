@@ -37,6 +37,8 @@ import {
   Spinner,
   Table,
   Textarea,
+  Toolbar,
+  ToolbarGroup,
   Tooltip,
   useResizableColumns,
   useSortableData,
@@ -575,8 +577,8 @@ function AnnuairePanel({ currentUser }) {
   return (
     <div className="annuaire-panel">
       {/* Toolbar unifiée : onglets + stats + recherche + actions */}
-      <div className="annuaire-toolbar">
-        <div className="annuaire-toolbar-top">
+      <Toolbar variant="stacked" label="Navigation de l'annuaire">
+        <ToolbarGroup className="annuaire-toolbar-top" grow wrap>
           <div className="annuaire-tabs">
             {ENTITY_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -613,7 +615,7 @@ function AnnuairePanel({ currentUser }) {
           >
             <Search size={15} /> Recherche globale
           </Button>
-        </div>
+        </ToolbarGroup>
 
         <AnnuaireGlobalSearchModal
           open={showGlobalSearch}
@@ -621,7 +623,7 @@ function AnnuairePanel({ currentUser }) {
         />
 
         {activeTab !== 'lieux' && (
-          <div className="annuaire-toolbar-actions-row">
+          <ToolbarGroup grow wrap>
             <SearchBar
               value={searchTerm}
               onChange={(val) => {
@@ -711,9 +713,9 @@ function AnnuairePanel({ currentUser }) {
                 <Plus size={15} /> Nouveau
               </Button>
             </div>
-          </div>
+          </ToolbarGroup>
         )}
-      </div>
+      </Toolbar>
 
       {/* Filters bar */}
       {showFilters && activeTab !== 'contacts' && activeTab !== 'lieux' && (

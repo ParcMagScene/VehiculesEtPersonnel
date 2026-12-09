@@ -3,7 +3,7 @@ import './EquipmentReports.css';
 import { CheckSquare, FileText, Printer, Square } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Button, Checkbox, InlineAlert, Input, Spinner } from '@/design-system';
+import { Button, Checkbox, InlineAlert, Input, Spinner, Toolbar } from '@/design-system';
 
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
@@ -118,7 +118,11 @@ export default function EquipmentReports({ equipment }) {
 
       {error && <InlineAlert variant="error">{error}</InlineAlert>}
 
-      <div className="eq-reports-toolbar">
+      <Toolbar
+        className="eq-reports-toolbar"
+        variant="flush"
+        label="Recherche dans le rapport équipements"
+      >
         <Input
           size="sm"
           value={search}
@@ -127,7 +131,7 @@ export default function EquipmentReports({ equipment }) {
           aria-label="Rechercher des équipements pour le rapport"
         />
         <span>{selectedIds.size} équipement(s) sélectionné(s)</span>
-      </div>
+      </Toolbar>
 
       {groups.length === 0 ? (
         <p className="eq-reports-empty">Aucun équipement ne correspond à la recherche.</p>

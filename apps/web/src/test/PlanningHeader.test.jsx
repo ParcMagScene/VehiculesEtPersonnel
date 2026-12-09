@@ -10,6 +10,7 @@ vi.mock('@/design-system', () => ({
   Modal: ({ children }) => <div>{children}</div>,
   ModalBody: ({ children }) => <div>{children}</div>,
   ModalHeader: ({ children }) => <div>{children}</div>,
+  ToolbarGroup: ({ children }) => <div>{children}</div>,
 }));
 
 import { PlanningHeader } from '../components/personnel/PlanningHeader';

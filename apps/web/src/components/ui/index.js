@@ -72,6 +72,7 @@ import './BottomSheet.css';
 import './PageHeader.css';
 import './FormLayout.css';
 import './ModuleLayout.css';
+import './Toolbar.css';
 
 export { default as ModalLayout } from '../../layouts/ModalLayout';
 export { default as BottomSheet } from './BottomSheet';
@@ -87,6 +88,7 @@ export {
   SplitLayout,
 } from './ModuleLayout';
 export { default as PageHeader } from './PageHeader';
+export { Toolbar, ToolbarGroup } from './Toolbar';
 
 /* ─── [DS] Hooks ─── */
 export { default as useResizableColumns } from './useResizableColumns';

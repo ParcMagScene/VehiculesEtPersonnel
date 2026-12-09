@@ -37,6 +37,8 @@ import {
   TabList,
   TabPanel,
   Tabs,
+  Toolbar,
+  ToolbarGroup,
   Tooltip,
 } from '@/design-system';
 
@@ -295,21 +297,25 @@ function LocationsView({ locations, onCreate, onUpdate, onDelete }) {
 
   return (
     <div className="inv-locations">
-      <div className="inv-toolbar">
-        <h3>
-          <MapPin size={18} /> Emplacements ({locations.length})
-        </h3>
-        <Button
-          variant="ghost"
-          className="inv-btn primary"
-          onClick={() => {
-            resetForm();
-            setShowForm(!showForm);
-          }}
-        >
-          <Plus size={14} /> Ajouter
-        </Button>
-      </div>
+      <Toolbar className="inv-toolbar" variant="flush">
+        <ToolbarGroup>
+          <h3>
+            <MapPin size={18} /> Emplacements ({locations.length})
+          </h3>
+        </ToolbarGroup>
+        <ToolbarGroup align="end">
+          <Button
+            variant="ghost"
+            className="inv-btn primary"
+            onClick={() => {
+              resetForm();
+              setShowForm(!showForm);
+            }}
+          >
+            <Plus size={14} /> Ajouter
+          </Button>
+        </ToolbarGroup>
+      </Toolbar>
 
       {showForm && (
         <form className="inv-form" onSubmit={handleSubmit}>
@@ -442,28 +448,32 @@ function PricesView() {
 
   return (
     <div className="inv-prices">
-      <div className="inv-toolbar">
-        <h3>
-          <DollarSign size={18} /> Analyse prix
-        </h3>
-        <div className="inv-search-group">
-          <Input
-            type="number"
-            placeholder="ID article"
-            value={itemId}
-            onChange={(e) => setItemId(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && searchPrice()}
-          />
-          <Button
-            variant="ghost"
-            className="inv-btn primary"
-            onClick={searchPrice}
-            disabled={loading}
-          >
-            <Search size={14} /> {loading ? '…' : 'Analyser'}
-          </Button>
-        </div>
-      </div>
+      <Toolbar className="inv-toolbar" variant="flush">
+        <ToolbarGroup>
+          <h3>
+            <DollarSign size={18} /> Analyse prix
+          </h3>
+        </ToolbarGroup>
+        <ToolbarGroup align="end">
+          <div className="inv-search-group">
+            <Input
+              type="number"
+              placeholder="ID article"
+              value={itemId}
+              onChange={(e) => setItemId(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && searchPrice()}
+            />
+            <Button
+              variant="ghost"
+              className="inv-btn primary"
+              onClick={searchPrice}
+              disabled={loading}
+            >
+              <Search size={14} /> {loading ? '…' : 'Analyser'}
+            </Button>
+          </div>
+        </ToolbarGroup>
+      </Toolbar>
 
       {analysis?.item && (
         <div className="inv-price-result">
@@ -580,14 +590,18 @@ function AnomaliesView({ anomalies, onDetect, onResolve }) {
 
   return (
     <div className="inv-anomalies">
-      <div className="inv-toolbar">
-        <h3>
-          <AlertTriangle size={18} /> Anomalies ({anomalies.length} ouvertes)
-        </h3>
-        <Button variant="ghost" className="inv-btn primary" onClick={onDetect}>
-          <Search size={14} /> Lancer détection
-        </Button>
-      </div>
+      <Toolbar className="inv-toolbar" variant="flush">
+        <ToolbarGroup>
+          <h3>
+            <AlertTriangle size={18} /> Anomalies ({anomalies.length} ouvertes)
+          </h3>
+        </ToolbarGroup>
+        <ToolbarGroup align="end">
+          <Button variant="ghost" className="inv-btn primary" onClick={onDetect}>
+            <Search size={14} /> Lancer détection
+          </Button>
+        </ToolbarGroup>
+      </Toolbar>
 
       {anomalies.length === 0 && (
         <div className="inv-empty">
@@ -662,14 +676,18 @@ function CountView({ onSubmitCount }) {
 
   return (
     <div className="inv-count">
-      <div className="inv-toolbar">
-        <h3>
-          <ClipboardCheck size={18} /> Comptage inventaire
-        </h3>
-        <Button variant="ghost" className="inv-btn" onClick={addRow}>
-          <Plus size={14} /> Ajouter ligne
-        </Button>
-      </div>
+      <Toolbar className="inv-toolbar" variant="flush">
+        <ToolbarGroup>
+          <h3>
+            <ClipboardCheck size={18} /> Comptage inventaire
+          </h3>
+        </ToolbarGroup>
+        <ToolbarGroup align="end">
+          <Button variant="ghost" className="inv-btn" onClick={addRow}>
+            <Plus size={14} /> Ajouter ligne
+          </Button>
+        </ToolbarGroup>
+      </Toolbar>
 
       <div className="inv-count-grid">
         {items.map((item, i) => (
@@ -762,23 +780,27 @@ function MovementsView() {
 
   return (
     <div className="inv-movements">
-      <div className="inv-toolbar">
-        <h3>
-          <TrendingUp size={18} /> Mouvements ({filtered.length})
-        </h3>
-        <Select
-          className="inv-select"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-        >
-          <option value="">Tous types</option>
-          {Object.entries(MOVEMENT_TYPES).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v.icon} {v.label}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <Toolbar className="inv-toolbar" variant="flush">
+        <ToolbarGroup>
+          <h3>
+            <TrendingUp size={18} /> Mouvements ({filtered.length})
+          </h3>
+        </ToolbarGroup>
+        <ToolbarGroup align="end">
+          <Select
+            className="inv-select"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+          >
+            <option value="">Tous types</option>
+            {Object.entries(MOVEMENT_TYPES).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.icon} {v.label}
+              </option>
+            ))}
+          </Select>
+        </ToolbarGroup>
+      </Toolbar>
 
       {filtered.length === 0 ? (
         <div className="inv-empty">

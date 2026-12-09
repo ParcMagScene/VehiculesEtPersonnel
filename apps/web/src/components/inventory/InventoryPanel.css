@@ -163,11 +163,7 @@
 
 /* ── Toolbar ── */
 .inv-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin-bottom: var(--space-4);
-  gap: var(--space-3);
 }
 .inv-toolbar h3 {
   display: flex;

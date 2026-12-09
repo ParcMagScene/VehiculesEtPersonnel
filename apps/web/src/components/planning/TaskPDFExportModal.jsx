@@ -18,7 +18,16 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, EmptyState, Modal, ModalBody, ModalFooter, ModalHeader } from '@/design-system';
+import {
+  Button,
+  EmptyState,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  Toolbar,
+  ToolbarGroup,
+} from '@/design-system';
 
 import { STATUS } from '../../constants';
 import {
@@ -801,22 +810,26 @@ function TaskPDFExportModal({
       <ModalBody className="pdf-export-body">
         {/* Panneau de sélection (gauche) */}
         <div className="pdf-export-selection">
-          <div className="selection-toolbar">
-            <Button variant="ghost" className="select-all-btn" onClick={toggleAll}>
-              {selectedIds.size === totalItems ? (
-                <>
-                  <CheckSquare size={15} /> Tout désélectionner
-                </>
-              ) : (
-                <>
-                  <Square size={15} /> Tout sélectionner
-                </>
-              )}
-            </Button>
-            <span className="selection-count">
-              {selectedIds.size}/{totalItems} élément{selectedIds.size > 1 ? 's' : ''}
-            </span>
-          </div>
+          <Toolbar label="Sélection des éléments à exporter">
+            <ToolbarGroup grow>
+              <Button variant="ghost" className="select-all-btn" onClick={toggleAll}>
+                {selectedIds.size === totalItems ? (
+                  <>
+                    <CheckSquare size={15} /> Tout désélectionner
+                  </>
+                ) : (
+                  <>
+                    <Square size={15} /> Tout sélectionner
+                  </>
+                )}
+              </Button>
+            </ToolbarGroup>
+            <ToolbarGroup align="end">
+              <span className="selection-count">
+                {selectedIds.size}/{totalItems} élément{selectedIds.size > 1 ? 's' : ''}
+              </span>
+            </ToolbarGroup>
+          </Toolbar>
 
           <div className="selection-sections">
             {activeSections.map((sectionKey) => {

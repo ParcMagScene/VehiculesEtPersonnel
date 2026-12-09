@@ -34,6 +34,7 @@ import {
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
 import { fetchAffaires } from '../../utils/affairesLoader';
 import { AFFAIRE_STATUS_MAP } from '../../utils/affaireWorkflow';
@@ -45,6 +46,7 @@ import AffaireDashboard from './AffaireDashboard';
 import { AffaireDetailModal, AffaireSlidePanel } from './AffaireDetailPanel';
 import AffairesDateGrid from './AffairesDateGrid';
 import { buildAffairesBatchHtml } from './buildAffairesBatchHtml';
+import { periodShift, shiftISODate } from './datePeriodShift';
 
 const BLBatchAnalysis = lazy(() => import('./BLBatchAnalysis'));
 const BLImportModal = lazy(() => import('./BLImportModal'));
@@ -482,6 +484,23 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     setFilterDateEnd(end || '');
   }, []);
 
+  // Navigation dans la frise (semaine / mois / année) : la sélection glisse du
+  // même pas que la période affichée, pour rester dans la période active. Elle
+  // garde sa durée et sa position relative (ex. 3 → 10 décembre, puis semaine
+  // suivante : 10 → 17 décembre).
+  const handleGridAnchorChange = useCallback(
+    (nextAnchor) => {
+      const prevAnchor = gridAnchor;
+      setGridAnchor(nextAnchor);
+      if (!filterDateStart || !filterDateEnd) return;
+      const shift = periodShift(gridMode, prevAnchor, nextAnchor);
+      if (!shift.days && !shift.months && !shift.years) return;
+      setFilterDateStart((start) => shiftISODate(start, shift));
+      setFilterDateEnd((end) => shiftISODate(end, shift));
+    },
+    [gridAnchor, gridMode, filterDateStart, filterDateEnd],
+  );
+
   // Quand on change de mode dans la grille, on aligne la sélection sur la fenêtre du mode :
   // — Sem : 7 jours de la semaine (lundi → dimanche) contenant l'ancre
   // — Mois : tous les jours du mois courant
@@ -612,6 +631,37 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     tasksByAffaire,
   ]);
 
+  // Navigation clavier de la liste : flèches = ligne sélectionnée, Entrée = fiche.
+  const affaireKeys = useMemo(
+    () => filteredAffaires.map((a) => a.id || a.numeroAffaire),
+    [filteredAffaires],
+  );
+  const activeAffaireKey = selectedAffaire
+    ? selectedAffaire.id || selectedAffaire.numeroAffaire
+    : null;
+  const findAffaireByKey = useCallback(
+    (key) => filteredAffaires.find((a) => String(a.id || a.numeroAffaire) === String(key)) || null,
+    [filteredAffaires],
+  );
+  const handleAffaireSelect = useCallback(
+    (key) => setSelectedAffaire(findAffaireByKey(key)),
+    [findAffaireByKey],
+  );
+  const handleAffaireActivate = useCallback(
+    (key) => {
+      const affaire = findAffaireByKey(key);
+      if (affaire) setDialogAffaire(affaire);
+    },
+    [findAffaireByKey],
+  );
+  const affairesNav = useTableKeyboardNav({
+    keys: affaireKeys,
+    activeKey: activeAffaireKey,
+    onSelect: handleAffaireSelect,
+    onActivate: handleAffaireActivate,
+    containerRef: listRef,
+  });
+
   // Impression par lot — une affaire par page dans un document unique
   const togglePrintSelection = useCallback((key) => {
     setPrintSelection((prev) => {
@@ -722,7 +772,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
           mode={gridMode}
           onModeChange={handleGridModeChange}
           anchor={gridAnchor}
-          onAnchorChange={setGridAnchor}
+          onAnchorChange={handleGridAnchorChange}
           filterStart={filterDateStart}
           filterEnd={filterDateEnd}
           onFilterChange={handleGridFilterChange}
@@ -872,7 +922,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
       {/* Corps : liste + volet détail côte à côte */}
       <div className="affaires-body">
         {/* Liste des affaires */}
-        <div className="affaires-list" ref={listRef}>
+        <div className="affaires-list" ref={listRef} onKeyDown={affairesNav.onKeyDown}>
           {filteredAffaires.length === 0 ? (
             <EmptyState
               icon={<Briefcase size={48} strokeWidth={1} />}
@@ -1031,6 +1081,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                   <div
                     key={affaireKey}
                     data-affaire-id={affaireKey}
+                    {...affairesNav.getRowProps(affaireKey)}
                     className={`affaire-row status-${status}${affaire.isArchived ? ' archived' : ''}${selectedAffaire && (selectedAffaire.id || selectedAffaire.numeroAffaire) === affaireKey ? ' selected' : ''}${printSelection.has(affaireKey) ? ' print-selected' : ''}`}
                     onClick={() => {
                       if (printMode) {

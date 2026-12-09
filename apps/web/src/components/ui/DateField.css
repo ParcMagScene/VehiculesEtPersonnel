@@ -205,6 +205,16 @@
   opacity: 0.45;
 }
 
+/* Week-end : fond jaune, plus facile à lire. */
+.ui-datefield-cal__day.is-weekend:not(:disabled, .is-selected) {
+  color: var(--theme-warning-dark);
+  background: var(--theme-warning-bg);
+}
+
+.ui-datefield-cal__day.is-weekend.is-outside:not(.is-selected) {
+  opacity: 0.4;
+}
+
 .ui-datefield-cal__day.is-today {
   color: var(--theme-primary-dark);
   background: var(--theme-bg-indigo-lighter);
@@ -256,6 +266,11 @@
 
 .ui-datefield-cal__action--muted {
   color: var(--theme-text-muted);
+}
+
+.ui-datefield-cal__action--close {
+  color: var(--theme-text-primary);
+  background: transparent;
 }
 
 .ui-datefield-cal__action:disabled {

@@ -99,6 +99,16 @@
   cursor: default;
 }
 
+/* Week-end : fond jaune pour une lecture immédiate de la semaine. */
+.week-selector-day.weekend:not(.empty) {
+  background: var(--theme-warning-bg);
+  border-color: var(--theme-warning-border);
+}
+
+.week-selector-day.weekend .day-number {
+  color: var(--theme-warning-dark);
+}
+
 .week-selector-day.current-week {
   border-color: var(--theme-primary);
   background: var(--accent-tint-alt);
@@ -207,6 +217,13 @@
 .week-dates {
   font-size: var(--font-base);
   color: var(--theme-text-gray);
+}
+
+.week-selector-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 2rem 1.5rem;
 }
 
 @media (max-width: 768px) {

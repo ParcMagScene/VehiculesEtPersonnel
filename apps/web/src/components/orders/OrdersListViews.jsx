@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 
 import {
   Button,
@@ -24,6 +24,7 @@ import {
 
 import { STATUS } from '../../constants';
 import { STATUS_COLORS } from '../../constants/colors';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { formatCurrency, formatDateSimple as formatDate } from '../../utils/formatUtils';
 import AffaireBadge from '../AffaireBadge';
 import { formatPhoneDisplay } from '../PhoneInput';
@@ -54,9 +55,24 @@ export const OrdersList = React.memo(
         return row[col];
       },
     });
+    // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche détaillée.
+    const wrapperRef = useRef(null);
+    const nav = useTableKeyboardNav({
+      keys: sorted.map((o) => o.id),
+      activeKey: selectedId ?? null,
+      onSelect: (id) => {
+        const row = sorted.find((o) => String(o.id) === String(id));
+        if (row) onView?.(row);
+      },
+      onActivate: (id) => {
+        const row = sorted.find((o) => String(o.id) === String(id));
+        if (row) (onDoubleClick || onView)?.(row);
+      },
+      containerRef: wrapperRef,
+    });
     if (!orders.length) return <div className="orders-empty">Aucune commande</div>;
     return (
-      <div className="orders-table-wrapper">
+      <div className="orders-table-wrapper" ref={wrapperRef} onKeyDown={nav.onKeyDown}>
         <Table className="orders-table app-data-table">
           <colgroup>
             {Object.keys(ORDERS_COLS).map((k) => (
@@ -107,16 +123,10 @@ export const OrdersList = React.memo(
               return (
                 <tr
                   key={order.id}
-                  tabIndex={0}
+                  {...nav.getRowProps(order.id)}
                   aria-selected={selectedId === order.id}
                   onClick={() => onView(order)}
                   onDoubleClick={() => onDoubleClick?.(order)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onView(order);
-                    }
-                  }}
                   className={`clickable-row${selectedId === order.id ? ' selected' : ''}`}
                 >
                   <td className="ref-cell">
@@ -181,9 +191,24 @@ export const QuotesList = React.memo(
         return row[col];
       },
     });
+    // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche détaillée.
+    const wrapperRef = useRef(null);
+    const nav = useTableKeyboardNav({
+      keys: sorted.map((q) => q.id),
+      activeKey: selectedId ?? null,
+      onSelect: (id) => {
+        const row = sorted.find((q) => String(q.id) === String(id));
+        if (row) onView?.(row);
+      },
+      onActivate: (id) => {
+        const row = sorted.find((q) => String(q.id) === String(id));
+        if (row) (onDoubleClick || onView)?.(row);
+      },
+      containerRef: wrapperRef,
+    });
     if (!quotes.length) return <div className="orders-empty">Aucun devis</div>;
     return (
-      <div className="orders-table-wrapper">
+      <div className="orders-table-wrapper" ref={wrapperRef} onKeyDown={nav.onKeyDown}>
         <Table className="orders-table app-data-table">
           <colgroup>
             {Object.keys(QUOTES_COLS).map((k) => (
@@ -226,16 +251,10 @@ export const QuotesList = React.memo(
               return (
                 <tr
                   key={quote.id}
-                  tabIndex={0}
+                  {...nav.getRowProps(quote.id)}
                   aria-selected={selectedId === quote.id}
                   onClick={() => onView(quote)}
                   onDoubleClick={() => onDoubleClick?.(quote)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onView(quote);
-                    }
-                  }}
                   className={`clickable-row${selectedId === quote.id ? ' selected' : ''}`}
                 >
                   <td className="ref-cell">
@@ -308,6 +327,21 @@ export const EnhancedSuppliersList = React.memo(
         return row[col];
       },
     });
+    // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche détaillée.
+    const wrapperRef = useRef(null);
+    const nav = useTableKeyboardNav({
+      keys: sorted.map((s) => s.id),
+      activeKey: selectedId ?? null,
+      onSelect: (id) => {
+        const row = sorted.find((s) => String(s.id) === String(id));
+        if (row) onClick?.(row);
+      },
+      onActivate: (id) => {
+        const row = sorted.find((s) => String(s.id) === String(id));
+        if (row) (onDoubleClick || onClick)?.(row);
+      },
+      containerRef: wrapperRef,
+    });
     if (!suppliers.length)
       return (
         <div className="orders-empty">
@@ -316,7 +350,7 @@ export const EnhancedSuppliersList = React.memo(
         </div>
       );
     return (
-      <div className="orders-table-wrapper">
+      <div className="orders-table-wrapper" ref={wrapperRef} onKeyDown={nav.onKeyDown}>
         <Table className="orders-table suppliers-table app-data-table">
           <colgroup>
             {Object.keys(SUPPLIERS_COLS).map((k) => (
@@ -367,6 +401,7 @@ export const EnhancedSuppliersList = React.memo(
             {sorted.map((supplier) => (
               <tr
                 key={supplier.id}
+                {...nav.getRowProps(supplier.id)}
                 onClick={() => onClick?.(supplier)}
                 onDoubleClick={() => onDoubleClick?.(supplier)}
                 className={`clickable-row${selectedId === supplier.id ? ' selected' : ''}${supplier._new ? ' row-new-highlight' : ''}`}
@@ -558,6 +593,21 @@ export const MaterialRequestsList = React.memo(
       },
     });
 
+    // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche détaillée.
+    const wrapperRef = useRef(null);
+    const nav = useTableKeyboardNav({
+      keys: isSimpleUser ? requests.map((r) => r.id) : sorted.map((r) => r.id),
+      activeKey: selectedId ?? null,
+      onSelect: (id) => {
+        const row = (isSimpleUser ? requests : sorted).find((r) => String(r.id) === String(id));
+        if (row) onClick?.(row);
+      },
+      onActivate: (id) => {
+        const row = (isSimpleUser ? requests : sorted).find((r) => String(r.id) === String(id));
+        if (row) (onDoubleClick || onClick)?.(row);
+      },
+      containerRef: wrapperRef,
+    });
     if (!requests.length)
       return (
         <div className="orders-empty">
@@ -569,13 +619,19 @@ export const MaterialRequestsList = React.memo(
     // Mode carte mobile pour utilisateurs simples
     if (isSimpleUser) {
       return (
-        <div className="u-flex-col u-p-2" style={{ gap: '0.6rem' }}>
+        <div
+          className="u-flex-col u-p-2"
+          style={{ gap: '0.6rem' }}
+          ref={wrapperRef}
+          onKeyDown={nav.onKeyDown}
+        >
           {requests.map((req) => {
             const status = REQUEST_STATUS[req.status] || REQUEST_STATUS.pending;
             const priority = REQUEST_PRIORITY[req.priority] || REQUEST_PRIORITY.normal;
             return (
               <div
                 key={req.id}
+                data-row-key={String(req.id)}
                 className="u-cursor-pointer"
                 role="button"
                 tabIndex={0}
@@ -682,7 +738,7 @@ export const MaterialRequestsList = React.memo(
     }
 
     return (
-      <div className="orders-table-wrapper">
+      <div className="orders-table-wrapper" ref={wrapperRef} onKeyDown={nav.onKeyDown}>
         <Table className="orders-table requests-table app-data-table">
           <colgroup>
             {Object.keys(REQUESTS_COLS).map((k) => (
@@ -736,6 +792,7 @@ export const MaterialRequestsList = React.memo(
               return (
                 <React.Fragment key={req.id}>
                   <tr
+                    {...nav.getRowProps(req.id)}
                     className={`${req.priority === 'urgent' ? 'urgent-row' : ''}${onClick ? ' clickable-row' : ''}${selectedId === req.id ? ' selected' : ''}`}
                     onClick={() => onClick?.(req)}
                     onDoubleClick={() => onDoubleClick?.(req)}

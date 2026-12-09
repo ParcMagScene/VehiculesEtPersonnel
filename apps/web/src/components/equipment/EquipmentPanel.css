@@ -823,6 +823,11 @@
   box-shadow: inset 3px 0 0 var(--list-row-selected-accent);
 }
 
+.eq-table-row:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: -2px;
+}
+
 .eq-table-row.selected td:first-child {
   padding-left: 9px;
 }

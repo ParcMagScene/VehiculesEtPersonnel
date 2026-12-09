@@ -49,6 +49,7 @@ import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useRetainedValue } from '../../hooks/useRetainedValue';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import {
@@ -1081,6 +1082,24 @@ function EntityTable({
       return row[col];
     },
   });
+  // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche détaillée.
+  const rowsRef = useRef(null);
+  const rowKeys = sorted.map((row) => row.id);
+  const findRowByKey = (key) => sorted.find((row) => String(row.id) === String(key)) || null;
+  const nav = useTableKeyboardNav({
+    keys: rowKeys,
+    activeKey: selectedId,
+    onSelect: (key) => {
+      const row = findRowByKey(key);
+      if (row) onSelect(row);
+    },
+    onActivate: (key) => {
+      const row = findRowByKey(key);
+      if (row) onSelect(row);
+    },
+    containerRef: rowsRef,
+  });
+
   if (!data.length) {
     return (
       <div className="annuaire-empty">
@@ -1091,7 +1110,7 @@ function EntityTable({
 
   if (entityType === 'contacts') {
     return (
-      <div className="annuaire-table-wrapper">
+      <div className="annuaire-table-wrapper" ref={rowsRef} onKeyDown={nav.onKeyDown}>
         <Table className="annuaire-table app-data-table">
           <colgroup>
             {Object.keys(cols).map((k) => (
@@ -1128,11 +1147,11 @@ function EntityTable({
               <tr
                 key={c.id}
                 className={`is-clickable${selectedId === c.id ? ' selected' : ''}`}
-                tabIndex={0}
                 aria-selected={selectedId === c.id}
+                {...nav.getRowProps(c.id)}
                 onClick={() => onSelect(c)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+                  if (e.key === ' ') {
                     e.preventDefault();
                     onSelect(c);
                   }
@@ -1200,7 +1219,7 @@ function EntityTable({
 
   // Clients / Suppliers / Prestataires
   return (
-    <div className="annuaire-table-wrapper">
+    <div className="annuaire-table-wrapper" ref={rowsRef} onKeyDown={nav.onKeyDown}>
       <Table className="annuaire-table app-data-table">
         <colgroup>
           {Object.keys(cols).map((k) => (
@@ -1248,11 +1267,11 @@ function EntityTable({
             <tr
               key={item.id}
               className={`is-clickable${item.is_active === 0 ? ' inactive-row' : ''}${selectedId === item.id ? ' selected' : ''}`}
-              tabIndex={0}
               aria-selected={selectedId === item.id}
+              {...nav.getRowProps(item.id)}
               onClick={() => onSelect(item)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (e.key === ' ') {
                   e.preventDefault();
                   onSelect(item);
                 }

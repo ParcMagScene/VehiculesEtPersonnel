@@ -12,6 +12,7 @@ import {
   isSameDay,
   isSameMonth,
   isValid,
+  isWeekend,
   parseISO,
   startOfMonth,
   startOfWeek,
@@ -228,6 +229,7 @@ function DateField({
                     className={[
                       'ui-datefield-cal__day',
                       !isSameMonth(day, cursor) && 'is-outside',
+                      isWeekend(day) && 'is-weekend',
                       isSelected && 'is-selected',
                       isSameDay(day, today) && 'is-today',
                     ]
@@ -266,6 +268,13 @@ function DateField({
                   Effacer
                 </button>
               )}
+              <button
+                type="button"
+                className="ui-datefield-cal__action ui-datefield-cal__action--close"
+                onClick={() => setOpen(false)}
+              >
+                Fermer
+              </button>
             </div>
           </div>
         </Modal>

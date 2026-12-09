@@ -8,6 +8,7 @@ import {
   getWeek,
   isSameDay,
   isSameWeek,
+  isWeekend,
   startOfMonth,
   startOfWeek,
 } from 'date-fns';
@@ -114,7 +115,7 @@ function WeekSelector({ currentDate, onSelectWeek, onClose, reservations = [], v
               return (
                 <div
                   key={index}
-                  className={`week-selector-day ${isCurrentWeek ? 'current-week' : ''} ${isToday ? 'today' : ''} ${isMonday ? 'week-start' : ''}`}
+                  className={`week-selector-day ${isCurrentWeek ? 'current-week' : ''} ${isToday ? 'today' : ''} ${isMonday ? 'week-start' : ''} ${isWeekend(day) ? 'weekend' : ''}`}
                   onClick={() => handleWeekClick(weekStart)}
                   title={`Semaine ${weekNum}`}
                 >
@@ -160,6 +161,12 @@ function WeekSelector({ currentDate, onSelectWeek, onClose, reservations = [], v
               })}
             </div>
           </div>
+        </div>
+
+        <div className="week-selector-footer">
+          <Button variant="ghost" onClick={onClose}>
+            Fermer
+          </Button>
         </div>
       </ModalBody>
     </Modal>

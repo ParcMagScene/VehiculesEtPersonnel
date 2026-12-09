@@ -1014,6 +1014,12 @@
   display: none;
 }
 
+/* Ligne active au clavier (flèches haut/bas) */
+.annuaire-table tbody tr.is-clickable:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: -2px;
+}
+
 .service-type-chip.selected {
   background: var(--theme-bg-indigo-light);
   color: var(--color-indigo-dark);

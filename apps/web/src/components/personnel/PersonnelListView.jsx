@@ -9,7 +9,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TableVirtuoso } from 'react-virtuoso';
 
 import {
@@ -25,6 +25,7 @@ import {
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
@@ -61,9 +62,12 @@ const PpVirtuosoTableRow = ({ item, context, ...rest }) => {
   }
   const selectedId = context?.selectedId;
   const isSelected = item?.id === selectedId;
+  // data-row-key / tabIndex : la navigation clavier retrouve la ligne par sa clé.
   return (
     <tr
       {...rest}
+      data-row-key={String(item.id)}
+      tabIndex={isSelected ? 0 : -1}
       className={`pp-person-row ${isSelected ? 'selected' : ''}`}
       onClick={() => context?.onSelect?.(item)}
       onDoubleClick={() => context?.onEdit?.(item)}
@@ -242,6 +246,38 @@ export const PersonsTab = ({
     return items;
   }, [permanentsList, nonPermanentsList]);
 
+  // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche (formulaire).
+  const tableWrapRef = useRef(null);
+  const personKeys = useMemo(
+    () => ppTableData.filter((it) => !it.__group).map((p) => p.id),
+    [ppTableData],
+  );
+  const findPersonByKey = useCallback(
+    (key) => persons.find((p) => String(p.id) === String(key)) || null,
+    [persons],
+  );
+  const handlePersonSelect = useCallback(
+    (key) => {
+      const person = findPersonByKey(key);
+      if (person) setSelectedPerson(person);
+    },
+    [findPersonByKey],
+  );
+  const handlePersonActivate = useCallback(
+    (key) => {
+      const person = findPersonByKey(key);
+      if (person) openEdit(person);
+    },
+    [findPersonByKey, openEdit],
+  );
+  const personsNav = useTableKeyboardNav({
+    keys: personKeys,
+    activeKey: selectedPerson?.id ?? null,
+    onSelect: handlePersonSelect,
+    onActivate: handlePersonActivate,
+    containerRef: tableWrapRef,
+  });
+
   // Context partagé avec les composants TableVirtuoso (au module-level).
   // Toggle sélection au clic, ouverture édition au double-clic.
   const ppTableContext = useMemo(
@@ -371,7 +407,7 @@ export const PersonsTab = ({
               description="Ajoutez votre premier personnel avec le bouton +"
             />
           ) : (
-            <div className="eq-table-wrap">
+            <div className="eq-table-wrap" ref={tableWrapRef} onKeyDown={personsNav.onKeyDown}>
               <TableVirtuoso
                 style={{ height: '100%' }}
                 data={ppTableData}

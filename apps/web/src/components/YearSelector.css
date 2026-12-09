@@ -97,6 +97,13 @@
   color: inherit;
 }
 
+.year-selector-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 2rem 1.5rem;
+}
+
 .year-indicator {
   position: absolute;
   top: 0.5rem;

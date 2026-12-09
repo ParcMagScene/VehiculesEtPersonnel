@@ -64,6 +64,12 @@ function YearSelector({ currentDate, onSelectYear, onClose, reservations = [] })
             );
           })}
         </div>
+
+        <div className="year-selector-footer">
+          <Button variant="ghost" onClick={onClose}>
+            Fermer
+          </Button>
+        </div>
       </ModalBody>
     </Modal>
   );

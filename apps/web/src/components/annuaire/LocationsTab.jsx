@@ -1,7 +1,7 @@
 import './AnnuairePanel.css';
 
 import { Edit2, ExternalLink, Map, MapPin, Plus, Trash2 } from 'lucide-react';
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   Button,
@@ -18,6 +18,7 @@ import {
 import { STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { loadFromIndexedDB } from '../../utils/indexedDB';
@@ -145,6 +146,23 @@ function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequ
     grouped[t].push(loc);
   });
 
+  // Navigation clavier : flèches = lieu sélectionné, Entrée = fiche du lieu.
+  const rowsRef = useRef(null);
+  const orderedLocations = sortCol ? sorted : LOCATION_TYPES.flatMap((t) => grouped[t] || []);
+  const nav = useTableKeyboardNav({
+    keys: orderedLocations.map((loc) => loc.id),
+    activeKey: selectedId ?? null,
+    onSelect: (key) => {
+      const loc = orderedLocations.find((l) => String(l.id) === String(key));
+      if (loc) onSelect?.(loc);
+    },
+    onActivate: (key) => {
+      const loc = orderedLocations.find((l) => String(l.id) === String(key));
+      if (loc) onSelect?.(loc);
+    },
+    containerRef: rowsRef,
+  });
+
   const handleSave = async () => {
     // LocationDialog gère le save API lui-même — on rafraîchit juste la liste
     await loadLocations();
@@ -221,7 +239,7 @@ function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequ
 
       {/* Content */}
       <div className="annuaire-content">
-        <div className="annuaire-table-wrapper">
+        <div className="annuaire-table-wrapper" ref={rowsRef} onKeyDown={nav.onKeyDown}>
           <Table className="annuaire-table app-data-table">
             <colgroup>
               <col {...getColProps('name')} />
@@ -258,11 +276,11 @@ function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequ
                   <tr
                     key={loc.id}
                     className={`is-clickable${loc.isCompanyLocation ? ' company-location-row' : ''}${selectedId === loc.id ? ' selected' : ''}`}
-                    tabIndex={0}
                     aria-selected={selectedId === loc.id}
+                    {...nav.getRowProps(loc.id)}
                     onClick={() => onSelect?.(loc)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (e.key === ' ') {
                         e.preventDefault();
                         onSelect?.(loc);
                       }

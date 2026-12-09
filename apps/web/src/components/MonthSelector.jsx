@@ -6,13 +6,14 @@ import {
   endOfMonth,
   endOfYear,
   format,
+  isWeekend,
   startOfMonth,
   startOfYear,
 } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useMemo } from 'react';
 
-import { Modal, ModalBody, ModalHeader } from '@/design-system';
+import { Button, Modal, ModalBody, ModalHeader } from '@/design-system';
 
 import { STATUS_COLORS } from '../constants/colors';
 
@@ -70,7 +71,7 @@ function MonthSelector({ currentDate, onSelectMonth, onClose, reservations = [],
         });
 
         grid.push(
-          <div key={i} className="month-selector-day">
+          <div key={i} className={`month-selector-day${isWeekend(day) ? ' weekend' : ''}`}>
             {colors.size > 0 && (
               <div className="day-dots">
                 {Array.from(colors)
@@ -114,6 +115,12 @@ function MonthSelector({ currentDate, onSelectMonth, onClose, reservations = [],
               <div className="month-selector-mini-calendar">{renderMonthDots(monthDate)}</div>
             </div>
           ))}
+        </div>
+
+        <div className="month-selector-footer">
+          <Button variant="ghost" onClick={onClose}>
+            Fermer
+          </Button>
         </div>
       </ModalBody>
     </Modal>

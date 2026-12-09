@@ -1,10 +1,11 @@
 import { ChevronDown, ChevronRight, ChevronUp, Eye, MapPin, Package, Star } from 'lucide-react';
-import { forwardRef, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useMemo, useRef, useState } from 'react';
 import { TableVirtuoso } from 'react-virtuoso';
 
 import { EmptyState, Tooltip, useResizableColumns } from '@/design-system';
 
 import { ACCENT_COLORS } from '../../constants/colors';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { resolveGenericImage } from '../../utils/genericImages';
 import { cleanName, EQUIPMENT_STATUS } from './equipmentConstants';
 import {
@@ -50,9 +51,11 @@ const VirtuosoTableRow = ({ item, context, ...rest }) => {
   const selectedId = context?.selectedId;
   const onSelect = context?.onSelect;
   const onDoubleClick = context?.onDoubleClick;
+  const navProps = item ? context?.nav?.getRowProps?.(item.id) : undefined;
   return (
     <tr
       {...rest}
+      {...(navProps || {})}
       className={`eq-table-row${selectedId === item?.id ? ' selected' : ''}${item?.isGroupChild ? ' eq-table-row-child' : ''}${item?.isReferenceGroup ? ' eq-table-row-group' : ''}`}
       onClick={() => item && onSelect && onSelect(item)}
       onDoubleClick={() => item && onDoubleClick && onDoubleClick(item)}
@@ -291,6 +294,7 @@ const EquipmentGrid = ({
   watchIds,
   _onToggleList,
   onSelect,
+  onKeyboardSelect,
   onDoubleClick,
   onOpenDepotMap,
   categories,
@@ -411,6 +415,37 @@ const EquipmentGrid = ({
     const grouped = buildEquipmentRows(sorted);
     return grouped.filter((item) => !item.isGroupChild || expandedGroups.has(item.groupId));
   }, [sorted, expandedGroups]);
+
+  // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche détaillée.
+  const tableWrapRef = useRef(null);
+  const rowIds = useMemo(() => displayRows.map((row) => row.id), [displayRows]);
+  const findRowByKey = useCallback(
+    (key) => displayRows.find((row) => String(row.id) === String(key)) || null,
+    [displayRows],
+  );
+  const handleRowSelect = useCallback(
+    (key) => {
+      const row = findRowByKey(key);
+      if (!row) return;
+      // Sélection immédiate au clavier (pas d'attente du double-clic/créneau 200 ms).
+      (onKeyboardSelect || onSelect)?.(row);
+    },
+    [findRowByKey, onKeyboardSelect, onSelect],
+  );
+  const handleRowActivate = useCallback(
+    (key) => {
+      const row = findRowByKey(key);
+      if (row) onDoubleClick?.(row);
+    },
+    [findRowByKey, onDoubleClick],
+  );
+  const nav = useTableKeyboardNav({
+    keys: rowIds,
+    activeKey: selectedId ?? null,
+    onSelect: handleRowSelect,
+    onActivate: handleRowActivate,
+    containerRef: tableWrapRef,
+  });
 
   if (displayRows.length === 0) {
     return (
@@ -682,7 +717,7 @@ const EquipmentGrid = ({
   };
 
   return (
-    <div className="eq-table-wrap">
+    <div className="eq-table-wrap" ref={tableWrapRef} onKeyDown={nav.onKeyDown}>
       <TableVirtuoso
         style={{ height: '100%' }}
         data={displayRows}
@@ -692,7 +727,7 @@ const EquipmentGrid = ({
         fixedHeaderContent={renderHeader}
         itemContent={renderRowCells}
         computeItemKey={(_index, eq) => eq.id}
-        context={{ selectedId, onSelect, onDoubleClick }}
+        context={{ selectedId, onSelect, onDoubleClick, nav }}
       />
     </div>
   );

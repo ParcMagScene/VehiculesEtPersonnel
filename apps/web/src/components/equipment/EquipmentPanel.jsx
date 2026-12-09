@@ -533,6 +533,17 @@ const EquipmentPanel = ({ currentUser, initialTab, isMobile }) => {
                     }, 200);
                   }
                 }}
+                onKeyboardSelect={(eq) => {
+                  // Flèches haut/bas : sélection immédiate, sans le délai du clic.
+                  clearTimeout(clickTimerRef.current);
+                  setSelectedEquipment(eq);
+                  if (!eq.isReferenceGroup) {
+                    api
+                      .getEquipmentById(eq.id)
+                      .then((detail) => setSelectedEquipment(detail))
+                      .catch(() => {});
+                  }
+                }}
                 onDoubleClick={(eq) => {
                   clearTimeout(clickTimerRef.current);
                   setSelectedEquipment(null);

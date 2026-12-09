@@ -4,11 +4,12 @@
  * Filtres : statut (multi-select), recherche libre (titre/SN/UID/LocMat/équipement).
  * Clic sur une ligne → callback `onSelect(ticketId)` (le parent ouvre les détails).
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, Input, Spinner } from '@/design-system';
 
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import api from '../../utils/api';
 
 const STATUS_OPTIONS = [
@@ -31,8 +32,28 @@ export default function SAVTicketList({ onSelect, refreshKey = 0 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [busTick, setBusTick] = useState(0);
+  const [selectedId, setSelectedId] = useState(null);
+  const listRef = useRef(null);
 
   useRefreshSubscription('sav', () => setBusTick((t) => t + 1));
+
+  // Navigation clavier : flèches = ligne sélectionnée, Entrée = fiche du ticket.
+  const ticketKeys = useMemo(() => tickets.map((t) => t.id), [tickets]);
+  const handleSelect = useCallback((key) => setSelectedId(key), []);
+  const handleActivate = useCallback(
+    (key) => {
+      setSelectedId(key);
+      onSelect?.(key);
+    },
+    [onSelect],
+  );
+  const nav = useTableKeyboardNav({
+    keys: ticketKeys,
+    activeKey: selectedId,
+    onSelect: handleSelect,
+    onActivate: handleActivate,
+    containerRef: listRef,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -112,7 +133,12 @@ export default function SAVTicketList({ onSelect, refreshKey = 0 }) {
 
       {error && <div className="u-text-danger u-mb-2">{error}</div>}
 
-      <div className="u-border u-radius-md u-overflow-auto" style={{ maxHeight: 600 }}>
+      <div
+        className="u-border u-radius-md u-overflow-auto"
+        style={{ maxHeight: 600 }}
+        ref={listRef}
+        onKeyDown={nav.onKeyDown}
+      >
         <table className="u-table-base">
           <thead>
             <tr>
@@ -146,8 +172,17 @@ export default function SAVTicketList({ onSelect, refreshKey = 0 }) {
               tickets.map((t) => (
                 <tr
                   key={t.id}
-                  onClick={() => onSelect && onSelect(t.id)}
+                  {...nav.getRowProps(t.id)}
+                  onClick={() => {
+                    setSelectedId(t.id);
+                    onSelect?.(t.id);
+                  }}
                   className="u-cursor-pointer"
+                  style={
+                    selectedId === t.id
+                      ? { background: 'var(--theme-primary-soft, #eff6ff)' }
+                      : undefined
+                  }
                 >
                   <td style={td}>#{t.id}</td>
                   <td style={td}>{t.locmat_code || '—'}</td>

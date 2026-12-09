@@ -113,8 +113,20 @@
   min-height: 20px;
 }
 
+/* Week-end : mini-calendrier jauni, lecture rapide du mois. */
+.month-selector-day.weekend:not(.empty) {
+  background: var(--theme-warning-bg);
+}
+
 .month-selector-day.empty {
   background: transparent;
+}
+
+.month-selector-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 2rem 1.5rem;
 }
 
 .day-dots {

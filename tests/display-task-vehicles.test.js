@@ -22,6 +22,7 @@ before(() => {
     CREATE TABLE reservations (
       id TEXT PRIMARY KEY,
       affaire TEXT,
+      affaires TEXT,
       client_name TEXT,
       vehicle_id TEXT NOT NULL,
       start_date TEXT NOT NULL,

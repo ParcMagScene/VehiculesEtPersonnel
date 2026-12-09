@@ -1414,7 +1414,6 @@ const ReservationModal = ({
                 <FormField className="form-group" label="Date de début" htmlFor="date" required>
                   <DateField
                     id="date"
-                    name="date"
                     value={formData.date}
                     onChange={(v) => handleChange({ target: { name: 'date', value: v } })}
                     required
@@ -1446,7 +1445,6 @@ const ReservationModal = ({
                 <FormField className="form-group" label="Date de fin" htmlFor="endDate" required>
                   <DateField
                     id="endDate"
-                    name="endDate"
                     value={formData.endDate}
                     onChange={(v) => handleChange({ target: { name: 'endDate', value: v } })}
                     required

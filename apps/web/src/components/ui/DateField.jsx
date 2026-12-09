@@ -34,7 +34,7 @@ import { Modal } from './Modal';
  *   onChange   (value: string) => void — reçoit une date ISO ou ''
  *   min / max  bornes ISO : les jours hors bornes sont désactivés
  *   required   garde la validation HTML5 du formulaire parent
- *   id, name, disabled, placeholder, ariaLabel, className, clearable
+ *   id, disabled, placeholder, ariaLabel, className, clearable
  *
  * Le champ natif `input[type=date]` reste dans le DOM, sous le bouton, pour
  * que les formulaires existants gardent la validation `required` du navigateur
@@ -55,7 +55,6 @@ function toDate(value) {
 
 function DateField({
   id,
-  name,
   value = '',
   onChange,
   min,
@@ -149,6 +148,7 @@ function DateField({
           disabled={disabled}
           aria-label={accessibleName}
           aria-haspopup="dialog"
+          aria-expanded={open}
           data-value={isoValue}
         >
           <CalendarDays size={16} aria-hidden="true" className="ui-datefield__icon" />
@@ -157,10 +157,10 @@ function DateField({
 
         {/* Doublon technique : valeur + validation HTML5 du formulaire.
             Sans libellé et hors de la navigation clavier/lecteur d'écran,
-            le bouton reste le seul contrôle annoncé. */}
+            le bouton reste le seul contrôle annoncé.
+            `onChange` sert si le navigateur préremplit le champ (autofill). */}
         <input
           type="date"
-          name={name}
           className="ui-datefield__native"
           tabIndex={-1}
           aria-hidden="true"
@@ -254,7 +254,7 @@ function DateField({
               >
                 Aujourd'hui
               </button>
-              {clearable && (
+              {clearable && !required && selected && (
                 <button
                   type="button"
                   className="ui-datefield-cal__action ui-datefield-cal__action--muted"

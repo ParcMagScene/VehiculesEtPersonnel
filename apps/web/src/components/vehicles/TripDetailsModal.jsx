@@ -1129,7 +1129,6 @@ const TripDetailsModal = ({
               </FormField>
               <FormField className="form-group" label="Date">
                 <DateField
-                  name="departureDate"
                   value={formData.departureDate}
                   onChange={(v) => handleChange({ target: { name: 'departureDate', value: v } })}
                   required
@@ -1316,7 +1315,6 @@ const TripDetailsModal = ({
               </FormField>
               <FormField className="form-group" label="Date">
                 <DateField
-                  name="arrivalDate"
                   value={formData.arrivalDate}
                   onChange={(v) => handleChange({ target: { name: 'arrivalDate', value: v } })}
                   required
@@ -1405,7 +1403,6 @@ const TripDetailsModal = ({
               </FormField>
               <FormField className="form-group" label="Date">
                 <DateField
-                  name="returnDepartureDate"
                   value={formData.returnDepartureDate}
                   onChange={(v) =>
                     handleChange({ target: { name: 'returnDepartureDate', value: v } })
@@ -1524,7 +1521,6 @@ const TripDetailsModal = ({
               </FormField>
               <FormField className="form-group" label="Date">
                 <DateField
-                  name="returnArrivalDate"
                   value={formData.returnArrivalDate}
                   onChange={(v) =>
                     handleChange({ target: { name: 'returnArrivalDate', value: v } })

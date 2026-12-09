@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { Button, DetailRow, InlineAlert, Textarea } from '@/design-system';
+import { Button, DateField, DetailRow, InlineAlert, Textarea } from '@/design-system';
 
 import { ROLES, STATUS } from '../../constants';
 import { STATUS_COLORS } from '../../constants/colors';
@@ -496,13 +496,7 @@ function LeaveForm({ currentUser, onCreated, onCancel }) {
       {/* Dates */}
       <div className="ml-form-group">
         <label htmlFor="leave-start-date">Date de début</label>
-        <input
-          id="leave-start-date"
-          type="date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          className="ml-input"
-        />
+        <DateField id="leave-start-date" value={startDate} onChange={(v) => setStartDate(v)} />
         <div className="ml-half-day">
           {['full', 'morning', 'afternoon'].map((h) => (
             <Button
@@ -519,13 +513,7 @@ function LeaveForm({ currentUser, onCreated, onCancel }) {
 
       <div className="ml-form-group">
         <label htmlFor="leave-end-date">Date de fin</label>
-        <input
-          id="leave-end-date"
-          type="date"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-          className="ml-input"
-        />
+        <DateField id="leave-end-date" value={endDate} onChange={(v) => setEndDate(v)} />
         <div className="ml-half-day">
           {['full', 'morning', 'afternoon'].map((h) => (
             <Button

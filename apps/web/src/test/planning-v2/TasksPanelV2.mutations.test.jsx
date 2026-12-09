@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import TasksPanelV2 from '../../components/planning-v2/TasksPanelV2';
 import api from '../../utils/api';
+import { changeDateField } from '../utils/dateField';
 
 const TASK_SAMPLE = {
   id: 'ffffffffffffffffffffffffffffffff',
@@ -84,8 +85,7 @@ describe('TasksPanelV2 mutations (T-P0-05b)', () => {
 
     await user.click(screen.getByRole('button', { name: /créer une nouvelle tâche planning v2/i }));
 
-    const dateInput = screen.getByLabelText(/^date/i);
-    await user.type(dateInput, '2026-09-01');
+    changeDateField(/^date/i, '2026-09-01');
 
     await user.click(screen.getByRole('button', { name: /^créer$/i }));
 
@@ -153,7 +153,7 @@ describe('TasksPanelV2 mutations (T-P0-05b)', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /créer une nouvelle tâche planning v2/i }));
-    await user.type(screen.getByLabelText(/^date/i), '2026-09-01');
+    changeDateField(/^date/i, '2026-09-01');
     await user.click(screen.getByRole('button', { name: /^créer$/i }));
 
     await waitFor(() => {

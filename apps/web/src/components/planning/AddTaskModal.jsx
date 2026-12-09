@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   Input,
   Modal,
@@ -428,7 +429,7 @@ export default function AddTaskModal({
           {/* Date + Période */}
           <div className="atm-row">
             <FormField className="atm-field atm-field-half" label="Date">
-              <Input type="date" value={taskDate} onChange={(e) => setTaskDate(e.target.value)} />
+              <DateField value={taskDate} onChange={(v) => setTaskDate(v)} />
             </FormField>
             <FormField className="atm-field atm-field-half" label="Période">
               <Select value={period} onChange={(e) => setPeriod(e.target.value)}>

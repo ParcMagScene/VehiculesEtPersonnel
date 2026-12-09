@@ -1,7 +1,16 @@
 import { Camera, Map, MapPin, Search, X } from 'lucide-react';
 import React, { useCallback, useMemo, useState } from 'react';
 
-import { Button, FormField, Input, ModalLayout, Select, Textarea, Tooltip } from '@/design-system';
+import {
+  Button,
+  DateField,
+  FormField,
+  Input,
+  ModalLayout,
+  Select,
+  Textarea,
+  Tooltip,
+} from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
@@ -566,10 +575,10 @@ const EquipmentFormModal = ({
               </FormField>
             )}
             <FormField className="eq-form-field" label="Date d'achat">
-              <Input
-                type="date"
+              <DateField
                 value={form.purchase_date}
-                onChange={(e) => setForm({ ...form, purchase_date: e.target.value })}
+                onChange={(v) => setForm({ ...form, purchase_date: v })}
+                ariaLabel="Date d'achat"
               />
             </FormField>
             <FormField className="eq-form-field" label="Prix d'achat (€)">
@@ -581,10 +590,10 @@ const EquipmentFormModal = ({
               />
             </FormField>
             <FormField className="eq-form-field" label="Fin de garantie">
-              <Input
-                type="date"
+              <DateField
                 value={form.warranty_end}
-                onChange={(e) => setForm({ ...form, warranty_end: e.target.value })}
+                onChange={(v) => setForm({ ...form, warranty_end: v })}
+                ariaLabel="Fin de garantie"
               />
             </FormField>
             <FormField className="eq-form-field eq-form-full" label="Notes">

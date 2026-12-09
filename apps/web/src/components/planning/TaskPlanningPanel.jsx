@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Toolbar, ToolbarGroup, Tooltip } from '@/design-system';
+import { Button, DateField, Toolbar, ToolbarGroup, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -1291,23 +1291,21 @@ function TaskPlanningPanel({
             >
               <ChevronRight size={16} />
             </Button>
-            <span className="tp-current-date" aria-live="polite">
-              {viewMode === 'week'
-                ? `${formatDateShort(weekDays[0])} → ${formatDateShort(weekDays[6])}`
-                : formatDateFr(selectedDate)}
-            </span>
-            <Tooltip content="Choisir une date" position="bottom">
-              <span className="tp-calendar-picker">
-                <CalendarDays size={16} aria-hidden="true" />
-                <input
-                  type="date"
-                  aria-label="Choisir une date"
-                  value={selectedDate}
-                  onChange={(event) => {
-                    if (event.target.value) setSelectedDate(event.target.value);
-                  }}
-                />
+            {viewMode === 'week' && (
+              <span className="tp-current-date" aria-live="polite">
+                {`${formatDateShort(weekDays[0])} → ${formatDateShort(weekDays[6])}`}
               </span>
+            )}
+            <Tooltip content="Choisir une date" position="bottom">
+              <DateField
+                className="tp-datefield"
+                value={selectedDate}
+                onChange={(v) => {
+                  if (v) setSelectedDate(v);
+                }}
+                ariaLabel="Choisir une date"
+                clearable={false}
+              />
             </Tooltip>
           </div>
         </ToolbarGroup>

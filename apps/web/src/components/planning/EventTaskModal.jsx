@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   Input,
   Modal,
@@ -594,10 +595,9 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
                     <div className="etm-step-fields">
                       <div className="etm-field">
                         <label>Date</label>
-                        <Input
-                          type="date"
+                        <DateField
                           value={s.date}
-                          onChange={(e) => updateStep(step.key, 'date', e.target.value)}
+                          onChange={(v) => updateStep(step.key, 'date', v)}
                         />
                       </div>
                       <div className="etm-field">

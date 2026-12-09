@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
+  DateField,
   InlineAlert,
   Input,
   Modal,
@@ -603,12 +604,11 @@ const LeaveRequestForm = ({
             <div className="lrf-dates-row">
               <div className="lrf-field lrf-date-field">
                 <label className="lrf-label">Date de début</label>
-                <Input
-                  type="date"
+                <DateField
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="lrf-input"
+                  onChange={(v) => setStartDate(v)}
                   required
+                  ariaLabel="Date de début"
                 />
                 <div className="lrf-period-btns">
                   <Button
@@ -632,13 +632,12 @@ const LeaveRequestForm = ({
               <div className="lrf-dates-arrow">→</div>
               <div className="lrf-field lrf-date-field">
                 <label className="lrf-label">Date de fin</label>
-                <Input
-                  type="date"
+                <DateField
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="lrf-input"
+                  onChange={(v) => setEndDate(v)}
                   required
                   min={startDate}
+                  ariaLabel="Date de fin"
                 />
                 <div className="lrf-period-btns">
                   <Button

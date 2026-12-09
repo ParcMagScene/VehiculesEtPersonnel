@@ -8,6 +8,7 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'rea
 import {
   Button,
   Checkbox,
+  DateField,
   FormField,
   Input,
   Modal,
@@ -1411,14 +1412,12 @@ const ReservationModal = ({
               {/* Dates et périodes */}
               <div className="form-row">
                 <FormField className="form-group" label="Date de début" htmlFor="date" required>
-                  <Input
+                  <DateField
                     id="date"
-                    type="date"
                     name="date"
                     value={formData.date}
-                    onChange={handleChange}
+                    onChange={(v) => handleChange({ target: { name: 'date', value: v } })}
                     required
-                    aria-required="true"
                   />
                   {displayDate && <div className="date-display">{displayDate}</div>}
                 </FormField>
@@ -1445,14 +1444,12 @@ const ReservationModal = ({
 
               <div className="form-row">
                 <FormField className="form-group" label="Date de fin" htmlFor="endDate" required>
-                  <Input
+                  <DateField
                     id="endDate"
-                    type="date"
                     name="endDate"
                     value={formData.endDate}
-                    onChange={handleChange}
+                    onChange={(v) => handleChange({ target: { name: 'endDate', value: v } })}
                     required
-                    aria-required="true"
                     min={formData.date}
                   />
                 </FormField>

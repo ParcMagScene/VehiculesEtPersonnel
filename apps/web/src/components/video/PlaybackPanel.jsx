@@ -7,7 +7,7 @@ import './PlaybackPanel.css';
 import { AlertCircle, Calendar, Clock, Film, Loader, Play, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Input, Select, Tooltip } from '@/design-system';
+import { Button, DateField, Select, Tooltip } from '@/design-system';
 
 import { TIMING } from '../../constants';
 import api from '../../utils/api';
@@ -216,11 +216,11 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
           <label>
             <Calendar size={14} /> Date
           </label>
-          <Input
-            type="date"
+          <DateField
             value={date}
             max={new Date().toISOString().slice(0, 10)}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(v) => setDate(v)}
+            ariaLabel="Date"
           />
         </div>
         {searching && (

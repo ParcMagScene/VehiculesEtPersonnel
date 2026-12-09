@@ -8,9 +8,9 @@ import { useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   InlineAlert,
-  Input,
   Modal,
   ModalBody,
   ModalFooter,
@@ -77,11 +77,12 @@ export default function ControlPerformModal({ control, onClose, onDone }) {
             <strong>{control?.entity_name || control?.entity_id}</strong>
           </p>
           <FormField label="Date d'exécution" required>
-            <Input
-              type="date"
+            <DateField
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(v) => setDate(v)}
               max={todayIso()}
+              required
+              ariaLabel="Date d'exécution"
             />
           </FormField>
           <FormField label="Résultat du contrôle" required>
@@ -94,7 +95,11 @@ export default function ControlPerformModal({ control, onClose, onDone }) {
             label="Prochaine échéance (optionnel)"
             hint={`Par défaut : date + ${control?.periodicity_days || 365} jours.`}
           >
-            <Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} />
+            <DateField
+              value={nextDue}
+              onChange={(v) => setNextDue(v)}
+              ariaLabel="Prochaine échéance"
+            />
           </FormField>
           <FormField
             label={status === 'MANQUE' ? 'Observations à traiter' : 'Notes / observations'}

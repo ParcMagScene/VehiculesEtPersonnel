@@ -50,6 +50,7 @@ export {
   Card,
   Checkbox,
   DetailRow,
+  DateField,
   Dialog,
   Divider,
   Drawer,

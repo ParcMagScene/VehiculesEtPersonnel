@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   Input,
   Modal,
@@ -137,19 +138,17 @@ export default function ControlEditorModal({
           />
         </FormField>
         <FormField label="Prochaine échéance" required>
-          <Input
-            size="md"
-            type="date"
+          <DateField
             value={nextDue}
-            onChange={(e) => setNextDue(e.target.value)}
+            onChange={(v) => setNextDue(v)}
+            ariaLabel="Prochaine échéance"
           />
         </FormField>
         <FormField label="Dernière exécution (optionnel)">
-          <Input
-            size="md"
-            type="date"
+          <DateField
             value={lastDone}
-            onChange={(e) => setLastDone(e.target.value)}
+            onChange={(v) => setLastDone(v)}
+            ariaLabel="Dernière exécution"
           />
         </FormField>
         <FormField label="Responsable (optionnel)">

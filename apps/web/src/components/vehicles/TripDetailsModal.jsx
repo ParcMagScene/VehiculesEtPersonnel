@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   Input,
   Modal,
@@ -1127,11 +1128,10 @@ const TripDetailsModal = ({
                 </small>
               </FormField>
               <FormField className="form-group" label="Date">
-                <Input
-                  type="date"
+                <DateField
                   name="departureDate"
                   value={formData.departureDate}
-                  onChange={handleChange}
+                  onChange={(v) => handleChange({ target: { name: 'departureDate', value: v } })}
                   required
                   className={isSaved ? 'trip-saved-field' : ''}
                 />
@@ -1315,11 +1315,10 @@ const TripDetailsModal = ({
                 </small>
               </FormField>
               <FormField className="form-group" label="Date">
-                <Input
-                  type="date"
+                <DateField
                   name="arrivalDate"
                   value={formData.arrivalDate}
-                  onChange={handleChange}
+                  onChange={(v) => handleChange({ target: { name: 'arrivalDate', value: v } })}
                   required
                   className={isSaved ? 'trip-saved-field' : ''}
                 />
@@ -1405,11 +1404,12 @@ const TripDetailsModal = ({
                 </small>
               </FormField>
               <FormField className="form-group" label="Date">
-                <Input
-                  type="date"
+                <DateField
                   name="returnDepartureDate"
                   value={formData.returnDepartureDate}
-                  onChange={handleChange}
+                  onChange={(v) =>
+                    handleChange({ target: { name: 'returnDepartureDate', value: v } })
+                  }
                   required
                   className={isSaved ? 'trip-saved-field' : ''}
                 />
@@ -1523,11 +1523,12 @@ const TripDetailsModal = ({
                 </small>
               </FormField>
               <FormField className="form-group" label="Date">
-                <Input
-                  type="date"
+                <DateField
                   name="returnArrivalDate"
                   value={formData.returnArrivalDate}
-                  onChange={handleChange}
+                  onChange={(v) =>
+                    handleChange({ target: { name: 'returnArrivalDate', value: v } })
+                  }
                   required
                   className={isSaved ? 'trip-saved-field' : ''}
                 />

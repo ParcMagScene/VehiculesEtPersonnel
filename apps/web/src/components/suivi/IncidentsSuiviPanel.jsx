@@ -4,7 +4,7 @@ import { Calendar, ClipboardList, Loader2, Pencil, Plus, Save, Trash2 } from 'lu
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Virtuoso } from 'react-virtuoso';
 
-import { Button, Input, Select, Textarea } from '@/design-system';
+import { Button, DateField, Input, Select, Textarea } from '@/design-system';
 
 // [PERF Phase 4.G2] Composants Virtuoso pour la liste des tickets de la semaine.
 // Definis au module pour eviter remount a chaque render du parent.
@@ -888,10 +888,10 @@ function IncidentsSuiviPanel({ currentUser: _currentUser }) {
 
           <div className="si-field-row">
             <label>Date incident</label>
-            <Input
-              type="date"
+            <DateField
               value={form.incident_date || ''}
-              onChange={(e) => setForm((prev) => ({ ...prev, incident_date: e.target.value }))}
+              onChange={(v) => setForm((prev) => ({ ...prev, incident_date: v }))}
+              ariaLabel="Date de l'incident"
             />
           </div>
 

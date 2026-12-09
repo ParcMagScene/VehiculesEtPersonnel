@@ -1,7 +1,15 @@
 import { Check, Link2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button, FormField, Input, ModalLayout, Select, Textarea } from '@/design-system';
+import {
+  Button,
+  DateField,
+  FormField,
+  Input,
+  ModalLayout,
+  Select,
+  Textarea,
+} from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
@@ -301,10 +309,9 @@ export const PersonnelFormModal = ({
                   />
                 </FormField>
                 <FormField className="eq-form-field" label="Date de naissance">
-                  <Input
-                    type="date"
+                  <DateField
                     value={form.birthDate || ''}
-                    onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
+                    onChange={(v) => setForm({ ...form, birthDate: v })}
                   />
                 </FormField>
                 <FormField className="eq-form-field" label="Téléphone personnel">

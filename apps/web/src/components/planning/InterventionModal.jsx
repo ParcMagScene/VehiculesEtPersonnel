@@ -1,9 +1,17 @@
 import './InterventionModal.css';
 
 import { AlertTriangle, CheckCircle, Clock, Save } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Button, FormField, Input, ModalLayout, Select, Textarea } from '@/design-system';
+import {
+  Button,
+  DateField,
+  FormField,
+  Input,
+  ModalLayout,
+  Select,
+  Textarea,
+} from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -27,8 +35,6 @@ const InterventionModal = ({ intervention, vehicle, onClose, onSave, onDelete, c
 
   const { guardClose } = useDirtyForm(formData, { confirmer: confirm });
   const handleSafeClose = guardClose(onClose);
-
-  const dateInputRef = useRef(null);
 
   const [deadlineWarning, setDeadlineWarning] = useState(null);
 
@@ -178,11 +184,10 @@ const InterventionModal = ({ intervention, vehicle, onClose, onSave, onDelete, c
   };
 
   const handleReschedule = () => {
-    // Focus sur le champ date pour permettre la modification
-    if (dateInputRef.current) {
-      dateInputRef.current.focus();
-      dateInputRef.current.showPicker?.(); // Ouvre le date picker si disponible
-    }
+    // Ouvre le sélecteur de date pour permettre la modification
+    const trigger = document.getElementById('intervention-date');
+    trigger?.focus();
+    trigger?.click();
   };
 
   const interventionTypes = [
@@ -292,11 +297,11 @@ const InterventionModal = ({ intervention, vehicle, onClose, onSave, onDelete, c
           )}
 
           <FormField className="form-group" label="Date de l'intervention" required>
-            <Input
-              ref={dateInputRef}
-              type="date"
+            <DateField
+              id="intervention-date"
               value={formData.date}
-              onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              onChange={(v) => setFormData({ ...formData, date: v })}
+              ariaLabel="Date de l'intervention"
               required
             />
           </FormField>

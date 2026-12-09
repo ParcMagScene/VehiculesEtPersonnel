@@ -5,7 +5,7 @@
 import { ArrowLeft, CheckCircle2, Loader, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { Button, InlineAlert, Input, Spinner, Textarea } from '@/design-system';
+import { Button, DateField, InlineAlert, Spinner, Textarea } from '@/design-system';
 
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
@@ -89,12 +89,7 @@ export default function MobileControlsScreen({ entityType, entityId, entityLabel
           <div style={{ fontSize: 13, color: '#64748b' }}>{entityLabel}</div>
 
           <label style={{ fontSize: 13 }}>Date d'exécution</label>
-          <Input
-            type="date"
-            value={date}
-            max={todayIso()}
-            onChange={(e) => setDate(e.target.value)}
-          />
+          <DateField value={date} max={todayIso()} onChange={(v) => setDate(v)} />
 
           <label style={{ fontSize: 13 }}>Notes</label>
           <Textarea

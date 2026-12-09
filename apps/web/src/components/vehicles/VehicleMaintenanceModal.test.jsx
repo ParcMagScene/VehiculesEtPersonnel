@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { changeDateField, dateFieldValue } from '../../test/utils/dateField.js';
 import VehicleMaintenanceModal from './VehicleMaintenanceModal.jsx';
 
 describe('VehicleMaintenanceModal', () => {
@@ -19,12 +20,8 @@ describe('VehicleMaintenanceModal', () => {
     fireEvent.change(screen.getByLabelText('Type de contrôle'), {
       target: { value: 'VL' },
     });
-    fireEvent.change(screen.getByLabelText('Date du dernier contrôle'), {
-      target: { value: '2026-10-15' },
-    });
-    await waitFor(() =>
-      expect(screen.getByLabelText('Prochaine échéance')).toHaveValue('2028-10-15'),
-    );
+    changeDateField('Date du dernier contrôle', '2026-10-15');
+    await waitFor(() => expect(dateFieldValue('Prochaine échéance')).toBe('2028-10-15'));
     fireEvent.click(screen.getByRole('button', { name: /Ajouter ce contrôle/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
 

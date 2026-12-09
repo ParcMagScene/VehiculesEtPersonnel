@@ -20,6 +20,7 @@ import useAffaireOperations from '../../hooks/useAffaireOperations';
 import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import api from '../../utils/api';
 import Button from '../ui/Button';
+import DateField from '../ui/DateField';
 import FormField from '../ui/FormField';
 import InlineAlert from '../ui/InlineAlert';
 import Input from '../ui/Input';
@@ -250,9 +251,7 @@ export default function TaskFormDialog({
           ) : null}
 
           <FormField label="Date" required>
-            <Input
-              type="date"
-              size="md"
+            <DateField
               value={form.date}
               onChange={setField('date')}
               required

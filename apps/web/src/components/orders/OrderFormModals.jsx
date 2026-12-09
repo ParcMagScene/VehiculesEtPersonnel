@@ -1,7 +1,15 @@
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import React, { useMemo, useRef, useState } from 'react';
 
-import { Button, EntityCombobox, Input, ModalLayout, Select, Textarea } from '@/design-system';
+import {
+  Button,
+  DateField,
+  EntityCombobox,
+  Input,
+  ModalLayout,
+  Select,
+  Textarea,
+} from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
@@ -157,18 +165,16 @@ export const OrderFormModal = React.memo(({ order, suppliers, onSave, onClose })
             </div>
             <div className="form-field">
               <label>Date commande</label>
-              <Input
-                type="date"
+              <DateField
                 value={form.order_date}
-                onChange={(e) => setForm((f) => ({ ...f, order_date: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, order_date: v }))}
               />
             </div>
             <div className="form-field">
               <label>Date prévue</label>
-              <Input
-                type="date"
+              <DateField
                 value={form.expected_date}
-                onChange={(e) => setForm((f) => ({ ...f, expected_date: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, expected_date: v }))}
               />
             </div>
             <div className="form-field">
@@ -439,18 +445,16 @@ export const QuoteFormModal = React.memo(({ quote, clients = [], onSave, onClose
             </div>
             <div className="form-field">
               <label>Date devis</label>
-              <Input
-                type="date"
+              <DateField
                 value={form.quote_date}
-                onChange={(e) => setForm((f) => ({ ...f, quote_date: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, quote_date: v }))}
               />
             </div>
             <div className="form-field">
               <label>Validité</label>
-              <Input
-                type="date"
+              <DateField
                 value={form.validity_date}
-                onChange={(e) => setForm((f) => ({ ...f, validity_date: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, validity_date: v }))}
               />
             </div>
             <div className="form-field">

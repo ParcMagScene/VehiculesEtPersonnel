@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Button, FormField, Input, ModalLayout, Textarea } from '@/design-system';
+import { Button, DateField, FormField, Input, ModalLayout, Textarea } from '@/design-system';
 
 import { ACCENT_COLORS, STATUS_COLORS } from '../constants/colors';
 import { useConfirmDialog } from '../hooks/useConfirmDialog';
@@ -305,11 +305,7 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
               }
               required
             >
-              <Input
-                type="date"
-                value={form.date}
-                onChange={(e) => updateField('date', e.target.value)}
-              />
+              <DateField value={form.date} onChange={(value) => updateField('date', value)} />
             </FormField>
             <FormField
               className="form-group"

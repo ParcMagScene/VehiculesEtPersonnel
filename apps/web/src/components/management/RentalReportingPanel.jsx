@@ -3,7 +3,7 @@ import './RentalReportingPanel.css';
 import { format } from 'date-fns';
 import { useCallback, useMemo, useState } from 'react';
 
-import { Input, SectionHeader, Select } from '@/design-system';
+import { DateField, SectionHeader, Select } from '@/design-system';
 
 import { useListResource } from '../../hooks/useListResource';
 import api from '../../utils/api';
@@ -58,13 +58,9 @@ const RentalReportingPanel = () => {
         </Select>
         {period === 'custom' && (
           <div className="rental-reporting-custom-dates">
-            <Input
-              type="date"
-              value={customStart}
-              onChange={(e) => setCustomStart(e.target.value)}
-            />
+            <DateField value={customStart} onChange={(v) => setCustomStart(v)} />
             <span>→</span>
-            <Input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+            <DateField value={customEnd} onChange={(v) => setCustomEnd(v)} />
           </div>
         )}
       </div>

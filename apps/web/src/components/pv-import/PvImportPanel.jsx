@@ -26,6 +26,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Badge,
   Button,
+  DateField,
   EmptyState,
   InlineAlert,
   Input,
@@ -639,13 +640,10 @@ export default function PvImportPanel({ open, onClose }) {
                           <div className="pv-resolution-row">
                             <label className="pv-field">
                               <span className="pv-label">Date du contrôle *</span>
-                              <Input
-                                type="date"
+                              <DateField
                                 required
                                 value={m.date_done ?? parsed.dateControle ?? ''}
-                                onChange={(e) =>
-                                  updateMapping(imp.id, { date_done: e.target.value })
-                                }
+                                onChange={(v) => updateMapping(imp.id, { date_done: v })}
                               />
                             </label>
                             <label className="pv-field">
@@ -665,12 +663,9 @@ export default function PvImportPanel({ open, onClose }) {
                             </label>
                             <label className="pv-field">
                               <span className="pv-label">Prochaine échéance (optionnelle)</span>
-                              <Input
-                                type="date"
+                              <DateField
                                 value={m.next_due_date ?? parsed.prochainControle ?? ''}
-                                onChange={(e) =>
-                                  updateMapping(imp.id, { next_due_date: e.target.value })
-                                }
+                                onChange={(v) => updateMapping(imp.id, { next_due_date: v })}
                               />
                             </label>
                           </div>

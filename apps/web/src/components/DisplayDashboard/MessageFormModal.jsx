@@ -2,7 +2,15 @@
 import { MessageSquare, Save } from 'lucide-react';
 import { memo, useCallback, useEffect, useState } from 'react';
 
-import { Button, FormField, Input, ModalLayout, Select, Textarea } from '@/design-system';
+import {
+  Button,
+  DateField,
+  FormField,
+  Input,
+  ModalLayout,
+  Select,
+  Textarea,
+} from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
@@ -141,17 +149,17 @@ function MessageFormModal({ message, onSave, onClose }) {
         </div>
         <div className="form-row">
           <FormField className="form-group" label="Date début">
-            <Input
-              type="date"
+            <DateField
               value={form.dateStart}
-              onChange={(e) => handleChange('dateStart', e.target.value)}
+              onChange={(v) => handleChange('dateStart', v)}
+              ariaLabel="Date début"
             />
           </FormField>
           <FormField className="form-group" label="Date fin">
-            <Input
-              type="date"
+            <DateField
               value={form.dateEnd}
-              onChange={(e) => handleChange('dateEnd', e.target.value)}
+              onChange={(v) => handleChange('dateEnd', v)}
+              ariaLabel="Date fin"
             />
           </FormField>
         </div>

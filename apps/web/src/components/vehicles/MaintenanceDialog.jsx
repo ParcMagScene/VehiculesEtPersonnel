@@ -13,11 +13,12 @@ import {
   User,
   X,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   Button,
   Checkbox,
+  DateField,
   Dialog,
   FormField,
   Input,
@@ -146,7 +147,6 @@ function MaintenanceDialog({
   const [statusReason, setStatusReason] = useState(''); // Motif pour pending/cancelled/rescheduled
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const [showCancelForm, setShowCancelForm] = useState(false);
-  const startDateInputRef = useRef(null);
   const [formData, setFormData] = useState(
     maintenanceToEditData
       ? {
@@ -876,11 +876,9 @@ function MaintenanceDialog({
                       <div className="form-row">
                         <FormField className="form-group" label="Date de début" required>
                           <div className="u-flex maintenance-dialog-date-row">
-                            <Input
-                              ref={startDateInputRef}
-                              type="date"
+                            <DateField
                               value={formData.startDate}
-                              onChange={(e) => handleChange('startDate', e.target.value)}
+                              onChange={(v) => handleChange('startDate', v)}
                               required
                               className="u-flex-1"
                             />
@@ -897,10 +895,9 @@ function MaintenanceDialog({
 
                         <FormField className="form-group" label="Date de fin" required>
                           <div className="u-flex maintenance-dialog-date-row">
-                            <Input
-                              type="date"
+                            <DateField
                               value={formData.endDate}
-                              onChange={(e) => handleChange('endDate', e.target.value)}
+                              onChange={(v) => handleChange('endDate', v)}
                               min={formData.startDate}
                               required
                               className="u-flex-1"

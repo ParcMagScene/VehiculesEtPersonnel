@@ -33,9 +33,9 @@ import {
   Avatar,
   Button,
   DetailRow,
+  DateField,
   EmptyState,
   InlineAlert,
-  Input,
   Modal,
   ModalBody,
   ModalHeader,
@@ -675,19 +675,18 @@ const LeaveValidationPanel = ({ onClose, onRefresh }) => {
                                     <div className="lvp-decision-dates">
                                       <div className="lvp-decision-field">
                                         <label>Nouvelle date de début</label>
-                                        <Input
-                                          type="date"
+                                        <DateField
                                           value={modifiedStartDate}
-                                          onChange={(e) => setModifiedStartDate(e.target.value)}
+                                          onChange={(v) => setModifiedStartDate(v)}
                                           required
                                         />
                                       </div>
                                       <div className="lvp-decision-field">
                                         <label>Nouvelle date de fin</label>
-                                        <Input
-                                          type="date"
+                                        <DateField
                                           value={modifiedEndDate}
-                                          onChange={(e) => setModifiedEndDate(e.target.value)}
+                                          onChange={(v) => setModifiedEndDate(v)}
+                                          min={modifiedStartDate}
                                           required
                                         />
                                       </div>

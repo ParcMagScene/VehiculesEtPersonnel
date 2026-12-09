@@ -26,6 +26,7 @@ import { useEffect, useState } from 'react';
 
 import {
   Button,
+  DateField,
   Drawer,
   FormField,
   InlineAlert,
@@ -239,12 +240,7 @@ function EquipmentUsageSection({ equipmentId }) {
               />
             </FormField>
             <FormField label="Date du relevé" required>
-              <Input
-                type="date"
-                required
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
+              <DateField required value={date} onChange={(value) => setDate(value)} />
             </FormField>
             {error && <InlineAlert variant="error">{error}</InlineAlert>}
           </form>

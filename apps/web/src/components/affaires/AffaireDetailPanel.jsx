@@ -45,6 +45,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import {
   Avatar,
   Button,
+  DateField,
   Drawer,
   FormField,
   Input,
@@ -1501,11 +1502,9 @@ const AffaireDetailContent = ({
                 </>
               }
             >
-              <Input
-                type="date"
+              <DateField
                 value={editForm.dateDebut}
-                onChange={(e) => setEditForm((f) => ({ ...f, dateDebut: e.target.value }))}
-                className="edit-input"
+                onChange={(v) => setEditForm((f) => ({ ...f, dateDebut: v }))}
               />
             </FormField>
             <FormField
@@ -1516,11 +1515,9 @@ const AffaireDetailContent = ({
                 </>
               }
             >
-              <Input
-                type="date"
+              <DateField
                 value={editForm.dateFin}
-                onChange={(e) => setEditForm((f) => ({ ...f, dateFin: e.target.value }))}
-                className="edit-input"
+                onChange={(v) => setEditForm((f) => ({ ...f, dateFin: v }))}
               />
             </FormField>
             <div className="detail-field full-width">
@@ -2173,11 +2170,10 @@ const AffaireDetailContent = ({
                       <div className="task-step-fields" onClick={(e) => e.stopPropagation()}>
                         <div className="tsf-row">
                           <div className="tsf-label">Date</div>
-                          <Input
-                            type="date"
-                            aria-label={`Date ${step.label}`}
+                          <DateField
+                            ariaLabel={`Date ${step.label}`}
                             value={s.date}
-                            onChange={(e) => updateTaskStep(step.key, 'date', e.target.value)}
+                            onChange={(v) => updateTaskStep(step.key, 'date', v)}
                           />
                           <Tooltip content="Aujourd'hui" position="bottom">
                             <Button

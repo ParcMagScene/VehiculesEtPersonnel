@@ -1,0 +1,275 @@
+/* ═══════════════════════════════════════
+   DateField — sélecteur de jour unique
+   Fenêtre de taille moyenne + calendrier mensuel visuel.
+   ═══════════════════════════════════════ */
+
+/* ─── Enveloppe : bouton visible + champ natif invisible (validation) ─── */
+.ui-datefield-wrap {
+  position: relative;
+  display: inline-block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Champ natif sous le bouton : il porte la valeur et la validation HTML5.
+   Transparent et sans clic : le bouton reste la seule cible visible. */
+.ui-datefield__native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  opacity: 0;
+  border: 0;
+}
+
+/* ─── Déclencheur (aspect de champ) ─── */
+.ui-datefield {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: var(--space-2) var(--space-3);
+  font-family: inherit;
+  font-size: var(--font-base);
+  font-weight: 500;
+  color: var(--theme-text-primary);
+  text-align: left;
+  cursor: pointer;
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--duration-fast),
+    box-shadow var(--duration-fast),
+    background var(--duration-fast);
+}
+
+.ui-datefield:hover:not(:disabled) {
+  border-color: var(--theme-primary);
+  background: var(--theme-bg-hover);
+}
+
+.ui-datefield:focus-visible {
+  outline: none;
+  border-color: var(--theme-border-focus);
+  box-shadow: var(--focus-ring);
+}
+
+.ui-datefield:disabled {
+  color: var(--theme-text-muted);
+  cursor: not-allowed;
+  background: var(--theme-bg-tertiary);
+  border-color: var(--theme-border-disabled);
+}
+
+.ui-datefield__icon {
+  flex-shrink: 0;
+  color: var(--theme-primary);
+}
+
+.ui-datefield.is-empty .ui-datefield__label {
+  color: var(--theme-text-muted);
+}
+
+.ui-datefield__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── Fenêtre : taille moyenne, très lisible ─── */
+.ui-modal.ui-datefield-modal {
+  width: min(392px, 94vw);
+  background: var(--theme-bg-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
+}
+
+.ui-datefield-cal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+/* En-tête : mois + date choisie */
+.ui-datefield-cal__header {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ui-datefield-cal__month {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  text-align: center;
+}
+
+.ui-datefield-cal__month-label {
+  font-size: var(--font-lg);
+  font-weight: 700;
+  color: var(--theme-text-primary);
+  text-transform: capitalize;
+}
+
+.ui-datefield-cal__selection {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--theme-text-primary);
+  text-transform: capitalize;
+}
+
+.ui-datefield-cal__nav {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: var(--theme-text-primary);
+  cursor: pointer;
+  background: var(--theme-bg-tertiary);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-full);
+  transition:
+    background var(--duration-fast),
+    color var(--duration-fast);
+}
+
+.ui-datefield-cal__nav:hover {
+  color: var(--theme-text-on-accent);
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+/* Grille 7 colonnes */
+.ui-datefield-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+}
+
+.ui-datefield-cal__weekday {
+  padding: var(--space-1) 0;
+  font-size: var(--font-xs);
+  font-weight: 700;
+  color: var(--theme-text-muted);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.ui-datefield-cal__day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-height: 40px;
+  font-family: inherit;
+  font-size: var(--font-base);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-text-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md-lg);
+  transition:
+    background var(--duration-fast),
+    color var(--duration-fast),
+    transform var(--duration-fast);
+}
+
+.ui-datefield-cal__day:hover:not(:disabled) {
+  color: var(--theme-primary-dark);
+  background: var(--theme-bg-indigo-light);
+}
+
+.ui-datefield-cal__day:focus-visible {
+  outline: none;
+  border-color: var(--theme-border-focus);
+  box-shadow: var(--focus-ring);
+}
+
+.ui-datefield-cal__day.is-outside {
+  color: var(--theme-text-muted);
+  opacity: 0.45;
+}
+
+.ui-datefield-cal__day.is-today {
+  color: var(--theme-primary-dark);
+  background: var(--theme-bg-indigo-lighter);
+  border-color: var(--theme-primary);
+}
+
+.ui-datefield-cal__day.is-selected,
+.ui-datefield-cal__day.is-selected:hover {
+  color: var(--theme-text-on-accent);
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  box-shadow: var(--shadow-hover);
+  transform: scale(1.04);
+}
+
+.ui-datefield-cal__day:disabled {
+  color: var(--theme-text-muted);
+  cursor: not-allowed;
+  text-decoration: line-through;
+  opacity: 0.4;
+  background: transparent;
+}
+
+/* Pied : actions rapides */
+.ui-datefield-cal__footer {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--theme-border);
+}
+
+.ui-datefield-cal__action {
+  flex: 1;
+  padding: var(--space-2) var(--space-3);
+  font-family: inherit;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--theme-primary-dark);
+  cursor: pointer;
+  background: var(--theme-bg-secondary);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  transition: background var(--duration-fast);
+}
+
+.ui-datefield-cal__action:hover:not(:disabled) {
+  background: var(--theme-bg-indigo-light);
+}
+
+.ui-datefield-cal__action--muted {
+  color: var(--theme-text-muted);
+}
+
+.ui-datefield-cal__action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Petit écran : la carte garde une zone de clic confortable (44 px). */
+@media (max-width: 480px) {
+  .ui-datefield {
+    min-height: 44px;
+  }
+
+  .ui-datefield-cal {
+    padding: var(--space-3);
+  }
+}

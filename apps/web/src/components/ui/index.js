@@ -32,6 +32,7 @@ export { Checkbox, Toggle } from './Checkbox';
 export { default as Input } from './Input';
 export { default as ProgressBar } from './ProgressBar';
 export { default as Select } from './Select';
+export { default as DateField } from './DateField';
 export { default as StatusBadge } from './StatusBadge';
 export { Badge, Tag } from './Tag';
 export { default as Textarea } from './Textarea';

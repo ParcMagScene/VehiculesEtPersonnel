@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   Input,
   Modal,
@@ -435,20 +436,18 @@ const VehicleMaintenanceModal = ({ vehicle, onClose, onSave }) => {
                   label="Date du dernier contrôle"
                   htmlFor="ct-date"
                 >
-                  <Input
+                  <DateField
                     id="ct-date"
-                    type="date"
                     value={newControle.date}
-                    onChange={(e) => setNewControle({ ...newControle, date: e.target.value })}
+                    onChange={(v) => setNewControle({ ...newControle, date: v })}
                   />
                 </FormField>
 
                 <FormField className="form-group" label="Prochaine échéance" htmlFor="ct-deadline">
-                  <Input
+                  <DateField
                     id="ct-deadline"
-                    type="date"
                     value={newControle.deadline}
-                    onChange={(e) => setNewControle({ ...newControle, deadline: e.target.value })}
+                    onChange={(v) => setNewControle({ ...newControle, deadline: v })}
                   />
                 </FormField>
 

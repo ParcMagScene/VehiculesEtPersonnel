@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
+  DateField,
   EntityCombobox,
   FormField,
   Input,
@@ -601,10 +602,10 @@ function TaskEditModal({
                   </>
                 }
               >
-                <Input
-                  type="date"
+                <DateField
                   value={form.date}
-                  onChange={(e) => update('date', e.target.value)}
+                  onChange={(v) => update('date', v)}
+                  ariaLabel="Date de la tâche"
                 />
               </FormField>
               <FormField className="tem-field" label="Période">

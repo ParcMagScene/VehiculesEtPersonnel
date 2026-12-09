@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   Input,
   ModalLayout,
@@ -1162,10 +1163,9 @@ const AffaireImportModal = ({
 
             <div className="form-row">
               <FormField className="form-group" label="Date de l'affaire" required>
-                <Input
-                  type="date"
+                <DateField
                   value={formData.dateDebut}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, dateDebut: e.target.value }))}
+                  onChange={(value) => setFormData((prev) => ({ ...prev, dateDebut: value }))}
                 />
                 <small className="u-font-xs" style={{ color: 'var(--theme-text-gray)' }}>
                   Date de la prestation (doit être dans la période de l'événement)

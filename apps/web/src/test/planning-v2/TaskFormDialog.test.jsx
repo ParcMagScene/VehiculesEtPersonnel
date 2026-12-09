@@ -25,6 +25,7 @@ vi.mock('../../utils/api', () => ({
   },
 }));
 
+import { changeDateField } from '../utils/dateField';
 import TaskFormDialog from '../../components/planning-v2/TaskFormDialog';
 
 function renderDialog(overrides = {}) {
@@ -85,9 +86,8 @@ describe('TaskFormDialog', () => {
     const user = userEvent.setup();
     const { props } = renderDialog();
 
-    // Saisit une date valide
-    const dateInput = screen.getByLabelText(/^date/i);
-    await user.type(dateInput, '2026-08-01');
+    // Saisit une date valide (calendrier partagé DateField)
+    changeDateField(/^date/i, '2026-08-01');
 
     // Titre optionnel
     const titleInput = screen.getByLabelText(/^titre/i);
@@ -111,7 +111,7 @@ describe('TaskFormDialog', () => {
     await user.type(screen.getByLabelText(/numéro d'affaire/i), 'AF-2026-001');
     await waitFor(() => expect(screen.getByLabelText(/opération/i)).toBeInTheDocument());
     await user.selectOptions(screen.getByLabelText(/opération/i), '22');
-    await user.type(screen.getByLabelText(/^date/i), '2026-08-01');
+    changeDateField(/^date/i, '2026-08-01');
     await user.click(screen.getByRole('button', { name: /créer/i }));
 
     expect(props.onSubmit).toHaveBeenCalledTimes(1);

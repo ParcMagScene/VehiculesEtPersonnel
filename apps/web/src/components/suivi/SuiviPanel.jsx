@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Input, SearchBar } from '@/design-system';
+import { Button, DateField, Input, SearchBar } from '@/design-system';
 
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
@@ -855,11 +855,10 @@ function SuiviPanel({
 
                 <div className="suivi-date-display">
                   <Calendar size={16} />
-                  <Input
-                    type="date"
+                  <DateField
                     value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    className="suivi-date-input"
+                    onChange={(v) => setSelectedDate(v)}
+                    ariaLabel="Choisir une date"
                   />
                   <span className="suivi-date-label">{formatDateFR(selectedDate)}</span>
                 </div>

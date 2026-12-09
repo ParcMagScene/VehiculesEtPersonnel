@@ -5,7 +5,7 @@ import { fr } from 'date-fns/locale';
 import { AlertTriangle, ArrowLeft, Calendar, MapPin, Plus, Settings } from 'lucide-react';
 import { forwardRef, useImperativeHandle, useState } from 'react';
 
-import { Button, FormField, InlineAlert, Input, Select, Textarea } from '@/design-system';
+import { Button, DateField, FormField, InlineAlert, Select, Textarea } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
@@ -221,11 +221,10 @@ const MobileMaintenances = forwardRef(
                     }
                     htmlFor="maint-start-date"
                   >
-                    <Input
+                    <DateField
                       id="maint-start-date"
-                      type="date"
                       value={formData.startDate}
-                      onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                      onChange={(v) => setFormData({ ...formData, startDate: v })}
                       required
                     />
                   </FormField>
@@ -239,11 +238,10 @@ const MobileMaintenances = forwardRef(
                     }
                     htmlFor="maint-end-date"
                   >
-                    <Input
+                    <DateField
                       id="maint-end-date"
-                      type="date"
                       value={formData.endDate}
-                      onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                      onChange={(v) => setFormData({ ...formData, endDate: v })}
                       min={formData.startDate}
                     />
                   </FormField>

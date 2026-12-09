@@ -17,6 +17,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import {
   Button,
+  DateField,
   Input,
   Modal,
   ModalBody,
@@ -751,11 +752,11 @@ function FicheSuivi({ sheet, onSave, saving }) {
             <td colSpan={6}>
               <div className="fiche-postpone-form">
                 <span className="fiche-postpone-label">Reporter au :</span>
-                <Input
-                  type="date"
+                <DateField
                   className="fiche-input fiche-postpone-date"
                   value={postponeDate}
-                  onChange={(e) => setPostponeDate(e.target.value)}
+                  onChange={(v) => setPostponeDate(v)}
+                  ariaLabel="Reporter à la date"
                 />
                 <Select
                   className="fiche-input fiche-postpone-period"

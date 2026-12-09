@@ -7,9 +7,9 @@ import { forwardRef, useImperativeHandle, useState } from 'react';
 
 import {
   Button,
+  DateField,
   FormField,
   InlineAlert,
-  Input,
   Modal,
   ModalBody,
   ModalHeader,
@@ -304,11 +304,10 @@ const MobileReservations = forwardRef(
                 }
                 htmlFor="resa-start-date"
               >
-                <Input
+                <DateField
                   id="resa-start-date"
-                  type="date"
                   value={formData.startDate}
-                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                  onChange={(v) => setFormData({ ...formData, startDate: v })}
                   required
                 />
               </FormField>
@@ -322,11 +321,10 @@ const MobileReservations = forwardRef(
                 }
                 htmlFor="resa-end-date"
               >
-                <Input
+                <DateField
                   id="resa-end-date"
-                  type="date"
                   value={formData.endDate}
-                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                  onChange={(v) => setFormData({ ...formData, endDate: v })}
                   min={formData.startDate}
                   required
                 />

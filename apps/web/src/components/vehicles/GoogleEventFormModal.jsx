@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import { AlignLeft, Calendar, Clock, MapPin, Save, Type } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Input, ModalLayout, Textarea, Toggle } from '@/design-system';
+import { Button, DateField, Input, ModalLayout, Textarea, Toggle } from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
@@ -208,19 +208,17 @@ function GoogleEventFormModal({ isOpen, onClose, mode, event, onSave, currentDat
               <div className="event-form-row">
                 <div className="event-form-field">
                   <label>Date de début</label>
-                  <Input
-                    type="date"
+                  <DateField
                     value={formData.startDate}
-                    onChange={(e) => handleChange('startDate', e.target.value)}
+                    onChange={(v) => handleChange('startDate', v)}
                     required
                   />
                 </div>
                 <div className="event-form-field">
                   <label>Date de fin</label>
-                  <Input
-                    type="date"
+                  <DateField
                     value={formData.endDate}
-                    onChange={(e) => handleChange('endDate', e.target.value)}
+                    onChange={(v) => handleChange('endDate', v)}
                   />
                 </div>
               </div>

@@ -23,6 +23,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Button,
+  DateField,
   Dialog,
   FormField,
   InlineAlert,
@@ -1325,14 +1326,10 @@ const AssignmentDialog = ({
             </div>
             <div className="asd-dates-grid">
               <FormField className="asd-field" label="Début">
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
+                <DateField value={startDate} onChange={(v) => setStartDate(v)} />
               </FormField>
               <FormField className="asd-field" label="Fin">
-                <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                <DateField value={endDate} onChange={(v) => setEndDate(v)} />
               </FormField>
               <FormField className="asd-field" label="Heure début">
                 <Input

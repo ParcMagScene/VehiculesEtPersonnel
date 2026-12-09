@@ -165,6 +165,10 @@
             et leurs commandes exactes. Chaque étape demande une confirmation séparée. Deux serveurs ne
             doivent jamais servir le même domaine : la bascule réseau reste manuelle.
           </p>
+          <p class="meta">
+            Si le dossier eM@g existe déjà sur le nouveau poste (copie manuelle), le pré-vol le détecte
+            et l'étape de pré-copie devient inutile quand le commit est le même.
+          </p>
           <form id="migration-form" class="config-grid">
             <label>Nouveau poste (utilisateur@hôte)
               <input name="host" placeholder="utilisateur@nouveau-mac.local" autocomplete="off" />
@@ -175,10 +179,20 @@
             <label>Base à copier
               <input name="db" value="apps/api/vehicules.db" autocomplete="off" />
             </label>
+            <p class="meta">
+              Le mot de passe SSH se saisit une seule fois : onglet
+              <strong>Configuration</strong> → « Mot de passe SSH (optionnel) ». Il vaut pour ce
+              formulaire, pour le test SSH et pour les étapes.
+            </p>
             <div class="row">
               <button type="submit" class="btn primary">Vérifier (lecture seule)</button>
+              <button type="button" class="btn" id="migration-save">Mémoriser ces valeurs</button>
               <span id="migration-status" class="meta"></span>
             </div>
+            <p class="meta">
+              « Mémoriser ces valeurs » enregistre le nouveau poste, le dossier et la base dans la
+              configuration (ils reviennent au prochain démarrage).
+            </p>
           </form>
           <div id="migration-checks" class="chips"></div>
           <div id="migration-warnings" class="ports-warnings"></div>
@@ -198,6 +212,17 @@
           <label>Utilisateur SSH<input name="serverUser" autocomplete="off" /></label>
           <label>Hôte SSH (Mac mini)<input name="serverHost" autocomplete="off" /></label>
           <label>Clé SSH (optionnel)<input name="sshIdentity" placeholder="~/.ssh/id_ed25519" autocomplete="off" /></label>
+          <label>Mot de passe SSH (optionnel)
+            <input name="sshPassword" type="password" data-secret="true" autocomplete="off" placeholder="vide si une clé suffit" />
+          </label>
+          <p class="meta">
+            Le mot de passe sert à <code>ssh</code> et <code>rsync</code> par un helper askpass (auth par mot
+            de passe forcée). Il reste en mémoire jusqu'au redémarrage de la console, jamais dans
+            <code>config.json</code> ni dans une ligne de commande ; il vaut aussi pour l'onglet
+            Migration. Un champ vide garde le mot de passe mémorisé : « Oublier le mot de passe »
+            l'efface de la mémoire. « Tester le SSH » utilise ces champs même sans « Enregistrer » ;
+            le statut et les commandes, eux, lisent la configuration enregistrée.
+          </p>
           <label>Projet sur le serveur
             <span class="field-row">
               <input name="serverProjectDir" autocomplete="off" />
@@ -262,6 +287,7 @@
             <div class="row">
               <button type="submit" class="btn primary">Enregistrer</button>
               <button type="button" id="ssh-test" class="btn">Tester le SSH</button>
+              <button type="button" id="ssh-forget" class="btn">Oublier le mot de passe</button>
               <span id="config-message" class="meta"></span>
             </div>
           </form>

@@ -14,7 +14,15 @@
  * confirmation `confirm: true` côté serveur. Deux serveurs ne doivent jamais
  * servir le même domaine : la bascule réseau reste manuelle.
  */
-import { runCommand, runOnTarget } from './remote.js';
+import {
+  askpassEnv,
+  hasSshPassword,
+  runCommand,
+  runOnTarget,
+  sshOptionArgs,
+  sshOptionLine,
+  withSshHint,
+} from './remote.js';
 
 export const MIGRATION_STEPS = [
   {
@@ -45,10 +53,18 @@ export const MIGRATION_STEPS = [
 
 export const DEFAULT_DB = 'apps/api/vehicules.db';
 
+/**
+ * Fichier écrit sur le nouveau poste par la pré-copie : commit et branche
+ * copiés. `.git` n'est pas copié ; ce fichier donne la vraie version des
+ * fichiers présents, sans quoi le pré-vol comparerait l'ancien `.git`.
+ */
+export const PRECOPY_MARKER = '.emag-precopie';
+
 /** Dossiers/fichiers exclus du rsync de code. */
 export const COPY_EXCLUDES = [
   'node_modules',
   '.git',
+  PRECOPY_MARKER,
   'backups',
   'logs',
   'apps/web/dist',
@@ -76,7 +92,10 @@ function projectDir(config, target) {
  * Un `..` ou un caractère de contrôle est refusé.
  */
 export function validateDestination(input) {
-  const host = typeof input?.host === 'string' ? input.host.trim() : '';
+  // « ssh://user@hôte:22 » est accepté : on enlève le schéma et le port.
+  const host = (typeof input?.host === 'string' ? input.host.trim() : '')
+    .replace(/^ssh:\/\//, '')
+    .replace(/:\d+$/, '');
   const rawDir = typeof input?.dir === 'string' ? input.dir.trim() : '';
   if (!/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$/.test(host)) {
     return { ok: false, error: 'hôte SSH invalide — attendu utilisateur@hôte' };
@@ -96,15 +115,7 @@ export function validateDestination(input) {
 
 /** Options ssh utilisées par rsync (mêmes règles que lib/remote.js). */
 export function rsyncShell(config) {
-  const parts = [
-    'ssh',
-    '-o',
-    'BatchMode=yes',
-    '-o',
-    'ConnectTimeout=8',
-    '-o',
-    'StrictHostKeyChecking=accept-new',
-  ];
+  const parts = ['ssh', ...sshOptionArgs()];
   if (config.sshIdentity) parts.push('-i', config.sshIdentity);
   return `-e ${quote(parts.join(' '))}`;
 }
@@ -141,19 +152,63 @@ export function buildSourcePreflightCommand(config, target, dbRel = DEFAULT_DB) 
   ].join('\n');
 }
 
-export function buildDestPreflightCommand(config, destination) {
+export function buildDestPreflightCommand(config, destination, dbRel = DEFAULT_DB) {
   const dir = quote(destination.dir);
   const parent = quote(destination.dir.split('/').slice(0, -1).join('/') || '/');
+  const marker = quote(`${destination.dir}/apps/api/package.json`);
+  const markerFile = quote(`${destination.dir}/${PRECOPY_MARKER}`);
+  const remoteDb = quote(`${destination.dir}/${dbRel}`);
   return [
     'set +e',
+    // Un ssh non interactif a un PATH minimal : node/git de Homebrew, nvm ou
+    // volta manquent. On ajoute les emplacements courants.
+    'export PATH="/opt/homebrew/opt/node/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"',
+    // Pas de glob : le shell distant peut être zsh, qui échoue sur un glob vide.
+    'NODE_FALLBACK=$( find "$HOME/.nvm/versions/node" "$HOME/.volta/bin" -maxdepth 3 -name node -type f 2>/dev/null | head -1 )',
+    'if [ -n "$NODE_FALLBACK" ]; then export PATH="$(dirname "$NODE_FALLBACK"):$PATH"; fi',
+    'echo "NODE_BIN=$( command -v node || echo none )"',
     'echo "OS=$( uname -s )"',
     'echo "REMOTE_HOST=$( uname -n )"',
     'echo "NODE=$( node -v 2>/dev/null )"',
-    'echo "RSYNC=$( rsync --version 2>/dev/null | head -1 | awk \'{print $2}\' )"',
+    // openrsync (macOS récent) n'a pas le même format que rsync : on garde la ligne.
+    'echo "RSYNC=$( rsync --version 2>/dev/null | head -1 | tr -s \' \' )"',
     'echo "SQLITE=$( sqlite3 --version 2>/dev/null | awk \'{print $1}\' )"',
     'echo "CURL=$( curl --version 2>/dev/null | head -1 | awk \'{print $2}\' )"',
     'echo "PM2=$( pm2 -v 2>/dev/null | tail -1 )"',
     `echo "DIR_EXISTS=$( [ -d ${dir} ] && echo 1 || echo 0 )"`,
+    // Dossier déjà copié à la main : on regarde le marqueur du projet, le
+    // commit présent et la base éventuelle. Lecture seule.
+    `echo "PROJECT_PRESENT=$( [ -f ${marker} ] && echo 1 || echo 0 )"`,
+    `echo "GIT_DIR_PRESENT=$( [ -d ${dir}/.git ] && echo 1 || echo 0 )"`,
+    'echo "REMOTE_HOME=$HOME"',
+    'echo "HOME_PROJECT_PRESENT=$( [ -f "$HOME/eM@g/apps/api/package.json" ] && echo 1 || echo 0 )"',
+    // Version : git d'abord (safe.directory pour un dossier d'un autre compte),
+    // puis lecture directe des fichiers .git en secours (git refuse un dépôt
+    // « dubious ownership », même en lecture seule).
+    `REPO_REAL=$( cd ${dir} 2>/dev/null && pwd -P )`,
+    // 1) version écrite par la pré-copie, 2) git, 3) fichiers .git.
+    `HEAD_SHA=$( sed -n '1p' ${markerFile} 2>/dev/null )`,
+    `HEAD_REF=$( sed -n '2p' ${markerFile} 2>/dev/null )`,
+    'if [ -z "$HEAD_SHA" ]; then',
+    '  HEAD_SHA=$( git -c safe.directory="$REPO_REAL" -C "$REPO_REAL" rev-parse --short HEAD 2>/dev/null )',
+    '  HEAD_REF=$( git -c safe.directory="$REPO_REAL" -C "$REPO_REAL" rev-parse --abbrev-ref HEAD 2>/dev/null )',
+    'fi',
+    'if [ -z "$HEAD_SHA" ]; then',
+    '  HEAD_LINE=$( head -1 "$REPO_REAL/.git/HEAD" 2>/dev/null )',
+    '  case "$HEAD_LINE" in',
+    '    ref:*) REF=$( echo "$HEAD_LINE" | sed "s|^ref: ||" )',
+    '      HEAD_SHA=$( head -1 "$REPO_REAL/.git/$REF" 2>/dev/null )',
+    '      if [ -z "$HEAD_SHA" ]; then',
+    '        HEAD_SHA=$( grep -m1 " $REF\\$" "$REPO_REAL/.git/packed-refs" 2>/dev/null | cut -d" " -f1 )',
+    '      fi',
+    '      [ -z "$HEAD_REF" ] && HEAD_REF=$( echo "$REF" | sed "s|^refs/heads/||" ) ;;',
+    '    "") ;;',
+    '    *) HEAD_SHA=$HEAD_LINE ;;',
+    '  esac',
+    'fi',
+    'echo "REMOTE_HEAD=$( echo "$HEAD_SHA" | cut -c1-8 )"',
+    'echo "REMOTE_BRANCH=$HEAD_REF"',
+    `echo "REMOTE_DB_BYTES=$( [ -f ${remoteDb} ] && wc -c < ${remoteDb} | tr -d ' ' || echo 0 )"`,
     `echo "PARENT_WRITABLE=$( [ -d ${parent} ] && [ -w ${parent} ] && echo 1 || echo 0 )"`,
     `echo "FREE_KB=$( df -Pk ${parent} 2>/dev/null | awk 'NR==2{print $4}' )"`,
     `echo "PORT_API_BUSY=$( lsof -ti tcp:${config.ports.prodHttpApi} -sTCP:LISTEN 2>/dev/null | wc -l | tr -d ' ' )"`,
@@ -224,6 +279,25 @@ export function evaluateChecks({
     `${Math.round(Number(dest.FREE_KB || 0) / 1024)} Mo libres, ${Math.round(needKb / 1024)} Mo nécessaires`,
   );
 
+  // Dossier copié à la main sur le nouveau poste : l’étape 1 est déjà faite
+  // quand la version présente est celle de la source.
+  const projectPresent = dest.PROJECT_PRESENT === '1';
+  const sameHead = Boolean(source.HEAD && dest.REMOTE_HEAD && source.HEAD === dest.REMOTE_HEAD);
+  const precopySatisfied = projectPresent && sameHead;
+  if (projectPresent) {
+    checks.push({
+      ok: true,
+      label: 'Code déjà présent sur le nouveau poste',
+      detail: [
+        dest.REMOTE_HEAD ? `HEAD ${dest.REMOTE_HEAD}` : 'dépôt Git absent',
+        dest.REMOTE_BRANCH ? `branche ${dest.REMOTE_BRANCH}` : '',
+        dest.REMOTE_HEAD ? (sameHead ? 'identique à la source' : 'différent de la source') : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
+  }
+
   if (!dest.OS) {
     // Poste injoignable : inutile d’avertir sur ses ports.
   } else if (dest.PORT_API_BUSY === '0' && dest.PORT_FRONT_BUSY === '0') {
@@ -238,6 +312,21 @@ export function evaluateChecks({
     );
   }
 
+  if (projectPresent && source.HEAD && dest.REMOTE_HEAD && !sameHead) {
+    warnings.push(
+      `Le nouveau poste est en ${dest.REMOTE_HEAD}, la source en ${source.HEAD} : relancez l’étape 1 (rsync) pour aligner les deux.`,
+    );
+  }
+  if (projectPresent && !dest.REMOTE_HEAD) {
+    warnings.push(
+      'Le dossier existe sans dépôt Git : la version ne peut pas être comparée. Copiez aussi .git si vous voulez l’historique ; sinon l’étape 1 recopiera le code.',
+    );
+  }
+  if (projectPresent && dest.REMOTE_DB_BYTES && dest.REMOTE_DB_BYTES !== '0') {
+    warnings.push(
+      `Une base existe déjà sur le nouveau poste (${Math.round(Number(dest.REMOTE_DB_BYTES) / 1024 / 1024)} Mo) : l’étape 2 la remplacera par une copie cohérente.`,
+    );
+  }
   if (source.WAL_BYTES && source.WAL_BYTES !== '0') {
     warnings.push(
       `Journal WAL actif (${Math.round(Number(source.WAL_BYTES) / 1024 / 1024)} Mo) : la copie passe par sqlite3 .backup, jamais par cp.`,
@@ -253,7 +342,7 @@ export function evaluateChecks({
     'La bascule réseau (DuckDNS, redirection 80/443, Caddy) reste manuelle : ne laissez jamais les deux serveurs servir le même domaine.',
   );
 
-  return { checks, errors, warnings, needKb, dbBytes, publicKb };
+  return { checks, errors, warnings, needKb, dbBytes, publicKb, projectPresent, precopySatisfied };
 }
 
 /** Liste lisible des commandes d'une étape (affichée dans le plan). */
@@ -265,14 +354,16 @@ export function describeStep(config, target, destination, step, dbRel = DEFAULT_
   const { api, web, bin } = config.pm2;
   const snap = 'backups/migration-<horodatage>.db';
   const remoteDb = `${destination.dir}/${dbRel}`;
-  const sshDest = (command) => `ssh ${destination.host} ${quote(command)}`;
+  const sshDest = (command) => `ssh ${sshOptionLine()} ${destination.host} ${quote(command)}`;
 
   switch (step) {
     case 'precopy':
       return [
         `cd ${dir}`,
-        `rsync -a ${excludes} ${shell} ./ ${quote(remote + '/')}`,
+        `rsync -a --omit-dir-times ${excludes} ${shell} ./ ${quote(remote + '/')}`,
         '# hors base, backups/, node_modules, .git',
+        sshDest(`cat > ${quote(`${destination.dir}/${PRECOPY_MARKER}`)}`) +
+          '   # commit + branche copiés',
       ];
     case 'final':
       return [
@@ -280,6 +371,7 @@ export function describeStep(config, target, destination, step, dbRel = DEFAULT_
         `${bin} stop ${quote(api)} ${quote(web)}   # gel de la PROD`,
         `mkdir -p backups`,
         `sqlite3 ${dbRel} ".backup '${snap}'"`,
+        `sqlite3 ${snap} 'PRAGMA journal_mode=DELETE;'   # contrôle en lecture seule possible`,
         `sqlite3 -readonly ${snap} 'PRAGMA integrity_check;'`,
         `rsync -a --checksum ${shell} ${snap} ${quote(remote + '/apps/api/vehicules.db.rsync-tmp')}`,
         sshDest(
@@ -313,13 +405,23 @@ export function buildStepScript(config, target, destination, step, dbRel = DEFAU
   const excludes = COPY_EXCLUDES.map((pattern) => `--exclude ${quote(pattern)}`).join(' ');
   const { api, web, bin } = config.pm2;
   const remoteDb = `${destination.dir}/${dbRel}`;
+  const sshOpts = sshOptionLine();
 
   if (step === 'precopy') {
+    const markerPath = `${destination.dir}/${PRECOPY_MARKER}`;
+    const writeMarker = quote(`cat > ${quote(markerPath)}`);
     return [
       'set -e',
       `cd ${quote(dir)}`,
       'echo "→ rsync du code vers le nouveau poste (hors base)"',
-      `rsync -a ${excludes} ${shell} --info=stats2 ./ ${quote(remote + '/')}`,
+      // `--stats` : openrsync (rsync d’Apple) refuse `--info=stats2`.
+      // `--omit-dir-times` : le dossier distant peut appartenir à un autre compte
+      // que celui du SSH ; sinon rsync sort en erreur 23 pour les dates.
+      `rsync -a --omit-dir-times ${excludes} ${shell} --stats ./ ${quote(remote + '/')}`,
+      // `.git` n'est pas copié : on note la version réellement copiée.
+      'head=$( git rev-parse --short HEAD 2>/dev/null || true )',
+      'branch=$( git rev-parse --abbrev-ref HEAD 2>/dev/null || true )',
+      `printf '%s\\n%s\\n' "$head" "$branch" | ssh ${sshOpts} ${destination.host} ${writeMarker}`,
       'echo "✅ pré-copie terminée"',
     ].join('\n');
   }
@@ -334,12 +436,17 @@ export function buildStepScript(config, target, destination, step, dbRel = DEFAU
       `${bin} stop ${quote(api)} ${quote(web)} >/dev/null 2>&1 || true`,
       `echo "2/6 copie cohérente de la base"`,
       `sqlite3 ${dbRel} ".backup '$snap'"`,
+      // La copie garde le mode WAL : sans fichier -shm, un contrôle en lecture
+      // seule échoue (« unable to open database file »). On repasse la copie
+      // en journal simple : le contrôle est alors valide ici et sur le nouveau
+      // poste, et la base s'ouvre sans -wal/-shm.
+      `sqlite3 "$snap" 'PRAGMA journal_mode=DELETE;' >/dev/null`,
       `check=$(sqlite3 -readonly "$snap" 'PRAGMA integrity_check;' | head -1)`,
       `if [ "$check" != "ok" ]; then echo "❌ copie incohérente : $check"; exit 3; fi`,
       'echo "3/6 envoi de la base"',
       `rsync -a --checksum ${shell} "$snap" ${quote(remote + '/' + dbRel + '.rsync-tmp')}`,
       'echo "4/6 bascule de la base sur le nouveau poste"',
-      `ssh ${destination.host} ${quote(`cd ${destination.dir} && rm -f ${dbRel}-wal ${dbRel}-shm && mv ${dbRel}.rsync-tmp ${dbRel}`)}`,
+      `ssh ${sshOpts} ${destination.host} ${quote(`cd ${destination.dir} && rm -f ${dbRel}-wal ${dbRel}-shm && mv ${dbRel}.rsync-tmp ${dbRel}`)}`,
       'echo "5/6 fichiers de données"',
       `[ -d ssl ] && rsync -a ${shell} ssl/ ${quote(remote + '/ssl/')} || true`,
       ...CONFIG_FILES.map(
@@ -347,7 +454,7 @@ export function buildStepScript(config, target, destination, step, dbRel = DEFAU
           `[ -f ${quote(file)} ] && rsync -a ${quote(file)} ${quote(remote + '/' + file)} || true`,
       ),
       'echo "6/6 contrôle d’intégrité sur le nouveau poste"',
-      `ssh ${destination.host} ${quote(`sqlite3 -readonly ${remoteDb} 'PRAGMA integrity_check;' | head -1`)}`,
+      `ssh ${sshOpts} ${destination.host} ${quote(`sqlite3 -readonly ${remoteDb} 'PRAGMA integrity_check;' | head -1`)}`,
       'echo "✅ base copiée. L’ancien serveur est arrêté ; lancez l’étape 3."',
     ].join('\n');
   }
@@ -355,22 +462,49 @@ export function buildStepScript(config, target, destination, step, dbRel = DEFAU
   if (step === 'start') {
     const healthUrl = `http://127.0.0.1:${config.ports.prodHttpApi}/api/health`;
     const healthHttps = `https://127.0.0.1:${config.ports.prodHttpsApi}/api/health`;
+    // Un ssh non interactif a un PATH minimal : node, npm et pm2 (nvm, volta)
+    // manquent. On rétablit le même PATH que le pré-vol.
+    const remoteEnv = [
+      'PATH="/opt/homebrew/opt/node/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"',
+      'N=$( find "$HOME/.nvm/versions/node" "$HOME/.volta/bin" -maxdepth 3 -name node -type f 2>/dev/null | head -1 )',
+      'if [ -n "$N" ]; then PATH="$(dirname "$N"):$PATH"; fi',
+      'export PATH',
+    ].join('; ');
+    const onRemote = (command) =>
+      `ssh ${sshOpts} ${destination.host} ${quote(`${remoteEnv}; ${command}`)}`;
     return [
       'set -e',
-      'echo "1/4 installation des dépendances"',
-      `ssh ${destination.host} ${quote(`cd ${destination.dir} && npm ci --no-audit --no-fund`)}`,
-      'echo "2/4 build et démarrage (npm run deploy)"',
-      `ssh ${destination.host} ${quote(`cd ${destination.dir} && npm run deploy`)}`,
-      'echo "3/4 contrôle /api/health"',
+      'echo "1/5 installation des dépendances"',
+      // Un node_modules copié à la main appartient à l'autre compte : emag ne
+      // peut pas le vider. On le renomme une seule fois en `.ancien` (autorisé
+      // par l'ACL du dossier), puis on installe des dépendances propres à emag.
+      // Le test `-O` évite d'empiler les archives aux exécutions suivantes.
+      onRemote(
+        `cd ${destination.dir} && for d in node_modules $( find apps -maxdepth 2 -name node_modules -type d 2>/dev/null ); do if [ -d "$d" ] && [ ! -O "$d" ] && [ ! -e "$d.ancien" ]; then mv "$d" "$d.ancien"; fi; done`,
+      ),
+      onRemote(`cd ${destination.dir} && npm ci --no-audit --no-fund`),
+      'echo "2/5 démarrage des processus (si absents)"',
+      // `npm run deploy` ne fait que redémarrer : sur un poste neuf, on crée
+      // d'abord les deux processus, comme sur cette machine (API 3002, front
+      // 4273).
+      onRemote(
+        `cd ${destination.dir} && ${bin} describe ${quote(api)} >/dev/null 2>&1 || ${bin} start ${quote(`${destination.dir}/apps/api/server.js`)} --name ${quote(api)} --cwd ${quote(`${destination.dir}/apps/api`)}`,
+      ),
+      onRemote(
+        `cd ${destination.dir} && ${bin} describe ${quote(web)} >/dev/null 2>&1 || ${bin} start "$( command -v npx )" --name ${quote(web)} --cwd ${quote('apps/web')} -- vite preview --host 127.0.0.1 --port ${config.ports.prodFront} --strictPort`,
+      ),
+      'echo "3/5 build et redémarrage (npm run deploy)"',
+      onRemote(`cd ${destination.dir} && npm run deploy`),
+      'echo "4/5 contrôle /api/health"',
       'ok=0',
       'for i in $(seq 1 30); do',
-      `  if ssh ${destination.host} ${quote(`curl -fsSk -o /dev/null ${healthUrl} || curl -fsS -o /dev/null ${healthHttps}`)}; then ok=1; break; fi`,
+      `  if ${onRemote(`curl -fsSk -o /dev/null ${healthUrl} || curl -fsS -o /dev/null ${healthHttps}`)}; then ok=1; break; fi`,
       '  sleep 2',
       'done',
       'if [ "$ok" != 1 ]; then echo "❌ /api/health ne répond pas sur le nouveau poste"; exit 4; fi',
-      'echo "4/4 intégrité de la base + processus pm2"',
-      `ssh ${destination.host} ${quote(`sqlite3 -readonly ${remoteDb} 'PRAGMA integrity_check;' | head -1`)}`,
-      `ssh ${destination.host} ${quote(`${bin} jlist`)}`,
+      'echo "5/5 intégrité de la base + processus pm2"',
+      onRemote(`sqlite3 -readonly ${remoteDb} 'PRAGMA integrity_check;' | head -1`),
+      onRemote(`${bin} jlist`),
       'echo "✅ nouveau poste en service — vérifiez une réservation, une photo, une caméra et le client TV."',
     ].join('\n');
   }
@@ -382,11 +516,22 @@ export function isStep(id) {
   return MIGRATION_STEPS.some((step) => step.id === id);
 }
 
-/** Résumé renvoyé au navigateur (aucun script complet n'est exposé). */
-export function publicStep(config, target, destination, step, dbRel = DEFAULT_DB) {
+/**
+ * Résumé renvoyé au navigateur (aucun script complet n'est exposé).
+ * `satisfied` : étape déjà faite (dossier copié à la main, même commit).
+ */
+export function publicStep(
+  config,
+  target,
+  destination,
+  step,
+  dbRel = DEFAULT_DB,
+  satisfied = false,
+) {
   const meta = MIGRATION_STEPS.find((entry) => entry.id === step);
   return {
     ...meta,
+    satisfied,
     commands: describeStep(config, target, destination, step, dbRel),
   };
 }
@@ -410,11 +555,11 @@ export async function readSource(config, target, dbRel = DEFAULT_DB) {
 }
 
 /** Lecture seule : pré-vol du nouveau poste. */
-export async function readDestination(config, destination) {
+export async function readDestination(config, destination, dbRel = DEFAULT_DB) {
   const result = await runSshCommand(
     config,
     destination.host,
-    buildDestPreflightCommand(config, destination),
+    buildDestPreflightCommand(config, destination, dbRel),
     { timeoutMs: 30_000 },
   );
   return {
@@ -429,7 +574,7 @@ export async function readDestination(config, destination) {
 export async function planMigration(config, target, destination, dbRel = DEFAULT_DB) {
   const [source, destinationState] = await Promise.all([
     readSource(config, target, dbRel),
-    readDestination(config, destination),
+    readDestination(config, destination, dbRel),
   ]);
   const evaluated = evaluateChecks({
     source: source.values,
@@ -439,9 +584,9 @@ export async function planMigration(config, target, destination, dbRel = DEFAULT
     destinationDir: destination.dir,
   });
   const errors = [...evaluated.errors];
-  if (!source.ok) errors.unshift(`source : ${source.error || 'lecture impossible'}`);
+  if (!source.ok) errors.unshift(`source : ${withSshHint(source.error || 'lecture impossible')}`);
   if (!destinationState.ok) {
-    errors.unshift(`nouveau poste : ${destinationState.error || 'ssh impossible'}`);
+    errors.unshift(`nouveau poste : ${withSshHint(destinationState.error || 'ssh impossible')}`);
   }
   if (source.values.SRC_DIR && source.values.SRC_DIR === destination.dir) {
     errors.push(
@@ -465,7 +610,17 @@ export async function planMigration(config, target, destination, dbRel = DEFAULT
     warnings: evaluated.warnings,
     errors,
     needKb: evaluated.needKb,
-    steps: MIGRATION_STEPS.map((step) => publicStep(config, target, destination, step.id, dbRel)),
+    projectPresent: evaluated.projectPresent,
+    steps: MIGRATION_STEPS.map((step) =>
+      publicStep(
+        config,
+        target,
+        destination,
+        step.id,
+        dbRel,
+        step.id === 'precopy' && evaluated.precopySatisfied,
+      ),
+    ),
   };
 }
 
@@ -509,6 +664,13 @@ export async function checkStepPrerequisites(config, destination, step, dbRel = 
 /** Exécute une étape confirmée, depuis la machine source, en SSH vers le nouveau poste. */
 export async function applyMigration(config, target, destination, step, dbRel = DEFAULT_DB) {
   if (!isStep(step)) throw new Error(`Étape inconnue : ${step}`);
+  // L'environnement askpass ne traverse pas un ssh intermédiaire : avec un mot
+  // de passe, les étapes doivent partir de cette machine.
+  if (target !== 'local' && hasSshPassword()) {
+    throw new Error(
+      'Avec un mot de passe SSH, lancez les étapes depuis la cible « Cette machine ».',
+    );
+  }
   const script = buildStepScript(config, target, destination, step, dbRel);
   const result = await runOnTarget(config, target, script, {
     timeoutMs: stepTimeout(step),
@@ -529,15 +691,11 @@ export function runSshCommand(config, host, command, options = {}) {
   if (!/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$/.test(host)) {
     return Promise.resolve({ code: -1, stdout: '', stderr: 'hôte invalide', durationMs: 0 });
   }
-  const args = [
-    '-o',
-    'BatchMode=yes',
-    '-o',
-    'ConnectTimeout=8',
-    '-o',
-    'StrictHostKeyChecking=accept-new',
-  ];
+  const args = sshOptionArgs();
   if (config.sshIdentity) args.push('-i', config.sshIdentity);
   args.push(host, command);
-  return runCommand('ssh', args, options);
+  return runCommand('ssh', args, {
+    ...options,
+    env: { ...(options.env || process.env), ...askpassEnv() },
+  });
 }

@@ -79,7 +79,8 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
 
 ## Ce que fait la console
 
-- **Cible** : `Mac mini (SSH)` (commandes envoyées par `ssh`, `BatchMode`) ou
+- **Cible** : `Mac mini (SSH)` (commandes envoyées par `ssh`, `BatchMode`,
+  ou clé/agent) ou
   `Cette machine` (utile tant que PROD tourne encore sur le Mac personnel).
   Seuls la liste pm2, la ligne d'état, les journaux, les boutons de commande,
   la Migration et le navigateur de dossiers suivent la cible. Les sondes,
@@ -132,9 +133,27 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
      arrêté mais intact ;
   3. **démarrage + contrôles** — `npm ci`, `npm run deploy`, puis `/api/health`,
      intégrité de la base et `pm2 jlist` sur le nouveau poste.
+  « Mémoriser ces valeurs » enregistre le poste, le dossier et la base dans
+  `~/.emag-console/config.json` (`migration`) ; ils reviennent au démarrage.
+  Le mot de passe SSH n'est jamais enregistré.
+  L'étape 1 écrit sur le nouveau poste `.emag-precopie` (commit + branche
+  copiés), car `.git` n'est jamais copié : le pré-vol lit ce fichier en
+  premier, puis git, puis les fichiers `.git`. Sans lui, la version affichée
+  serait celle de l'ancien `.git` et l'étape 1 resterait demandée.
+  Le pré-vol du nouveau poste lit aussi `PROJECT_PRESENT`, `REMOTE_HEAD`,
+  `REMOTE_BRANCH` et `REMOTE_DB_BYTES` : un dossier eM@g copié à la main est
+  détecté, l'étape 1 est marquée « déjà copié » quand le commit est celui de la
+  source, et une base déjà présente est signalée (l'étape 2 la remplace).
   Chaque étape demande une confirmation séparée. La bascule réseau (DuckDNS,
   routeur, Caddy) reste manuelle : ne laissez jamais les deux serveurs servir
-  le même domaine.
+  le même domaine. Un seul champ « Mot de passe SSH » (onglet Configuration)
+  sert à tout (test SSH, migration) : il alimente un helper `SSH_ASKPASS`
+  (fichier temporaire `0600`) : `ssh` et `rsync` demandent alors
+  `BatchMode=no`. « Tester le SSH » teste l'utilisateur, l'hôte, le dossier et
+  le mot de passe saisis (sans « Enregistrer ») et affiche le nom du poste,
+  Node, la présence du projet et sa taille de base. Le mot de passe reste en
+  mémoire, jamais dans `config.json` ni dans les arguments de commande ;
+  « Oublier le mot de passe » (`POST /api/ssh/forget`) l'efface sans redémarrer.
 - **Réseau & pare-feu** : tableau de tous les ports (adresse, protocole,
   écoute, exposition, règle conseillée) et **PDF récapitulatif**
   (`/api/report.pdf`) à imprimer pour configurer le pare-feu du routeur et du

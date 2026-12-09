@@ -25,7 +25,14 @@ import {
 import { buildAccessPdf } from './lib/pdf.js';
 import { FIXED_PORTS, GUIDED_PORTS, applyPortChanges, planPortChanges } from './lib/ports.js';
 import { MAX_ENTRIES, buildBrowseCommand, parseBrowseOutput, placeLabel } from './lib/browse.js';
-import { runOnTarget, sshTarget } from './lib/remote.js';
+import {
+  clearSshPassword,
+  hasSshPassword,
+  runOnTarget,
+  setSshPassword,
+  sshTarget,
+  withSshHint,
+} from './lib/remote.js';
 import {
   ACTIONS,
   buildCommand,
@@ -36,9 +43,12 @@ import {
 import { probeAll } from './lib/probes.js';
 import {
   applyMigration,
+  buildDestPreflightCommand,
   checkStepPrerequisites,
   isStep,
+  parseKeyValues,
   planMigration,
+  runSshCommand,
   validateDestination,
 } from './lib/migration.js';
 
@@ -273,6 +283,24 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // Migration guidée : mémorise la destination saisie (sans mot de passe).
+    if (req.method === 'POST' && pathname === '/api/migration/destination') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      const destination = validateDestination(body.destination);
+      if (!destination.ok) return json(res, 400, { error: destination.error });
+      const config = loadConfig();
+      const dbRel =
+        typeof body.dbRel === 'string' && /^[\w./-]+\.db$/.test(body.dbRel)
+          ? body.dbRel
+          : config.migration.db;
+      const saved = saveConfig({
+        ...config,
+        migration: { host: destination.host, dir: destination.dir, db: dbRel },
+      });
+      return json(res, 200, { migration: saved.migration });
+    }
+
     // Migration guidée : aperçu en lecture seule (aucune écriture).
     if (req.method === 'POST' && pathname === '/api/migration/plan') {
       if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
@@ -407,17 +435,67 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Oublier le mot de passe SSH mémorisé (il n'existe qu'en mémoire).
+    if (req.method === 'POST' && pathname === '/api/ssh/forget') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      clearSshPassword();
+      return json(res, 200, { ok: true, set: false });
+    }
+
+    // Test SSH en lecture seule, avec les champs du formulaire Configuration
+    // et le mot de passe éventuel (jamais enregistré, gardé en mémoire).
     if (req.method === 'POST' && pathname === '/api/ssh-test') {
       if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
       const config = loadConfig();
-      const result = await runOnTarget(config, 'server', 'echo ok && uname -n', {
-        timeoutMs: 15_000,
+      const pick = (value, fallback) =>
+        typeof value === 'string' && value.trim() ? value.trim() : fallback;
+      // L'hôte tapé peut déjà contenir « user@ », un port ou « ssh:// ».
+      let user = pick(body.user, config.serverUser);
+      let hostValue = pick(body.host, config.serverHost)
+        .replace(/^ssh:\/\//, '')
+        .replace(/:\d+$/, '')
+        .replace(/\/+$/, '');
+      if (hostValue.includes('@')) {
+        const [hostUser, hostOnly] = hostValue.split('@');
+        if (hostUser.trim()) user = hostUser.trim();
+        hostValue = hostOnly.trim();
+      }
+      const destination = validateDestination({
+        host: `${user}@${hostValue}`,
+        dir: pick(body.dir, config.serverProjectDir),
       });
+      if (!destination.ok) return json(res, 400, { error: destination.error });
+      // Un champ vide laisse le mot de passe déjà mémorisé en place.
+      if (typeof body.password === 'string' && body.password !== '') {
+        setSshPassword(body.password);
+      }
+      const targetConfig = {
+        ...config,
+        sshIdentity: typeof body.identity === 'string' ? body.identity.trim() : config.sshIdentity,
+      };
+      const result = await runSshCommand(
+        targetConfig,
+        destination.host,
+        buildDestPreflightCommand(targetConfig, { dir: destination.dir }),
+        { timeoutMs: 20_000 },
+      );
+      const raw = (result.stderr || result.stdout).trim().slice(-300);
+      const values = parseKeyValues(result.stdout);
+      // Dossier eM@g ailleurs dans le compte : on propose le bon chemin.
+      const suggestion =
+        result.code === 0 && values.PROJECT_PRESENT !== '1' && values.HOME_PROJECT_PRESENT === '1'
+          ? `${values.REMOTE_HOME}/eM@g`
+          : '';
       return json(res, 200, {
         ok: result.code === 0,
-        host: sshTarget(config),
+        host: destination.host,
+        dir: destination.dir,
+        auth: hasSshPassword() ? 'mot de passe' : 'clé ou agent',
+        suggestion,
         durationMs: result.durationMs,
-        output: `${result.stdout}${result.stderr}`.trim(),
+        values,
+        error: result.code === 0 ? '' : withSshHint(raw),
       });
     }
 

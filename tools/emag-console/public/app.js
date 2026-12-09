@@ -214,6 +214,15 @@ async function applyPorts() {
 /* ─── Migration guidée ─── */
 let migrationPlan = null
 
+/** Destination mémorisée dans la configuration (sans le mot de passe). */
+function fillMigrationForm(migration = {}) {
+  const form = $('#migration-form')
+  for (const name of ['host', 'dir', 'db']) {
+    const field = form.elements.namedItem(name)
+    if (field && migration[name]) field.value = migration[name]
+  }
+}
+
 function readMigrationForm() {
   const form = $('#migration-form')
   const dbRel = form.elements.namedItem('db').value.trim() || 'apps/api/vehicules.db'
@@ -242,12 +251,13 @@ function renderMigrationPlan(plan) {
   $('#migration-steps').innerHTML = (plan.steps || [])
     .map(
       (step) => `<div class="group">
-        <h3>${esc(step.label)}</h3>
+        <h3>${esc(step.label)}${step.satisfied ? ' <span class="badge lan">déjà copié</span>' : ''}</h3>
         <p class="meta">${esc(step.detail)} — arrêt : ${esc(step.downtime)}</p>
+        ${step.satisfied ? '<p class="meta">Le dossier existe déjà sur le nouveau poste au même commit : cette étape ne sert à rien, passez à la suivante.</p>' : ''}
         <pre class="output">${esc(step.commands.join('\n'))}</pre>
         <div class="row">
-          <button class="btn ${step.destructive ? 'danger' : 'primary'}" data-migrate-step="${esc(step.id)}" ${plan.ok ? '' : 'disabled'}>
-            ${step.destructive ? 'Appliquer (arrêt de la PROD)' : 'Appliquer'}
+          <button class="btn ${step.destructive ? 'danger' : 'primary'}" data-migrate-step="${esc(step.id)}" data-satisfied="${step.satisfied ? 'true' : 'false'}" ${plan.ok && !step.satisfied ? '' : 'disabled'}>
+            ${step.satisfied ? 'Déjà copié — inutile' : step.destructive ? 'Appliquer (arrêt de la PROD)' : 'Appliquer'}
           </button>
         </div>
       </div>`,
@@ -273,7 +283,7 @@ async function planMigration() {
     migrationPlan = plan
     renderMigrationPlan(plan)
     status.textContent = plan.ok
-      ? `✅ pré-vol OK — ${Math.round((plan.needKb || 0) / 1024)} Mo nécessaires, ${plan.source?.DB_BYTES ? Math.round(Number(plan.source.DB_BYTES) / 1024 / 1024) : 0} Mo de base`
+      ? `✅ pré-vol OK — ${Math.round((plan.needKb || 0) / 1024)} Mo nécessaires, ${plan.source?.DB_BYTES ? Math.round(Number(plan.source.DB_BYTES) / 1024 / 1024) : 0} Mo de base${plan.projectPresent ? ', code déjà présent sur le nouveau poste' : ''}`
       : `❌ ${plan.errors?.join(' · ') || 'pré-vol incomplet'}`
   } catch (error) {
     status.textContent = `❌ ${error.message}`
@@ -320,7 +330,9 @@ async function runMigrationStep(step) {
   } finally {
     document
       .querySelectorAll('[data-migrate-step]')
-      .forEach((button) => (button.disabled = !migrationPlan?.ok))
+      .forEach((button) => {
+        button.disabled = !migrationPlan?.ok || button.dataset.satisfied === 'true'
+      })
     refreshStatus({ quiet: true })
   }
 }
@@ -483,9 +495,11 @@ function onConfigInput(event) {
 }
 
 function fillForm(config) {
+  fillMigrationForm(config.migration)
   const form = $('#config-form')
   for (const field of form.elements) {
-    if (!field.name) continue
+    // Les champs `data-secret` (mot de passe SSH) ne viennent jamais du fichier.
+    if (!field.name || field.dataset.secret) continue
     const path = field.name.split('.')
     let value = path.reduce((acc, key) => (acc == null ? acc : acc[key]), config)
     if (value != null) field.value = value
@@ -496,7 +510,7 @@ function readForm() {
   const form = $('#config-form')
   const next = structuredClone(window.__config ?? {})
   for (const field of form.elements) {
-    if (!field.name) continue
+    if (!field.name || field.dataset.secret) continue
     const path = field.name.split('.')
     const keys = path.slice(0, -1)
     let node = next
@@ -689,6 +703,22 @@ $('#migration-form').addEventListener('submit', (event) => {
   planMigration()
 })
 
+$('#migration-save').addEventListener('click', async () => {
+  const status = $('#migration-status')
+  const { destination, dbRel } = readMigrationForm()
+  status.textContent = 'enregistrement…'
+  try {
+    const data = await api('/api/migration/destination', {
+      method: 'POST',
+      body: JSON.stringify({ destination, dbRel }),
+    })
+    fillMigrationForm(data.migration)
+    status.textContent = `✅ mémorisé : ${data.migration.host} → ${data.migration.dir} (${data.migration.db})`
+  } catch (error) {
+    status.textContent = `❌ ${error.message}`
+  }
+})
+
 $('#refresh').addEventListener('click', () => refreshStatus())
 $('#logs-load').addEventListener('click', loadLogs)
 $('#config-form').addEventListener('input', onConfigInput)
@@ -716,14 +746,57 @@ $('#config-form').addEventListener('submit', async (event) => {
   }
 })
 
-$('#ssh-test').addEventListener('click', async () => {
+// Efface le mot de passe gardé en mémoire, sans redémarrer la console.
+$('#ssh-forget').addEventListener('click', async () => {
+  const form = $('#config-form')
   const message = $('#config-message')
+  try {
+    await api('/api/ssh/forget', { method: 'POST', body: '{}' })
+    const field = form.elements.namedItem('sshPassword')
+    if (field) field.value = ''
+    message.textContent = '✅ mot de passe SSH oublié'
+  } catch (error) {
+    message.textContent = `❌ ${error.message}`
+  }
+})
+
+/** Texte court : le projet est-il là, et à quelle version. */
+function describeProject(values = {}) {
+  if (values.PROJECT_PRESENT !== '1') return 'absent'
+  if (values.REMOTE_HEAD) {
+    return `présent (${values.REMOTE_HEAD}${values.REMOTE_BRANCH ? ` · ${values.REMOTE_BRANCH}` : ''})`
+  }
+  return values.GIT_DIR_PRESENT === '1' ? 'présent (.git sans commit)' : 'présent (pas de .git)'
+}
+
+$('#ssh-test').addEventListener('click', async () => {
+  const form = $('#config-form')
+  const message = $('#config-message')
+  const value = (name) => form.elements.namedItem(name)?.value.trim() ?? ''
   message.textContent = 'test SSH…'
   try {
-    const result = await api('/api/ssh-test', { method: 'POST', body: '{}' })
+    const result = await api('/api/ssh-test', {
+      method: 'POST',
+      body: JSON.stringify({
+        user: value('serverUser'),
+        host: value('serverHost'),
+        dir: value('serverProjectDir'),
+        identity: value('sshIdentity'),
+        password: form.elements.namedItem('sshPassword')?.value ?? '',
+      }),
+    })
+    const values = result.values || {}
+    const saved = window.__config || {}
+    // Les champs tapés servent au test ; le reste lit la config enregistrée.
+    const changed =
+      value('serverUser') !== saved.serverUser ||
+      value('serverHost') !== saved.serverHost ||
+      value('serverProjectDir') !== saved.serverProjectDir
+    const note = changed ? ' → « Enregistrer » pour appliquer au statut et aux commandes.' : ''
+    const hint = result.suggestion ? ` · dossier eM@g trouvé dans ${result.suggestion}` : ''
     message.textContent = result.ok
-      ? `✅ ${result.host} répond en ${result.durationMs} ms (${result.output.replace(/\n/g, ' ')})`
-      : `❌ ${result.host} : ${result.output}`
+      ? `✅ ${result.host} (${values.REMOTE_HOST || '?'}) — ${result.durationMs} ms · ${result.auth} · ${result.dir} · Node ${values.NODE || '?'} · projet ${describeProject(values)} · base ${Math.round(Number(values.REMOTE_DB_BYTES || 0) / 1024 / 1024)} Mo${hint}${note}`
+      : `❌ ${result.host} · ${result.auth} · ${result.dir} : ${result.error}`
   } catch (error) {
     message.textContent = `❌ ${error.message}`
   }

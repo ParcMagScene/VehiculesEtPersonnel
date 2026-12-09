@@ -71,6 +71,9 @@ export function defaultConfig() {
     // Fichiers/binaires utilisés par le mode guidé des ports PROD.
     caddyfilePath: '/opt/homebrew/etc/Caddyfile',
     caddyBin: '/opt/homebrew/bin/caddy',
+    // Dernière destination de migration saisie (onglet Migration).
+    // Le mot de passe SSH n'est jamais enregistré : il reste en mémoire.
+    migration: { host: '', dir: '', db: 'apps/api/vehicules.db' },
   };
 }
 
@@ -139,6 +142,11 @@ export function normalizeConfig(raw = {}) {
   for (const key of Object.keys(pm2)) pm2[key] = asString(raw?.pm2?.[key], pm2[key]);
   const serviceUrls = defaultServiceUrls();
   for (const key of SERVICE_URL_KEYS) serviceUrls[key] = asServiceUrl(raw?.serviceUrls?.[key]);
+  const migration = {
+    host: asString(raw?.migration?.host, base.migration.host),
+    dir: asString(raw?.migration?.dir, base.migration.dir),
+    db: asString(raw?.migration?.db, base.migration.db),
+  };
 
   return {
     serverUser: asString(raw?.serverUser, base.serverUser),
@@ -154,6 +162,7 @@ export function normalizeConfig(raw = {}) {
     pm2,
     caddyfilePath: asString(raw?.caddyfilePath, base.caddyfilePath),
     caddyBin: asString(raw?.caddyBin, base.caddyBin),
+    migration,
   };
 }
 
@@ -178,12 +187,16 @@ export function sanitizeConfigInput(raw, current = loadConfig()) {
   for (const key of SERVICE_URL_KEYS) {
     if (urlsInput[key] !== undefined) serviceUrls[key] = urlsInput[key];
   }
+  // Même règle pour la destination de migration (onglet Migration).
+  const migrationInput =
+    input?.migration && typeof input.migration === 'object' ? input.migration : {};
   return normalizeConfig({
     ...current,
     ...input,
     ports,
     pm2: { ...current.pm2, ...pm2Input },
     serviceUrls,
+    migration: { ...current.migration, ...migrationInput },
   });
 }
 

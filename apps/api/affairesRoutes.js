@@ -12,6 +12,7 @@ import { requireNotReadOnly } from './middleware/authorize.js';
 import { affaireSchema, validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
 import { ensureAffaireOperationsFromBLImports } from './services/affaires/operations.js';
+import { syncAffaireTasksAfterUpdate } from './services/planning/affaireTaskSync.js';
 import { getBlLocation } from './services/planning/taskLocations.js';
 
 // Mapping affaire.type → section des tâches de préparation associées.
@@ -682,7 +683,7 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
         // Vérifier si l'affaire existe déjà (et récupérer son type actuel pour
         // détecter un changement et resynchroniser les tâches de préparation)
         const existing = db
-          .prepare('SELECT id, type FROM affaires WHERE numero_affaire = ?')
+          .prepare('SELECT * FROM affaires WHERE numero_affaire = ?')
           .get(a.numero_affaire);
 
         if (existing) {
@@ -730,6 +731,13 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
               );
             }
           }
+          // Le client et le lieu de l'affaire vivent aussi sur ses tâches :
+          // même propagation que dans PUT /api/affaires/:id.
+          syncAffaireTasksAfterUpdate(db, {
+            before: existing,
+            after: updated,
+            userId: req.user.id,
+          });
           // [FIX prod 2026-07] Invalidation systématique après UPDATE, hors du
           // IF changement de type. Sans cela, une modification (type ou autre)
           // n'était pas reflétée par les GET /api/affaires suivants pendant
@@ -795,7 +803,7 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
 
         // Lire l'état actuel pour détecter un changement de type et
         // resynchroniser les tâches de préparation après l'update.
-        const before = db.prepare('SELECT numero_affaire, type FROM affaires WHERE id = ?').get(id);
+        const before = db.prepare('SELECT * FROM affaires WHERE id = ?').get(id);
 
         db.prepare(
           `
@@ -827,6 +835,11 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
         );
         const updated = db.prepare('SELECT * FROM affaires WHERE id = ?').get(id);
         if (!updated) return res.status(404).json({ success: false, error: 'Affaire non trouvée' });
+
+        // Le client et le lieu de l'affaire vivent aussi sur ses tâches :
+        // on propage les changements (préparation, chargement, livraison…).
+        syncAffaireTasksAfterUpdate(db, { before, after: updated, userId: req.user.id });
+
         // Si le type a changé, resynchroniser la section des tâches de préparation.
         // On utilise l'ancien numero_affaire pour cibler les tâches existantes
         // (cas marginal où numero_affaire changerait aussi : les tâches restent

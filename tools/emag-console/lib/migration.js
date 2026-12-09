@@ -17,6 +17,7 @@
 import {
   askpassEnv,
   hasSshPassword,
+  REMOTE_PATH_PRELUDE,
   runCommand,
   runOnTarget,
   sshOptionArgs,
@@ -462,14 +463,8 @@ export function buildStepScript(config, target, destination, step, dbRel = DEFAU
   if (step === 'start') {
     const healthUrl = `http://127.0.0.1:${config.ports.prodHttpApi}/api/health`;
     const healthHttps = `https://127.0.0.1:${config.ports.prodHttpsApi}/api/health`;
-    // Un ssh non interactif a un PATH minimal : node, npm et pm2 (nvm, volta)
-    // manquent. On rétablit le même PATH que le pré-vol.
-    const remoteEnv = [
-      'PATH="/opt/homebrew/opt/node/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"',
-      'N=$( find "$HOME/.nvm/versions/node" "$HOME/.volta/bin" -maxdepth 3 -name node -type f 2>/dev/null | head -1 )',
-      'if [ -n "$N" ]; then PATH="$(dirname "$N"):$PATH"; fi',
-      'export PATH',
-    ].join('; ');
+    // Même PATH que le pré-vol : sans lui, node, npm et pm2 manquent en ssh.
+    const remoteEnv = REMOTE_PATH_PRELUDE;
     const onRemote = (command) =>
       `ssh ${sshOpts} ${destination.host} ${quote(`${remoteEnv}; ${command}`)}`;
     return [

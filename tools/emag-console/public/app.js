@@ -562,9 +562,12 @@ async function runAction(action, confirmText) {
   outputEl.textContent = `▶ ${action} sur ${currentTarget}…`
   document.querySelectorAll('[data-action]').forEach((button) => (button.disabled = true))
   try {
+    // Le mot de passe du champ Configuration part avec l'action : un seul clic
+    // suffit après la saisie (la console le garde en mémoire seulement).
+    const password = document.querySelector('#config-form [name="sshPassword"]')?.value ?? ''
     const result = await api('/api/action', {
       method: 'POST',
-      body: JSON.stringify({ target: currentTarget, action }),
+      body: JSON.stringify({ target: currentTarget, action, password }),
     })
     outputEl.classList.toggle('error', !result.ok)
     outputEl.textContent = [

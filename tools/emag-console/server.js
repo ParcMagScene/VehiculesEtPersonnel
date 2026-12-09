@@ -183,7 +183,10 @@ async function runAction(target, action) {
       code: result.code,
       durationMs: result.durationMs,
       output: `${result.stdout}`.trim(),
-      error: `${result.stderr}`.trim(),
+      // Un refus « Permission denied » sur le poste distant vient presque
+      // toujours d'un mot de passe absent : on ajoute la piste.
+      error:
+        target === 'server' ? withSshHint(`${result.stderr}`.trim()) : `${result.stderr}`.trim(),
     };
   } finally {
     busy.delete(target);
@@ -373,6 +376,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const target = body.target || 'local';
       if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      // Le champ Configuration est envoyé avec l'action : un champ vide laisse
+      // le mot de passe déjà mémorisé en place.
+      if (typeof body.password === 'string' && body.password !== '') {
+        setSshPassword(body.password);
+      }
       return json(res, 200, await runAction(target, body.action));
     }
 

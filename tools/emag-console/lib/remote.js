@@ -155,6 +155,18 @@ export function sshTarget(config) {
 }
 
 /**
+ * Un ssh non interactif ne charge pas le profil du shell : le PATH se limite à
+ * /usr/bin:/bin:/usr/sbin:/sbin. node, npm et pm2 (nvm, volta, Homebrew)
+ * manquent donc au poste distant. Ce préambule les remet, comme le pré-vol.
+ */
+export const REMOTE_PATH_PRELUDE = [
+  'PATH="/opt/homebrew/opt/node/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"',
+  'N=$( find "$HOME/.nvm/versions/node" "$HOME/.volta/bin" -maxdepth 3 -name node -type f 2>/dev/null | head -1 )',
+  'if [ -n "$N" ]; then PATH="$(dirname "$N"):$PATH"; fi',
+  'export PATH',
+].join('; ');
+
+/**
  * Exécute une commande sur la cible :
  *  - `local`  : cette machine (bash -lc), utile tant que PROD tourne dessus
  *  - `server` : le Mac mini, via ssh
@@ -174,6 +186,6 @@ export function runOnTarget(config, target, command, options = {}) {
 
   const args = sshOptionArgs();
   if (config.sshIdentity) args.push('-i', config.sshIdentity);
-  args.push(sshTarget(config), command);
+  args.push(sshTarget(config), `${REMOTE_PATH_PRELUDE}; ${command}`);
   return runCommand('ssh', args, { ...options, env });
 }

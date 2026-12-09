@@ -440,6 +440,48 @@ function renderServicePlaceholders(links = []) {
   }
 }
 
+/* Aperçu sans écriture : taper l'utilisateur ou l'hôte SSH recalcule les
+   adresses en filigrane (le serveur applique les mêmes règles). */
+let previewTimer = null
+let previousServerHost = ''
+
+/** L'hôte LAN suit l'hôte SSH tant que l'utilisateur ne l'a pas changé. */
+function syncLanHostFromServerHost() {
+  const form = $('#config-form')
+  const host = form.elements.namedItem('serverHost')
+  const lan = form.elements.namedItem('lanHost')
+  const value = host.value.trim()
+  if (value && lan.value.trim() === previousServerHost) lan.value = value
+  previousServerHost = value
+}
+
+async function refreshAddressPreview() {
+  const form = $('#config-form')
+  const status = $('#addresses-preview')
+  try {
+    const data = await api('/api/config/preview', {
+      method: 'POST',
+      body: JSON.stringify({ config: readForm() }),
+    })
+    renderServicePlaceholders(data.links)
+    const ssh = `${form.elements.namedItem('serverUser').value.trim()}@${form.elements.namedItem('serverHost').value.trim()}`
+    status.textContent = `Adresses calculées pour ${ssh} — « Enregistrer » les applique.`
+  } catch (error) {
+    status.textContent = `❌ ${error.message}`
+  }
+}
+
+/** Champs qui changent les adresses calculées : utilisateur et hôtes. */
+const ADDRESS_INPUTS = new Set(['serverUser', 'serverHost', 'lanHost', 'publicHost'])
+
+function onConfigInput(event) {
+  const name = event.target?.name
+  if (!ADDRESS_INPUTS.has(name)) return
+  if (name === 'serverHost') syncLanHostFromServerHost()
+  clearTimeout(previewTimer)
+  previewTimer = setTimeout(refreshAddressPreview, 250)
+}
+
 function fillForm(config) {
   const form = $('#config-form')
   for (const field of form.elements) {
@@ -649,6 +691,7 @@ $('#migration-form').addEventListener('submit', (event) => {
 
 $('#refresh').addEventListener('click', () => refreshStatus())
 $('#logs-load').addEventListener('click', loadLogs)
+$('#config-form').addEventListener('input', onConfigInput)
 
 $('#config-form').addEventListener('submit', async (event) => {
   event.preventDefault()
@@ -660,6 +703,7 @@ $('#config-form').addEventListener('submit', async (event) => {
       body: JSON.stringify({ config: readForm() }),
     })
     window.__config = data.config
+    previousServerHost = data.config.serverHost
     renderLinks(data.links)
     renderAccess(data.access)
     renderFixedPorts(data.access)
@@ -691,6 +735,7 @@ $('#ssh-test').addEventListener('click', async () => {
     // Tant que PROD tourne sur ce Mac, la cible locale est la plus utile.
     currentTarget = config.serverHost === config.lanHost ? 'local' : 'server'
     targetSelect.value = currentTarget
+    previousServerHost = config.serverHost
   }
   refreshStatus()
   loadLogs()

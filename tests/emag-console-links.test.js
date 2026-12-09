@@ -67,6 +67,29 @@ test('valeurs non http(s) ou illisibles : ignorées', () => {
   assert.equal(linksById(config).prod.url, 'https://exemple.test/');
 });
 
+test('changer l’hôte SSH met à jour les adresses calculées, sans écrire', () => {
+  const current = configWith();
+  const preview = sanitizeConfigInput(
+    {
+      config: {
+        serverUser: 'reunion',
+        serverHost: 'nouveau-mac.local',
+        lanHost: 'nouveau-mac.local',
+      },
+    },
+    current,
+  );
+  const links = linksById(preview);
+  assert.equal(links.dev.url, `http://nouveau-mac.local:${base.ports.devWeb}/`);
+  assert.equal(links.ssh.url, 'ssh reunion@nouveau-mac.local');
+  assert.equal(
+    probesById(preview)['dev:api'].url,
+    `http://nouveau-mac.local:${base.ports.devApi}/api/health`,
+  );
+  // Aperçu seulement : la configuration courante ne change pas.
+  assert.equal(linksById(current).dev.url, `http://mini.local:${base.ports.devWeb}/`);
+});
+
 test('le formulaire peut vider une adresse, et les clés inconnues sont ignorées', () => {
   const current = configWith({
     prod: 'https://emag.example.org',

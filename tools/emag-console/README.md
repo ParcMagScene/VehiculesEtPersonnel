@@ -81,6 +81,10 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
 
 - **Cible** : `Mac mini (SSH)` (commandes envoyées par `ssh`, `BatchMode`) ou
   `Cette machine` (utile tant que PROD tourne encore sur le Mac personnel).
+  Seuls la liste pm2, la ligne d'état, les journaux, les boutons de commande,
+  la Migration et le navigateur de dossiers suivent la cible. Les sondes,
+  Accès, Réseau et Configuration viennent de la configuration enregistrée :
+  identiques pour les deux cibles (rappel sur chaque panneau).
 - **État** : `pm2 jlist` sur la cible + sondes HTTP depuis le Mac personnel
   (PROD web, PROD API, PROD direct LAN, DEV front, DEV API, DashboardTV).
 - **Commandes** (liste blanche, aucune commande libre n'est exposée) :
@@ -110,7 +114,10 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
   l'adresse calculée depuis le nom et le port. Vide = calcul automatique ; le
   filigrane montre l'adresse utilisée. Seules les URL `http(s)://` sont
   acceptées. Ces adresses servent aux liens de l'onglet Accès et aux sondes
-  d'état, pas aux ports déclarés dans le PDF de pare-feu.
+  d'état, pas aux ports déclarés dans le PDF de pare-feu. Changer l'utilisateur
+  ou l'hôte SSH recalcule les filigranes sans écriture
+  (`POST /api/config/preview`) ; l'hôte LAN suit l'hôte SSH tant qu'il n'a pas
+  été changé. « Enregistrer » applique les adresses.
 - **Migration** : onglet dédié pour déplacer eM@g vers un nouveau poste
   distant. « Vérifier (lecture seule) » affiche les contrôles du poste source
   (base, intégrité `PRAGMA integrity_check` en `-readonly`, commit, WAL) et du

@@ -163,6 +163,13 @@ main {
   font-size: 12px;
 }
 
+/* Mention des panneaux qui suivent la configuration enregistrée, pas la cible. */
+.target-note {
+  margin: 0 0 10px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+}
+
 select,
 input {
   background: #0d131c;

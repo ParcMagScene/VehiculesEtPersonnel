@@ -231,6 +231,14 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Aperçu sans écriture : adresses calculées depuis le formulaire, pour
+    // que taper l'utilisateur ou l'hôte SSH mette à jour les filigranes.
+    if (req.method === 'POST' && pathname === '/api/config/preview') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      return json(res, 200, { links: buildLinks(sanitizeConfigInput(body, loadConfig())) });
+    }
+
     // Mode guidé PROD : aperçu sans écriture, puis application confirmée.
     if (req.method === 'POST' && pathname === '/api/ports/plan') {
       if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });

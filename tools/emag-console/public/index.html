@@ -52,6 +52,10 @@
             <h2>État des services</h2>
             <span id="status-meta" class="meta">—</span>
           </div>
+          <p class="meta target-note">
+            Sondes : adresses de la configuration enregistrée — elles ne changent pas avec la cible.
+            Seule la liste pm2 ci-dessous suit la cible choisie.
+          </p>
           <div id="probes" class="chips"></div>
           <div id="pm2" class="apps"></div>
         </section>
@@ -95,6 +99,9 @@
             <h2>Accès</h2>
             <span class="meta">Prod · Dev · Mobile · DashboardTV</span>
           </div>
+          <p class="meta target-note">
+            Adresses de la configuration enregistrée : ce panneau ne change pas avec la cible.
+          </p>
           <div id="links" class="links"></div>
         </section>
       </section>
@@ -108,6 +115,10 @@
             <a class="btn primary" href="/api/report.pdf" download>Télécharger le PDF</a>
           </div>
         </div>
+          <p class="meta target-note">
+            Adresses de la configuration enregistrée : ce tableau et le PDF ne changent pas avec la
+            cible.
+          </p>
           <div class="table-wrap">
             <table class="access">
               <thead>
@@ -179,6 +190,10 @@
       <section class="tab-panel" id="tab-config" role="tabpanel" aria-labelledby="tab-btn-config" hidden>
         <details class="card" id="config-card" open>
           <summary><h2>Configuration</h2></summary>
+          <p class="meta target-note">
+            Ces champs viennent de la configuration enregistrée : ils sont identiques pour les deux
+            cibles. Les adresses en filigrane suivent l'utilisateur et l'hôte SSH saisis.
+          </p>
           <form id="config-form" class="config-grid">
           <label>Utilisateur SSH<input name="serverUser" autocomplete="off" /></label>
           <label>Hôte SSH (Mac mini)<input name="serverHost" autocomplete="off" /></label>
@@ -202,9 +217,11 @@
             <legend>Adresses des services</legend>
             <p class="meta">
               Laissez vide pour garder l'adresse calculée (nom + port). Seules les URL
-              <code>http(s)://</code> sont acceptées. Ces adresses servent aux liens de l'onglet
-              Accès, aux sondes d'état et au bouton Ouvrir.
+              <code>http(s)://</code> sont acceptées. Ces adresses servent à l'onglet Accès, aux
+              sondes et au bouton Ouvrir ; les filigranes suivent l'utilisateur et l'hôte SSH
+              saisis, sans rien écrire avant « Enregistrer ».
             </p>
+            <span id="addresses-preview" class="meta"></span>
             <label>eM@g PROD<input name="serviceUrls.prod" placeholder="https://…" autocomplete="off" /></label>
             <label>PROD API<input name="serviceUrls.prodApi" placeholder="https://…" autocomplete="off" /></label>
             <label>PROD direct LAN<input name="serviceUrls.prodLan" placeholder="http://…" autocomplete="off" /></label>

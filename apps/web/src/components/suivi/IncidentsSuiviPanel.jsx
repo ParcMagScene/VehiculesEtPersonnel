@@ -25,6 +25,7 @@ const TICKETS_VIRTUALIZE_THRESHOLD = 50;
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
+import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
 import EntityCombobox from '../ui/EntityCombobox';
@@ -436,6 +437,23 @@ function IncidentsSuiviPanel({ currentUser: _currentUser }) {
     setEditorOpen(true);
   }, []);
 
+  // Navigation clavier de la liste des tickets : les flèches changent le ticket
+  // actif (il s'ouvre dans l'éditeur), Entrée ouvre la fiche du ticket choisi.
+  const ticketsListRef = useRef(null);
+  const ticketsNav = useTableKeyboardNav({
+    keys: tickets.map((t) => t.id),
+    activeKey: selectedTicketId,
+    onSelect: (id) => {
+      const ticket = tickets.find((t) => String(t.id) === String(id));
+      if (ticket) startEditingTicket(ticket);
+    },
+    onActivate: (id) => {
+      const ticket = tickets.find((t) => String(t.id) === String(id));
+      if (ticket) startEditingTicket(ticket);
+    },
+    containerRef: ticketsListRef,
+  });
+
   const handleOpenCreate = useCallback(() => {
     skipPrefillRef.current = true;
     setSelectedTicketId(null);
@@ -643,9 +661,17 @@ function IncidentsSuiviPanel({ currentUser: _currentUser }) {
                   );
                 }
                 return (
-                  <ul className="si-ticket-list">
+                  <ul
+                    className="si-ticket-list"
+                    ref={ticketsListRef}
+                    onKeyDown={ticketsNav.onKeyDown}
+                  >
                     {tickets.map((t) => (
-                      <li key={t.id} className="si-ticket-item">
+                      <li
+                        key={t.id}
+                        {...ticketsNav.getRowProps(t.id)}
+                        className={`si-ticket-item${selectedTicketId === t.id ? ' is-selected' : ''}`}
+                      >
                         {renderTicketInner(t)}
                       </li>
                     ))}

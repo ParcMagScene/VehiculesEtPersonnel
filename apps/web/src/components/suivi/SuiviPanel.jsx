@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, DateField, Input, SearchBar } from '@/design-system';
+import { Button, DateField, Input, SearchBar, Toolbar, ToolbarGroup } from '@/design-system';
 
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
@@ -636,33 +636,105 @@ function SuiviPanel({
           </Button>
         </div>
       )}
-      {/* Barre d'onglets */}
-      <div className="suivi-tabs-bar">
-        <Button
-          variant="ghost"
-          className={`suivi-tab ${activeTab === 'fiches' ? 'active' : ''}`}
-          onClick={() => setActiveTab('fiches')}
-        >
-          <ClipboardCheck size={16} />
-          Fiches quotidiennes
-        </Button>
-        <Button
-          variant="ghost"
-          className={`suivi-tab ${activeTab === 'incidents' ? 'active' : ''}`}
-          onClick={() => setActiveTab('incidents')}
-        >
-          <AlertTriangle size={16} />
-          Incidents
-        </Button>
-        <Button
-          variant="ghost"
-          className={`suivi-tab ${activeTab === 'syntheses' ? 'active' : ''}`}
-          onClick={() => setActiveTab('syntheses')}
-        >
-          <FileText size={16} />
-          Synthèses
-        </Button>
+      {/* Sélecteurs d'onglet */}
+      <div className="suivi-tabs-row" role="tablist" aria-label="Onglets du suivi">
+        <div className="suivi-tabs">
+          <Button
+            variant="ghost"
+            role="tab"
+            aria-selected={activeTab === 'fiches'}
+            className={`suivi-tab ${activeTab === 'fiches' ? 'active' : ''}`}
+            onClick={() => setActiveTab('fiches')}
+          >
+            <ClipboardCheck size={16} />
+            Fiches quotidiennes
+          </Button>
+          <Button
+            variant="ghost"
+            role="tab"
+            aria-selected={activeTab === 'incidents'}
+            className={`suivi-tab ${activeTab === 'incidents' ? 'active' : ''}`}
+            onClick={() => setActiveTab('incidents')}
+          >
+            <AlertTriangle size={16} />
+            Incidents
+          </Button>
+          <Button
+            variant="ghost"
+            role="tab"
+            aria-selected={activeTab === 'syntheses'}
+            className={`suivi-tab ${activeTab === 'syntheses' ? 'active' : ''}`}
+            onClick={() => setActiveTab('syntheses')}
+          >
+            <FileText size={16} />
+            Synthèses
+          </Button>
+        </div>
       </div>
+
+      {/* Toolbar : filtres + recherche + actions sur les items cochés */}
+      {activeTab === 'fiches' && (
+        <Toolbar className="suivi-toolbar" label="Filtres et actions du suivi">
+          <ToolbarGroup grow wrap>
+            <SearchBar
+              className="suivi-toolbar-search"
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Rechercher un personnel…"
+              size="sm"
+            />
+            <label className="suivi-toolbar-filter" title="Afficher uniquement les favoris">
+              <Input
+                type="checkbox"
+                checked={onlyFavorites}
+                onChange={(e) => setOnlyFavorites(e.target.checked)}
+              />
+              <span>Favoris seulement</span>
+            </label>
+          </ToolbarGroup>
+
+          <ToolbarGroup className="suivi-toolbar-actions">
+            {selectedKeysForDate.length > 0 && (
+              <>
+                <span className="suivi-toolbar-count">
+                  {selectedKeysForDate.length} sélectionné
+                  {selectedKeysForDate.length > 1 ? 's' : ''}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="suivi-btn suivi-btn-batch-pdf"
+                  onClick={handleBatchExportPdf}
+                  disabled={batchExporting}
+                  title={`Exporter ${selectedKeysForDate.length} fiche(s) en PDF`}
+                >
+                  {batchExporting ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <Download size={13} />
+                  )}
+                  PDF
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="suivi-btn suivi-btn-batch-print"
+                  onClick={handleBatchPrint}
+                  disabled={batchPrinting}
+                  title={`Imprimer ${selectedKeysForDate.length} fiche(s) recto-verso`}
+                >
+                  {batchPrinting ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <Printer size={13} />
+                  )}
+                  Imprimer
+                </Button>
+              </>
+            )}
+          </ToolbarGroup>
+        </Toolbar>
+      )}
 
       {activeTab === 'fiches' && (
         <div className="suivi-fiches-layout">
@@ -671,15 +743,6 @@ function SuiviPanel({
             <h3 className="suivi-sidebar-title">
               <Users size={16} /> Personnel
             </h3>
-
-            <div className="suivi-search-wrap">
-              <SearchBar
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder="Rechercher un personnel…"
-                size="sm"
-              />
-            </div>
 
             <div className="suivi-person-list" ref={personListRef}>
               {personnelSource.length === 0 ? (
@@ -715,49 +778,7 @@ function SuiviPanel({
                         />
                         <span>Tous permanents</span>
                       </label>
-                      <label className="suivi-select-all" title="Afficher uniquement les favoris">
-                        <Input
-                          type="checkbox"
-                          checked={onlyFavorites}
-                          onChange={(e) => setOnlyFavorites(e.target.checked)}
-                        />
-                        <span>Favoris seulement</span>
-                      </label>
                     </div>
-                    {selectedKeysForDate.length > 0 && (
-                      <div className="suivi-batch-actions">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="suivi-btn suivi-btn-batch-pdf"
-                          onClick={handleBatchExportPdf}
-                          disabled={batchExporting}
-                          title={`Exporter ${selectedKeysForDate.length} fiche(s) en PDF`}
-                        >
-                          {batchExporting ? (
-                            <Loader2 size={13} className="animate-spin" />
-                          ) : (
-                            <Download size={13} />
-                          )}
-                          PDF
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="suivi-btn suivi-btn-batch-print"
-                          onClick={handleBatchPrint}
-                          disabled={batchPrinting}
-                          title={`Imprimer ${selectedKeysForDate.length} fiche(s) recto-verso`}
-                        >
-                          {batchPrinting ? (
-                            <Loader2 size={13} className="animate-spin" />
-                          ) : (
-                            <Printer size={13} />
-                          )}
-                          Imprimer
-                        </Button>
-                      </div>
-                    )}
                   </div>
                   <div className="suivi-groups-stack">
                     {/* Groupe Permanents */}

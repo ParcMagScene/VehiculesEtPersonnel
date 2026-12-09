@@ -223,6 +223,17 @@
   display: flex;
   align-items: stretch;
   gap: 6px;
+  border-radius: var(--radius-md);
+}
+
+.si-ticket-item.is-selected {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 1px;
+}
+
+.si-ticket-item:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 1px;
 }
 
 .si-ticket-row-actions {

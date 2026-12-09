@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
@@ -72,6 +76,41 @@ export function setupAdminRoutes(
     } catch (error) {
       logger.error(error);
       res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+    }
+  });
+
+  // Sauvegarde complète de la base, en lecture seule.
+  // `db.backup()` utilise l'API SQLite « online backup » : elle lit la base
+  // (journal WAL compris) sans y écrire. Le fichier temporaire est supprimé
+  // dès que l'envoi est terminé.
+  app.get('/api/admin/database-backup', authenticateToken, requireAdmin, async (req, res) => {
+    const stamp = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+    const filename = `emag-sauvegarde-${stamp}.db`;
+    let dir = null;
+    try {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'emag-backup-'));
+      const file = path.join(dir, filename);
+      await db.backup(file);
+      const { size } = fs.statSync(file);
+      res.setHeader('Content-Type', 'application/vnd.sqlite3');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(size));
+      res.setHeader('Cache-Control', 'no-store');
+      const cleanup = () => fs.rm(dir, { recursive: true, force: true }, () => {});
+      const stream = fs.createReadStream(file);
+      stream.on('error', (error) => {
+        logger.error('GET /api/admin/database-backup (envoi) :', error.message);
+        cleanup();
+        res.destroy();
+      });
+      res.on('close', cleanup);
+      stream.pipe(res);
+    } catch (error) {
+      if (dir) fs.rm(dir, { recursive: true, force: true }, () => {});
+      logger.error('GET /api/admin/database-backup :', error.message);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, error: 'Sauvegarde de la base impossible' });
+      }
     }
   });
 

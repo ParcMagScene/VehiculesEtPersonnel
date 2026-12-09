@@ -12,6 +12,14 @@ export function registerAdminMethods(ApiClient) {
       return this.request(`/config/${key}`, { method: 'POST', body: JSON.stringify(value) });
     },
 
+    // Sauvegarde complète de la base : copie cohérente (sqlite3 .backup),
+    // en lecture seule — la base n'est pas modifiée.
+    async downloadDatabaseBackup() {
+      const blob = await this.requestBlob('/admin/database-backup');
+      const stamp = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
+      return { blob, filename: `emag-sauvegarde-${stamp}.db` };
+    },
+
     // Gestion des utilisateurs (admin)
     async getAuthorizedEmails() {
       return this.request('/authorized-emails');

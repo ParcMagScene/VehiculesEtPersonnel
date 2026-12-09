@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Cloud,
+  Database,
   Download,
   Edit2,
   Fingerprint,
@@ -144,6 +145,7 @@ const ManagementPanel = ({
   const [draggedIndex, setDraggedIndex] = useState(null);
   const [draggedSection, setDraggedSection] = useState(null);
   const [importStatus, setImportStatus] = useState('');
+  const [backupLoading, setBackupLoading] = useState(false);
   const [showLocationDialog, setShowLocationDialog] = useState(false);
   const [locationToEdit, setLocationToEdit] = useState(null);
   const [showMapPanel, setShowMapPanel] = useState(false);
@@ -154,8 +156,6 @@ const ManagementPanel = ({
   const [companyAddress, setCompanyAddress] = useState('');
   const _autocompleteRef = useRef(null);
   const _inputRef = useRef(null);
-
-  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (!initialVehicleToEdit) return;
@@ -928,46 +928,24 @@ const ManagementPanel = ({
     }
   };
 
-  // Fonction d'import des données
-  const handleImportData = async (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-
+  // Téléchargement d'une sauvegarde du serveur : copie cohérente de la base
+  // (`sqlite3 .backup` côté API), en lecture seule — rien n'est écrit en base.
+  const handleBackupDownload = async () => {
+    setBackupLoading(true);
+    setImportStatus('⏳ Préparation de la sauvegarde…');
     try {
-      const text = await file.text();
-      const backupData = JSON.parse(text);
-
-      setImportStatus(
-        `⏳ Import de ${backupData.reservations?.length || 0} réservations en cours...`,
-      );
-
-      // Importer dans IndexedDB - ATTENDRE que TOUTES les sauvegardes soient terminées
-      const savePromises = [];
-      for (const [storeName, items] of Object.entries(backupData)) {
-        savePromises.push(saveToIndexedDB(storeName, items));
-      }
-      await Promise.all(savePromises);
-
-      // Mettre à jour les états locaux
-      if (backupData.vehicles) setVehicles(backupData.vehicles);
-      if (backupData.reservations) setReservations(backupData.reservations);
-      if (backupData.clients) setClients(backupData.clients);
-      if (backupData.drivers) setDrivers(backupData.drivers);
-      if (backupData.locations) setLocations(backupData.locations);
-      if (backupData.maintenances) setMaintenances(backupData.maintenances);
-      if (backupData.calendarConfig) setCalendarConfig(backupData.calendarConfig);
-
-      setImportStatus(
-        `✅ ${backupData.reservations?.length || 0} réservations sauvegardées ! Rechargement...`,
-      );
-
-      // Attendre 500ms pour que l'utilisateur voie le message, puis recharger
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
+      const { blob, filename } = await api.downloadDatabaseBackup();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+      setImportStatus('✅ Sauvegarde téléchargée');
     } catch (err) {
-      console.error('Erreur import:', err);
-      setImportStatus("❌ Erreur lors de l'import : " + err.message);
+      setImportStatus('❌ Sauvegarde impossible : ' + err.message);
+    } finally {
+      setBackupLoading(false);
       setTimeout(() => setImportStatus(''), 5000);
     }
   };
@@ -1406,10 +1384,7 @@ const ManagementPanel = ({
             <div className="sync-section">
               <h3>📦 Import / Export des données</h3>
               <div className="sync-info">
-                <p>
-                  Sauvegardez ou restaurez toutes vos données (véhicules, réservations, clients,
-                  etc.)
-                </p>
+                <p>Sauvegardez toutes vos données depuis le serveur (base complète ou JSON)</p>
               </div>
 
               <div className="sync-form">
@@ -1419,20 +1394,14 @@ const ManagementPanel = ({
                     Exporter toutes les données
                   </Button>
 
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept=".json"
-                    className="u-hidden"
-                    onChange={handleImportData}
-                  />
                   <Button
                     variant="ghost"
-                    className="import-button"
-                    onClick={() => fileInputRef.current?.click()}
+                    className="backup-button"
+                    onClick={handleBackupDownload}
+                    disabled={backupLoading}
                   >
-                    <Upload size={20} />
-                    Importer des données
+                    <Database size={20} />
+                    {backupLoading ? 'Préparation…' : 'Télécharger la sauvegarde du serveur'}
                   </Button>
                 </div>
 
@@ -1448,18 +1417,16 @@ const ManagementPanel = ({
                   <h4>ℹ️ Utilisation :</h4>
                   <ul>
                     <li>
-                      <strong>Export :</strong> Télécharge un fichier JSON avec toutes vos données
+                      <strong>Sauvegarde du serveur :</strong> télécharge un fichier SQLite complet,
+                      copié à chaud avec <code>sqlite3 .backup</code>. La base n'est pas modifiée.
                     </li>
                     <li>
-                      <strong>Import :</strong> Remplace toutes les données actuelles par celles du
-                      fichier
+                      <strong>Export JSON :</strong> Télécharge un fichier JSON des données du
+                      navigateur (véhicules, réservations, clients…)
                     </li>
                     <li>
-                      <strong>⚠️ Attention :</strong> L'import écrase complètement les données
-                      existantes
-                    </li>
-                    <li>
-                      Utile pour transférer vos données entre différents navigateurs ou appareils
+                      La sauvegarde SQLite est la seule copie complète : elle contient toutes les
+                      tables du serveur.
                     </li>
                   </ul>
                 </div>

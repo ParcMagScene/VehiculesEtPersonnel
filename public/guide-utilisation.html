@@ -249,7 +249,7 @@
 
     <div class="url-box">
         <div class="label">🔗 Accès à l'application</div>
-        <div class="url">http://votre-serveur:4173</div>
+        <div class="url">https://magsav.duckdns.org</div>
     </div>
 
     <div class="section">
@@ -259,15 +259,15 @@
             <span class="step-number">1</span>
             <div class="step-content">
                 <strong>Accéder à l'application</strong><br>
-                Ouvrez votre navigateur et allez sur <code>http://votre-serveur:4173</code>
+                Ouvrez votre navigateur et allez sur <code>https://magsav.duckdns.org</code>
             </div>
         </div>
 
         <div class="step">
             <span class="step-number">2</span>
             <div class="step-content">
-                <strong>Configurer Google Calendar (optionnel)</strong><br>
-                Cliquez sur l'icône ⚙️ en haut à droite → Onglet "Synchronisation" → Entrez votre Client ID OAuth 2.0
+                <strong>Configurer Google Calendar (optionnel, administrateur)</strong><br>
+                Cliquez sur l'icône ⚙️ en haut à droite → Configuration → Config Google → Entrez votre Client ID OAuth 2.0
             </div>
         </div>
 
@@ -360,7 +360,7 @@
             </div>
             <ul>
                 <li>Gérer depuis ⚙️ → Onglet "Lieux"</li>
-                <li>Utilisation de Google Maps pour l'autocomplétions</li>
+                <li>Autocomplétion d'adresses avec Google Maps, si une clé API est configurée</li>
                 <li>Sélection rapide dans les formulaires de réservation</li>
             </ul>
         </div>
@@ -371,7 +371,7 @@
                 Synchronisation Google Calendar
             </div>
             <ul>
-                <li>Configurez via ⚙️ → Onglet "Synchronisation"</li>
+                <li>Configurez via ⚙️ → Configuration → Config Google (administrateur)</li>
                 <li>Les événements Google Calendar s'affichent au-dessus du planning</li>
                 <li>Calendrier partagé : tous les utilisateurs voient les mêmes événements</li>
                 <li>Connexion individuelle avec compte Google</li>
@@ -384,11 +384,18 @@
     <div class="section">
         <h2>💾 Import / Export de Données</h2>
 
+        <div class="info">
+            <strong>ℹ️ Réservé aux administrateurs :</strong> ⚙️ → Configuration → Import / Export.
+            Ces boutons agissent sur la copie locale du navigateur (véhicules, réservations, clients,
+            conducteurs, lieux, interventions, configuration du calendrier). Ils ne remplacent pas
+            les données du serveur.
+        </div>
+
         <h3>Exporter vos données</h3>
         <div class="step">
             <span class="step-number">1</span>
             <div class="step-content">
-                Cliquez sur ⚙️ → Onglet "Synchronisation"
+                Cliquez sur ⚙️ → Configuration → Import / Export
             </div>
         </div>
         <div class="step">
@@ -408,7 +415,7 @@
         <div class="step">
             <span class="step-number">1</span>
             <div class="step-content">
-                Cliquez sur ⚙️ → Onglet "Synchronisation"
+                Cliquez sur ⚙️ → Configuration → Import / Export
             </div>
         </div>
         <div class="step">
@@ -425,11 +432,11 @@
         </div>
 
         <div class="warning">
-            <strong>⚠️ Attention :</strong> L'import remplace complètement toutes les données actuelles. Exportez d'abord vos données si vous souhaitez les conserver.
+            <strong>⚠️ Attention :</strong> L'import remplace la copie locale du navigateur, puis la page se recharge. Les données du serveur restent la source de vérité.
         </div>
 
         <div class="success">
-            <strong>✅ Utilisation :</strong> Parfait pour transférer vos données entre différents ordinateurs ou navigateurs.
+            <strong>✅ Utilisation :</strong> L'export sert de sauvegarde JSON. L'import recharge ce fichier dans le navigateur.
         </div>
     </div>
 
@@ -481,7 +488,7 @@
             <span class="step-number">4</span>
             <div class="step-content">
                 <strong>Configurer les origines autorisées</strong><br>
-                Ajoutez : <code>http://votre-serveur:4173</code>
+                Ajoutez : <code>https://magsav.duckdns.org</code>
             </div>
         </div>
 
@@ -505,7 +512,7 @@
             <span class="step-number">7</span>
             <div class="step-content">
                 <strong>Configurer dans l'application</strong><br>
-                ⚙️ → Synchronisation → Collez le Client ID et l'ID du calendrier
+                ⚙️ → Configuration → Config Google → Collez le Client ID et l'ID du calendrier
             </div>
         </div>
     </div>
@@ -515,8 +522,7 @@
 
         <h3>Comment accéder depuis un autre ordinateur ?</h3>
         <div class="info">
-            Sur l'autre ordinateur, modifiez le fichier <code>/etc/hosts</code> (Mac/Linux) ou <code>C:\Windows\System32\drivers\etc\hosts</code> (Windows) et ajoutez :<br>
-            <code>IP_SERVEUR votre-domaine.example.com</code>
+            Ouvrez <code>https://magsav.duckdns.org</code> dans le navigateur de l'autre ordinateur, puis connectez-vous avec votre compte. Aucune installation et aucune modification de fichier ne sont nécessaires.
         </div>
 
         <h3>Les réservations importées n'apparaissent pas ?</h3>
@@ -534,7 +540,7 @@
 
         <h3>Comment partager le calendrier avec mes collaborateurs ?</h3>
         <div class="info">
-            L'application utilise IndexedDB (stockage local du navigateur). Pour partager, chaque utilisateur doit accéder à la même URL. Pour un calendrier Google partagé, créez un calendrier dans Google Calendar et partagez-le avec tous les utilisateurs.
+            Les données sont enregistrées sur le serveur, pas dans le navigateur. Chaque collaborateur ouvre <code>https://magsav.duckdns.org</code>, se connecte avec son compte et voit les mêmes réservations. Pour les événements Google Calendar, créez un calendrier partagé dans Google Calendar et partagez-le avec tous les utilisateurs.
         </div>
     </div>
 
@@ -560,7 +566,7 @@
 
     <div class="footer">
         <p><strong>Planning Véhicules eM@g</strong></p>
-        <p>Version 1.1 - Décembre 2026</p>
+        <p>Version 1.2 - Décembre 2026</p>
         <p>Document mis à jour le 9 décembre 2026</p>
     </div>
 </body>

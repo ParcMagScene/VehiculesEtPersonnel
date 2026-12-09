@@ -33,7 +33,7 @@
 
 ### Vue Calendrier
 
-- **Vues** : Semaine / Mois / Année / Planning (boutons en haut)
+- **Vues** : Jour / Semaine / Mois / Année / Affaire (boutons en haut)
 - **Navigation** : Flèches ← → ou clic sur le sélecteur de période
 - **Créer une réservation** : Clic sur cellule vide → formulaire (véhicule, dates, affaire, conducteur)
 - **Modifier** : Clic sur réservation existante → édition ou suppression
@@ -43,33 +43,43 @@
 
 | Bouton | Fonction |
 |--------|----------|
-| **Nouvelle réservation** | Créer une réservation véhicule |
-| **Nouvelle affectation** | Affecter du personnel à une mission |
-| **Nouvelle affaire** | Créer un dossier projet |
-| **Aide** | Documentation contextuelle |
-| **Gestion** | Panel d'administration (multi-onglets) |
-| **Module** | Menu déroulant pour accéder aux modules |
+| **Aide** | Guide d'utilisation, raccourcis et FAQ |
+| **Imports & Documents** (icône ↓) | Hub d'imports et de documents |
+| **Clair / Sombre** | Bascule le thème |
+| **Onglets modules** | Véhicules, Planning, Équipements, Affaires, Commandes, Stocks, Annuaire, Vidéo (admin), Contrôles |
+| **Cloche** | Notifications : interventions, demandes d'accès, demandes de réservation |
+| **Messages** | Messagerie temps réel |
+| **Mailing** | Templates et envois groupés |
+| **Sonos** | Ouvre le contrôle Sonos dans une fenêtre |
+| **⚙️ Gestion** | Panneau d'administration (multi-onglets) |
+| **Avatar** | Mon profil, Mon espace, Préférences, Changer d'utilisateur, Se déconnecter |
 
 ### Modules accessibles
 
+Onglets du bandeau (source : `apps/web/src/router/routes.config.js`) :
+
 | Module | Icône | Description |
 |--------|-------|-------------|
-| Véhicules | 🚗 | Calendrier & planning véhicules |
-| Personnel | 👷 | Personnes, compétences, missions, planning |
-| Affaires | 📎 | Dossiers projets, BL, pièces jointes |
-| Catalogue | 📦 | Équipements catalogue (familles, catégories) |
+| Véhicules | 🚗 | Calendrier et planning des véhicules, interventions |
+| Planning | 🗓️ | Planning du personnel et des tâches |
 | Équipements | 🏷️ | Matériel individualisé (UID, SAV, localisation) |
-| Camions | 🚛 | Modèles de camions (chargement 3D) |
-| Communication | 📢 | Événements d'entreprise, notes internes, planning tâches avec affectation d'affaires, import BL lot |
-| Dashboard TV | 📺 | Affichage dynamique : écrans, playlists, Sonos, apparence, couleurs |
-| Mon Espace | 👤 | Espace personnel de l'utilisateur |
-| Mailing | ✉️ | Templates, envoi groupé, historique campagnes |
-| Messagerie | 💬 | Conversations temps réel entre utilisateurs |
+| Affaires | 📎 | Dossiers projets, BL, pièces jointes |
+| Commandes | 🛒 | Commandes fournisseurs, réception |
+| Stocks | 📊 | Mouvements de stock, inventaire |
 | Annuaire | 📒 | Clients, fournisseurs, prestataires, contacts |
-| Dashboard Écrans | 📺 | Affichage dynamique : écrans, playlists, médias, Sonos |
-| Congés | 🏖️ | Demandes, approbation, solde, planning intégré |
-| Stock | 📊 | Mouvements de stock, inventaire |
-| Commandes | 🛒 | Commandes fournisseurs |
+| Vidéo | 🎥 | Caméras (administrateur uniquement) |
+| Contrôles | 🛡️ | Contrôles et échéances |
+
+Dans ⚙️ **Gestion** :
+
+| Groupe | Entrées |
+|--------|---------|
+| Mon compte | Compte et mot de passe |
+| Gestion | Véhicules, Annuaire, Équipements, Stocks, Caméras vidéo, Dashboard TV (admin) |
+| Configuration (admin) | Config Google, Plan Dépôt, Accès Mobile, Import / Export |
+| Administration (admin) | Utilisateurs |
+
+Hors bandeau : Messages et Mailing s'ouvrent depuis leurs boutons du header ; Mon espace s'ouvre depuis le menu de l'avatar. Personnel et Congés sont accessibles depuis le module Planning et l'app mobile.
 
 ---
 
@@ -94,8 +104,8 @@
 
 ### Mode Hors Ligne
 
-- ✅ Consultation des données récentes (cache)
-- ✅ Création de réservations (synchronisées au retour réseau)
+- ✅ Consultation des données déjà chargées (cache du navigateur)
+- ❌ Création et modification : elles demandent le serveur. Hors réseau, l'action échoue.
 - ❌ Modifications temps réel
 
 ---
@@ -188,14 +198,6 @@ Un admin peut attribuer les droits lors de l'approbation d'une demande d'accès 
 - Recherche globale sur tous les types
 - Import CSV/Excel de contacts
 
-### Dashboard Écrans
-- Gestion multi-écrans d'affichage dynamique
-- Playlists de contenu, médias, messages
-- Templates de mise en page, messages de bienvenue
-- Contrôle Sonos, règles de couleurs, icônes localisation
-- Prévisualisation TV temps réel
-- Logs d'activité
-
 ### Stock & Commandes
 - Mouvements entrées/sorties, inventaire
 - Commandes fournisseurs, lignes de commande, suivi réception
@@ -235,6 +237,12 @@ Un admin peut attribuer les droits lors de l'approbation d'une demande d'accès 
 |----------|----------|
 | Événements non synchronisés | Vérifiez l'auth Google, réautorisez dans Paramètres. Délai : 5-10 min. |
 
+### Données & stockage
+
+Les réservations, affaires, équipements et les autres données sont enregistrées sur le serveur (base SQLite). Le navigateur garde une copie de cache pour afficher plus vite et pour relire les données récentes sans réseau.
+
+Cette copie n'est pas la source de vérité : deux utilisateurs connectés au même serveur voient les mêmes données. Les boutons Import / Export de ⚙️ → Configuration agissent sur la copie du navigateur, pas sur la base du serveur.
+
 ---
 
 ## 🎓 Astuces
@@ -269,6 +277,6 @@ Un admin peut attribuer les droits lors de l'approbation d'une demande d'accès 
 
 ---
 
-**Version :** 4.3
+**Version :** 4.4
 **Dernière mise à jour :** 9 décembre 2026
 © eM@g — Usage interne uniquement

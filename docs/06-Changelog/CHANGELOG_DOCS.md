@@ -5,6 +5,28 @@ Format : [Keep a Changelog](https://keepachangelog.com)
 
 ---
 
+## [1.37.0] — 2026-12-09
+
+### Fixed — affirmations obsolètes dans l'aide utilisateur
+
+- **`public/guide-utilisation.html`** : la FAQ ne dit plus que les données
+  vivent dans IndexedDB. Elle dit que les données sont sur le serveur et que
+  chaque utilisateur connecté voit les mêmes. L'accès depuis un autre poste
+  passe par `https://magsav.duckdns.org`, sans modification du fichier
+  `hosts`. Import / Export décrit tel qu'il fonctionne : copie locale du
+  navigateur, réservée aux admins, sans écriture sur le serveur. Les chemins
+  de configuration Google passent par ⚙️ → Configuration → Config Google.
+  Version 1.2.
+- **`docs/03-Guides/GUIDE_UTILISATEUR.md`** : table des boutons du header et
+  table des modules alignées sur `routes.config.js` (9 modules + contenu du
+  panneau Gestion) ; modules disparus retirés (Catalogue, Camions,
+  Communication, Dashboard Écrans) ; vues du calendrier corrigées (Jour,
+  Semaine, Mois, Année, Affaire) ; le mode hors ligne mobile ne promet plus
+  de création de réservations synchronisée (aucune file d'attente dans le
+  code) ; nouvelle section « Données & stockage ». Version 4.4.
+
+---
+
 ## [1.36.0] — 2026-12-09
 
 ### Changed — calendrier de dates et renumérotation d'affaire

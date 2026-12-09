@@ -9,11 +9,11 @@
  * Aucune commande libre n'est exposée : seules les actions de lib/actions.js
  * peuvent être lancées, avec des commandes dérivées de la configuration.
  */
-import http from 'node:http'
-import fs from 'node:fs'
-import path from 'node:path'
-import { spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   CONFIG_PATH,
   buildAccessMatrix,
@@ -21,22 +21,29 @@ import {
   loadConfig,
   sanitizeConfigInput,
   saveConfig,
-} from './lib/config.js'
-import { buildAccessPdf } from './lib/pdf.js'
-import { FIXED_PORTS, GUIDED_PORTS, applyPortChanges, planPortChanges } from './lib/ports.js'
-import { MAX_ENTRIES, buildBrowseCommand, parseBrowseOutput, placeLabel } from './lib/browse.js'
-import { runOnTarget, sshTarget } from './lib/remote.js'
+} from './lib/config.js';
+import { buildAccessPdf } from './lib/pdf.js';
+import { FIXED_PORTS, GUIDED_PORTS, applyPortChanges, planPortChanges } from './lib/ports.js';
+import { MAX_ENTRIES, buildBrowseCommand, parseBrowseOutput, placeLabel } from './lib/browse.js';
+import { runOnTarget, sshTarget } from './lib/remote.js';
 import {
   ACTIONS,
   buildCommand,
   buildLogsCommand,
   buildStatusCommand,
   isAction,
-} from './lib/actions.js'
-import { probeAll } from './lib/probes.js'
+} from './lib/actions.js';
+import { probeAll } from './lib/probes.js';
+import {
+  applyMigration,
+  checkStepPrerequisites,
+  isStep,
+  planMigration,
+  validateDestination,
+} from './lib/migration.js';
 
-const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
-const TARGETS = new Set(['server', 'local'])
+const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const TARGETS = new Set(['server', 'local']);
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -44,64 +51,64 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
-}
+};
 
 /** Une seule action mutante à la fois par cible (pas de double déploiement). */
-const busy = new Map()
+const busy = new Map();
 
 function json(res, status, payload) {
-  const body = JSON.stringify(payload)
+  const body = JSON.stringify(payload);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-  })
-  res.end(body)
+  });
+  res.end(body);
 }
 
 function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
-    let raw = ''
+    let raw = '';
     req.on('data', (chunk) => {
-      raw += chunk
+      raw += chunk;
       if (raw.length > limit) {
-        reject(new Error('corps de requête trop volumineux'))
-        req.destroy()
+        reject(new Error('corps de requête trop volumineux'));
+        req.destroy();
       }
-    })
+    });
     req.on('end', () => {
       try {
-        resolve(raw ? JSON.parse(raw) : {})
+        resolve(raw ? JSON.parse(raw) : {});
       } catch {
-        reject(new Error('JSON invalide'))
+        reject(new Error('JSON invalide'));
       }
-    })
-    req.on('error', reject)
-  })
+    });
+    req.on('error', reject);
+  });
 }
 
 // Port réellement écouté, renseigné au démarrage (EMAG_CONSOLE_PORT ou config).
-let activeConsolePort = 0
+let activeConsolePort = 0;
 
 function sameOrigin(req) {
-  const origin = req.headers.origin
-  if (!origin) return true // curl / CLI local, pas de navigateur
-  let url
+  const origin = req.headers.origin;
+  if (!origin) return true; // curl / CLI local, pas de navigateur
+  let url;
   try {
-    url = new URL(origin)
+    url = new URL(origin);
   } catch {
-    return false
+    return false;
   }
-  const port = activeConsolePort || loadConfig().consolePort
+  const port = activeConsolePort || loadConfig().consolePort;
   return (
     url.protocol === 'http:' &&
     (url.hostname === '127.0.0.1' || url.hostname === 'localhost') &&
     Number(url.port || 80) === port
-  )
+  );
 }
 
 function parsePm2(stdout) {
-  const start = stdout.indexOf('[')
-  if (start === -1) throw new Error('sortie pm2 illisible')
+  const start = stdout.indexOf('[');
+  if (start === -1) throw new Error('sortie pm2 illisible');
   return JSON.parse(stdout.slice(start)).map((proc) => ({
     name: proc.name,
     status: proc?.pm2_env?.status || 'unknown',
@@ -110,26 +117,26 @@ function parsePm2(stdout) {
     cpu: proc?.monit?.cpu ?? null,
     memory: proc?.monit?.memory ?? null,
     port: proc?.pm2_env?.PORT ? Number(proc.pm2_env.PORT) : null,
-  }))
+  }));
 }
 
 async function collectStatus(target) {
-  const config = loadConfig()
+  const config = loadConfig();
   const [pm2Result, probes] = await Promise.all([
     runOnTarget(config, target, buildStatusCommand(config), { timeoutMs: 15_000 }),
     probeAll(config),
-  ])
+  ]);
 
-  let apps = []
-  let error = null
+  let apps = [];
+  let error = null;
   if (pm2Result.code === 0) {
     try {
-      apps = parsePm2(pm2Result.stdout)
+      apps = parsePm2(pm2Result.stdout);
     } catch (parseError) {
-      error = parseError.message
+      error = parseError.message;
     }
   } else {
-    error = (pm2Result.stderr || pm2Result.stdout || 'échec de pm2 jlist').trim().slice(-800)
+    error = (pm2Result.stderr || pm2Result.stdout || 'échec de pm2 jlist').trim().slice(-800);
   }
 
   return {
@@ -144,20 +151,20 @@ async function collectStatus(target) {
     apps,
     probes,
     busy: busy.get(target) || null,
-  }
+  };
 }
 
 async function runAction(target, action) {
-  if (!isAction(action)) throw new Error(`Action inconnue : ${action}`)
-  if (busy.has(target)) throw new Error(`Une action est déjà en cours (${busy.get(target)})`)
+  if (!isAction(action)) throw new Error(`Action inconnue : ${action}`);
+  if (busy.has(target)) throw new Error(`Une action est déjà en cours (${busy.get(target)})`);
 
-  const config = loadConfig()
-  const command = buildCommand(config, action, target)
-  busy.set(target, action)
+  const config = loadConfig();
+  const command = buildCommand(config, action, target);
+  busy.set(target, action);
   try {
     const result = await runOnTarget(config, target, command, {
       timeoutMs: ACTIONS[action].timeoutMs,
-    })
+    });
     return {
       action,
       target,
@@ -167,39 +174,39 @@ async function runAction(target, action) {
       durationMs: result.durationMs,
       output: `${result.stdout}`.trim(),
       error: `${result.stderr}`.trim(),
-    }
+    };
   } finally {
-    busy.delete(target)
+    busy.delete(target);
   }
 }
 
 function serveStatic(req, res, pathname) {
-  const safe = pathname === '/' ? '/index.html' : pathname
-  const filePath = path.join(PUBLIC_DIR, path.normalize(safe))
+  const safe = pathname === '/' ? '/index.html' : pathname;
+  const filePath = path.join(PUBLIC_DIR, path.normalize(safe));
   if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== PUBLIC_DIR) {
-    res.writeHead(403).end('Forbidden')
-    return
+    res.writeHead(403).end('Forbidden');
+    return;
   }
   fs.readFile(filePath, (error, content) => {
     if (error) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found')
-      return
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+      return;
     }
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream',
       'Cache-Control': 'no-store',
-    })
-    res.end(content)
-  })
+    });
+    res.end(content);
+  });
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`)
-  const { pathname, searchParams } = url
+  const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+  const { pathname, searchParams } = url;
 
   try {
     if (req.method === 'GET' && pathname === '/api/config') {
-      const config = loadConfig()
+      const config = loadConfig();
       return json(res, 200, {
         config,
         links: buildLinks(config),
@@ -207,13 +214,13 @@ const server = http.createServer(async (req, res) => {
         guidedPorts: GUIDED_PORTS,
         fixedPorts: FIXED_PORTS,
         configPath: CONFIG_PATH,
-      })
+      });
     }
 
     if (req.method === 'PUT' && pathname === '/api/config') {
-      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
-      const body = await readBody(req)
-      const config = saveConfig(sanitizeConfigInput(body))
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      const config = saveConfig(sanitizeConfigInput(body));
       return json(res, 200, {
         config,
         links: buildLinks(config),
@@ -221,121 +228,167 @@ const server = http.createServer(async (req, res) => {
         guidedPorts: GUIDED_PORTS,
         fixedPorts: FIXED_PORTS,
         configPath: CONFIG_PATH,
-      })
+      });
     }
 
     // Mode guidé PROD : aperçu sans écriture, puis application confirmée.
     if (req.method === 'POST' && pathname === '/api/ports/plan') {
-      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
-      const body = await readBody(req)
-      const target = body.target || 'local'
-      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      const target = body.target || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
       if (busy.has(target)) {
-        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` })
+        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` });
       }
-      return json(res, 200, await planPortChanges(loadConfig(), target, body.ports))
+      return json(res, 200, await planPortChanges(loadConfig(), target, body.ports));
     }
 
     if (req.method === 'POST' && pathname === '/api/ports/apply') {
-      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
-      const body = await readBody(req)
-      const target = body.target || 'local'
-      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
-      if (body.confirm !== true) return json(res, 400, { error: 'confirmation requise' })
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      const target = body.target || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      if (body.confirm !== true) return json(res, 400, { error: 'confirmation requise' });
       if (busy.has(target)) {
-        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` })
+        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` });
       }
-      busy.set(target, 'ports:apply')
+      busy.set(target, 'ports:apply');
       try {
-        const config = loadConfig()
-        const result = await applyPortChanges(config, target, body.ports)
+        const config = loadConfig();
+        const result = await applyPortChanges(config, target, body.ports);
         if (result.applied) {
-          saveConfig({ ...config, ports: { ...config.ports, ...result.values } })
+          saveConfig({ ...config, ports: { ...config.ports, ...result.values } });
         }
-        return json(res, 200, result)
+        return json(res, 200, result);
       } finally {
-        busy.delete(target)
+        busy.delete(target);
+      }
+    }
+
+    // Migration guidée : aperçu en lecture seule (aucune écriture).
+    if (req.method === 'POST' && pathname === '/api/migration/plan') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      const target = body.target || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      const destination = validateDestination(body.destination);
+      if (!destination.ok) return json(res, 400, { error: destination.error });
+      if (busy.has(target)) {
+        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` });
+      }
+      const dbRel =
+        typeof body.dbRel === 'string' && /^[\w./-]+\.db$/.test(body.dbRel)
+          ? body.dbRel
+          : undefined;
+      return json(res, 200, await planMigration(loadConfig(), target, destination, dbRel));
+    }
+
+    // Migration guidée : application d'une étape, après confirmation explicite.
+    if (req.method === 'POST' && pathname === '/api/migration/apply') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      const target = body.target || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      if (body.confirm !== true) return json(res, 400, { error: 'confirmation requise' });
+      if (!isStep(body.step)) return json(res, 400, { error: 'étape inconnue' });
+      const destination = validateDestination(body.destination);
+      if (!destination.ok) return json(res, 400, { error: destination.error });
+      if (busy.has(target)) {
+        return json(res, 409, { error: `Une action est déjà en cours (${busy.get(target)})` });
+      }
+      const config = loadConfig();
+      const dbRel =
+        typeof body.dbRel === 'string' && /^[\w./-]+\.db$/.test(body.dbRel)
+          ? body.dbRel
+          : undefined;
+      const prerequisite = await checkStepPrerequisites(config, destination, body.step, dbRel);
+      if (!prerequisite.ok) return json(res, 409, { error: prerequisite.error });
+      busy.set(target, `migration:${body.step}`);
+      try {
+        return json(res, 200, await applyMigration(config, target, destination, body.step, dbRel));
+      } finally {
+        busy.delete(target);
       }
     }
 
     // Récapitulatif imprimable : tous les ports/adresses + règles pare-feu.
     if (req.method === 'GET' && pathname === '/api/report.pdf') {
-      const config = loadConfig()
-      const pdf = buildAccessPdf(config, buildAccessMatrix(config))
-      const date = new Date().toISOString().slice(0, 10)
+      const config = loadConfig();
+      const pdf = buildAccessPdf(config, buildAccessMatrix(config));
+      const date = new Date().toISOString().slice(0, 10);
       res.writeHead(200, {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="emag-acces-pare-feu-${date}.pdf"`,
         'Content-Length': pdf.length,
         'Cache-Control': 'no-store',
-      })
-      res.end(pdf)
-      return
+      });
+      res.end(pdf);
+      return;
     }
 
     if (req.method === 'GET' && pathname === '/api/status') {
-      const target = searchParams.get('target') || 'local'
-      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
-      return json(res, 200, await collectStatus(target))
+      const target = searchParams.get('target') || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      return json(res, 200, await collectStatus(target));
     }
 
     if (req.method === 'POST' && pathname === '/api/action') {
-      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
-      const body = await readBody(req)
-      const target = body.target || 'local'
-      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
-      return json(res, 200, await runAction(target, body.action))
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const body = await readBody(req);
+      const target = body.target || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      return json(res, 200, await runAction(target, body.action));
     }
 
     if (req.method === 'GET' && pathname === '/api/logs') {
-      const target = searchParams.get('target') || 'local'
-      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
-      const which = searchParams.get('which') === 'dev' ? 'dev' : 'prod'
-      const lines = Math.min(Math.max(Number(searchParams.get('lines')) || 120, 20), 500)
-      const config = loadConfig()
+      const target = searchParams.get('target') || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      const which = searchParams.get('which') === 'dev' ? 'dev' : 'prod';
+      const lines = Math.min(Math.max(Number(searchParams.get('lines')) || 120, 20), 500);
+      const config = loadConfig();
       const result = await runOnTarget(
         config,
         target,
         buildLogsCommand(config, target, which, lines),
         { timeoutMs: 20_000 },
-      )
+      );
       return json(res, 200, {
         target,
         which,
         ok: result.code === 0,
         output: (result.stdout || result.stderr || '').trim(),
-      })
+      });
     }
 
     // Navigation de dossiers (locale ou sur le Mac mini) pour renseigner les
     // chemins du projet sans les taper. Lecture seule, dossiers uniquement.
     if (req.method === 'GET' && pathname === '/api/browse') {
-      const target = searchParams.get('target') || 'local'
-      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' })
-      const requested = (searchParams.get('path') || '').trim().slice(0, 4096)
-      if (/[\u0000-\u001f]/.test(requested)) return json(res, 400, { error: 'chemin invalide' })
+      const target = searchParams.get('target') || 'local';
+      if (!TARGETS.has(target)) return json(res, 400, { error: 'cible inconnue' });
+      const requested = (searchParams.get('path') || '').trim().slice(0, 4096);
+      if (/[\u0000-\u001f]/.test(requested)) return json(res, 400, { error: 'chemin invalide' });
 
-      const config = loadConfig()
+      const config = loadConfig();
       const start =
-        requested || (target === 'local' ? config.localProjectDir : config.serverProjectDir)
+        requested || (target === 'local' ? config.localProjectDir : config.serverProjectDir);
       const result = await runOnTarget(
         config,
         target,
         buildBrowseCommand(start, { fallbackToHome: !requested }),
         { timeoutMs: 20_000, cwd: '/' },
-      )
+      );
       if (result.code !== 0) {
-        const message = (result.stderr || result.stdout || 'lecture impossible').trim().slice(-400)
-        return json(res, 200, { ok: false, target, error: message.replace(/^__ERR__/, '') })
+        const message = (result.stderr || result.stdout || 'lecture impossible').trim().slice(-400);
+        return json(res, 200, { ok: false, target, error: message.replace(/^__ERR__/, '') });
       }
 
-      const parsed = parseBrowseOutput(result.stdout)
-      const home = parsed.places[0] || ''
+      const parsed = parseBrowseOutput(result.stdout);
+      const home = parsed.places[0] || '';
       const entries = parsed.entries
         .map((entry) => ({ ...entry, path: path.posix.join(parsed.path, entry.name) }))
         .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-        .slice(0, MAX_ENTRIES)
-      const parent = !parsed.path || parsed.path === '/' ? null : path.posix.dirname(parsed.path)
+        .slice(0, MAX_ENTRIES);
+      const parent = !parsed.path || parsed.path === '/' ? null : path.posix.dirname(parsed.path);
       return json(res, 200, {
         ok: true,
         target,
@@ -343,50 +396,50 @@ const server = http.createServer(async (req, res) => {
         parent,
         places: parsed.places.map((place) => ({ path: place, label: placeLabel(place, home) })),
         entries,
-      })
+      });
     }
 
     if (req.method === 'POST' && pathname === '/api/ssh-test') {
-      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' })
-      const config = loadConfig()
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origine refusée' });
+      const config = loadConfig();
       const result = await runOnTarget(config, 'server', 'echo ok && uname -n', {
         timeoutMs: 15_000,
-      })
+      });
       return json(res, 200, {
         ok: result.code === 0,
         host: sshTarget(config),
         durationMs: result.durationMs,
         output: `${result.stdout}${result.stderr}`.trim(),
-      })
+      });
     }
 
-    if (req.method === 'GET') return serveStatic(req, res, pathname)
+    if (req.method === 'GET') return serveStatic(req, res, pathname);
 
-    return json(res, 405, { error: 'méthode non supportée' })
+    return json(res, 405, { error: 'méthode non supportée' });
   } catch (error) {
-    return json(res, 500, { error: String(error?.message || error) })
+    return json(res, 500, { error: String(error?.message || error) });
   }
-})
+});
 
-const config = loadConfig()
-const port = Number(process.env.EMAG_CONSOLE_PORT) || config.consolePort
-activeConsolePort = port
-const url = `http://127.0.0.1:${port}/`
+const config = loadConfig();
+const port = Number(process.env.EMAG_CONSOLE_PORT) || config.consolePort;
+activeConsolePort = port;
+const url = `http://127.0.0.1:${port}/`;
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`🖥️  Console eM@g — ${url}`)
-  console.log(`   Configuration : ${CONFIG_PATH}`)
-  console.log(`   Serveur       : ${sshTarget(config)} (projet ${config.serverProjectDir})`)
+  console.log(`🖥️  Console eM@g — ${url}`);
+  console.log(`   Configuration : ${CONFIG_PATH}`);
+  console.log(`   Serveur       : ${sshTarget(config)} (projet ${config.serverProjectDir})`);
   if (!process.argv.includes('--no-open')) {
-    spawn('open', [url], { stdio: 'ignore', detached: true }).unref()
+    spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
   }
-})
+});
 
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') {
-    console.error(`❌ Port ${port} déjà utilisé — lancez avec EMAG_CONSOLE_PORT=4320.`)
+    console.error(`❌ Port ${port} déjà utilisé — lancez avec EMAG_CONSOLE_PORT=4320.`);
   } else {
-    console.error('❌ Erreur serveur console :', error)
+    console.error('❌ Erreur serveur console :', error);
   }
-  process.exit(1)
-})
+  process.exit(1);
+});

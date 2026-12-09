@@ -1,30 +1,34 @@
-import { execFileSync } from 'node:child_process'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-export const CONFIG_DIR = path.join(os.homedir(), '.emag-console')
-export const CONFIG_PATH = path.join(CONFIG_DIR, 'config.json')
+export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+export const CONFIG_DIR = path.join(os.homedir(), '.emag-console');
+export const CONFIG_PATH = path.join(CONFIG_DIR, 'config.json');
 
 function detectedHost() {
   // `os.hostname()` renvoie « …localdomain » sur macOS ; le nom Bonjour
   // (scutil LocalHostName) est celui que le LAN et `ssh` résolvent.
   if (process.platform === 'darwin') {
     try {
-      const name = execFileSync('scutil', ['--get', 'LocalHostName'], { encoding: 'utf8' }).trim()
-      if (name) return `${name}.local`
+      const name = execFileSync('scutil', ['--get', 'LocalHostName'], { encoding: 'utf8' }).trim();
+      if (name) return `${name}.local`;
     } catch {
       /* scutil indisponible : repli ci-dessous */
     }
   }
-  const host = os.hostname().trim().replace(/\.localdomain$/, '').replace(/\.local$/, '')
-  return `${host}.local`
+  const host = os
+    .hostname()
+    .trim()
+    .replace(/\.localdomain$/, '')
+    .replace(/\.local$/, '');
+  return `${host}.local`;
 }
 
 export function defaultConfig() {
-  const host = detectedHost()
+  const host = detectedHost();
   return {
     // Mac mini (serveur) — joint en SSH depuis le Mac personnel
     serverUser: os.userInfo().username,
@@ -37,6 +41,8 @@ export function defaultConfig() {
     publicHost: 'magsav.duckdns.org',
     lanHost: host,
     consolePort: 4319,
+    // Adresses saisies à la main (vide = calculée depuis nom + port).
+    serviceUrls: defaultServiceUrls(),
     ports: {
       // Internet (Caddy)
       prodHttps: 443,
@@ -65,16 +71,52 @@ export function defaultConfig() {
     // Fichiers/binaires utilisés par le mode guidé des ports PROD.
     caddyfilePath: '/opt/homebrew/etc/Caddyfile',
     caddyBin: '/opt/homebrew/bin/caddy',
-  }
+  };
 }
 
 function asString(value, fallback) {
-  return typeof value === 'string' ? value.trim() : fallback
+  return typeof value === 'string' ? value.trim() : fallback;
+}
+
+/**
+ * Clés des adresses de service modifiables depuis « Configuration →
+ * Adresses des services ». Chaque clé correspond à un lien de l'onglet
+ * Accès (et à une sonde du haut de page).
+ */
+export const SERVICE_URL_KEYS = Object.freeze([
+  'prod',
+  'prodApi',
+  'prodLan',
+  'dev',
+  'devApi',
+  'mobile',
+  'tv',
+]);
+
+function defaultServiceUrls() {
+  return Object.fromEntries(SERVICE_URL_KEYS.map((key) => [key, '']));
+}
+
+/**
+ * Une adresse saisie doit être une URL http(s) absolue. Toute autre valeur
+ * est ignorée (l'adresse calculée reste utilisée) : sans cette garde, un
+ * `javascript:` ou un texte libre finirait dans un bouton « Ouvrir ».
+ */
+function asServiceUrl(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? trimmed : '';
+  } catch {
+    return '';
+  }
 }
 
 function asPort(value, fallback) {
-  const port = Number(value)
-  return Number.isInteger(port) && port > 0 && port < 65536 ? port : fallback
+  const port = Number(value);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : fallback;
 }
 
 /**
@@ -83,18 +125,20 @@ function asPort(value, fallback) {
  * macOS) : les accepter depuis le formulaire produirait un PDF de pare-feu
  * faux. Toute valeur fournie pour ces ports est donc ignorée.
  */
-export const EDITABLE_PORT_KEYS = new Set(['devWeb', 'devApi'])
+export const EDITABLE_PORT_KEYS = new Set(['devWeb', 'devApi']);
 
 /** Fusionne un objet partiel (fichier ou formulaire) avec les défauts, en validant. */
 export function normalizeConfig(raw = {}) {
-  const base = defaultConfig()
+  const base = defaultConfig();
   // Tous les ports sont lus depuis le fichier (le mode guidé y écrit les
   // valeurs réellement appliquées) ; le formulaire, lui, ne peut modifier que
   // EDITABLE_PORT_KEYS via `sanitizeConfigInput`.
-  const ports = { ...base.ports }
-  for (const key of Object.keys(ports)) ports[key] = asPort(raw?.ports?.[key], ports[key])
-  const pm2 = { ...base.pm2 }
-  for (const key of Object.keys(pm2)) pm2[key] = asString(raw?.pm2?.[key], pm2[key])
+  const ports = { ...base.ports };
+  for (const key of Object.keys(ports)) ports[key] = asPort(raw?.ports?.[key], ports[key]);
+  const pm2 = { ...base.pm2 };
+  for (const key of Object.keys(pm2)) pm2[key] = asString(raw?.pm2?.[key], pm2[key]);
+  const serviceUrls = defaultServiceUrls();
+  for (const key of SERVICE_URL_KEYS) serviceUrls[key] = asServiceUrl(raw?.serviceUrls?.[key]);
 
   return {
     serverUser: asString(raw?.serverUser, base.serverUser),
@@ -105,11 +149,12 @@ export function normalizeConfig(raw = {}) {
     publicHost: asString(raw?.publicHost, base.publicHost),
     lanHost: asString(raw?.lanHost, base.lanHost),
     consolePort: asPort(raw?.consolePort, base.consolePort),
+    serviceUrls,
     ports,
     pm2,
     caddyfilePath: asString(raw?.caddyfilePath, base.caddyfilePath),
     caddyBin: asString(raw?.caddyBin, base.caddyBin),
-  }
+  };
 }
 
 /**
@@ -118,31 +163,44 @@ export function normalizeConfig(raw = {}) {
  * exclusivement par le mode guidé (après écriture réelle des fichiers).
  */
 export function sanitizeConfigInput(raw, current = loadConfig()) {
-  const input = raw?.config ?? raw ?? {}
-  const ports = { ...current.ports }
+  const input = raw?.config ?? raw ?? {};
+  const ports = { ...current.ports };
   for (const key of EDITABLE_PORT_KEYS) {
-    if (input?.ports?.[key] !== undefined) ports[key] = input.ports[key]
+    if (input?.ports?.[key] !== undefined) ports[key] = input.ports[key];
   }
   // Le formulaire n'envoie que api/web/media : sans fusion, un `bin` pm2
   // personnalisé serait remplacé par la valeur par défaut à chaque save.
-  const pm2Input = input?.pm2 && typeof input.pm2 === 'object' ? input.pm2 : {}
-  return normalizeConfig({ ...current, ...input, ports, pm2: { ...current.pm2, ...pm2Input } })
+  const pm2Input = input?.pm2 && typeof input.pm2 === 'object' ? input.pm2 : {};
+  // Adresses des services : une valeur vide remet l'adresse calculée.
+  const urlsInput =
+    input?.serviceUrls && typeof input.serviceUrls === 'object' ? input.serviceUrls : {};
+  const serviceUrls = { ...current.serviceUrls };
+  for (const key of SERVICE_URL_KEYS) {
+    if (urlsInput[key] !== undefined) serviceUrls[key] = urlsInput[key];
+  }
+  return normalizeConfig({
+    ...current,
+    ...input,
+    ports,
+    pm2: { ...current.pm2, ...pm2Input },
+    serviceUrls,
+  });
 }
 
 export function loadConfig() {
   try {
-    const text = fs.readFileSync(CONFIG_PATH, 'utf8')
-    return normalizeConfig(JSON.parse(text))
+    const text = fs.readFileSync(CONFIG_PATH, 'utf8');
+    return normalizeConfig(JSON.parse(text));
   } catch {
-    return defaultConfig()
+    return defaultConfig();
   }
 }
 
 export function saveConfig(raw) {
-  const config = normalizeConfig(raw)
-  fs.mkdirSync(CONFIG_DIR, { recursive: true })
-  fs.writeFileSync(CONFIG_PATH, `${JSON.stringify(config, null, 2)}\n`, 'utf8')
-  return config
+  const config = normalizeConfig(raw);
+  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  fs.writeFileSync(CONFIG_PATH, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+  return config;
 }
 
 /**
@@ -152,8 +210,8 @@ export function saveConfig(raw) {
  * (pm2, Caddy, mediamtx.yml, macOS).
  */
 export function buildAccessMatrix(config) {
-  const { lanHost, publicHost, ports, serverUser, serverHost, consolePort } = config
-  const web = (host, port) => (port === 80 || port === 443 ? host : `${host}:${port}`)
+  const { lanHost, publicHost, ports, serverUser, serverHost, consolePort } = config;
+  const web = (host, port) => (port === 80 || port === 443 ? host : `${host}:${port}`);
   return [
     {
       id: 'caddy-https',
@@ -337,54 +395,81 @@ export function buildAccessMatrix(config) {
       rule: 'Refuser WAN ; bind 127.0.0.1 recommandé',
       source: 'mediamtx.yml',
     },
-  ]
+  ];
 }
 
 /** Liste des accès affichés dans la console (Prod, Dev, Mobile, DashboardTV…). */
 export function buildLinks(config) {
-  const { lanHost, publicHost, ports } = config
+  const { lanHost, publicHost, ports, serviceUrls = {} } = config;
+  // Une adresse saisie dans « Adresses des services » remplace celle
+  // calculée depuis le nom et le port. Vide = calcul automatique.
+  const pick = (key, fallback, hint) =>
+    serviceUrls[key]
+      ? { url: serviceUrls[key], hint: `${hint} · adresse personnalisée` }
+      : { url: fallback, hint };
   return [
     {
       id: 'prod',
       label: 'eM@g PROD (web + PWA)',
-      url: `https://${publicHost}/`,
-      hint: `Caddy :${ports.prodHttps} → vite preview :${ports.prodFront}`,
+      ...pick(
+        'prod',
+        `https://${publicHost}/`,
+        `Caddy :${ports.prodHttps} → vite preview :${ports.prodFront}`,
+      ),
     },
     {
       id: 'prod-health',
       label: 'eM@g PROD — API',
-      url: `https://${publicHost}/api/health`,
-      hint: `API PROD :${ports.prodHttpApi} / :${ports.prodHttpsApi}`,
+      ...pick(
+        'prodApi',
+        `https://${publicHost}/api/health`,
+        `API PROD :${ports.prodHttpApi} / :${ports.prodHttpsApi}`,
+      ),
     },
     {
       id: 'prod-lan',
       label: 'eM@g PROD — direct LAN / VPN',
-      url: `http://${lanHost}:${ports.caddy}/`,
-      hint: `Caddy :${ports.caddy} — ajouter « ${lanHost} » au site Caddyfile pour ce nom (sinon 400)`,
+      ...pick(
+        'prodLan',
+        `http://${lanHost}:${ports.caddy}/`,
+        `Caddy :${ports.caddy} — ajouter « ${lanHost} » au site Caddyfile pour ce nom (sinon 400)`,
+      ),
     },
     {
       id: 'dev',
       label: 'eM@g DEV — front',
-      url: `http://${lanHost}:${ports.devWeb}/`,
-      hint: `Vite :${ports.devWeb}, proxy /api → :${ports.devApi}`,
+      ...pick(
+        'dev',
+        `http://${lanHost}:${ports.devWeb}/`,
+        `Vite :${ports.devWeb}, proxy /api → :${ports.devApi}`,
+      ),
     },
     {
       id: 'dev-api',
       label: 'eM@g DEV — API',
-      url: `http://${lanHost}:${ports.devApi}/api/health`,
-      hint: `node server.js --dev, base vehicules-dev.db`,
+      ...pick(
+        'devApi',
+        `http://${lanHost}:${ports.devApi}/api/health`,
+        `node server.js --dev, base vehicules-dev.db`,
+      ),
     },
     {
       id: 'mobile',
       label: 'Mobile (PWA installable)',
-      url: `https://${publicHost}/`,
-      hint: 'Ajouter à l’écran d’accueil depuis Safari/Chrome mobile',
+      ...pick(
+        'mobile',
+        `https://${publicHost}/`,
+        'Ajouter à l’écran d’accueil depuis Safari/Chrome mobile',
+      ),
     },
     {
       id: 'tv',
       label: 'DashboardTV (kiosque)',
-      url: `https://${publicHost}/tv-client/index.html`,
-      hint: 'Raspberry Pi DashTV / navigateur kiosque',
+      ...pick(
+        'tv',
+        `https://${publicHost}/tv-client/index.html`,
+        'Raspberry Pi DashTV / navigateur kiosque',
+      ),
     },
     {
       id: 'ssh',
@@ -400,5 +485,5 @@ export function buildLinks(config) {
       hint: 'Ouvrir le projet du serveur dans VS Code, depuis le Mac personnel',
       command: true,
     },
-  ]
+  ];
 }

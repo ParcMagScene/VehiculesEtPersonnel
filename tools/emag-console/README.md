@@ -105,6 +105,29 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
   serveur` / `Projet local` sans taper de chemin.
 - **Accès** : tous les liens prêts à ouvrir/copier, y compris `ssh` et
   `code --remote ssh-remote+…` pour VS Code.
+- **Adresses des services** : dans « Configuration », sept champs (PROD, PROD
+  API, PROD direct LAN, DEV front, DEV API, Mobile, DashboardTV) remplacent
+  l'adresse calculée depuis le nom et le port. Vide = calcul automatique ; le
+  filigrane montre l'adresse utilisée. Seules les URL `http(s)://` sont
+  acceptées. Ces adresses servent aux liens de l'onglet Accès et aux sondes
+  d'état, pas aux ports déclarés dans le PDF de pare-feu.
+- **Migration** : onglet dédié pour déplacer eM@g vers un nouveau poste
+  distant. « Vérifier (lecture seule) » affiche les contrôles du poste source
+  (base, intégrité `PRAGMA integrity_check` en `-readonly`, commit, WAL) et du
+  nouveau poste (SSH, Node 22, rsync, sqlite3, curl, espace disque, ports
+  PROD libres), les avertissements, puis les trois étapes avec leurs commandes
+  exactes. Rien n'est écrit avant :
+  1. **pré-copie à chaud** — `rsync` du code, de `public/` et des données
+     (hors base, `backups/`, `node_modules`, `.git`) ; la PROD continue ;
+  2. **copie finale** — arrêt de la PROD, copie cohérente de la base avec
+     `sqlite3 .backup` (jamais `cp` d'une base ouverte), transfert, bascule et
+     `PRAGMA integrity_check` sur le nouveau poste. L'ancien serveur reste
+     arrêté mais intact ;
+  3. **démarrage + contrôles** — `npm ci`, `npm run deploy`, puis `/api/health`,
+     intégrité de la base et `pm2 jlist` sur le nouveau poste.
+  Chaque étape demande une confirmation séparée. La bascule réseau (DuckDNS,
+  routeur, Caddy) reste manuelle : ne laissez jamais les deux serveurs servir
+  le même domaine.
 - **Réseau & pare-feu** : tableau de tous les ports (adresse, protocole,
   écoute, exposition, règle conseillée) et **PDF récapitulatif**
   (`/api/report.pdf`) à imprimer pour configurer le pare-feu du routeur et du

@@ -38,6 +38,9 @@
         <button class="tab" role="tab" id="tab-btn-journaux" aria-controls="tab-journaux" aria-selected="false" data-tab="journaux">
           Journaux
         </button>
+        <button class="tab" role="tab" id="tab-btn-migration" aria-controls="tab-migration" aria-selected="false" data-tab="migration">
+          Migration
+        </button>
         <button class="tab" role="tab" id="tab-btn-config" aria-controls="tab-config" aria-selected="false" data-tab="config">
           Configuration
         </button>
@@ -140,6 +143,39 @@
         </section>
       </section>
 
+      <section class="tab-panel" id="tab-migration" role="tabpanel" aria-labelledby="tab-btn-migration" hidden>
+        <section class="card">
+          <div class="card-head">
+            <h2>Migration vers un nouveau poste</h2>
+            <span class="meta">rsync + sqlite3 .backup — rien n'est écrit sans confirmation</span>
+          </div>
+          <p class="meta">
+            Le plan s'affiche avant toute écriture : contrôles en lecture seule, puis les trois étapes
+            et leurs commandes exactes. Chaque étape demande une confirmation séparée. Deux serveurs ne
+            doivent jamais servir le même domaine : la bascule réseau reste manuelle.
+          </p>
+          <form id="migration-form" class="config-grid">
+            <label>Nouveau poste (utilisateur@hôte)
+              <input name="host" placeholder="utilisateur@nouveau-mac.local" autocomplete="off" />
+            </label>
+            <label>Dossier destination
+              <input name="dir" placeholder="/Users/utilisateur/eM@g" autocomplete="off" />
+            </label>
+            <label>Base à copier
+              <input name="db" value="apps/api/vehicules.db" autocomplete="off" />
+            </label>
+            <div class="row">
+              <button type="submit" class="btn primary">Vérifier (lecture seule)</button>
+              <span id="migration-status" class="meta"></span>
+            </div>
+          </form>
+          <div id="migration-checks" class="chips"></div>
+          <div id="migration-warnings" class="ports-warnings"></div>
+          <div id="migration-steps"></div>
+          <pre id="migration-output" class="output" hidden></pre>
+        </section>
+      </section>
+
       <section class="tab-panel" id="tab-config" role="tabpanel" aria-labelledby="tab-btn-config" hidden>
         <details class="card" id="config-card" open>
           <summary><h2>Configuration</h2></summary>
@@ -162,6 +198,21 @@
           <label>Nom public PROD<input name="publicHost" autocomplete="off" /></label>
           <label>Nom LAN du serveur<input name="lanHost" autocomplete="off" /></label>
           <label>Port console<input name="consolePort" type="number" min="1024" max="65535" /></label>
+          <fieldset>
+            <legend>Adresses des services</legend>
+            <p class="meta">
+              Laissez vide pour garder l'adresse calculée (nom + port). Seules les URL
+              <code>http(s)://</code> sont acceptées. Ces adresses servent aux liens de l'onglet
+              Accès, aux sondes d'état et au bouton Ouvrir.
+            </p>
+            <label>eM@g PROD<input name="serviceUrls.prod" placeholder="https://…" autocomplete="off" /></label>
+            <label>PROD API<input name="serviceUrls.prodApi" placeholder="https://…" autocomplete="off" /></label>
+            <label>PROD direct LAN<input name="serviceUrls.prodLan" placeholder="http://…" autocomplete="off" /></label>
+            <label>DEV front<input name="serviceUrls.dev" placeholder="http://…" autocomplete="off" /></label>
+            <label>DEV API<input name="serviceUrls.devApi" placeholder="http://…" autocomplete="off" /></label>
+            <label>Mobile<input name="serviceUrls.mobile" placeholder="https://…" autocomplete="off" /></label>
+            <label>DashboardTV<input name="serviceUrls.tv" placeholder="https://…" autocomplete="off" /></label>
+          </fieldset>
           <fieldset>
             <legend>Ports appliqués par la console (DEV)</legend>
             <label>DEV front (Vite)<input name="ports.devWeb" type="number" /></label>

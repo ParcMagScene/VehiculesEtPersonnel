@@ -211,6 +211,120 @@ async function applyPorts() {
   }
 }
 
+/* ─── Migration guidée ─── */
+let migrationPlan = null
+
+function readMigrationForm() {
+  const form = $('#migration-form')
+  const dbRel = form.elements.namedItem('db').value.trim() || 'apps/api/vehicules.db'
+  return {
+    destination: {
+      host: form.elements.namedItem('host').value.trim(),
+      dir: form.elements.namedItem('dir').value.trim(),
+    },
+    dbRel,
+  }
+}
+
+function renderMigrationPlan(plan) {
+  $('#migration-checks').innerHTML = (plan.checks || [])
+    .map(
+      (check) => `<div class="chip">
+        <span class="dot ${check.ok ? 'ok' : 'ko'}"></span>
+        <span>${esc(check.label)}</span>
+        <span class="value">${esc(check.detail)}</span>
+      </div>`,
+    )
+    .join('')
+  $('#migration-warnings').innerHTML = (plan.warnings || [])
+    .map((warning) => `<div class="warn">⚠️ ${esc(warning)}</div>`)
+    .join('')
+  $('#migration-steps').innerHTML = (plan.steps || [])
+    .map(
+      (step) => `<div class="group">
+        <h3>${esc(step.label)}</h3>
+        <p class="meta">${esc(step.detail)} — arrêt : ${esc(step.downtime)}</p>
+        <pre class="output">${esc(step.commands.join('\n'))}</pre>
+        <div class="row">
+          <button class="btn ${step.destructive ? 'danger' : 'primary'}" data-migrate-step="${esc(step.id)}" ${plan.ok ? '' : 'disabled'}>
+            ${step.destructive ? 'Appliquer (arrêt de la PROD)' : 'Appliquer'}
+          </button>
+        </div>
+      </div>`,
+    )
+    .join('')
+}
+
+async function planMigration() {
+  const status = $('#migration-status')
+  const output = $('#migration-output')
+  output.hidden = true
+  migrationPlan = null
+  $('#migration-checks').innerHTML = ''
+  $('#migration-warnings').innerHTML = ''
+  $('#migration-steps').innerHTML = ''
+  status.textContent = 'contrôles en lecture seule…'
+  try {
+    const { destination, dbRel } = readMigrationForm()
+    const plan = await api('/api/migration/plan', {
+      method: 'POST',
+      body: JSON.stringify({ target: currentTarget, destination, dbRel }),
+    })
+    migrationPlan = plan
+    renderMigrationPlan(plan)
+    status.textContent = plan.ok
+      ? `✅ pré-vol OK — ${Math.round((plan.needKb || 0) / 1024)} Mo nécessaires, ${plan.source?.DB_BYTES ? Math.round(Number(plan.source.DB_BYTES) / 1024 / 1024) : 0} Mo de base`
+      : `❌ ${plan.errors?.join(' · ') || 'pré-vol incomplet'}`
+  } catch (error) {
+    status.textContent = `❌ ${error.message}`
+  }
+}
+
+async function runMigrationStep(step) {
+  if (!migrationPlan?.ok) return
+  const meta = migrationPlan.steps?.find((entry) => entry.id === step)
+  const target = `${migrationPlan.destination.host}:${migrationPlan.destination.dir}`
+  const confirmed = window.confirm(
+    step === 'final'
+      ? `Arrêter la PROD et copier la base vers ${target} ?\n\nL'ancien serveur restera arrêté mais intact. Le nouveau poste prend le relais après l'étape 3.`
+      : `Lancer « ${meta?.label || step} » vers ${target} ?`,
+  )
+  if (!confirmed) return
+
+  const output = $('#migration-output')
+  output.hidden = false
+  output.classList.remove('error')
+  output.textContent = `▶ ${meta?.label || step}…`
+  document.querySelectorAll('[data-migrate-step]').forEach((button) => (button.disabled = true))
+  try {
+    const data = await api('/api/migration/apply', {
+      method: 'POST',
+      body: JSON.stringify({
+        target: currentTarget,
+        destination: migrationPlan.destination,
+        step,
+        confirm: true,
+      }),
+    })
+    output.classList.toggle('error', !data.ok)
+    output.textContent = [
+      `${data.ok ? '✅' : '❌'} ${meta?.label || step} (${Math.round((data.durationMs || 0) / 1000)} s)`,
+      data.output,
+      data.error,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  } catch (error) {
+    output.classList.add('error')
+    output.textContent = `❌ ${error.message}`
+  } finally {
+    document
+      .querySelectorAll('[data-migrate-step]')
+      .forEach((button) => (button.disabled = !migrationPlan?.ok))
+    refreshStatus({ quiet: true })
+  }
+}
+
 function setFieldValue(name, value) {
   const field = $('#config-form').elements.namedItem(name)
   if (field) field.value = value
@@ -305,6 +419,27 @@ function renderLinks(links) {
     .join('')
 }
 
+/** Lien de l'onglet Accès → clé d'adresse de service modifiable. */
+const LINK_SERVICE_KEYS = {
+  prod: 'prod',
+  'prod-health': 'prodApi',
+  'prod-lan': 'prodLan',
+  dev: 'dev',
+  'dev-api': 'devApi',
+  mobile: 'mobile',
+  tv: 'tv',
+}
+
+/** Affiche l'adresse calculée en filigrane des champs vides. */
+function renderServicePlaceholders(links = []) {
+  const form = $('#config-form')
+  for (const [linkId, key] of Object.entries(LINK_SERVICE_KEYS)) {
+    const input = form.elements.namedItem(`serviceUrls.${key}`)
+    const link = links.find((entry) => entry.id === linkId)
+    if (input && link) input.placeholder = link.url
+  }
+}
+
 function fillForm(config) {
   const form = $('#config-form')
   for (const field of form.elements) {
@@ -341,6 +476,7 @@ async function loadConfig() {
   renderAccess(data.access)
   renderFixedPorts(data.access)
   fillForm(data.config)
+  renderServicePlaceholders(data.links)
   return data.config
 }
 
@@ -427,6 +563,10 @@ document.addEventListener('click', async (event) => {
     loadBrowser(button.dataset.place)
     return
   }
+  if (button.dataset.migrateStep) {
+    runMigrationStep(button.dataset.migrateStep)
+    return
+  }
   if (button.dataset.copy) {
     await navigator.clipboard.writeText(button.dataset.copy)
     const previous = button.textContent
@@ -435,7 +575,7 @@ document.addEventListener('click', async (event) => {
   }
 })
 
-const TABS = ['services', 'acces', 'reseau', 'journaux', 'config']
+const TABS = ['services', 'acces', 'reseau', 'journaux', 'migration', 'config']
 const TAB_KEY = 'emag.console.tab'
 
 function selectTab(name) {
@@ -502,6 +642,11 @@ $('#browser-pick').addEventListener('click', () => {
   $('#browser').close()
 })
 
+$('#migration-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  planMigration()
+})
+
 $('#refresh').addEventListener('click', () => refreshStatus())
 $('#logs-load').addEventListener('click', loadLogs)
 
@@ -519,6 +664,7 @@ $('#config-form').addEventListener('submit', async (event) => {
     renderAccess(data.access)
     renderFixedPorts(data.access)
     fillForm(data.config)
+    renderServicePlaceholders(data.links)
     message.textContent = '✅ enregistré'
     refreshStatus({ quiet: true })
   } catch (error) {

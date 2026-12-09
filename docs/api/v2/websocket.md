@@ -160,7 +160,11 @@ le cookie httpOnly n'est pas partagé (cross-origin).
   `WEBSOCKET_V2_FLAG`, `WEBSOCKET_KNOWN_NAMESPACES`,
   `WEBSOCKET_URL_PREFIX`.
 - `apps/api/ws/auth.js` : `verifyWebSocketRequest`,
-  `extractTokenFromRequest`, `parseCookieHeader`.
+  `explainWebSocketAuthFailure` (code court pour les logs : `no-token`,
+  `bad-signature`, `token-expired`, `payload-without-id`,
+  `no-active-session`, `db-error:*`), `extractTokenFromRequest`,
+  `parseCookieHeader`. Chaque refus `401` d'upgrade écrit une ligne
+  `[ws] upgrade refuse (401) ns=… raison=…` dans les logs du serveur.
 - `apps/api/ws/namespaces/meta.js` : `handleMetaMessage`,
   `buildHeartbeatPayload`, `META_NAMESPACE_NAME`,
   `META_WS_PROTOCOL_VERSION`, `DEFAULT_HEARTBEAT_INTERVAL_MS`.

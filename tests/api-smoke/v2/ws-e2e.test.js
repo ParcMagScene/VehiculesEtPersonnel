@@ -83,6 +83,21 @@ async function waitClose(ws) {
   });
 }
 
+const LISTEN_HOST = '127.0.0.1';
+
+/**
+ * Ferme un serveur de test en attendant vraiment la liberation du port.
+ * Coupe d'abord les sockets restantes : `server.close()` attend les
+ * connexions en cours, et sous charge un client oublie laisse le
+ * handle ouvert pour le test suivant.
+ */
+function closeServer(httpServer) {
+  return new Promise((resolve) => {
+    httpServer.closeAllConnections?.();
+    httpServer.close(() => resolve());
+  });
+}
+
 function bootServer(db, { flagOn = true } = {}) {
   if (flagOn) process.env[WEBSOCKET_V2_FLAG] = '1';
   else delete process.env[WEBSOCKET_V2_FLAG];
@@ -97,7 +112,11 @@ function bootServer(db, { flagOn = true } = {}) {
     heartbeatIntervalMs: 0,
   });
   return new Promise((resolve) => {
-    httpServer.listen(0, () => resolve({ httpServer, wsCore, port: httpServer.address().port }));
+    // Ecoute explicite sur IPv4 : le client vise `127.0.0.1`, sans
+    // ambiguite dual-stack (cause possible de handshake aleatoire).
+    httpServer.listen(0, LISTEN_HOST, () =>
+      resolve({ httpServer, wsCore, port: httpServer.address().port }),
+    );
   });
 }
 
@@ -123,7 +142,7 @@ describe('ws e2e — feature flag off (T-P1-02)', () => {
       assert.ok(result.code !== 1000, `refus attendu quand flag off (code=${result.code})`);
     } finally {
       await wsCore.close();
-      httpServer.close();
+      await closeServer(httpServer);
       db.close();
     }
   });
@@ -157,7 +176,7 @@ describe('ws e2e — namespace meta (T-P1-02)', () => {
       await waitClose(ws);
     } finally {
       await wsCore.close();
-      httpServer.close();
+      await closeServer(httpServer);
       db.close();
     }
   });
@@ -171,7 +190,7 @@ describe('ws e2e — namespace meta (T-P1-02)', () => {
       assert.notEqual(result.code, 1000);
     } finally {
       await wsCore.close();
-      httpServer.close();
+      await closeServer(httpServer);
       db.close();
     }
   });
@@ -190,7 +209,7 @@ describe('ws e2e — namespace meta (T-P1-02)', () => {
       assert.notEqual(result.code, 1000);
     } finally {
       await wsCore.close();
-      httpServer.close();
+      await closeServer(httpServer);
       db.close();
     }
   });
@@ -205,7 +224,7 @@ describe('ws e2e — namespace meta (T-P1-02)', () => {
       assert.notEqual(result.code, 1000);
     } finally {
       await wsCore.close();
-      httpServer.close();
+      await closeServer(httpServer);
       db.close();
     }
   });
@@ -222,7 +241,7 @@ describe('ws e2e — namespace meta (T-P1-02)', () => {
       await waitClose(ws);
     } finally {
       await wsCore.close();
-      httpServer.close();
+      await closeServer(httpServer);
       db.close();
     }
   });

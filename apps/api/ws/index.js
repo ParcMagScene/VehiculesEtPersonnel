@@ -26,7 +26,7 @@ import { WebSocketServer } from 'ws';
 
 import logger from '../logger.js';
 import { eventBus as defaultEventBus } from '../services/eventBus.js';
-import { verifyWebSocketRequest } from './auth.js';
+import { explainWebSocketAuthFailure, verifyWebSocketRequest } from './auth.js';
 import {
   buildHeartbeatPayload,
   DEFAULT_HEARTBEAT_INTERVAL_MS,
@@ -211,6 +211,9 @@ export function attachWebSocketServer(httpServer, options = {}) {
     // Auth. Si echec, 401 avant handshake.
     const authResult = verifyWebSocketRequest({ req, jwtSecret, db });
     if (!authResult) {
+      logger.warn(
+        `[ws] upgrade refuse (401) ns=${parsed.namespace} raison=${explainWebSocketAuthFailure({ req, jwtSecret, db })}`,
+      );
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;

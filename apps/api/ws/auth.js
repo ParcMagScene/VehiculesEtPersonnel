@@ -79,6 +79,48 @@ export function extractTokenFromRequest(req) {
 }
 
 /**
+ * Explique pourquoi une requete d'upgrade serait refusee. Memes
+ * etapes que `verifyWebSocketRequest`, mais retourne un code court
+ * pour les logs (aucun effet de bord).
+ *
+ * Codes : `ok`, `no-token`, `bad-signature`, `token-expired`,
+ * `payload-without-id`, `no-active-session`, `db-error:*`,
+ * `missing-arguments`.
+ *
+ * @param {object} params
+ * @param {import('node:http').IncomingMessage} params.req
+ * @param {string} params.jwtSecret
+ * @param {import('better-sqlite3').Database} params.db
+ * @returns {string}
+ */
+export function explainWebSocketAuthFailure({ req, jwtSecret, db } = {}) {
+  if (!req || !jwtSecret || !db) return 'missing-arguments';
+
+  const token = extractTokenFromRequest(req);
+  if (!token) return 'no-token';
+
+  let payload;
+  try {
+    payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
+  } catch (err) {
+    return err?.name === 'TokenExpiredError' ? 'token-expired' : 'bad-signature';
+  }
+  if (!payload || typeof payload !== 'object' || !payload.id) return 'payload-without-id';
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex').substring(0, 64);
+  try {
+    const session = db
+      .prepare(
+        "SELECT expires_at FROM active_sessions WHERE token_hash = ? AND expires_at > datetime('now')",
+      )
+      .get(tokenHash);
+    return session ? 'ok' : 'no-active-session';
+  } catch (err) {
+    return `db-error:${err?.message || err}`;
+  }
+}
+
+/**
  * Verifie une requete d'upgrade WebSocket : token present, JWT
  * valide, session active en base.
  *

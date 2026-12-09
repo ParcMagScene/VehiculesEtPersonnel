@@ -15,6 +15,44 @@ La configuration vit **hors du dépôt** : `~/.emag-console/config.json`
 (utilisateur SSH, hôte, répertoires, ports, noms pm2, nom public). Elle est
 modifiable depuis l'onglet « Configuration » de l'interface.
 
+## Application macOS (dmg, icône dans le Dock)
+
+```bash
+npm run console:dmg        # construit tools/emag-console/dist/Console-emag.dmg
+```
+
+Ouvrir le dmg, glisser « Console eM@g » dans **Applications**, puis la garder
+dans le Dock (clic droit sur l'icône → Options → **Garder dans le Dock**).
+
+Au clic, l'application :
+
+1. regarde quel processus écoute sur le port console ;
+2. s'il est libre, démarre `tools/emag-console/server.js` en arrière-plan
+   (journal : `~/Library/Logs/emag-console/console.log`) ;
+3. ouvre la console dans le navigateur par défaut.
+
+Si le port est déjà pris par **un autre programme**, une alerte donne son nom
+et son PID, et rien n'est lancé : ouvrir le navigateur afficherait la mauvaise
+application. Si c'est déjà la console, elle est réutilisée (lancement immédiat).
+
+Points utiles :
+
+- le paquet ne contient pas le projet : le lanceur utilise
+  `localProjectDir` de `~/.emag-console/config.json` s'il contient la console,
+  sinon le dossier enregistré au moment de la construction (relancer
+  `npm run console:dmg` si le projet a été déplacé) ;
+- le port vient de `consolePort` (`config.json`), sinon 4319 ;
+  `EMAG_CONSOLE_PORT` le remplace ;
+- un `.app` démarre avec un `PATH` minimal : le lanceur cherche `node` dans
+  Homebrew, dans l'installeur officiel, puis dans le shell de connexion (nvm,
+  fnm, volta) ;
+- un chemin de projet avec des espaces est accepté (config ou dossier
+  enregistré à la construction) ;
+- le paquet est signé ad-hoc : macOS peut demander « Ouvrir » une fois
+  (clic droit → Ouvrir) au premier lancement ;
+- la signature n'est pas notariée : à refaire sur un autre Mac, ou lancer
+  `npm run console:dmg` sur cet autre Mac.
+
 ## Service macOS (démarrage automatique)
 
 ```bash

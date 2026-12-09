@@ -19,6 +19,59 @@
     window.location.reload();
   });
 
+  // ─── Récupération après un déploiement (chunk périmé) ───────────────────
+  // Un ancien index.html ou un cache SW périmé peut demander un fichier JS
+  // supprimé par le nouveau build : la page reste alors figée (logo seul).
+  // On vide les caches emag-* et on recharge, au maximum une fois par minute.
+  function reloadAfterStaleChunk() {
+    var KEY = 'emag-stale-chunk-reload';
+    var last = 0;
+    try {
+      last = Number(sessionStorage.getItem(KEY) || 0);
+    } catch (_e) {
+      last = 0;
+    }
+    if (Date.now() - last < 60000) return;
+    try {
+      sessionStorage.setItem(KEY, String(Date.now()));
+    } catch (_e) {
+      /* noop */
+    }
+    var purge =
+      window.caches && caches.keys
+        ? caches
+            .keys()
+            .then(function (keys) {
+              return Promise.all(
+                keys
+                  .filter(function (k) {
+                    return k.indexOf('emag-') === 0;
+                  })
+                  .map(function (k) {
+                    return caches.delete(k);
+                  })
+              );
+            })
+            .catch(function () {})
+        : Promise.resolve();
+    purge.then(function () {
+      window.location.reload();
+    });
+  }
+
+  var STALE_CHUNK_RE = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+  window.addEventListener(
+    'error',
+    function (e) {
+      if (STALE_CHUNK_RE.test((e && e.message) || '')) reloadAfterStaleChunk();
+    },
+    true
+  );
+  window.addEventListener('unhandledrejection', function (e) {
+    var reason = e && e.reason;
+    if (STALE_CHUNK_RE.test((reason && reason.message) || '')) reloadAfterStaleChunk();
+  });
+
   function notifyUpdate() {
     try {
       window.dispatchEvent(new CustomEvent('emag-sw-update-available'));

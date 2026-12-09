@@ -6,6 +6,9 @@
   align-items: center;
   justify-content: center;
   z-index: var(--z-overlay);
+  /* La carte peut être plus haute que l'écran (téléphone) : on autorise le defilement. */
+  overflow-y: auto;
+  padding: var(--space-4);
 }
 
 .login-container {
@@ -276,9 +279,23 @@
 
 /* Media query pour smartphones */
 @media (max-width: 480px) {
+  /* La carte depasse la hauteur de l'ecran : on part du haut et on laisse
+     defiler, sinon le logo masque le formulaire. */
+  .login-overlay {
+    align-items: flex-start;
+    padding: var(--space-3);
+  }
+
   .login-container {
     padding: var(--space-6);
-    width: 95%;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .login-logo,
+  .login-header img {
+    max-width: 60%;
+    height: auto;
   }
 
   .login-header h1 {

@@ -74,7 +74,13 @@ const detectMobile = () => {
   }
   const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
   const isSmallScreen = window.matchMedia('(max-width: 768px)').matches;
-  return isCoarsePointer && isSmallScreen;
+  if (isCoarsePointer && isSmallScreen) return true;
+  // Certains navigateurs mobiles (Chrome Android avec souris ou stylet appairé,
+  // mode « site pour ordinateur ») ne rapportent pas `pointer: coarse`.
+  // On retombe alors sur l'agent utilisateur, sinon l'écran desktop est servi
+  // sur un écran de téléphone : la page de connexion est alors coupée.
+  const uaIsMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  return isSmallScreen && uaIsMobile;
 };
 
 const normalizeLegacyModule = (moduleId) => {

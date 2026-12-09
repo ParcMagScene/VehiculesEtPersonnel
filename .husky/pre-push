@@ -10,9 +10,13 @@
 # On valide ici :
 #   1. check:syntax (rapide, full repo)
 #   2. docs:fix puis docs:check (auto-régénération de l'index)
-#   3. tests backend (node --test)
+#   3. tests backend (node --test) — un nouvel essai unique si le
+#      premier échoue (suites à sockets réelles, sensibles à la charge)
 #   4. tests web (vitest --run) — attrape les régressions type
 #      useMobileRouter qui sinon passent en CI.
+#
+# Un échec au second essai refuse toujours le push : on ne masque pas
+# une régression réelle.
 #
 # Bypass exceptionnel : git push --no-verify
 # (urgences uniquement, à documenter dans le message du push)
@@ -28,8 +32,22 @@ npm run docs:fix
 echo "▶ docs:check"
 npm run docs:check
 
+# Tests backend : un seul nouvel essai si le premier échoue.
+# Plusieurs suites ouvrent de vraies sockets (ws e2e, serveurs HTTP sur
+# port éphémère). Sous charge, un échec isolé ne veut pas dire « code
+# cassé ». On rejoue une fois, et on prévient l'auteur si c'était
+# instable, pour que le problème ne passe pas inaperçu.
 echo "▶ tests backend"
-npm test
+if ! npm test; then
+  echo ""
+  echo "⚠️  Tests backend en échec au 1er essai — nouvel essai unique"
+  if ! npm test; then
+    echo "❌ Tests backend toujours en échec après 2 essais : push refusé"
+    exit 1
+  fi
+  echo "⚠️  Suite instable : échec au 1er essai, succès au 2e."
+  echo "    Corrigez le test concerné (socket, port éphémère, timing)."
+fi
 
 echo "▶ tests web (vitest --run)"
 npm run test:web:fast

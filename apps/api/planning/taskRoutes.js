@@ -12,6 +12,7 @@ import logger from '../logger.js';
 import { requireNotReadOnly } from '../middleware/authorize.js';
 import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
+import { syncAffaireTasks } from '../services/planning/affaireTaskSync.js';
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
 import { getTaskLocation, resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
 import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
@@ -2054,6 +2055,24 @@ export function setupTaskRoutes(app, authenticateToken) {
                   operationId: nextOperationId,
                 }) || null
               : existing.location_address;
+        // Le lieu est commun à toutes les tâches d'une affaire. Une nouvelle
+        // adresse sans coordonnées annule les anciennes coordonnées.
+        const locationChanged =
+          location_address !== undefined &&
+          (location_address || '').trim() !== (existing.location_address || '').trim();
+        const coordinatesDropped =
+          locationChanged && location_lat === undefined && location_lng === undefined;
+        const effectiveLocationLat = coordinatesDropped
+          ? null
+          : location_lat !== undefined
+            ? location_lat
+            : existing.location_lat;
+        const effectiveLocationLng = coordinatesDropped
+          ? null
+          : location_lng !== undefined
+            ? location_lng
+            : existing.location_lng;
+
         const stmt = db.prepare(`
       UPDATE task_assignments
       SET display_event_id = ?, person_id = ?, date = ?, period = ?, time = ?, end_time = ?, section = ?, title = ?, notes = ?, source_type = ?, source_id = ?, google_event_title = ?, affaire_num = ?, operation_id = ?, status = ?, reservation_id = ?, location_address = ?, location_lat = ?, location_lng = ?, all_day = ?, client_name = ?, modified_by = ?, modified_at = datetime('now')
@@ -2079,13 +2098,30 @@ export function setupTaskRoutes(app, authenticateToken) {
             status || existing.status,
             reservation_id !== undefined ? reservation_id : existing.reservation_id,
             effectiveLocationAddress,
-            location_lat !== undefined ? location_lat : existing.location_lat,
-            location_lng !== undefined ? location_lng : existing.location_lng,
+            effectiveLocationLat,
+            effectiveLocationLng,
             effectiveAllDay !== undefined ? (effectiveAllDay ? 1 : 0) : existing.all_day,
             client_name !== undefined ? client_name : existing.client_name,
             req.user.id,
             targetId,
           );
+
+          // Propage le lieu aux autres tâches de la même affaire
+          // (préparation, chargement, départ, livraison…). La tâche éditée
+          // reçoit déjà ces valeurs : elle est réécrite à l'identique.
+          // Une tâche déplacée vers une autre affaire ne réécrit pas le lieu
+          // des tâches de cette affaire.
+          const affaireChanged = affaire_num !== undefined && affaire_num !== existing.affaire_num;
+          if (locationChanged && nextAffaireNum && !affaireChanged) {
+            syncAffaireTasks(db, {
+              affaireNum: nextAffaireNum,
+              userId: req.user.id,
+              location: effectiveLocationAddress,
+              locationLat: effectiveLocationLat,
+              locationLng: effectiveLocationLng,
+            });
+          }
+
           if (person_id !== undefined) {
             syncTaskAssignment(db, targetId, existing.person_id, person_id);
           }

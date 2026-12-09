@@ -32,7 +32,7 @@
   justify-content: space-between;
   padding: 14px var(--space-5);
   background: linear-gradient(135deg, var(--theme-purple-accent) 0%, var(--theme-secondary) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .lvp-btn-refresh {
@@ -41,7 +41,7 @@
   border-radius: var(--radius-sm);
   padding: 6px;
   cursor: pointer;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: flex;
 }
 
@@ -106,18 +106,18 @@
 
 .lvp-tab.active {
   background: var(--theme-purple-accent);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-weight: 600;
 }
 
 .lvp-tab:not(.active) .lvp-tab-badge {
   background: var(--theme-warning);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .lvp-tab-badge.warn {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .lvp-tab:not(.active) .lvp-tab-badge.warn {
@@ -348,7 +348,7 @@
 
 .lvp-decision-btn.accept {
   background: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .lvp-decision-btn.accept:hover {
@@ -357,7 +357,7 @@
 
 .lvp-decision-btn.refuse {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .lvp-decision-btn.refuse:hover {
@@ -366,7 +366,7 @@
 
 .lvp-decision-btn.modify {
   background: var(--theme-info);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .lvp-decision-btn.modify:hover {
@@ -519,7 +519,7 @@
 
 .lvp-action-btn.confirm {
   font-weight: 600;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
 }
 

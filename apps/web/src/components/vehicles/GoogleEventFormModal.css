@@ -52,7 +52,7 @@
     --modal-header-bg,
     linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-secondary) 100%)
   );
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .event-form-header h2 {
@@ -65,7 +65,7 @@
 .event-form-close {
   background: var(--close-btn-bg);
   border: none;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   width: 28px;
   height: 28px;
   border-radius: var(--radius-full);
@@ -219,7 +219,7 @@
   padding: var(--space-2) var(--space-5);
   border: none;
   background: linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-secondary) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-size: var(--font-base);

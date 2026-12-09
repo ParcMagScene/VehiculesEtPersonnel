@@ -266,7 +266,9 @@ const getPersonTypeLabel = (p) => {
  * Props:
  *   person      — the person object (from the row)
  *   day         — the Date clicked
- *   period      — 'AM' | 'PM'
+ *   endDay      — last Date of a dragged range (default: day)
+ *   period      — 'AM' | 'PM' (start)
+ *   endPeriod   — 'AM' | 'PM' (end, default: period)
  *   skills      — full skills list
  *   editMission — { mission, assignment } if editing (null for create)
  *   onClose     — close handler
@@ -280,6 +282,7 @@ const AssignmentDialog = ({
   day,
   endDay,
   period,
+  endPeriod = period,
   skills,
   positions = [],
   editMission,
@@ -359,6 +362,7 @@ const AssignmentDialog = ({
       return format(new Date(), 'yyyy-MM-dd');
     }
   });
+  // Un glissement peut couvrir le matin puis l'apres-midi : la fin suit endPeriod.
   const [startTime, setStartTime] = useState(
     existingMission
       ? existingMission.startTime || existingMission.start_time || ''
@@ -369,9 +373,9 @@ const AssignmentDialog = ({
   const [endTime, setEndTime] = useState(
     existingMission
       ? existingMission.endTime || existingMission.end_time || ''
-      : period === 'PM'
-        ? '19:00'
-        : '13:00',
+      : endPeriod === 'AM'
+        ? '13:00'
+        : '19:00',
   );
 
   // Jours ON / OFF — pré-remplir depuis mission existante
@@ -1147,6 +1151,16 @@ const AssignmentDialog = ({
             )}
           </div>
 
+          {/* Pre-check des conflits agenda : visible avant l'enregistrement. */}
+          <AssignmentConflictBadge
+            personId={selectedPersonId}
+            startDate={startDate}
+            endDate={endDate}
+            startTime={startTime}
+            endTime={endTime}
+            excludeMissionId={isEdit ? (existingMission?.id ?? null) : null}
+          />
+
           {/* Affaire / Événement */}
           <div className="asd-section">
             <div className="asd-section-label">
@@ -1504,17 +1518,6 @@ const AssignmentDialog = ({
               </FormField>
             </div>
           </div>
-
-          {/* T-P1-05c : pre-check conflits agenda personnel (v2, dogfooding).
-              Non-bloquant : purement informatif, la creation reste possible.
-              En mode multi-affectation, seule la personne principale est
-              verifiee (limite volontaire, cf docs). */}
-          <AssignmentConflictBadge
-            personId={selectedPersonId}
-            startDate={startDate}
-            endDate={endDate}
-            excludeMissionId={isEdit ? (existingMission?.id ?? null) : null}
-          />
 
           {/* Erreur / Succès */}
           {error && (

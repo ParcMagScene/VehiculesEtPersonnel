@@ -16,6 +16,7 @@ import { Accordion, Button, Divider, Input, Select, Tooltip } from '@/design-sys
 
 import { STATUS_COLORS } from '../../constants/colors';
 import { useOverlayScrollbar } from '../../hooks/useOverlayScrollbar';
+import AffaireBadge from '../AffaireBadge';
 import { DAYS_FR, OPS_SECTION_KEYS, SECTIONS } from './planningConstants';
 
 // ═══════════════════════════════════════════════════════════════
@@ -42,9 +43,10 @@ const PlanningDaySection = React.memo(function PlanningDaySection({
   icalLoading,
   onShowIcalManager,
   onRefreshIcal,
+  excludedTaskIds,
 }) {
   const info = SECTIONS[sectionKey];
-  const sectionTasks = grouped[sectionKey] || [];
+  const sectionTasks = (grouped[sectionKey] || []).filter((task) => !excludedTaskIds?.has(task.id));
   const sectionAffaires = affairesBySection[sectionKey] || [];
   const isRdv = sectionKey === 'rdv';
   const isEvenements = sectionKey === 'evenements';
@@ -501,6 +503,8 @@ const PlanningRecurringPanel = React.memo(function PlanningRecurringPanel({
 // ═══════════════════════════════════════════════════════════════
 const PlanningDayView = React.memo(function PlanningDayView({
   grouped,
+  affaireGroups = [],
+  groupedTaskIds,
   affairesBySection,
   googleRdvEvents,
   mergedOtherEvents,
@@ -548,6 +552,7 @@ const PlanningDayView = React.memo(function PlanningDayView({
     icalLoading,
     onShowIcalManager: () => setShowIcalManager((v) => !v),
     onRefreshIcal,
+    excludedTaskIds: groupedTaskIds,
   };
 
   return (
@@ -586,6 +591,27 @@ const PlanningDayView = React.memo(function PlanningDayView({
       </div>
 
       <Divider label="Opérations & Tâches" className="sections-divider" />
+
+      {/* ── Tâches regroupées par affaire (même journée) ── */}
+      {affaireGroups.length > 0 && (
+        <div className="sections-group sections-affaires-group">
+          {affaireGroups.map((group) => (
+            <div className="affaire-group" key={group.num}>
+              <div className="affaire-group-header">
+                <AffaireBadge numero={group.num} type={group.type} size="sm" />
+                <span className="affaire-group-name">{group.name || group.num}</span>
+                <span className="affaire-group-count">
+                  {group.tasks.length} tâches · ordre du workflow
+                </span>
+              </div>
+              <div className="affaire-group-tasks">
+                {group.tasks.map((task) => renderTaskRow(task))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="sections-group sections-ops-group">
         {OPS_SECTION_KEYS.map((key) => (
           <PlanningDaySection key={key} sectionKey={key} {...sectionProps} />

@@ -43,7 +43,7 @@
     --theme-gradient,
     linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))
   );
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 4px 12px var(--btn-primary-shadow);
 }
 
@@ -141,7 +141,7 @@
     --theme-gradient,
     linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))
   );
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 4px 12px var(--btn-primary-shadow);
 }
 
@@ -511,7 +511,7 @@
     --theme-gradient,
     linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))
   );
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   padding: 14px var(--space-6);
   border-radius: var(--radius-xl);

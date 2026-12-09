@@ -27,7 +27,7 @@ export function adaptConflictV2ToV1(conflict) {
     entityId: conflict.entity_id ?? null,
     date: conflict.date ?? null,
     period: conflict.period ?? null,
-    label: conflict.label ?? null,
+    label: conflict.label ?? conflict.description ?? null,
     startDate: conflict.start_date ?? null,
     endDate: conflict.end_date ?? null,
   };

@@ -53,7 +53,7 @@
     --theme-gradient,
     linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))
   ) !important;
-  color: var(--theme-text-inverse) !important;
+  color: var(--theme-text-on-accent) !important;
   box-shadow: 0 1px 3px var(--btn-primary-shadow);
 }
 

@@ -13,6 +13,7 @@ import './StatusBadge.css';
 export default function StatusBadge({ color, size = 'md', icon, className, children, ...rest }) {
   const style = color
     ? {
+        '--badge-color': color,
         backgroundColor: color + '20',
         color: color,
         borderColor: color,

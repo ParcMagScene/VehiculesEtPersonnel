@@ -346,7 +346,7 @@
 
 .csv-import-footer .btn-primary {
   background: var(--color-primary, var(--theme-warning));
-  color: var(--theme-bg-card);
+  color: var(--theme-text-primary);
   border: none;
   padding: var(--space-2) 18px;
   border-radius: var(--radius-md);

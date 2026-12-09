@@ -1,7 +1,7 @@
 /* ═══ MobileHeader ═══ */
 .mobile-header {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: var(--space-2) var(--space-3);
   display: flex;
   align-items: center;
@@ -39,7 +39,7 @@
 .mh-btn {
   background: var(--glass-light);
   border: none;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: var(--space-1-5);
   border-radius: var(--radius-full);
   cursor: pointer;
@@ -65,7 +65,7 @@
   top: -3px;
   right: -3px;
   background: var(--theme-danger);
-  color: var(--theme-bg-card);
+  color: var(--theme-text-primary);
   font-size: var(--font-2xs);
   font-weight: 700;
   min-width: 16px;

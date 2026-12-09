@@ -64,7 +64,7 @@
 
 .display-subtab.active {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: var(--btn-primary-shadow);
 }
 
@@ -87,7 +87,7 @@
   border: none;
   border-radius: var(--radius-md);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -237,7 +237,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .display-list-info {
@@ -297,7 +297,7 @@
 
 .display-media-filters button.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-primary);
 }
 
@@ -316,7 +316,7 @@
   border-radius: var(--radius-sm);
   border: none;
   background: var(--theme-overlay);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -605,7 +605,6 @@
 /* ─── Responsive ─── */
 @media (max-width: 768px) {
   .display-subtabs {
-    order: 2;
     width: 100%;
     overflow-x: auto;
   }
@@ -1002,7 +1001,7 @@
 .btn-danger-sm:hover:not(:disabled) {
   background: var(--btn-danger-hover-bg);
   border-color: var(--btn-danger-hover-bg);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   transform: translateY(-1px);
 }
 
@@ -1273,7 +1272,7 @@
 }
 .dtv-day-tab.active {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: var(--btn-primary-shadow);
 }
 
@@ -1318,7 +1317,7 @@
   gap: var(--space-1);
   padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) 10px;
   background: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-xs);
   font-weight: 700;
   border-radius: var(--radius-2xl);
@@ -1499,7 +1498,7 @@
 }
 .dtv-gif-delete:hover {
   background: var(--btn-danger-hover-bg);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ─── Icon selector + mosaic ─── */
@@ -1978,9 +1977,8 @@
 /* ═══════════════════════════════════════════════════════
    Dashboard Écrans — Layout restructuré + Aperçu TV
    Classes JSX : display-dashboard-header, display-stats-row,
-   display-stat, display-header-actions, display-tabs-container,
-   display-tabs-group, display-tabs-label, display-body,
-   display-tab-content, tv-preview-*, tv-mini-*
+   display-stat, display-header-actions, display-dashboard-bar,
+   display-body, display-subtabs, tv-preview-*, tv-mini-*
    ═══════════════════════════════════════════════════════ */
 
 /* ─── En-tête compact (stats inline + actions) ─── */
@@ -2012,16 +2010,16 @@
   flex-shrink: 0;
 }
 
-/* ─── Conteneur groupes d'onglets (dans la colonne centrale) ─── */
-.display-tabs-container {
+/* ─── Barre du haut : lien vers l'écran TV ─── */
+.display-dashboard-bar {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-3);
-  padding: 0 0 8px;
+  padding: var(--space-2) 16px;
+  background: var(--theme-bg-card);
   border-bottom: var(--space-px) solid var(--theme-border);
   flex-shrink: 0;
-  overflow-x: auto;
-  flex-wrap: wrap;
 }
 
 /* Lien Dashboard TV */
@@ -2043,23 +2041,7 @@
 }
 .display-tv-link:hover {
   background: var(--theme-accent, var(--theme-info));
-  color: var(--theme-bg-card);
-}
-
-.display-tabs-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
-  flex-shrink: 0;
-}
-
-.display-tabs-label {
-  font-size: 0.6rem;
-  font-weight: 700;
-  color: var(--theme-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding-left: var(--space-1);
+  color: var(--theme-text-primary);
 }
 
 /* ─── Corps split layout ─── */
@@ -2069,27 +2051,7 @@
   display: flex;
 }
 
-/* Force le composant Tabs (design system) a prendre toute la hauteur restante
-   pour que .display-tab-content (overflow-y: auto) puisse scroller. Sans ca,
-   .ui-tabs prend la hauteur naturelle du contenu et le scroll ne se declenche
-   jamais (constate onglet Alertes avec 20+ sections). */
-.ui-tabs.display-dashboard-tabs {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.display-tab-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-/* ─── Divider draggable entre config et aperçu ─── */
+/* ─── Divider draggable entre tâches et aperçu ─── */
 .display-split-divider {
   width: var(--space-1-5);
   flex-shrink: 0;
@@ -2689,10 +2651,7 @@
 
 /* ─── Responsive layout restructuré ─── */
 @media (max-width: 768px) {
-  .display-tabs-container {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-1-5);
+  .display-dashboard-bar {
     padding: var(--space-2) 12px;
   }
   .display-body.split {
@@ -2877,7 +2836,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: 0.68rem;
   font-weight: 700;
   cursor: pointer;
@@ -3093,7 +3052,7 @@
 
 .dash-task-item.in-progress .dash-task-status {
   background: var(--theme-warning);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* Status indicator */
@@ -3117,13 +3076,13 @@
 .dash-task-status.done {
   background: var(--theme-success-alt);
   border-color: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .dash-task-status.in-progress {
   background: var(--theme-warning);
   border-color: var(--theme-warning);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* Info */

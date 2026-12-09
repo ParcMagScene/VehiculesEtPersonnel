@@ -32,6 +32,33 @@ function parseDriveLinks(value) {
   }
 }
 
+// Plusieurs affaires peuvent être livrées par une même réservation. `affaire`
+// reste la première pour la rétrocompatibilité.
+function serializeAffaires(payload) {
+  const liste =
+    Array.isArray(payload.affaires) && payload.affaires.length > 0
+      ? payload.affaires
+      : payload.affaire
+        ? [payload.affaire]
+        : [];
+  return JSON.stringify(liste);
+}
+
+function parseAffaires(raw, fallback) {
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        if (parsed.length > 0) return parsed.filter(Boolean);
+        return fallback ? [fallback] : [];
+      }
+    } catch {
+      // Ancien format : texte brut.
+    }
+  }
+  return fallback ? [fallback] : [];
+}
+
 function operationMatchesAffaire(operationId, affaireNum) {
   if (operationId == null || operationId === '') return true;
   return Boolean(
@@ -413,9 +440,9 @@ export function setupVehicleRoutes(
         const stmt = db.prepare(`
       INSERT INTO reservations (id, vehicle_id, start_date, start_period, end_date, end_period, 
                                client_name, driver_name, location_name, prestation_name, 
-                               notes, google_event_id, google_drive_link, affaire, is_tournee, linked_event_ids,
+                               notes, google_event_id, google_drive_link, affaire, affaires, is_tournee, linked_event_ids,
                                rental_price, created_by, modified_by, operation_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
         stmt.run(
@@ -433,6 +460,7 @@ export function setupVehicleRoutes(
           reservation.google_event_id || '',
           reservation.google_drive_link || '',
           reservation.affaire || '',
+          serializeAffaires(reservation),
           reservation.is_tournee ? 1 : 0,
           reservation.linked_event_ids ? JSON.stringify(reservation.linked_event_ids) : null,
           rentalPrice,
@@ -490,6 +518,7 @@ export function setupVehicleRoutes(
           notes: createdReservation.notes,
           googleEventId: createdReservation.google_event_id,
           affaire: createdReservation.affaire,
+          affaires: parseAffaires(createdReservation.affaires, createdReservation.affaire),
           operationId: createdReservation.operation_id,
           isTournee: Boolean(createdReservation.is_tournee),
           linkedEventIds: createdReservation.linked_event_ids
@@ -564,7 +593,8 @@ export function setupVehicleRoutes(
       UPDATE reservations 
       SET vehicle_id = ?, start_date = ?, start_period = ?, end_date = ?, end_period = ?,
           client_name = ?, driver_name = ?, location_name = ?, prestation_name = ?,
-          notes = ?, google_event_id = ?, google_drive_link = ?, affaire = ?, is_tournee = ?, linked_event_ids = ?,
+          notes = ?, google_event_id = ?, google_drive_link = ?, affaire = ?, affaires = ?,
+          is_tournee = ?, linked_event_ids = ?,
           rental_price = ?, operation_id = ?,
           modified_by = ?, modified_at = CURRENT_TIMESTAMP
       WHERE id = ?
@@ -584,6 +614,7 @@ export function setupVehicleRoutes(
           reservation.googleEventId || reservation.google_event_id || '',
           existingDriveLink || '',
           reservation.affaire || '',
+          serializeAffaires(reservation),
           reservation.isTournee || reservation.is_tournee ? 1 : 0,
           reservation.linkedEventIds || reservation.linked_event_ids
             ? JSON.stringify(reservation.linkedEventIds || reservation.linked_event_ids)

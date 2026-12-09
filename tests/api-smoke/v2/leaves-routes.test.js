@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { after, before, describe, it } from 'node:test';
 
 import express from 'express';
@@ -30,14 +31,29 @@ function buildApp(flagOn) {
 }
 
 async function get(app, path) {
-  const server = app.listen(0);
-  const port = server.address().port;
+  // Écoute explicite sur IPv4 : évite de lire le port avant `listening`.
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+
   try {
-    const res = await fetch(`http://127.0.0.1:${port}${path}`);
-    const body = await res.json().catch(() => null);
-    return { status: res.status, body };
+    // `Connection: close` évite qu'une connexion keep-alive survive à la
+    // fermeture du serveur et soit réutilisée par le test suivant.
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+      headers: { connection: 'close' },
+    });
+    const text = await res.text();
+    let body = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = null;
+    }
+    return { status: res.status, body, text };
   } finally {
-    server.close();
+    await new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
   }
 }
 
@@ -74,7 +90,8 @@ describe('v2/leavesRoutes — feature flag', () => {
   it('flag off -> 404 FEATURE_DISABLED sur /protocol', async () => {
     const app = buildApp(false);
     const res = await get(app, '/api/v2/leaves/protocol');
-    assert.equal(res.status, 404);
+    assert.equal(res.status, 404, res.text);
+    assert.ok(res.body, `réponse non JSON: ${res.text}`);
     assert.equal(res.body.success, false);
     assert.equal(res.body.code, 'FEATURE_DISABLED');
   });
@@ -82,7 +99,8 @@ describe('v2/leavesRoutes — feature flag', () => {
   it('flag on -> 200 sur /protocol avec structure attendue', async () => {
     const app = buildApp(true);
     const res = await get(app, '/api/v2/leaves/protocol');
-    assert.equal(res.status, 200);
+    assert.equal(res.status, 200, res.text);
+    assert.ok(res.body, `réponse non JSON: ${res.text}`);
     assert.equal(res.body.success, true);
     assert.equal(res.body.data.protocol_version, LEAVES_PROTOCOL_VERSION);
     assert.deepEqual(res.body.data.capabilities, [...LEAVES_V2_CAPABILITIES]);

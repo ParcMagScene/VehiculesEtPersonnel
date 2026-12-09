@@ -29,7 +29,7 @@
   padding: 14px var(--space-4);
   border-bottom: 1px solid var(--theme-border);
   background: var(--theme-gradient-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   flex-shrink: 0;
 }
 
@@ -45,7 +45,7 @@
 .msg-header-btn {
   background: var(--glass-light);
   border: none;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   width: 32px;
   height: 32px;
   min-width: 32px;
@@ -107,7 +107,7 @@
   height: 38px;
   border-radius: var(--radius-full);
   background: var(--theme-gradient-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -157,7 +157,7 @@
   height: 18px;
   border-radius: var(--radius-full);
   background: var(--theme-indigo);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-2xs);
   font-weight: 700;
   display: flex;
@@ -249,7 +249,7 @@
   justify-content: center;
   font-size: 11px;
   font-weight: 700;
-  color: var(--theme-text-inverse, #fff);
+  color: var(--theme-text-on-accent, #fff);
   flex-shrink: 0;
   user-select: none;
   text-transform: uppercase;
@@ -287,7 +287,7 @@
 
 .msg-bubble-wrapper.sent .msg-bubble {
   background: var(--theme-gradient-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-bottom-right-radius: 4px;
 }
 
@@ -378,7 +378,7 @@
   height: 36px;
   border-radius: var(--radius-full);
   background: var(--theme-gradient-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   cursor: pointer;
   display: flex;
@@ -604,7 +604,7 @@
 
 .msg-new-actions .msg-btn-start {
   background: var(--theme-gradient-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .msg-new-actions .msg-btn-start:disabled {

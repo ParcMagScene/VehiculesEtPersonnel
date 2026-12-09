@@ -1,4 +1,4 @@
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 import React, { useMemo, useRef, useState } from 'react';
 
 import { Button, EntityCombobox, Input, ModalLayout, Select, Textarea } from '@/design-system';
@@ -6,8 +6,21 @@ import { Button, EntityCombobox, Input, ModalLayout, Select, Textarea } from '@/
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { formatCurrency } from '../../utils/formatUtils';
+import { getAllowedNext } from '../../utils/orders/v2Adapters';
 import AddressAutocomplete from '../AddressAutocomplete';
 import { ORDER_STATUS, QUOTE_STATUS, UNITS } from './ordersConstants';
+
+// Le serveur n'accepte que les transitions de la matrice ORDER_TRANSITIONS
+// (cf. apps/api/orders/_helpers.js). On n'affiche donc que ces statuts.
+function buildStatusOptions(table, currentStatus, selected) {
+  if (!currentStatus) return Object.keys(table);
+  const list = [
+    currentStatus,
+    ...getAllowedNext(currentStatus, table === QUOTE_STATUS ? 'quote' : 'order'),
+  ];
+  if (selected && !list.includes(selected)) list.push(selected);
+  return list;
+}
 
 // ═══ Formulaire Commande ═══
 export const OrderFormModal = React.memo(({ order, suppliers, onSave, onClose }) => {
@@ -56,10 +69,25 @@ export const OrderFormModal = React.memo(({ order, suppliers, onSave, onClose })
     [form.items],
   );
   const totalTTC = totalHT * (1 + (form.tva_rate || 0) / 100);
+  const statusOptions = useMemo(
+    () => buildStatusOptions(ORDER_STATUS, order?.id ? order.status : null, form.status),
+    [order, form.status],
+  );
 
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const { resetDirty, guardClose } = useDirtyForm(form, { confirmer: confirm });
   const handleSafeClose = guardClose(onClose);
+
+  // Vider la commande : retire toutes les lignes du formulaire.
+  const handleClearItems = () => {
+    confirm({
+      title: 'Vider la commande',
+      message: `Retirer les ${form.items.length} ligne(s) de cette commande ?`,
+      onConfirm: () => setForm((f) => ({ ...f, items: [] })),
+    });
+  };
+  // Une commande existante peut être enregistrée sans ligne (commande vidée).
+  const canSave = form.items.some((i) => i.designation) || (order?.id && form.items.length === 0);
 
   return (
     <>
@@ -80,7 +108,7 @@ export const OrderFormModal = React.memo(({ order, suppliers, onSave, onClose })
                 resetDirty();
                 onSave(form);
               }}
-              disabled={!form.items.some((i) => i.designation)}
+              disabled={!canSave}
             >
               <Check size={16} /> {order?.id ? 'Enregistrer' : 'Créer la commande'}
             </Button>
@@ -159,13 +187,19 @@ export const OrderFormModal = React.memo(({ order, suppliers, onSave, onClose })
                 <Select
                   value={form.status}
                   onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                  disabled={statusOptions.length <= 1}
                 >
-                  {Object.entries(ORDER_STATUS).map(([k, v]) => (
+                  {statusOptions.map((k) => (
                     <option key={k} value={k}>
-                      {v.label}
+                      {ORDER_STATUS[k]?.label || k}
                     </option>
                   ))}
                 </Select>
+                <small className="form-hint">
+                  {statusOptions.length <= 1
+                    ? 'Statut final : aucune autre transition possible.'
+                    : 'Seuls les statuts autorisés depuis le statut actuel sont proposés.'}
+                </small>
               </div>
             )}
           </div>
@@ -173,10 +207,27 @@ export const OrderFormModal = React.memo(({ order, suppliers, onSave, onClose })
           <div className="form-items-section">
             <div className="items-header">
               <h3>Lignes de commande</h3>
-              <Button variant="ghost" type="button" className="add-item-btn" onClick={addItem}>
-                <Plus size={14} /> Ajouter une ligne
-              </Button>
+              <div className="items-header-actions">
+                <Button variant="ghost" type="button" className="add-item-btn" onClick={addItem}>
+                  <Plus size={14} /> Ajouter une ligne
+                </Button>
+                {form.items.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="clear-items-btn"
+                    onClick={handleClearItems}
+                  >
+                    <Trash2 size={14} /> Vider
+                  </Button>
+                )}
+              </div>
             </div>
+            {form.items.length === 0 && (
+              <p className="items-empty">
+                Aucune ligne dans cette commande. Ajoutez une ligne ou enregistrez la commande vide.
+              </p>
+            )}
             {form.items.map((item, idx) => (
               <div key={item._key} className="item-row">
                 <Input
@@ -315,6 +366,10 @@ export const QuoteFormModal = React.memo(({ quote, clients = [], onSave, onClose
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const { resetDirty, guardClose } = useDirtyForm(form, { confirmer: confirm });
   const handleSafeClose = guardClose(onClose);
+  const quoteStatusOptions = useMemo(
+    () => buildStatusOptions(QUOTE_STATUS, quote?.id ? quote.status : null, form.status),
+    [quote, form.status],
+  );
 
   return (
     <>
@@ -414,13 +469,19 @@ export const QuoteFormModal = React.memo(({ quote, clients = [], onSave, onClose
                 <Select
                   value={form.status}
                   onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                  disabled={quoteStatusOptions.length <= 1}
                 >
-                  {Object.entries(QUOTE_STATUS).map(([k, v]) => (
+                  {quoteStatusOptions.map((k) => (
                     <option key={k} value={k}>
-                      {v.label}
+                      {QUOTE_STATUS[k]?.label || k}
                     </option>
                   ))}
                 </Select>
+                <small className="form-hint">
+                  {quoteStatusOptions.length <= 1
+                    ? 'Statut final : aucune autre transition possible.'
+                    : 'Seuls les statuts autorisés depuis le statut actuel sont proposés.'}
+                </small>
               </div>
             )}
           </div>

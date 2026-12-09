@@ -15,12 +15,14 @@ function normalizeReservationPayload(reservation) {
     affaires,
     ...fields
   } = reservation;
-  const primaryAffaire = Array.isArray(affaires) ? affaires[0] : '';
+  const listeAffaires = Array.isArray(affaires) && affaires.length > 0 ? affaires : null;
+  const primaryAffaire = listeAffaires ? listeAffaires[0] : affaire || '';
   return {
     ...fields,
     startDate: startDate || start_date || date,
     startPeriod: startPeriod || start_period || period,
-    affaire: affaire || primaryAffaire || '',
+    affaire: primaryAffaire || '',
+    affaires: listeAffaires || (primaryAffaire ? [primaryAffaire] : []),
   };
 }
 

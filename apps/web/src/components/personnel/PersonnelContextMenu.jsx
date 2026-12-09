@@ -2,6 +2,7 @@ import './PersonnelContextMenu.css';
 
 import {
   Ban,
+  Briefcase,
   Building2,
   Calendar,
   ClipboardCheck,
@@ -18,6 +19,14 @@ import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 
 // Types de périodes disponibles dans le menu contextuel
 export const PERIOD_MENU_ITEMS = [
+  {
+    type: 'affectation',
+    label: 'Affectation',
+    icon: Briefcase,
+    color: STATUS_COLORS.info,
+    emoji: '💼',
+    requiresApproval: false,
+  },
   {
     type: 'conge_paye',
     label: 'Congés',
@@ -122,7 +131,7 @@ const PersonnelContextMenu = ({ x, y, person, onSelect, onClose }) => {
         <span className="pp-context-menu-person">
           {person.firstName} {person.lastName || ''}
         </span>
-        <span className="pp-context-menu-subtitle">Ajouter une période</span>
+        <span className="pp-context-menu-subtitle">Affectation ou période</span>
       </div>
       <Divider className="pp-context-menu-divider" />
       {menuItems.map((item) => {

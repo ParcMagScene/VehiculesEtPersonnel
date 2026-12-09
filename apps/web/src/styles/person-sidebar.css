@@ -21,7 +21,7 @@
 :root {
   /* Bandeau / header de section (gradient violet, texte clair) */
   --ps-section-bg: var(--theme-gradient);
-  --ps-section-color: var(--theme-text-inverse);
+  --ps-section-color: var(--theme-text-on-accent);
   --ps-section-height: 40px;
   --ps-section-padding: var(--space-2) var(--space-4);
   --ps-section-font-size: var(--font-base);

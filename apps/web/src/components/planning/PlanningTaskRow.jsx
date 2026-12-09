@@ -1,29 +1,8 @@
 /* eslint-disable no-misleading-character-class */
-import {
-  Calendar,
-  Check,
-  Clock,
-  Edit2,
-  Eye,
-  EyeOff,
-  Link,
-  MapPin,
-  Trash2,
-  Truck,
-  User,
-} from 'lucide-react';
+import { Check, Clock, MapPin, Truck } from 'lucide-react';
 import React from 'react';
 
-import {
-  Button,
-  Input,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
-  Select,
-  Tooltip,
-} from '@/design-system';
+import { Button, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { normalizeTaskTitle } from '../../utils/normalizeTaskTitle';
@@ -40,17 +19,8 @@ export const PlanningTaskRow = React.memo(
     affaireByNum,
     onNavigateToEntity,
     onCycleStatus,
-    onDelete,
-    onToggleVisible,
     onEdit,
-    onLinkTask,
-    onLinkTaskToGoogleEvent,
-    onAssignTaskPerson,
-    onPostponeTask,
-    googleEvents = [],
-    persons,
-    affaires,
-    selectedDate,
+    onOpenTrip,
     renderMultiAssign,
   }) => {
     const sourceType = task.sourceType || task.source_type || '';
@@ -192,6 +162,14 @@ export const PlanningTaskRow = React.memo(
     const vehicleReg = task.reservationVehicleReg || task.reservation_vehicle_reg || '';
     const vehicleName = task.reservationVehicleName || task.reservation_vehicle_name || '';
     const vehicleTooltip = [vehicleName, vehicleReg].filter(Boolean).join(' · ');
+    // Le trajet s'ouvre si la tâche a un véhicule réservé ; l'action reste
+    // proposée dès qu'une affaire est présente (message clair sinon).
+    const hasVehicleLink = !!(
+      task.reservation_id ||
+      task.reservationId ||
+      vehicleName ||
+      vehicleReg
+    );
     const isGenericTitle =
       !displayTitle ||
       /^(Location|Prestation|Vente|Installation|Livraison)\s*$/i.test(displayTitle);
@@ -246,91 +224,6 @@ export const PlanningTaskRow = React.memo(
       .replace(/\s*\[report(?:e|ée)(?:\s+depuis\s+\d{4}-\d{2}-\d{2})?\]/gi, '')
       .trim();
 
-    const [showActionsModal, setShowActionsModal] = React.useState(false);
-    const [postponeDate, setPostponeDate] = React.useState(task.date || selectedDate || '');
-    const [postponePeriod, setPostponePeriod] = React.useState(
-      task.allDay === 1 || task.all_day === 1 ? 'JOURNEE' : task.period || 'AM',
-    );
-    const [linkTaskSearchQuery, setLinkTaskSearchQuery] = React.useState('');
-    const [selectedGoogleEventId, setSelectedGoogleEventId] = React.useState(
-      String(
-        (task.sourceType || task.source_type) === 'google_event'
-          ? task.sourceId || task.source_id || ''
-          : '',
-      ),
-    );
-    const [selectedPersonId, setSelectedPersonId] = React.useState(String(task.person_id || ''));
-
-    React.useEffect(() => {
-      if (!showActionsModal) return;
-      setPostponeDate(task.date || selectedDate || '');
-      setPostponePeriod(task.allDay === 1 || task.all_day === 1 ? 'JOURNEE' : task.period || 'AM');
-      setSelectedGoogleEventId(
-        String(
-          (task.sourceType || task.source_type) === 'google_event'
-            ? task.sourceId || task.source_id || ''
-            : '',
-        ),
-      );
-      setSelectedPersonId(String(task.person_id || ''));
-      setLinkTaskSearchQuery('');
-    }, [showActionsModal, task, selectedDate]);
-
-    const today = selectedDate || new Date().toISOString().slice(0, 10);
-    const sortedAffaires = React.useMemo(() => {
-      return [...affaires].sort((a, b) => {
-        const aDebut = a.dateDebut || a.date_debut || '';
-        const aFin = a.dateFin || a.date_fin || '';
-        const bDebut = b.dateDebut || b.date_debut || '';
-        const bFin = b.dateFin || b.date_fin || '';
-        const aActive = aDebut <= today && (!aFin || aFin >= today) ? 0 : aDebut > today ? 1 : 2;
-        const bActive = bDebut <= today && (!bFin || bFin >= today) ? 0 : bDebut > today ? 1 : 2;
-        if (aActive !== bActive) return aActive - bActive;
-        return (bDebut || '').localeCompare(aDebut || '');
-      });
-    }, [affaires, today]);
-
-    const filteredAffaires = React.useMemo(() => {
-      const q = linkTaskSearchQuery.toUpperCase().trim();
-      if (q.length < 2) return [];
-      return sortedAffaires
-        .filter(
-          (a) =>
-            (a.numeroAffaire || '').toUpperCase().includes(q) ||
-            (a.client || '').toUpperCase().includes(q) ||
-            (a.titre || '').toUpperCase().includes(q) ||
-            (a.eventName || '').toUpperCase().includes(q),
-        )
-        .slice(0, 8);
-    }, [linkTaskSearchQuery, sortedAffaires]);
-
-    const googleEventsForLink = React.useMemo(() => {
-      const linkDate = task.date || selectedDate;
-      const forDay = (googleEvents || []).filter((ev) => {
-        if (!linkDate) return true;
-
-        const dayStart = new Date(`${linkDate}T00:00:00`);
-        const dayEnd = new Date(`${linkDate}T23:59:59.999`);
-
-        const startRaw = ev.start?.dateTime || ev.start?.date;
-        const endRaw = ev.end?.dateTime || ev.end?.date;
-        if (!startRaw) return false;
-
-        const startAt = new Date(ev.start?.dateTime ? startRaw : `${startRaw}T00:00:00`);
-        const endAt = endRaw
-          ? new Date(ev.end?.dateTime ? endRaw : `${endRaw}T23:59:59.999`)
-          : startAt;
-
-        // Inclut tout événement qui chevauche la journée ciblée, y compris multi-jours.
-        return startAt <= dayEnd && endAt >= dayStart;
-      });
-      return forDay.sort((a, b) => {
-        const ad = a.start?.dateTime || a.start?.date || '';
-        const bd = b.start?.dateTime || b.start?.date || '';
-        return ad.localeCompare(bd);
-      });
-    }, [googleEvents, selectedDate, task.date]);
-
     return (
       <>
         <div
@@ -338,11 +231,11 @@ export const PlanningTaskRow = React.memo(
           className={`task-row event-row-cols task-row-clickable ${isGoogle ? 'google-task-row' : ''} ${isDone ? 'task-done-row' : ''} ${isHidden ? 'hidden-display' : ''} ${rolledTask ? 'is-rolled' : ''}`}
           role="button"
           tabIndex={0}
-          onClick={() => setShowActionsModal(true)}
+          onClick={() => onEdit(task)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              setShowActionsModal(true);
+              onEdit(task);
             }
           }}
         >
@@ -450,6 +343,21 @@ export const PlanningTaskRow = React.memo(
                 <Truck size={11} /> {vehicleName}
               </span>
             )}
+            {onOpenTrip && hasVehicleLink && (
+              <Tooltip content="Trajet et étapes de livraison" position="bottom">
+                <Button
+                  variant="ghost"
+                  className="task-trip-btn"
+                  title="Trajet et étapes de livraison"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenTrip(task);
+                  }}
+                >
+                  <MapPin size={12} />
+                </Button>
+              </Tooltip>
+            )}
           </span>
           <span className="ev-col ev-col-spacer" />
 
@@ -476,218 +384,6 @@ export const PlanningTaskRow = React.memo(
             {renderMultiAssign('task', task.id)}
           </span>
         </div>
-
-        <Modal
-          open={showActionsModal}
-          onClose={() => setShowActionsModal(false)}
-          size="xl"
-          className="task-actions-modal"
-        >
-          <ModalHeader onClose={() => setShowActionsModal(false)}>Actions sur la tâche</ModalHeader>
-          <ModalBody className="task-actions-modal-body">
-            <div className="task-actions-modal-grid">
-              <div className="task-actions-modal-quick-actions">
-                <Button
-                  variant="secondary"
-                  className="task-actions-modal-btn"
-                  size="md"
-                  onClick={() => {
-                    setShowActionsModal(false);
-                    onEdit(task);
-                  }}
-                >
-                  <Edit2 size={14} /> Modifier
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  className="task-actions-modal-btn"
-                  size="md"
-                  onClick={() => {
-                    setShowActionsModal(false);
-                    onToggleVisible(task);
-                  }}
-                >
-                  {isHidden ? <Eye size={14} /> : <EyeOff size={14} />}
-                  {isHidden ? 'Afficher' : 'Masquer'}
-                </Button>
-              </div>
-
-              <div className="task-actions-modal-block">
-                <div className="task-actions-modal-label">
-                  <Calendar size={14} /> Reporter
-                </div>
-                <div className="task-actions-modal-row">
-                  <Input
-                    type="date"
-                    size="md"
-                    className="task-actions-modal-input"
-                    value={postponeDate}
-                    onChange={(e) => setPostponeDate(e.target.value)}
-                  />
-                  <Select
-                    size="md"
-                    fullWidth
-                    className="task-actions-modal-select"
-                    value={postponePeriod}
-                    onChange={(e) => setPostponePeriod(e.target.value)}
-                    options={[
-                      { value: 'AM', label: 'AM' },
-                      { value: 'PM', label: 'PM' },
-                      { value: 'JOURNEE', label: 'Journée' },
-                    ]}
-                  />
-                  <Button
-                    variant="secondary"
-                    className="task-actions-modal-btn"
-                    size="md"
-                    disabled={!postponeDate}
-                    onClick={() => {
-                      onPostponeTask(task.id, postponeDate, postponePeriod);
-                      setShowActionsModal(false);
-                    }}
-                  >
-                    Appliquer
-                  </Button>
-                </div>
-              </div>
-
-              <div className="task-actions-modal-block">
-                <div className="task-actions-modal-label">
-                  <Link size={14} /> Lier à un évènement Google
-                </div>
-                <div className="task-actions-modal-row">
-                  <Select
-                    size="md"
-                    fullWidth
-                    className="task-actions-modal-select task-actions-modal-select-wide"
-                    value={selectedGoogleEventId}
-                    onChange={(e) => setSelectedGoogleEventId(e.target.value)}
-                    options={[
-                      { value: '', label: 'Aucun évènement Google' },
-                      ...googleEventsForLink.map((ev) => ({
-                        value: String(ev.id),
-                        label: `${(ev.start?.dateTime || '').slice(11, 16) || 'Journée'} • ${ev.summary || 'Évènement Google'}${ev.location ? ` • ${ev.location}` : ''}`,
-                      })),
-                    ]}
-                  />
-                  <Button
-                    variant="secondary"
-                    className="task-actions-modal-btn"
-                    size="md"
-                    onClick={() => {
-                      const selectedGoogleEvent = googleEventsForLink.find(
-                        (ev) => String(ev.id) === String(selectedGoogleEventId),
-                      );
-                      onLinkTaskToGoogleEvent(task.id, selectedGoogleEvent || null);
-                      setShowActionsModal(false);
-                    }}
-                  >
-                    Lier
-                  </Button>
-                </div>
-              </div>
-
-              <div className="task-actions-modal-block">
-                <div className="task-actions-modal-label">
-                  <Link size={14} /> Lier à une affaire
-                </div>
-                <Input
-                  type="text"
-                  size="md"
-                  className="task-actions-modal-input"
-                  placeholder="Rechercher AF, client..."
-                  value={linkTaskSearchQuery}
-                  onChange={(e) => setLinkTaskSearchQuery(e.target.value)}
-                />
-                {linkTaskSearchQuery.trim().length < 2 ? (
-                  <div className="task-actions-modal-hint">
-                    Tape au moins 2 caractères pour rechercher.
-                  </div>
-                ) : (
-                  <div className="task-actions-modal-affaires">
-                    {filteredAffaires.length > 0 ? (
-                      filteredAffaires.map((a) => (
-                        <Button
-                          variant="ghost"
-                          key={a.id || a.numeroAffaire}
-                          className="task-actions-modal-affaire-option"
-                          onClick={() => {
-                            onLinkTask(task.id, a.numeroAffaire);
-                            setShowActionsModal(false);
-                          }}
-                        >
-                          <AffaireBadge numero={a.numeroAffaire} type={a.type} size="sm" />
-                          <span>{a.client || a.titre || 'Sans client'}</span>
-                        </Button>
-                      ))
-                    ) : (
-                      <div className="task-actions-modal-hint">Aucune affaire trouvée.</div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="task-actions-modal-block">
-                <div className="task-actions-modal-label">
-                  <User size={14} /> Affecter personnel
-                </div>
-                <div className="task-actions-modal-row">
-                  <Select
-                    size="md"
-                    fullWidth
-                    className="task-actions-modal-select task-actions-modal-select-wide"
-                    value={selectedPersonId}
-                    onChange={(e) => setSelectedPersonId(e.target.value)}
-                    options={[
-                      { value: '', label: 'Aucun personnel' },
-                      ...(persons || []).map((p) => ({
-                        value: String(p.id),
-                        label:
-                          `${p.firstName || p.prenom || ''} ${p.lastName || p.nom || ''}`.trim(),
-                      })),
-                    ]}
-                  />
-                  <Button
-                    variant="secondary"
-                    className="task-actions-modal-btn"
-                    size="md"
-                    onClick={() => {
-                      onAssignTaskPerson(
-                        task.id,
-                        selectedPersonId ? Number(selectedPersonId) : null,
-                      );
-                      setShowActionsModal(false);
-                    }}
-                  >
-                    Affecter
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button
-              variant="danger"
-              className="task-actions-modal-btn task-actions-modal-btn-danger"
-              size="md"
-              onClick={() => {
-                setShowActionsModal(false);
-                onDelete(task.id);
-              }}
-            >
-              <Trash2 size={14} /> Supprimer
-            </Button>
-            <Button
-              variant="secondary"
-              className="task-actions-modal-btn"
-              size="md"
-              onClick={() => setShowActionsModal(false)}
-            >
-              Fermer
-            </Button>
-          </ModalFooter>
-        </Modal>
       </>
     );
   },

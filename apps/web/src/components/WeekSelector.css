@@ -30,7 +30,7 @@
   padding: 1.5rem 2rem;
   border-bottom: 2px solid var(--theme-border-medium);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: 0.98rem 0.98rem 0 0;
 }
 
@@ -106,13 +106,13 @@
 
 .week-selector-day.today {
   background: linear-gradient(135deg, var(--theme-info) 0%, var(--theme-info-dark) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-info);
   font-weight: 700;
 }
 
 .week-selector-day.today .day-number {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .week-selector-day.week-start {
@@ -125,7 +125,7 @@
   left: 2px;
   font-size: 0.65rem;
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.1rem 0.3rem;
   border-radius: var(--radius-xs);
   font-weight: 600;
@@ -134,7 +134,7 @@
 .day-number {
   font-size: var(--font-md);
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 
 .day-dots {
@@ -159,7 +159,7 @@
 
 .week-selector-list h4 {
   margin: 0 0 1rem;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: var(--font-md);
   font-weight: 700;
 }
@@ -201,7 +201,7 @@
 
 .week-number {
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 
 .week-dates {

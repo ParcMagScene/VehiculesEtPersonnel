@@ -36,7 +36,7 @@
 
 .pac-item-query {
   font-size: 13px !important;
-  color: var(--theme-bg-dark) !important;
+  color: var(--theme-text-primary) !important;
 }
 
 .pac-matched {

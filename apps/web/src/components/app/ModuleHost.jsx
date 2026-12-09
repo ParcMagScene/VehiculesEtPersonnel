@@ -103,6 +103,7 @@ function ModuleHost({
                 clients={data.clients}
                 drivers={[]}
                 persons={data.persons}
+                googleBanner={googleBannerSlot}
               />
             </Suspense>
           ) : (
@@ -127,6 +128,7 @@ function ModuleHost({
                     persons={data.persons}
                     locations={data.locations}
                     users={data.users}
+                    googleBanner={googleBannerSlot}
                     googleEvent={googleEventForReservation}
                     onCloseGoogleEvent={() => setGoogleEventForReservation(null)}
                     googleEvents={googleEvents}

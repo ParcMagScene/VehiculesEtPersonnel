@@ -25,7 +25,7 @@
   background: var(--surface-primary);
   border-radius: var(--radius-lg);
   width: 100%;
-  max-width: 480px;
+  max-width: 620px;
   max-height: 85vh;
   overflow-y: auto;
   box-shadow: var(--shadow-modal);
@@ -98,6 +98,95 @@
 .tem-badge.section {
   background: var(--surface-secondary);
   color: var(--text-muted);
+}
+
+/* Onglets */
+.tem-tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0.5rem 1.25rem 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.tem-tabs .tem-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.45rem 0.75rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.tem-tabs .tem-tab:hover {
+  color: var(--text-body);
+  background: none;
+}
+.tem-tabs .tem-tab.active {
+  color: var(--interactive-primary);
+  border-bottom-color: var(--interactive-primary);
+}
+
+/* Actions */
+.tem-actions {
+  padding: 1rem 1.25rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.tem-actions-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.tem-action {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
+}
+
+.tem-action-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-body);
+}
+
+.tem-action-head-danger {
+  color: var(--theme-danger, var(--theme-danger));
+}
+
+.tem-action-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.tem-action-btn {
+  align-self: flex-start;
+  margin-top: 0.15rem;
+}
+
+.tem-action-danger {
+  border-color: color-mix(in srgb, var(--theme-danger, var(--theme-danger)) 35%, transparent);
 }
 
 /* Form */
@@ -435,6 +524,9 @@
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .tem-row {
+    grid-template-columns: 1fr;
+  }
+  .tem-actions {
     grid-template-columns: 1fr;
   }
 }

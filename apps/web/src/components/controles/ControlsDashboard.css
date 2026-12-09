@@ -125,7 +125,7 @@
   font-size: var(--font-xs);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   white-space: nowrap;
 }
 

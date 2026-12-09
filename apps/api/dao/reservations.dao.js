@@ -10,6 +10,33 @@
 import db from '../database.js';
 import { BaseDao } from './_base.dao.js';
 
+function normalizeAffaires(raw, fallback) {
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        if (parsed.length > 0) return parsed.filter(Boolean);
+        return fallback ? [fallback] : [];
+      }
+    } catch {
+      // Ancien format : une seule affaire en texte brut.
+    }
+  }
+  if (fallback) return [fallback];
+  if (typeof raw === 'string' && raw.trim()) return [raw.trim()];
+  return [];
+}
+
+function serializeAffaires(payload) {
+  const liste =
+    Array.isArray(payload.affaires) && payload.affaires.length > 0
+      ? payload.affaires
+      : payload.affaire
+        ? [payload.affaire]
+        : [];
+  return JSON.stringify(liste);
+}
+
 function parseDriveLinks(value) {
   if (!value) return [];
   try {
@@ -45,6 +72,7 @@ export function mapReservationRow(r) {
     status: r.status,
     comment: r.comment,
     affaire: r.affaire,
+    affaires: normalizeAffaires(r.affaires, r.affaire),
     operationId: r.operation_id,
     googleEventId: r.google_event_id,
     isTournee: r.is_tournee === 1,
@@ -113,9 +141,9 @@ class ReservationsDao extends BaseDao {
       INSERT INTO reservations (
         id, vehicle_id, start_date, start_period, end_date, end_period,
         client_name, driver_name, location_name, prestation_name,
-        notes, google_event_id, google_drive_link, affaire, is_tournee, linked_event_ids,
+        notes, google_event_id, google_drive_link, affaire, affaires, is_tournee, linked_event_ids,
         rental_price, created_by, modified_by, operation_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       payload.id,
@@ -132,6 +160,7 @@ class ReservationsDao extends BaseDao {
       payload.google_event_id || '',
       payload.google_drive_link || '',
       payload.affaire || '',
+      serializeAffaires(payload),
       payload.is_tournee ? 1 : 0,
       payload.linked_event_ids ? JSON.stringify(payload.linked_event_ids) : null,
       rentalPrice,
@@ -151,8 +180,8 @@ class ReservationsDao extends BaseDao {
       UPDATE reservations
       SET vehicle_id = ?, start_date = ?, start_period = ?, end_date = ?, end_period = ?,
           client_name = ?, driver_name = ?, location_name = ?, prestation_name = ?,
-          notes = ?, google_event_id = ?, google_drive_link = ?, affaire = ?, is_tournee = ?,
-          linked_event_ids = ?, rental_price = ?, operation_id = ?,
+          notes = ?, google_event_id = ?, google_drive_link = ?, affaire = ?, affaires = ?,
+          is_tournee = ?, linked_event_ids = ?, rental_price = ?, operation_id = ?,
           modified_by = ?, modified_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `);
@@ -170,6 +199,7 @@ class ReservationsDao extends BaseDao {
       fields.google_event_id || '',
       existingDriveLink || '',
       fields.affaire || '',
+      serializeAffaires(fields),
       fields.is_tournee ? 1 : 0,
       fields.linked_event_ids ? JSON.stringify(fields.linked_event_ids) : null,
       rentalPrice,

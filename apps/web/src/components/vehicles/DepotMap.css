@@ -76,7 +76,7 @@
 
 .depot-floor-btn.active {
   background: var(--theme-info);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-info);
 }
 

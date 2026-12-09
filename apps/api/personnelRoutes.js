@@ -11,6 +11,7 @@ import { requireNotReadOnly } from './middleware/authorize.js';
 import { personSchema } from './schemas/crud.js';
 import { personnelImportSchema, validate } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
+import { periodsOverlap, toPeriod } from './services/conflicts/detector.js';
 import { parsePagination, sendPaginated } from './utils/pagination.js';
 
 // ============ PERSONS (PERSONNEL) ============
@@ -1506,11 +1507,19 @@ export function setupAssignmentsRoutes(app, authenticateToken) {
         return res.status(400).json({ success: false, error: 'Cette personne est inactive' });
       }
 
-      // Vérifier les conflits de planning (autre affectation confirmée en même temps)
+      // Demi-journées : une mission qui finit à 13:00 reste sur le matin.
+      const requested = {
+        start_date: mission.start_date,
+        end_date: mission.end_date,
+        start_period: toPeriod(mission.start_time, 'AM', 'start'),
+        end_period: toPeriod(mission.end_time, 'PM', 'end'),
+      };
+
+      // Conflits avec une autre affectation confirmée sur la même période.
       const conflicts = db
         .prepare(
           `
-        SELECT ma.id, m.title, m.start_date, m.end_date
+        SELECT ma.id, m.title, m.start_date, m.end_date, m.start_time, m.end_time
         FROM mission_assignments ma
         JOIN missions m ON m.id = ma.mission_id
         WHERE ma.person_id = ?
@@ -1518,19 +1527,55 @@ export function setupAssignmentsRoutes(app, authenticateToken) {
           AND m.start_date <= ? AND m.end_date >= ?
       `,
         )
-        .all(a.person_id, mission.end_date, mission.start_date);
+        .all(a.person_id, mission.end_date, mission.start_date)
+        .filter((row) =>
+          periodsOverlap(
+            {
+              start_date: row.start_date,
+              end_date: row.end_date,
+              start_period: toPeriod(row.start_time, 'AM', 'start'),
+              end_period: toPeriod(row.end_time, 'PM', 'end'),
+            },
+            requested,
+          ),
+        );
 
-      // Vérifier les indisponibilités
+      // Indisponibilités : tous les types bloquants, hors demandes refusées.
+      const BLOCKING_TYPES = [
+        'unavailable',
+        'absence',
+        'conge_paye',
+        'rtt',
+        'maladie',
+        'sans_solde',
+        'formation',
+        'workshop',
+        'examen',
+        'rdv',
+        'repos',
+      ];
+      const typePlaceholders = BLOCKING_TYPES.map(() => '?').join(', ');
       const unavailabilities = db
         .prepare(
           `
-        SELECT id, start_date, end_date, reason
+        SELECT id, start_date, end_date, start_period, end_period, type, reason
         FROM availabilities
-        WHERE person_id = ? AND type = 'unavailable'
+        WHERE person_id = ? AND status IS NOT 'rejected' AND type IN (${typePlaceholders})
           AND start_date <= ? AND end_date >= ?
       `,
         )
-        .all(a.person_id, mission.end_date, mission.start_date);
+        .all(a.person_id, ...BLOCKING_TYPES, mission.end_date, mission.start_date)
+        .filter((row) =>
+          periodsOverlap(
+            {
+              start_date: row.start_date,
+              end_date: row.end_date,
+              start_period: row.start_period || 'AM',
+              end_period: row.end_period || 'PM',
+            },
+            requested,
+          ),
+        );
 
       const result = db
         .prepare(

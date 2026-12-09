@@ -27,7 +27,7 @@
   border-radius: var(--radius-md);
   border: none;
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;

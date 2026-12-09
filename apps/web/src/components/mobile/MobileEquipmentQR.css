@@ -70,7 +70,7 @@
   padding: var(--space-4) var(--space-5);
   padding-top: max(16px, env(safe-area-inset-top));
   background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   position: sticky;
   top: 0;
   z-index: var(--z-dropdown);
@@ -81,7 +81,7 @@
   background: rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(8px);
   border: none;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   cursor: pointer;
   padding: var(--space-2-5);
   border-radius: var(--radius-lg);
@@ -169,7 +169,7 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--font-xs);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 3px var(--space-3);
   border-radius: var(--radius-2xl);
   width: fit-content;
@@ -453,7 +453,7 @@
 
 .m-eq-qr-ticket-status {
   font-size: var(--font-xs);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 3px var(--space-2-5);
   border-radius: var(--radius-2xl);
   font-weight: 700;
@@ -583,7 +583,7 @@
   font-size: var(--font-md);
   font-weight: 700;
   cursor: pointer;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
   transition:
     transform 0.15s,
@@ -624,7 +624,7 @@
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
   margin-top: var(--space-5);
   box-shadow: 0 6px 20px var(--btn-primary-shadow);

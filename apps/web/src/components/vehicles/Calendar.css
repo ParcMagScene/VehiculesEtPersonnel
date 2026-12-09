@@ -11,44 +11,24 @@
   border-radius: 0;
 }
 
-/* ═══ TOOLBAR NAVIGATION CALENDRIER ═══ */
-.cal-affaire-selector {
+/* ═══ SÉLECTION D'AFFAIRE DANS LA TOOLBAR (vue Affaire) ═══ */
+.cal-affaire-inline {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1-5) var(--space-4);
-  background: var(--theme-bg-card);
-  border-bottom: 1px solid var(--theme-border);
-  flex-shrink: 0;
-  font-size: var(--font-sm);
-  color: var(--theme-text-secondary);
+  min-width: 0;
 }
-.cal-affaire-selector .cal-affaire-label {
-  font-weight: 600;
-  color: var(--theme-text-primary);
-}
+
 .cal-affaire-combobox {
-  flex: 1;
-  min-width: 240px;
-  max-width: 480px;
+  flex: 0 0 360px;
+  width: 360px;
+  min-width: 0;
 }
+
 .cal-affaire-count {
-  margin-left: auto;
   font-size: var(--font-xs);
   color: var(--theme-text-muted);
-}
-.cal-affaire-new-reservation {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 4px 12px;
-  font-size: var(--font-sm);
-  font-weight: 600;
   white-space: nowrap;
-}
-.cal-affaire-new-reservation:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .cal-nav-views {
@@ -83,7 +63,7 @@
     --theme-gradient,
     linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-secondary) 100%)
   );
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 1px 3px var(--shadow-dropdown);
 }
 
@@ -121,7 +101,7 @@
     --theme-gradient,
     linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-secondary) 100%)
   );
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: transparent;
 }
 
@@ -263,7 +243,7 @@
 
 .vehicle-column-header {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.5rem 1rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -294,7 +274,7 @@
   align-items: center;
   justify-content: center;
   background: var(--close-btn-border);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-xs);
   font-weight: 700;
   padding: 2px var(--space-2);
@@ -312,7 +292,7 @@
 /* En-têtes de section véhicules */
 .vehicle-section-header {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.5rem 1rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -345,7 +325,7 @@
 .section-toggle-button {
   background: var(--glass-light);
   border: 1px solid var(--glass);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   width: 24px;
   height: 24px;
   border-radius: var(--radius-xs);
@@ -368,7 +348,7 @@
 /* Séparateur de section dans la grille */
 .vehicle-section-separator {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.5rem 1rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -540,7 +520,7 @@
 
 .calendar-header-cell {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.5rem;
   font-weight: 600;
   text-align: center;
@@ -723,7 +703,7 @@
   display: block;
   font-weight: 700;
   font-size: var(--font-base);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 
 .breakdown-indicator {
@@ -751,7 +731,7 @@
   bottom: -2px;
   right: -2px;
   background: var(--theme-danger-dark);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-base);
   width: 18px;
   height: 18px;
@@ -1037,7 +1017,7 @@
   flex-direction: column;
   gap: 0.125rem;
   font-size: var(--font-base);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   text-align: center;
   align-items: center;
   justify-content: center;
@@ -1193,7 +1173,7 @@
   height: 16px;
   min-width: 16px;
   max-width: 16px;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   place-self: center center;
   box-shadow: 0 1px 3px var(--shadow-modal);
   transition:
@@ -1239,7 +1219,7 @@
   height: 14px;
   min-width: 14px;
   max-width: 14px;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   margin-left: 3px;
   flex-shrink: 0;
   box-shadow: 0 1px 2px var(--shadow-xl);
@@ -1287,7 +1267,7 @@
   width: 14px;
   height: 14px;
   min-width: 14px;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   margin-left: var(--space-1);
   vertical-align: middle;
   box-shadow: 0 1px 2px var(--shadow-xl);

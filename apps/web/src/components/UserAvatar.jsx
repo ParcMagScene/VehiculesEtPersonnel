@@ -88,7 +88,7 @@ const UserAvatar = ({ name, avatar, size = 40, gradient = true, style = {} }) =>
         minWidth: `${size}px`,
         borderRadius: '50%',
         ...bgStyle,
-        color: 'var(--theme-text-inverse)',
+        color: 'var(--theme-text-on-accent)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

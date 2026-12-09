@@ -59,14 +59,17 @@ const PeriodCalendarModal = ({
   onCreated,
   isAdmin = false,
   initialDate,
+  initialPeriod = 'AM',
 }) => {
   const guard = usePersonalActionGuard();
+  const defaultPeriod = initialPeriod === 'PM' ? 'PM' : 'AM';
   const [currentMonth, setCurrentMonth] = useState(initialDate || new Date());
   const [startDate, setStartDate] = useState(initialDate || null);
   const [endDate, setEndDate] = useState(initialDate || null);
   const [hoverDate, setHoverDate] = useState(null);
-  const [startPeriod, setStartPeriod] = useState('AM'); // AM = journée entière, PM = après-midi
-  const [endPeriod, setEndPeriod] = useState('PM'); // PM = journée entière, AM = matin
+  // AM = matin, PM = après-midi. Un seul demi-jour sélectionné -> début et fin identiques.
+  const [startPeriod, setStartPeriod] = useState(defaultPeriod);
+  const [endPeriod, setEndPeriod] = useState(defaultPeriod);
   const [reason, setReason] = useState('');
   const [conflicts, setConflicts] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -276,8 +279,8 @@ const PeriodCalendarModal = ({
           setStartDate(null);
           setEndDate(null);
           setHoverDate(null);
-          setStartPeriod('AM');
-          setEndPeriod('PM');
+          setStartPeriod(defaultPeriod);
+          setEndPeriod(defaultPeriod);
           setReason('');
           setConflicts([]);
           setGoogleSynced(false);

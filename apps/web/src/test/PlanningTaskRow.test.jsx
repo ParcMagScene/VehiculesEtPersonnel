@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -147,38 +147,29 @@ describe('PlanningTaskRow', () => {
     expect(baseProps.onCycleStatus).toHaveBeenCalledWith(task);
   });
 
-  it('appelle onEdit au clic sur le bouton modifier', async () => {
+  it('appelle onEdit au clic sur la ligne', async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     const task = makeTask();
     const { container } = render(<PlanningTaskRow {...baseProps} onEdit={onEdit} task={task} />);
     await user.click(container.querySelector('.task-row-clickable'));
-    await user.click(screen.getByRole('button', { name: /Modifier/i }));
     expect(onEdit).toHaveBeenCalledWith(task);
   });
 
-  it('appelle onDelete au clic sur le bouton supprimer', async () => {
+  it('appelle onEdit avec la touche Entrée', async () => {
     const user = userEvent.setup();
-    const onDelete = vi.fn();
-    const task = makeTask({ id: 42 });
-    const { container } = render(
-      <PlanningTaskRow {...baseProps} onDelete={onDelete} task={task} />,
-    );
-    await user.click(container.querySelector('.task-row-clickable'));
-    await user.click(screen.getByRole('button', { name: /Supprimer/i }));
-    expect(onDelete).toHaveBeenCalledWith(42);
+    const onEdit = vi.fn();
+    const task = makeTask();
+    const { container } = render(<PlanningTaskRow {...baseProps} onEdit={onEdit} task={task} />);
+    container.querySelector('.task-row-clickable').focus();
+    await user.keyboard('{Enter}');
+    expect(onEdit).toHaveBeenCalledWith(task);
   });
 
-  it('appelle onToggleVisible au clic', async () => {
-    const user = userEvent.setup();
-    const onToggleVisible = vi.fn();
-    const task = makeTask();
-    const { container } = render(
-      <PlanningTaskRow {...baseProps} onToggleVisible={onToggleVisible} task={task} />,
-    );
-    await user.click(container.querySelector('.task-row-clickable'));
-    await user.click(screen.getByRole('button', { name: /Masquer/i }));
-    expect(onToggleVisible).toHaveBeenCalledWith(task);
+  it('ne rend pas de bouton supprimer dans la ligne (les actions vivent dans le modal)', () => {
+    const { container } = render(<PlanningTaskRow {...baseProps} task={makeTask()} />);
+    expect(container.querySelector('.task-row-clickable')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Supprimer/i })).not.toBeInTheDocument();
   });
 
   it('ajoute la classe task-done-row quand status done', () => {
@@ -295,16 +286,6 @@ describe('PlanningTaskRow', () => {
     expect(screen.getByText(/11:00/)).toBeInTheDocument();
   });
 
-  it('ouvre le modal au clic sur la ligne', async () => {
-    const user = userEvent.setup();
-    const { container } = render(
-      <PlanningTaskRow {...baseProps} task={makeTask({ affaireNum: '' })} />,
-    );
-    await user.click(container.querySelector('.task-row-clickable'));
-    expect(screen.getByTestId('modal')).toBeInTheDocument();
-    expect(screen.getByText(/Lier à une affaire/i)).toBeInTheDocument();
-  });
-
   it("n'ouvre pas le modal Actions depuis la multi-affectation", async () => {
     const user = userEvent.setup();
     const renderMultiAssign = () => <button type="button">Affecter</button>;
@@ -317,35 +298,8 @@ describe('PlanningTaskRow', () => {
     expect(screen.queryByTestId('modal')).not.toBeInTheDocument();
   });
 
-  it('affiche la recherche affaire seulement dans le modal', async () => {
-    const user = userEvent.setup();
-    const { container } = render(
-      <PlanningTaskRow {...baseProps} task={makeTask({ affaireNum: 'AF12345' })} />,
-    );
+  it("n'affiche pas la recherche affaire dans la ligne", () => {
+    render(<PlanningTaskRow {...baseProps} task={makeTask({ affaireNum: 'AF12345' })} />);
     expect(screen.queryByPlaceholderText(/Rechercher AF, client/i)).not.toBeInTheDocument();
-    await user.click(container.querySelector('.task-row-clickable'));
-    expect(screen.getByPlaceholderText(/Rechercher AF, client/i)).toBeInTheDocument();
-  });
-
-  it('reporter une tâche journée transmet la date et JOURNEE', async () => {
-    const user = userEvent.setup();
-    const onPostponeTask = vi.fn();
-    const { container } = render(
-      <PlanningTaskRow
-        {...baseProps}
-        onPostponeTask={onPostponeTask}
-        task={makeTask({ id: 7, date: '2026-12-08', all_day: 1 })}
-      />,
-    );
-
-    await user.click(container.querySelector('.task-row-clickable'));
-
-    expect(container.querySelector('.task-actions-modal-select')).toHaveValue('JOURNEE');
-    fireEvent.change(container.querySelector('input[type="date"]'), {
-      target: { value: '2026-12-09' },
-    });
-    await user.click(screen.getByRole('button', { name: 'Appliquer' }));
-
-    expect(onPostponeTask).toHaveBeenCalledWith(7, '2026-12-09', 'JOURNEE');
   });
 });

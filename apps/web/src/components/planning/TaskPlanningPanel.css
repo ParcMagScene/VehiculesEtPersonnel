@@ -149,22 +149,66 @@
   padding: 0 var(--space-6) var(--space-4);
 }
 
+/* ═══ Tâches regroupées par affaire (journée) ═══ */
+.task-planning-panel .affaire-group {
+  margin-bottom: var(--space-3);
+  border: var(--space-px) solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-primary);
+}
+
+.task-planning-panel .affaire-group-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
+  background: var(--surface-secondary, var(--surface-page));
+  border-bottom: var(--space-px) solid var(--border-default);
+}
+
+.task-planning-panel .affaire-group-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--text-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-planning-panel .affaire-group-count {
+  margin-left: auto;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.task-planning-panel .affaire-group-tasks .task-row {
+  border-bottom: var(--space-px) solid var(--border-default);
+}
+
+.task-planning-panel .affaire-group-tasks .task-row:last-child {
+  border-bottom: 0;
+}
+
 /* ═══ En-tête de colonnes (sticky) ═══ */
 .task-planning-panel .tp-columns-header {
   display: flex;
   align-items: center;
   gap: 0;
-  padding: var(--space-1-5) var(--space-3);
+  /* Même retrait gauche que les lignes des sections (alignement des colonnes). */
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   position: sticky;
   top: 0;
   z-index: var(--z-dropdown);
-  background: var(--surface-page);
-  border-bottom: var(--space-0-5) solid var(--border-default);
-  font-size: 0.78rem;
+  background: var(--surface-secondary, var(--surface-page));
+  border-bottom: var(--space-px) solid var(--border-default);
+  margin-bottom: var(--space-2);
+  font-size: 0.72rem;
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
+  text-transform: uppercase;
 }
 .task-planning-panel .tp-columns-header .ev-col-h {
   padding: 0 var(--space-2);
@@ -173,32 +217,32 @@
   text-overflow: ellipsis;
 }
 .task-planning-panel .tp-columns-header .ev-col-h-status {
-  width: 28px;
-  flex: 0 0 28px;
+  width: var(--space-6);
+  flex: 0 0 var(--space-6);
   text-align: center;
 }
 .task-planning-panel .tp-columns-header .ev-col-h-affaire {
-  width: 110px;
-  flex: 0 0 110px;
+  width: 100px;
+  flex: 0 0 100px;
 }
 .task-planning-panel .tp-columns-header .ev-col-h-type {
-  width: 190px;
-  flex: 0 0 190px;
+  width: 170px;
+  flex: 0 0 170px;
 }
 .task-planning-panel .tp-columns-header .ev-col-h-nom {
   flex: 2 1 200px;
-  min-width: 140px;
+  min-width: 0;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
 }
 .task-planning-panel .tp-columns-header .ev-col-h-client {
   flex: 1 1 200px;
-  min-width: 180px;
+  min-width: 0;
   padding-left: var(--space-2-5);
 }
 .task-planning-panel .tp-columns-header .ev-col-h-vehicle {
-  width: 220px;
-  flex: 0 0 220px;
+  width: 190px;
+  flex: 0 0 190px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
 }
@@ -207,14 +251,14 @@
   flex: 0 0 0;
 }
 .task-planning-panel .tp-columns-header .ev-col-h-time {
-  width: 120px;
-  flex: 0 0 120px;
+  width: 110px;
+  flex: 0 0 110px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
 }
 .task-planning-panel .tp-columns-header .ev-col-h-personnel {
-  width: 200px;
-  flex: 0 0 200px;
+  width: 170px;
+  flex: 0 0 170px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
 }
@@ -287,7 +331,10 @@
 }
 
 .task-planning-panel .task-status-btn {
+  /* Même largeur que la colonne d'en-tête : les colonnes suivantes restent alignées. */
   width: var(--space-6);
+  flex: 0 0 var(--space-6);
+  padding: 0;
   height: var(--space-6);
   border-radius: var(--radius-full);
   border: var(--space-0-5) solid var(--border-default);
@@ -959,19 +1006,20 @@
   padding: 0 2px 0 0;
   justify-content: center;
 }
+
 /* Col: N° Affaire (largeur fixe pour alignement) */
 .task-planning-panel .ev-col-affaire {
-  width: 110px;
-  flex: 0 0 110px;
+  width: 100px;
+  flex: 0 0 100px;
 }
 .task-planning-panel .ev-col-type {
-  width: 190px;
-  flex: 0 0 190px;
+  width: 170px;
+  flex: 0 0 170px;
 }
 /* Col: Nom (flex pour absorber l'espace, mais partage avec Client) */
 .task-planning-panel .ev-col-nom {
   flex: 2 1 200px;
-  min-width: 140px;
+  min-width: 0;
   font-weight: 600;
   font-size: 1.05rem;
   color: var(--text-body);
@@ -991,7 +1039,7 @@
 /* Col: Client (flex partage avec Nom, alignement preserve grace au meme ratio sur toutes les lignes) */
 .task-planning-panel .ev-col-client {
   flex: 1 1 200px;
-  min-width: 180px;
+  min-width: 0;
   font-size: 0.92rem;
   color: var(--text-muted);
   overflow: hidden;
@@ -999,8 +1047,8 @@
   padding-left: var(--space-2-5);
 }
 .task-planning-panel .ev-col-vehicle {
-  width: 220px;
-  flex: 0 0 220px;
+  width: 190px;
+  flex: 0 0 190px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
   gap: var(--space-1);
@@ -1014,15 +1062,15 @@
 .task-planning-panel .ev-col-time {
   color: var(--text-muted);
   font-size: var(--font-base);
-  width: 120px;
-  flex: 0 0 120px;
+  width: 110px;
+  flex: 0 0 110px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
 }
 /* Col: Personnels (multi-affectations alignees, hauteur stable) */
 .task-planning-panel .ev-col-personnel {
-  width: 200px;
-  flex: 0 0 200px;
+  width: 170px;
+  flex: 0 0 170px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
   display: flex;
@@ -1088,6 +1136,22 @@
   max-width: 145px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.task-planning-panel .task-trip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--primary-tint-strong);
+  background: transparent;
+}
+.task-planning-panel .task-trip-btn:hover {
+  color: var(--theme-text-on-accent);
+  background: var(--primary-tint-strong);
 }
 .task-planning-panel .vehicle-registration-badge {
   display: inline-flex;

@@ -12,11 +12,28 @@ import api from '../../utils/api';
 export const useDragHandlers = ({
   days,
   view,
+  unitsPerDay = 1,
+  isHalfDay = false,
+  totalSlots,
   coveredSlotsForPerson,
   loadPlanning,
   toast,
   onAssignmentDialogOpen,
 }) => {
+  const slotTotal = totalSlots ?? days.length * unitsPerDay;
+  const periodAt = useCallback(
+    (idx) => (isHalfDay ? (idx % 2 === 0 ? 'AM' : 'PM') : null),
+    [isHalfDay],
+  );
+  const dayAt = useCallback((idx) => days[Math.floor(idx / unitsPerDay)], [days, unitsPerDay]);
+  const timeAt = useCallback(
+    (period, edge) => {
+      if (!isHalfDay) return null;
+      if (period === 'PM') return edge === 'start' ? '14:00' : '19:00';
+      return edge === 'start' ? '08:00' : '13:00';
+    },
+    [isHalfDay],
+  );
   // Drag-to-create state
   const [dragCreate, setDragCreate] = useState(null);
   const isDragCreatingRef = useRef(false);
@@ -72,7 +89,7 @@ export const useDragHandlers = ({
           person: p.person,
           offsetSlots: p.offsetSlots,
           originalStartIdx: p.originalStartIdx,
-          currentStartIdx: Math.max(0, Math.min(newStartIdx, days.length - p.span.slotCount)),
+          currentStartIdx: Math.max(0, Math.min(newStartIdx, slotTotal - p.span.slotCount)),
         });
         pendingBlockDragRef.current = null;
       }
@@ -80,7 +97,7 @@ export const useDragHandlers = ({
       // Drag move: continue movement
       if (isDragMovingRef.current && dragMove && dragMove.person.id === person.id) {
         const newStartIdx = slotIndex - dragMove.offsetSlots;
-        if (newStartIdx >= 0 && newStartIdx + dragMove.span.slotCount <= days.length) {
+        if (newStartIdx >= 0 && newStartIdx + dragMove.span.slotCount <= slotTotal) {
           setDragMove((prev) => ({ ...prev, currentStartIdx: newStartIdx }));
         }
       }
@@ -102,7 +119,7 @@ export const useDragHandlers = ({
         }
       }
     },
-    [dragCreate, dragMove, resizeState, days.length],
+    [dragCreate, dragMove, resizeState, slotTotal],
   );
 
   const handleGlobalMouseUp = useCallback(() => {
@@ -117,14 +134,21 @@ export const useDragHandlers = ({
       isDragCreatingRef.current = false;
       const minIdx = Math.min(dragCreate.startSlotIdx, dragCreate.endSlotIdx);
       const maxIdx = Math.max(dragCreate.startSlotIdx, dragCreate.endSlotIdx);
-      const startDay = days[minIdx];
-      const endDay = days[maxIdx];
+      // Clic simple (sans glissement) : le onClick du slot ouvre le menu.
+      // Ne pas ouvrir la fenêtre d'affectation en plus.
+      if (minIdx === maxIdx && !wasDraggedRef.current) {
+        setDragCreate(null);
+        return;
+      }
+      const startDay = dayAt(minIdx);
+      const endDay = dayAt(maxIdx) || startDay;
       if (startDay) {
         onAssignmentDialogOpen({
           person: dragCreate.person,
           day: startDay,
-          endDay: endDay || startDay,
-          period: 'AM',
+          endDay,
+          period: periodAt(minIdx) || 'AM',
+          endPeriod: periodAt(maxIdx) || 'PM',
         });
       }
       setDragCreate(null);
@@ -135,23 +159,28 @@ export const useDragHandlers = ({
     if (isDragMovingRef.current && dragMove) {
       isDragMovingRef.current = false;
       const { span, currentStartIdx, originalStartIdx } = dragMove;
-      if (currentStartIdx !== originalStartIdx && days[currentStartIdx]) {
-        const delta = currentStartIdx - originalStartIdx;
-        const newStart = new Date(span.missionStart);
-        newStart.setDate(newStart.getDate() + delta);
-        const newEnd = new Date(span.missionEnd);
-        newEnd.setDate(newEnd.getDate() + delta);
-        api
-          .updateMission(span.mission.id, {
-            start_date: format(newStart, 'yyyy-MM-dd'),
-            end_date: format(newEnd, 'yyyy-MM-dd'),
-          })
-          .then(() => loadPlanning())
-          .catch((err) => {
-            console.error('[useDragHandlers] Move error:', err);
-            toast.error('Erreur déplacement de la mission');
-            loadPlanning();
-          });
+      if (currentStartIdx !== originalStartIdx) {
+        const endIdx = currentStartIdx + span.slotCount - 1;
+        const startDay = dayAt(currentStartIdx);
+        const endDay = dayAt(endIdx);
+        if (startDay && endDay) {
+          const payload = {
+            start_date: format(startDay, 'yyyy-MM-dd'),
+            end_date: format(endDay, 'yyyy-MM-dd'),
+          };
+          if (isHalfDay) {
+            payload.start_time = timeAt(periodAt(currentStartIdx), 'start');
+            payload.end_time = timeAt(periodAt(endIdx), 'end');
+          }
+          api
+            .updateMission(span.mission.id, payload)
+            .then(() => loadPlanning())
+            .catch((err) => {
+              console.error('[useDragHandlers] Move error:', err);
+              toast.error('Erreur déplacement de la mission');
+              loadPlanning();
+            });
+        }
       }
       setDragMove(null);
       return;
@@ -163,29 +192,43 @@ export const useDragHandlers = ({
       const { span, currentStartIdx, currentSlotCount, originalStartIdx, originalSlotCount } =
         resizeState;
       if (currentStartIdx !== originalStartIdx || currentSlotCount !== originalSlotCount) {
-        const deltaStart = currentStartIdx - originalStartIdx;
-        const deltaEnd =
-          currentStartIdx + currentSlotCount - (originalStartIdx + originalSlotCount);
-        const newStart = new Date(span.missionStart);
-        newStart.setDate(newStart.getDate() + deltaStart);
-        const newEnd = new Date(span.missionEnd);
-        newEnd.setDate(newEnd.getDate() + deltaEnd);
-        api
-          .updateMission(span.mission.id, {
-            start_date: format(newStart, 'yyyy-MM-dd'),
-            end_date: format(newEnd, 'yyyy-MM-dd'),
-          })
-          .then(() => loadPlanning())
-          .catch((err) => {
-            console.error('[useDragHandlers] Resize error:', err);
-            toast.error('Erreur modification de la mission');
-            loadPlanning();
-          });
+        const endIdx = currentStartIdx + currentSlotCount - 1;
+        const startDay = dayAt(currentStartIdx);
+        const endDay = dayAt(endIdx);
+        if (startDay && endDay) {
+          const payload = {
+            start_date: format(startDay, 'yyyy-MM-dd'),
+            end_date: format(endDay, 'yyyy-MM-dd'),
+          };
+          if (isHalfDay) {
+            payload.start_time = timeAt(periodAt(currentStartIdx), 'start');
+            payload.end_time = timeAt(periodAt(endIdx), 'end');
+          }
+          api
+            .updateMission(span.mission.id, payload)
+            .then(() => loadPlanning())
+            .catch((err) => {
+              console.error('[useDragHandlers] Resize error:', err);
+              toast.error('Erreur modification de la mission');
+              loadPlanning();
+            });
+        }
       }
       setResizeState(null);
       return;
     }
-  }, [dragCreate, dragMove, resizeState, days, loadPlanning, toast, onAssignmentDialogOpen]);
+  }, [
+    dragCreate,
+    dragMove,
+    resizeState,
+    loadPlanning,
+    toast,
+    onAssignmentDialogOpen,
+    dayAt,
+    periodAt,
+    timeAt,
+    isHalfDay,
+  ]);
 
   // ═══ Block drag (mission) ═══
   const handleBlockMouseDown = useCallback(

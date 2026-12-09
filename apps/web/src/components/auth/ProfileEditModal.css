@@ -53,7 +53,7 @@
   height: 34px;
   border-radius: var(--radius-full);
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 3px solid var(--theme-bg-card);
   display: flex;
   align-items: center;

@@ -26,7 +26,7 @@
   width: 64px;
   height: 64px;
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: var(--radius-full);
   display: flex;
   align-items: center;
@@ -37,7 +37,7 @@
 .mobile-login .login-header h1 {
   margin: 0 0 var(--space-2);
   font-size: var(--font-2xl);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 
 .mobile-login .login-header p {
@@ -93,7 +93,7 @@
 .mobile-login .login-button {
   padding: 14px;
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-xl);
   font-size: var(--font-md);
@@ -131,7 +131,7 @@
 
 .mobile-login .toggle-mode-button:hover {
   background: var(--theme-primary-dark);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .mobile-login .access-request-button {

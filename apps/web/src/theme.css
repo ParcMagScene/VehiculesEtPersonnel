@@ -50,6 +50,9 @@
   --theme-text-subtle: #475569;
   --theme-text-gray: #6b7280;
   --theme-text-inverse: #fff;
+  /* Texte posé sur une surface colorée (dégradé, bouton plein, badge) :
+     toujours clair, quel que soit le thème. */
+  --theme-text-on-accent: #fff;
 
   /* ─── Fonds — étendus ─── */
   --theme-bg-secondary: #f9fafb;
@@ -515,13 +518,15 @@
   /* ─── Texte ─── */
   --theme-text-primary: #f1f5f9;
   --theme-text-secondary: #94a3b8;
-  --theme-text-muted: #8293a7; /* WCAG AA: 4.65:1 on bg-card, 5.68:1 on bg-page */
+  --theme-text-muted: #a8b6c6; /* WCAG AA: 4.86:1 on bg-tertiary, 7.4:1 on bg-card */
   --theme-text-heading: #f8fafc;
   --theme-text-dark: #e2e8f0;
   --theme-text-body: #cbd5e1;
   --theme-text-subtle: #94a3b8;
   --theme-text-gray: #9ca3af;
   --theme-text-inverse: #0f172a;
+  /* Sur un fond coloré, le texte reste blanc en mode sombre aussi. */
+  --theme-text-on-accent: #fff;
 
   /* ─── Bordures ─── */
   --theme-border: #334155;
@@ -866,7 +871,7 @@
 }
 .theme-btn-ghost.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ─── Tailles ─── */
@@ -1249,7 +1254,7 @@
   left: 16px;
   z-index: var(--z-tooltip);
   padding: 8px 16px;
-  background: var(--theme-primary);
+  background: var(--theme-primary-dark);
   color: #fff;
   border-radius: var(--radius-md);
   font-weight: var(--weight-semibold);

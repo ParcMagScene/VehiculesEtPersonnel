@@ -117,15 +117,15 @@
 /* Badge color variants */
 .ui-badge--danger {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 .ui-badge--primary {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 .ui-badge--success {
   background: var(--theme-success);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 .ui-badge--warning {
   background: var(--theme-warning);
@@ -133,5 +133,5 @@
 }
 .ui-badge--neutral {
   background: var(--theme-neutral);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }

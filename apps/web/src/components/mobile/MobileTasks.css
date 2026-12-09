@@ -84,7 +84,7 @@
 }
 .mobile-tasks-toggle button.active {
   background: var(--theme-primary, var(--theme-info));
-  color: var(--theme-bg-card);
+  color: var(--theme-text-primary);
   border-color: var(--theme-primary, var(--theme-info));
 }
 

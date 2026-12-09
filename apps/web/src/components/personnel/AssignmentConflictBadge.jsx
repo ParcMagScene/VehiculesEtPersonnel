@@ -29,10 +29,29 @@ import { useConflictsPrecheck } from '../../hooks/useConflictsPrecheck.js';
 import api from '../../utils/api';
 
 /**
+ * Convertit une heure `HH:MM` en demi-journee, avec la meme limite
+ * que le moteur serveur : 13:00 termine le matin, 14:00 commence
+ * l'apres-midi.
+ *
+ * @param {string|null|undefined} time
+ * @param {'start'|'end'} edge
+ * @returns {'AM'|'PM'|null}
+ */
+function periodFromTime(time, edge) {
+  if (!time) return null;
+  const hour = Number(String(time).slice(0, 2));
+  if (Number.isNaN(hour)) return null;
+  if (edge === 'end') return hour <= 13 ? 'AM' : 'PM';
+  return hour >= 13 ? 'PM' : 'AM';
+}
+
+/**
  * @param {object} props
  * @param {number|null} props.personId
  * @param {string|null} props.startDate ISO date `YYYY-MM-DD`.
  * @param {string|null} props.endDate   ISO date `YYYY-MM-DD`.
+ * @param {string|null} [props.startTime] Heure de debut `HH:MM`.
+ * @param {string|null} [props.endTime]   Heure de fin `HH:MM`.
  * @param {number|null} [props.excludeMissionId] Mission courante
  *   a exclure en mode edition (evite le "faux conflit" avec soi-meme).
  * @returns {JSX.Element|null}
@@ -41,14 +60,20 @@ export default function AssignmentConflictBadge({
   personId,
   startDate,
   endDate,
+  startTime = null,
+  endTime = null,
   excludeMissionId = null,
 }) {
   const enabled = Boolean(personId && startDate && endDate);
+  const startPeriod = periodFromTime(startTime, 'start');
+  const endPeriod = periodFromTime(endTime, 'end');
   const params = enabled
     ? {
         personId,
         startDate,
         endDate,
+        startPeriod: startPeriod ?? undefined,
+        endPeriod: endPeriod ?? undefined,
         exclude:
           excludeMissionId != null
             ? [{ entityType: 'mission', entityId: excludeMissionId }]

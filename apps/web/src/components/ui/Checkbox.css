@@ -34,7 +34,7 @@
   border: 2px solid var(--theme-border-muted);
   border-radius: var(--radius-sm);
   background: var(--theme-bg-card);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   transition:
     background-color var(--duration-fast),
     border-color var(--duration-fast),

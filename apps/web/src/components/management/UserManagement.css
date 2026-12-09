@@ -90,7 +90,7 @@
 
 .btn-approve {
   background: var(--btn-success-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .btn-approve:hover {
@@ -133,7 +133,7 @@
   gap: 10px;
   margin: 0 0 var(--space-5) 0;
   font-size: var(--font-lg);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 
 .add-email-form {
@@ -460,7 +460,7 @@
   margin: 0;
   font-size: var(--font-xl);
   font-weight: 700;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .approve-modal-body {
@@ -634,7 +634,7 @@
   margin: 0;
   font-size: var(--font-lg);
   font-weight: 700;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .create-personnel-modal-body {

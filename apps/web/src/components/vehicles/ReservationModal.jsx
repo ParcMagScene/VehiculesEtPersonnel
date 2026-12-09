@@ -5,8 +5,6 @@ import { fr } from 'date-fns/locale';
 import { Link2, MapPin, Paperclip, Search, Trash2, Unlink } from 'lucide-react';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
-import { requestDatasets } from '../../utils/demandData';
-
 import {
   Button,
   Checkbox,
@@ -28,6 +26,7 @@ import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
+import { requestDatasets } from '../../utils/demandData';
 import { loadFromIndexedDB } from '../../utils/indexedDB';
 import AffaireBadge from '../AffaireBadge';
 import DriverSelect from './DriverSelect';
@@ -282,44 +281,22 @@ const ReservationModal = ({
     return [...types].sort();
   }, [allLocations]);
 
-  // Conducteurs qualifiés (personnel avec compétence de conduite adaptée au véhicule)
-  const qualifiedDrivers = React.useMemo(() => {
+  // Conducteurs possibles : tout le personnel actif, sans filtre de compétence.
+  // Le sélecteur les groupe par catégorie et propose une recherche.
+  const driverOptions = React.useMemo(() => {
     if (!persons || persons.length === 0) return [];
-    const selectedVehicle = vehicles?.find((v) => v.id === formData.vehicleId);
-    const vehicleType = selectedVehicle?.type?.toUpperCase() || '';
-
-    // Déterminer la compétence requise
-    let requiredSkill = 'Conduite VL'; // par défaut
-    if (
-      ['PL', 'CAMION', 'PORTEUR', 'PORTEUR MOYEN', 'TRACTEUR'].some((t) => vehicleType.includes(t))
-    ) {
-      requiredSkill = 'Conduite PL';
-    } else if (['SPL', 'SEMI', 'SEMI-REMORQUE'].some((t) => vehicleType.includes(t))) {
-      requiredSkill = 'Conduite SPL';
-    }
-
-    // Filtrer les personnes avec la compétence requise + celles avec compétence supérieure
-    const skillHierarchy = ['Conduite VL', 'Conduite PL', 'Conduite SPL'];
-    const requiredLevel = skillHierarchy.indexOf(requiredSkill);
-
     return persons
-      .filter(
-        (p) =>
-          p.status === STATUS.ACTIVE &&
-          p.skills?.some((s) => {
-            const sLevel = skillHierarchy.indexOf(s.name);
-            return sLevel >= 0 && sLevel >= requiredLevel;
-          }),
-      )
+      .filter((p) => p.status === STATUS.ACTIVE)
       .map((p) => ({
         id: p.id,
         name:
           `${p.firstName || p.first_name || ''} ${p.lastName || p.last_name || ''}`.trim() ||
           `Personnel #${p.id}`,
         photo: p.photo || null,
+        type: p.type || '',
         skills: p.skills?.filter((s) => s.category === 'conduite').map((s) => s.name) || [],
       }));
-  }, [persons, vehicles, formData.vehicleId]);
+  }, [persons]);
 
   const filteredLocations = React.useMemo(() => {
     let result = allLocations;
@@ -819,6 +796,21 @@ const ReservationModal = ({
     return { groups, ungrouped, sortedEventIds };
   };
 
+  // Ouvrir le trajet de la réservation elle-même (sans événement Google lié)
+  const handleOpenOwnTripDetails = () => {
+    if (!reservation?.id) return;
+    setSelectedEventForTrip({
+      event: {
+        id: `reservation:${reservation.id}`,
+        summary: formData.prestationName || formData.clientName || 'Réservation',
+        affaire: formData.affaires[0] || '',
+        start: { date: formData.date },
+        end: { date: formData.endDate },
+      },
+      eventIndex: 0,
+    });
+  };
+
   // Ouvrir le modal de trajet combiné pour un groupe
   const handleOpenCombinedTripDetails = (groupEventItems) => {
     setSelectedEventsForCombinedTrip(
@@ -1096,7 +1088,7 @@ const ReservationModal = ({
                       onChange={(name) =>
                         handleChange({ target: { name: 'driverName', value: name } })
                       }
-                      qualifiedDrivers={qualifiedDrivers}
+                      drivers={driverOptions}
                       historySuggestions={driverSuggestions}
                       disabled={isReadOnly}
                     />
@@ -1107,33 +1099,43 @@ const ReservationModal = ({
               {/* Champs conditionnels (masqués si tournée) */}
               {!formData.isTournee && (
                 <>
-                  {/* Champ Affaire avec recherche */}
-                  <FormField className="form-group" label="Affaire" htmlFor="affaireSearch">
+                  {/* Champ Affaires : plusieurs affaires par réservation */}
+                  <FormField className="form-group" label="Affaires" htmlFor="affaireSearch">
                     <div className="rm-affaire-field" ref={affaireRef}>
-                      {formData.affaires.length > 0 ? (
-                        <div className="rm-affaire-selected">
-                          <AffaireBadge
-                            numero={formData.affaires[0]}
-                            type={selectedAffaireObj?.type}
-                            size="sm"
-                          />
-                          <span className="rm-affaire-client">
-                            {selectedAffaireObj?.client || ''}
-                          </span>
-                          {!isReadOnly && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setFormData((prev) => ({ ...prev, affaires: [], operationId: '' }));
-                                setAffaireSearch('');
-                              }}
-                            >
-                              <Unlink size={12} />
-                            </Button>
-                          )}
+                      {formData.affaires.length > 0 && (
+                        <div className="rm-affaires-list">
+                          {formData.affaires.map((numero, index) => {
+                            const affaireObj = allAffaires.find((a) => a.numeroAffaire === numero);
+                            return (
+                              <div className="rm-affaire-selected" key={numero}>
+                                <span className="rm-affaire-rank">{index + 1}</span>
+                                <AffaireBadge numero={numero} type={affaireObj?.type} size="sm" />
+                                <span className="rm-affaire-client">
+                                  {affaireObj?.client || ''}
+                                </span>
+                                {!isReadOnly && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    title="Retirer cette affaire"
+                                    onClick={() => {
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        affaires: prev.affaires.filter((a) => a !== numero),
+                                        operationId:
+                                          prev.affaires[0] === numero ? '' : prev.operationId,
+                                      }));
+                                    }}
+                                  >
+                                    <Unlink size={12} />
+                                  </Button>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                      ) : (
+                      )}
+                      {!isReadOnly && (
                         <div className="rm-affaire-wrap">
                           <Search size={13} className="rm-affaire-icon" />
                           <Input
@@ -1144,8 +1146,11 @@ const ReservationModal = ({
                               setAffaireOpen(true);
                             }}
                             onFocus={() => setAffaireOpen(true)}
-                            placeholder="N° affaire, client, nom…"
-                            disabled={isReadOnly}
+                            placeholder={
+                              formData.affaires.length > 0
+                                ? 'Ajouter une autre affaire…'
+                                : 'N° affaire, client, nom…'
+                            }
                           />
                           {affaireOpen && (
                             <div className="rm-affaire-dropdown">
@@ -1157,17 +1162,20 @@ const ReservationModal = ({
                                     type="button"
                                     className="rm-affaire-option"
                                     key={a.numeroAffaire}
+                                    disabled={formData.affaires.includes(a.numeroAffaire)}
                                     onClick={() => {
-                                      setFormData((prev) => ({
-                                        ...fillFromAffaireIfMissing(
+                                      setFormData((prev) => {
+                                        if (prev.affaires.includes(a.numeroAffaire)) return prev;
+                                        const wasEmpty = prev.affaires.length === 0;
+                                        return fillFromAffaireIfMissing(
                                           {
                                             ...prev,
-                                            affaires: [a.numeroAffaire],
-                                            operationId: '',
+                                            affaires: [...prev.affaires, a.numeroAffaire],
+                                            operationId: wasEmpty ? '' : prev.operationId,
                                           },
                                           a.numeroAffaire,
-                                        ),
-                                      }));
+                                        );
+                                      });
                                       setAffaireSearch('');
                                       setAffaireOpen(false);
                                     }}
@@ -1179,6 +1187,9 @@ const ReservationModal = ({
                                     {a.titre && (
                                       <span className="rm-affaire-opt-titre">{a.titre}</span>
                                     )}
+                                    {formData.affaires.includes(a.numeroAffaire) && (
+                                      <span className="rm-affaire-opt-linked">liée</span>
+                                    )}
                                   </Button>
                                 ))
                               )}
@@ -1187,6 +1198,20 @@ const ReservationModal = ({
                         </div>
                       )}
                     </div>
+                    <small className="help-text">
+                      Ajoutez plusieurs affaires pour les livrer avec le même véhicule.
+                    </small>
+                    {isEdit && !isReadOnly && formData.affaires.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        className="rm-open-trip-btn"
+                        onClick={handleOpenOwnTripDetails}
+                      >
+                        <MapPin size={16} />
+                        Trajet et étapes de livraison
+                      </Button>
+                    )}
                   </FormField>
 
                   {affaireOperations.length > 0 &&
@@ -2240,6 +2265,7 @@ const ReservationModal = ({
               googleMapsApiKey={googleMapsApiKey}
               companyAddress={companyAddress}
               initialLocations={allLocations}
+              affaires={formData.affaires}
             />
           );
         })()}
@@ -2267,6 +2293,7 @@ const ReservationModal = ({
               googleMapsApiKey={googleMapsApiKey}
               companyAddress={companyAddress}
               initialLocations={allLocations}
+              affaires={formData.affaires}
               combinedEvents={selectedEventsForCombinedTrip.map((item) => ({
                 event: item.event,
                 tripDetail: tripDetails[item.event.id],

@@ -54,7 +54,7 @@
   margin: 0;
   font-size: var(--font-lg);
   font-weight: 700;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -97,7 +97,7 @@
 
 .help-tab.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 2px 8px var(--btn-primary-shadow);
 }
 
@@ -332,7 +332,7 @@
 
 .faq-item.open .faq-question {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .faq-question svg {

@@ -2,7 +2,7 @@ import './Calendar.css';
 
 import { format, isSameDay, isSameMonth, isSameWeek, isSameYear, setMonth } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { Briefcase, ChevronLeft, ChevronRight, Link, Plus } from 'lucide-react';
+import { Briefcase, ChevronLeft, ChevronRight, Link } from 'lucide-react';
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, EntityCombobox, Toolbar, ToolbarGroup, Tooltip } from '@/design-system';
@@ -41,6 +41,7 @@ const Calendar = ({
   clients,
   drivers,
   persons = [],
+  googleBanner = null,
   locations,
   users = [],
   onScroll,
@@ -482,6 +483,31 @@ const Calendar = ({
           >
             <Briefcase size={14} /> Affaire
           </Button>
+
+          {view === 'affaire' && (
+            <div className="cal-affaire-inline">
+              <EntityCombobox
+                className="cal-affaire-combobox"
+                value={selectedAffaire}
+                onChange={(val) => setSelectedAffaire(val || '')}
+                options={affairesList.map((a) => {
+                  const num = a.numeroAffaire || a.numero_affaire || '';
+                  const nom = a.nom || a.titre || a.eventName || a.event_name || '';
+                  const client = a.client || '';
+                  const label = [num, client, nom].filter(Boolean).join(' · ');
+                  return { id: num, label: label || num };
+                })}
+                placeholder="Sélectionner une affaire..."
+                allowClear
+              />
+              {selectedAffaire && (
+                <span className="cal-affaire-count">
+                  {effectiveVehicles.length} véhicule{effectiveVehicles.length > 1 ? 's' : ''} lié
+                  {effectiveVehicles.length > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+          )}
         </ToolbarGroup>
         <ToolbarGroup align="end" className="cal-nav-date">
           <Button
@@ -527,57 +553,8 @@ const Calendar = ({
         </ToolbarGroup>
       </Toolbar>
 
-      {view === 'affaire' && (
-        <div className="cal-affaire-selector">
-          <Briefcase size={14} />
-          <span className="cal-affaire-label">Affaire :</span>
-          <EntityCombobox
-            className="cal-affaire-combobox"
-            value={selectedAffaire}
-            onChange={(val) => setSelectedAffaire(val || '')}
-            options={affairesList.map((a) => {
-              const num = a.numeroAffaire || a.numero_affaire || '';
-              const nom = a.nom || a.titre || a.eventName || a.event_name || '';
-              const client = a.client || '';
-              const label = [num, client, nom].filter(Boolean).join(' · ');
-              return { id: num, label: label || num };
-            })}
-            placeholder="Sélectionner une affaire..."
-            allowClear
-          />
-          {selectedAffaire && (
-            <span className="cal-affaire-count">
-              {effectiveVehicles.length} véhicule{effectiveVehicles.length > 1 ? 's' : ''} lié
-              {effectiveVehicles.length > 1 ? 's' : ''}
-            </span>
-          )}
-          <Button
-            variant="primary"
-            className="cal-affaire-new-reservation"
-            onClick={() => {
-              const today = new Date(currentDate);
-              setSelectedReservation(null);
-              setSelectedSlot({
-                date: today,
-                startDate: today,
-                endDate: today,
-                period: 'AM',
-                startPeriod: 'AM',
-                endPeriod: 'PM',
-                affaire: selectedAffaire,
-              });
-            }}
-            disabled={!selectedAffaire}
-            title={
-              selectedAffaire
-                ? `Créer une réservation liée à ${selectedAffaire}`
-                : 'Sélectionner une affaire pour créer une réservation'
-            }
-          >
-            <Plus size={14} /> Nouvelle réservation
-          </Button>
-        </div>
-      )}
+      {/* Bandeau Google sous la barre d'outils (voir demande UX). */}
+      {googleBanner}
 
       <div className="calendar">
         {/* Headers */}
@@ -722,6 +699,7 @@ const Calendar = ({
           googleMapsApiKey={calendarGoogleMapsApiKey}
           companyAddress={calendarCompanyAddress}
           initialLocations={locations}
+          affaires={calendarTripModal.affaires}
         />
       )}
 
@@ -742,6 +720,7 @@ const Calendar = ({
           googleMapsApiKey={calendarGoogleMapsApiKey}
           companyAddress={calendarCompanyAddress}
           initialLocations={locations}
+          affaires={calendarTripModal.affaires}
           combinedEvents={calendarTripModal.combinedEvents}
         />
       )}

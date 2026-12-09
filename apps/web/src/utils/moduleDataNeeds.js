@@ -11,7 +11,7 @@
  */
 export const MODULE_DATA_NEEDS = {
   // Calendrier / planning véhicules : réservations pour la grille, personnes pour les affectations.
-  vehicles: ['reservations'],
+  vehicles: ['reservations', 'persons'],
   // Module Planning : affectations (persons) + réservations liées aux tâches.
   planning: ['reservations', 'persons'],
   // Affaires : réservations pour la colonne véhicules.

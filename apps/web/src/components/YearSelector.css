@@ -30,7 +30,7 @@
   padding: 1.5rem 2rem;
   border-bottom: 2px solid var(--theme-border-medium);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: 0.98rem 0.98rem 0 0;
 }
 
@@ -81,7 +81,7 @@
 
 .year-item.today {
   background: linear-gradient(135deg, var(--theme-info) 0%, var(--theme-info-dark) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-info);
   font-weight: 700;
 }

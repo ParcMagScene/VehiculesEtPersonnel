@@ -74,7 +74,7 @@
 .mparc-stat-val {
   font-size: 1.8rem;
   font-weight: 700;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   margin: var(--space-1) 0 var(--space-0-5);
 }
 
@@ -92,7 +92,7 @@
 .mparc-nav-section h3 {
   margin: 0 0 var(--space-3);
   font-size: var(--font-md);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-weight: 600;
 }
 
@@ -152,7 +152,7 @@
 
 .mparc-nav-title {
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: 0.95rem;
 }
 
@@ -174,7 +174,7 @@
 .mparc-upcoming h3 {
   margin: 0 0 var(--space-3);
   font-size: var(--font-md);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-weight: 600;
 }
 
@@ -219,7 +219,7 @@
 
 .mparc-upcoming-name {
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: var(--font-base);
 }
 

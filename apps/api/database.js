@@ -183,6 +183,18 @@ function initializeDatabase() {
     )
   `);
 
+  // Migration: plusieurs affaires liées à une même réservation (tableau JSON).
+  // `affaire` reste la première affaire pour la rétrocompatibilité.
+  try {
+    const reservationColumns = db.prepare('PRAGMA table_info(reservations)').all();
+    if (!reservationColumns.some((col) => col.name === 'affaires')) {
+      db.prepare("ALTER TABLE reservations ADD COLUMN affaires TEXT DEFAULT '[]'").run();
+      logger.info('✅ Colonne affaires ajoutée à reservations');
+    }
+  } catch (error) {
+    logger.warn('Migration affaires reservations:', error.message);
+  }
+
   // Table des clients
   db.exec(`
     CREATE TABLE IF NOT EXISTS clients (
@@ -1089,6 +1101,17 @@ function initializeDatabase() {
   db.exec(
     'CREATE INDEX IF NOT EXISTS idx_trip_pauses_trip_detail_id ON trip_pauses(trip_detail_id)',
   );
+
+  // Migration: chaque étape de livraison (pause_type = 'stop') porte son affaire.
+  try {
+    const pauseColumns = db.prepare('PRAGMA table_info(trip_pauses)').all();
+    if (!pauseColumns.some((col) => col.name === 'affaire')) {
+      db.prepare('ALTER TABLE trip_pauses ADD COLUMN affaire TEXT').run();
+      logger.info('✅ Colonne affaire ajoutée à trip_pauses');
+    }
+  } catch (error) {
+    logger.warn('Migration affaire trip_pauses:', error.message);
+  }
 
   // Migration: ajouter trip_group_id dans trip_details pour lier les trajets
   try {

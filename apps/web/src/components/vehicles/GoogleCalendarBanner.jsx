@@ -16,7 +16,7 @@ import {
   startOfYear,
 } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { CalendarPlus, Plus } from 'lucide-react';
+import { CalendarPlus, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { Button, InlineAlert, LoadingOverlay } from '@/design-system';
@@ -97,7 +97,8 @@ function GoogleCalendarBanner({
   const [error, setError] = useState(null);
   const [isSignedIn, setIsSignedIn] = useState(cachedState?.isSignedIn || false);
   const [googleConfigured, setGoogleConfigured] = useState(cachedState ? true : null); // null = loading, true/false
-  const displayMode = 'compact';
+  const [collapsed, setCollapsed] = useState(true);
+  const displayMode = collapsed ? 'closed' : 'compact';
   const [bannerHeight, setBannerHeight] = useState(200);
   const [modalOpen, setModalOpen] = useState(false);
   const [eventDetailsOpen, setEventDetailsOpen] = useState(false);
@@ -839,7 +840,7 @@ function GoogleCalendarBanner({
           <div className="banner-vehicle-column">
             <div className="banner-vehicle-header">
               <div className="banner-header-top">
-                {displayMode === 'closed' ? (
+                {collapsed ? (
                   <span>Évènements</span>
                 ) : (
                   <div className="banner-title-stack">
@@ -848,6 +849,16 @@ function GoogleCalendarBanner({
                     <span>Installations</span>
                   </div>
                 )}
+                <Button
+                  variant="ghost"
+                  className="section-toggle-button"
+                  onClick={() => setCollapsed((v) => !v)}
+                  title={collapsed ? 'Développer le bandeau' : 'Rétracter le bandeau'}
+                  aria-label={collapsed ? 'Développer le bandeau' : 'Rétracter le bandeau'}
+                  aria-expanded={!collapsed}
+                >
+                  {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+                </Button>
               </div>
               {/* Bouton contextuel : Nouvelle réservation / Nouvelle affectation / Nouvelle affaire */}
               <Button
@@ -1084,7 +1095,7 @@ function GoogleCalendarBanner({
         >
           <div
             style={{
-              color: 'var(--theme-text-inverse)',
+              color: 'var(--theme-text-on-accent)',
               fontSize: '12px',
               lineHeight: 1,
               letterSpacing: '-2px',

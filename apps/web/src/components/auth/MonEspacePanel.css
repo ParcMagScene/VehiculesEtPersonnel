@@ -38,7 +38,7 @@
   justify-content: space-between;
   padding: var(--space-4) var(--space-5);
   background: linear-gradient(135deg, var(--theme-info-text) 0%, var(--theme-info) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .mep-title {
@@ -56,7 +56,7 @@
 .mep-close {
   background: var(--close-btn-bg);
   border: none;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -341,7 +341,7 @@
 
 .mep-filter-btn.active {
   background: var(--theme-info-text);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-info-text);
 }
 
@@ -550,7 +550,7 @@
 
 .mep-action-btn.edit {
   background: var(--theme-warning);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-warning);
 }
 
@@ -560,7 +560,7 @@
 
 .mep-action-btn.pdf {
   background: var(--theme-info-text);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-info-text);
 }
 

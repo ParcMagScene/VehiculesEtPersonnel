@@ -21,7 +21,7 @@
   border-radius: var(--radius-sm);
   padding: 6px;
   cursor: pointer;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: flex;
   align-items: center;
 }
@@ -270,7 +270,7 @@
 
 .lrf-period-btn.active {
   background: var(--theme-info-text);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-info-dark);
 }
 

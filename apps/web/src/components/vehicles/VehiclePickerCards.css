@@ -68,7 +68,7 @@
 .vehicle-picker-name {
   font-weight: 600;
   font-size: var(--font-base);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -108,7 +108,7 @@
   width: 28px;
   height: 28px;
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: var(--radius-full);
   display: flex;
   align-items: center;

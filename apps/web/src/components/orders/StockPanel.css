@@ -76,7 +76,7 @@
 
 .stock-tab.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ═══ Content ═══ */
@@ -619,7 +619,7 @@
   padding: 6px 14px;
   border: none;
   background: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-base);
   font-weight: 500;
   border-radius: var(--radius-md);

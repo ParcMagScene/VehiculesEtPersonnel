@@ -39,7 +39,7 @@
   --text-muted: var(--theme-text-muted);
   --text-subtle: var(--theme-text-subtle);
   --text-disabled: var(--theme-text-disabled);
-  --text-inverse: var(--theme-text-inverse);
+  --text-inverse: var(--theme-text-on-accent);
   --text-link: var(--theme-text-link);
   --text-link-hover: var(--theme-text-link-hover);
 

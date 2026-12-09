@@ -21,7 +21,7 @@ import { fr } from 'date-fns/locale';
 import { CalendarDays, Clock, Plus, Star, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, EmptyState, SearchBar, Toolbar, Tooltip } from '@/design-system';
+import { Button, EmptyState, Toolbar, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
@@ -49,6 +49,14 @@ import { PlanningHeader } from './PlanningHeader';
 import { PlanningToolbar } from './PlanningToolbar';
 import useDragHandlers from './useDragHandlers';
 
+// Heure de début/fin → demi-journée (matin avant 13h, après-midi ensuite).
+const timeToPeriod = (time, fallback) => {
+  if (!time) return fallback;
+  const hour = Number(String(time).split(':')[0]);
+  if (Number.isNaN(hour)) return fallback;
+  return hour >= 13 ? 'PM' : 'AM';
+};
+
 // ═══════════════════════════════════════
 // Personnel Planning View (extracted from PlanningTab)
 // ═══════════════════════════════════════
@@ -64,6 +72,7 @@ export const PlanningTab = ({
   googleEvents = [],
   onPersonEdit,
   onPersonCreate,
+  onPersonDelete,
   navigateToPersonId,
   onNavigateToPersonHandled,
   quickAssignmentSlot,
@@ -202,9 +211,20 @@ export const PlanningTab = ({
     }
   }, [view, currentDate]);
 
+  // Vue semaine : chaque jour est coupé en AM / PM (comme le planning véhicules).
+  const isHalfDay = view === 'week';
+  const unitsPerDay = isHalfDay ? 2 : 1;
+
   const timeSlots = useMemo(() => {
-    return days.map((day) => ({ day }));
-  }, [days]);
+    if (!isHalfDay) return days.map((day) => ({ day, period: null }));
+    return days.flatMap((day) => [
+      { day, period: 'AM' },
+      { day, period: 'PM' },
+    ]);
+  }, [days, isHalfDay]);
+
+  const unitPeriod = (slotIndex) => (isHalfDay ? (slotIndex % 2 === 0 ? 'AM' : 'PM') : null);
+  const unitDayIndex = (slotIndex) => Math.floor(slotIndex / unitsPerDay);
 
   const loadPlanning = useCallback(async () => {
     try {
@@ -256,8 +276,14 @@ export const PlanningTab = ({
           const endDayIdx = days.findIndex((d) => isSameDay(d, visEnd));
           if (startDayIdx === -1) return;
           const endIdx = endDayIdx === -1 ? startDayIdx : endDayIdx;
-          const startSlotIdx = startDayIdx;
-          const slotCount = endIdx - startDayIdx + 1;
+          // Une mission commence et finit sur une demi-journée (AM ou PM).
+          const missionStartPeriod = timeToPeriod(mission.startTime || mission.start_time, 'AM');
+          const missionEndPeriod = timeToPeriod(mission.endTime || mission.end_time, 'PM');
+          const startSlotIdx =
+            startDayIdx * unitsPerDay + (isHalfDay && missionStartPeriod === 'PM' ? 1 : 0);
+          const endSlotIdx =
+            endIdx * unitsPerDay + (isHalfDay && missionEndPeriod === 'AM' ? 0 : unitsPerDay - 1);
+          const slotCount = Math.max(1, endSlotIdx - startSlotIdx + 1);
 
           const mDays = eachDayOfInterval({ start: visStart, end: visEnd });
           const onDaySet = new Set();
@@ -306,7 +332,7 @@ export const PlanningTab = ({
       });
     });
     return spans;
-  }, [planningData.missions, days, view]);
+  }, [planningData.missions, days, view, isHalfDay, unitsPerDay]);
 
   // Index des absences
   const LEAVE_TYPE_COLORS = {
@@ -361,26 +387,36 @@ export const PlanningTab = ({
         if (startIdx === -1) return;
         const eIdx = endIdx === -1 ? startIdx : endIdx;
 
-        for (let i = startIdx; i <= eIdx; i++) {
-          const isFirstDay = i === startIdx && isSameDay(clampedStart, aStart);
-          const isLastDay = i === endIdx && isSameDay(clampedEnd, aEnd);
+        for (let dayIdx = startIdx; dayIdx <= eIdx; dayIdx++) {
+          const isFirstDay = dayIdx === startIdx && isSameDay(clampedStart, aStart);
+          const isLastDay = dayIdx === eIdx && isSameDay(clampedEnd, aEnd);
           const sp = isFirstDay ? avail.start_period || avail.startPeriod || 'AM' : 'AM';
           const ep = isLastDay ? avail.end_period || avail.endPeriod || 'PM' : 'PM';
           const period = sp === 'AM' && ep === 'PM' ? 'FULL' : sp === 'PM' ? 'PM' : 'AM';
-          map[`${personId}_${i}`] = {
+          const info = {
             type: avail.type || 'unavailable',
             reason: avail.reason,
             status: avail.status || 'approved',
             period,
             is_unavailability: (avail.type || 'unavailable').toLowerCase() !== 'entreprise',
           };
+          if (isHalfDay) {
+            if (period !== 'PM') {
+              map[`${personId}_${dayIdx * 2}`] = { ...info, slotPeriod: 'AM' };
+            }
+            if (period !== 'AM') {
+              map[`${personId}_${dayIdx * 2 + 1}`] = { ...info, slotPeriod: 'PM' };
+            }
+          } else {
+            map[`${personId}_${dayIdx}`] = info;
+          }
         }
       } catch {
         /* ignore */
       }
     });
     return map;
-  }, [planningData.availabilities, days, view]);
+  }, [planningData.availabilities, days, view, isHalfDay]);
 
   const taskSlots = useMemo(() => {
     const map = {};
@@ -390,26 +426,36 @@ export const PlanningTab = ({
       try {
         const personId = ta.assigned_person_id || ta.person_id || ta.personId;
         const taskDate = parseISO(ta.date);
-        const slotIdx = days.findIndex((d) => isSameDay(d, taskDate));
-        if (slotIdx === -1) return;
+        const dayIdx = days.findIndex((d) => isSameDay(d, taskDate));
+        if (dayIdx === -1) return;
 
-        const key = `${personId}_${slotIdx}`;
-        if (!map[key]) map[key] = [];
-        map[key].push({
-          id: ta.id,
-          title: ta.title,
-          period: ta.period,
-          section: ta.section,
-          affaireNum: ta.affaire_num,
-          sourceType: ta.source_type,
-          status: ta.status,
+        const taskPeriod = String(ta.period || '').toUpperCase();
+        const units = isHalfDay
+          ? taskPeriod === 'AM'
+            ? [0]
+            : taskPeriod === 'PM'
+              ? [1]
+              : [0, 1]
+          : [0];
+        units.forEach((unit) => {
+          const key = `${personId}_${dayIdx * unitsPerDay + unit}`;
+          if (!map[key]) map[key] = [];
+          map[key].push({
+            id: ta.id,
+            title: ta.title,
+            period: ta.period,
+            section: ta.section,
+            affaireNum: ta.affaire_num,
+            sourceType: ta.source_type,
+            status: ta.status,
+          });
         });
       } catch {
         /* ignore */
       }
     });
     return map;
-  }, [planningData.taskAssignments, days, view]);
+  }, [planningData.taskAssignments, days, view, isHalfDay, unitsPerDay]);
 
   // Vue année : agrégats mensuels (compteurs par personne × mois).
   const yearStats = useMemo(() => {
@@ -492,6 +538,9 @@ export const PlanningTab = ({
   const dragHandlers = useDragHandlers({
     days,
     view,
+    unitsPerDay,
+    isHalfDay,
+    totalSlots: timeSlots.length,
     coveredSlotsForPerson,
     loadPlanning,
     toast,
@@ -507,7 +556,7 @@ export const PlanningTab = ({
 
   const windowWidth = useWindowWidth();
   const gridColumns = useMemo(
-    () => computeGridColumnsCss({ view, days, module: 'planning', windowWidth }),
+    () => computeGridColumnsCss({ view, days, module: 'personnel', windowWidth }),
     [view, days, windowWidth],
   );
 
@@ -537,15 +586,18 @@ export const PlanningTab = ({
 
   const isToday = (day) => isSameDay(day, new Date());
 
+  // La recherche n'affine plus les tableaux : elle ouvre une liste de résultats.
   const filteredPersons = useMemo(() => {
-    return persons.filter((p) => {
-      const matchSearch =
-        !planningSearch ||
-        `${p.firstName} ${p.lastName}`.toLowerCase().includes(planningSearch.toLowerCase());
-      const matchFilter = !planningFilter || p.type === planningFilter;
-      return matchSearch && matchFilter;
-    });
-  }, [persons, planningSearch, planningFilter]);
+    return persons.filter((p) => !planningFilter || p.type === planningFilter);
+  }, [persons, planningFilter]);
+
+  const searchResults = useMemo(() => {
+    const query = planningSearch.trim().toLowerCase();
+    if (!query) return [];
+    return persons
+      .filter((p) => `${p.firstName || ''} ${p.lastName || ''}`.toLowerCase().includes(query))
+      .slice(0, 8);
+  }, [persons, planningSearch]);
 
   const isPersonInactive = useCallback(
     (p) => p.status === STATUS.INACTIVE || p.isActive === false,
@@ -605,16 +657,27 @@ export const PlanningTab = ({
     [nonPermanentsSource, sortPersonsByFavorites],
   );
 
-  const handleSlotClick = (person, day, slotIndex, period) => {
-    if (view === 'year') return;
-    if (dragHandlers.dragCreate || dragHandlers.dragMove || dragHandlers.resizeState) return;
-    const covered = coveredSlotsForPerson(person.id);
-    if (covered.has(slotIndex)) return;
-    setAssignmentDialog({ person, day, period: period || 'AM' });
-  };
-
   const handleAssignmentCreated = () => {
     loadPlanning();
+  };
+
+  // Suppression depuis la liste de résultats de recherche.
+  const handleDeletePersonFromSearch = (person) => {
+    confirmDelete({
+      title: 'Supprimer cette personne',
+      message: `Supprimer ${person.firstName} ${person.lastName || ''} ? Cette action est définitive.`,
+      variant: 'danger',
+      confirmLabel: 'Supprimer',
+      onConfirm: async () => {
+        try {
+          await onPersonDelete?.(person);
+          setPlanningSearch('');
+          toast.success('Personne supprimée');
+        } catch (err) {
+          toast.error('Erreur : ' + (err.message || 'Impossible de supprimer'));
+        }
+      },
+    });
   };
 
   const handleDeleteMission = async (missionToDelete) => {
@@ -668,6 +731,7 @@ export const PlanningTab = ({
       <div key={person.id} className="pp-person-row" onMouseUp={dragHandlers.handleGlobalMouseUp}>
         {timeSlots.map((slot, slotIndex) => {
           const weekend = isWeekendFn(slot.day);
+          const slotPeriod = slot.period || 'AM';
           const today = isToday(slot.day);
           const todayCls = today ? ' today-slot' : '';
           let spanHere = personSpanList.find((s) => s.startSlotIdx === slotIndex);
@@ -705,17 +769,24 @@ export const PlanningTab = ({
             : null;
           const absenceLabel = hasAbsence ? LEAVE_TYPE_LABELS[absence.type] || '' : '';
           const absencePeriodLabel =
-            hasAbsence && absence.period !== 'FULL' ? ` (${absence.period})` : '';
+            hasAbsence && !isHalfDay && absence.period !== 'FULL' ? ` (${absence.period})` : '';
           const absenceTooltip = hasAbsence
             ? `${absenceLabel}${absencePeriodLabel}${absence.reason ? ' — ' + absence.reason : ''}${absence.status === STATUS.PENDING ? ' (en attente)' : ''}`
             : '';
-          const isFullAbsence = hasBlockingAbsence && absence.period === 'FULL';
+          const isFullAbsence = hasBlockingAbsence && (isHalfDay || absence.period === 'FULL');
           const tasksHere = taskSlots[`${person.id}_${slotIndex}`] || [];
+          // Sans affectation ni indisponibilité : permanent = Entreprise en semaine,
+          // Disponible le week-end (affichage par défaut, non enregistré).
+          const isPermanentPerson = person.type === 'permanent';
+          const showDefaultEnterprise =
+            isHalfDay && isPermanentPerson && !weekend && !isCovered && !hasAbsence;
+          const showDefaultAvailable =
+            isHalfDay && isPermanentPerson && weekend && !isCovered && !hasAbsence;
 
           return (
             <div
               key={slotIndex}
-              className={`pp-slot${weekend ? ' weekend' : ''}${todayCls}${isCovered && !isOriginalBeingMoved ? ' has-assignment' : ''}${isHovered ? ' pp-cell-hovered' : ''}${isDragSel ? ' pp-drag-selected' : ''}${hasBlockingAbsence ? ' pp-slot-absence' : ''}`}
+              className={`pp-slot${weekend ? ' weekend' : ''}${todayCls}${isCovered && !isOriginalBeingMoved ? ' has-assignment' : ''}${isHovered ? ' pp-cell-hovered' : ''}${isDragSel ? ' pp-drag-selected' : ''}${hasBlockingAbsence ? ' pp-slot-absence' : ''}${isHalfDay ? ' pp-slot-half' : ''}${slotPeriod === 'PM' ? ' pp-slot-pm' : ''}`}
               role={!isCovered && !isFullAbsence && view !== 'year' ? 'button' : undefined}
               tabIndex={!isCovered && !isFullAbsence && view !== 'year' ? 0 : undefined}
               onMouseDown={(e) =>
@@ -726,7 +797,13 @@ export const PlanningTab = ({
               onContextMenu={(e) => {
                 if (isCovered) return;
                 e.preventDefault();
-                setContextMenu({ x: e.clientX, y: e.clientY, person, day: slot.day });
+                setContextMenu({
+                  x: e.clientX,
+                  y: e.clientY,
+                  person,
+                  day: slot.day,
+                  period: slotPeriod,
+                });
               }}
               onMouseEnter={() => {
                 dragHandlers.handleSlotMouseEnter(person, slotIndex);
@@ -742,24 +819,29 @@ export const PlanningTab = ({
                   return;
                 }
                 e.stopPropagation();
-                const period = hasBlockingAbsence
-                  ? absence.period === 'AM'
-                    ? 'PM'
-                    : 'AM'
-                  : undefined;
-                handleSlotClick(person, slot.day, slotIndex, period);
+                // Clic gauche : ouvrir le même menu que le clic droit.
+                const rect = e.currentTarget.getBoundingClientRect();
+                setContextMenu({
+                  x: e.clientX || rect.left + 12,
+                  y: e.clientY || rect.top + 12,
+                  person,
+                  day: slot.day,
+                  period: slotPeriod,
+                });
               }}
               onKeyDown={(e) =>
                 !isCovered &&
                 !isFullAbsence &&
                 view !== 'year' &&
                 triggerOnEnterSpace(e, () => {
-                  const period = hasBlockingAbsence
-                    ? absence.period === 'AM'
-                      ? 'PM'
-                      : 'AM'
-                    : undefined;
-                  handleSlotClick(person, slot.day, slotIndex, period);
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setContextMenu({
+                    x: rect.left + 12,
+                    y: rect.top + 12,
+                    person,
+                    day: slot.day,
+                    period: slotPeriod,
+                  });
                 })
               }
               data-emag-tooltip={
@@ -779,6 +861,18 @@ export const PlanningTab = ({
                       const stripes = isPending
                         ? `, repeating-linear-gradient(45deg, transparent 0, transparent 5px, ${absenceColor}${stripesAlpha} 5px, ${absenceColor}${stripesAlpha} 8px)`
                         : '';
+                      // Demi-journée : la cellule est déjà AM ou PM, on la peint entière.
+                      if (isHalfDay) {
+                        return {
+                          backgroundColor: absenceColor + baseAlpha,
+                          ...(isPending
+                            ? {
+                                outline: `1.5px dashed ${absenceColor}`,
+                                outlineOffset: '-2px',
+                              }
+                            : {}),
+                        };
+                      }
                       let backgroundImage = 'none';
                       if (absence.period === 'AM') {
                         backgroundImage = `linear-gradient(to bottom, ${absenceColor}${baseAlpha} 50%, transparent 50%)${stripes}`;
@@ -802,6 +896,16 @@ export const PlanningTab = ({
                   : {}),
               }}
             >
+              {showDefaultEnterprise && (
+                <span className="pp-default-label pp-default-enterprise" title="Entreprise">
+                  Entreprise
+                </span>
+              )}
+              {showDefaultAvailable && (
+                <span className="pp-default-label pp-default-available" title="Disponible">
+                  Disponible
+                </span>
+              )}
               {view === 'year' &&
                 (() => {
                   const s = yearStats[`${person.id}_${slotIndex}`];
@@ -883,6 +987,7 @@ export const PlanningTab = ({
   const renderAssignmentBlock = (spanHere, person, slotIndex, isGhost) => {
     const assignStatus = spanHere.assignment?.status || '';
     const missionTitle = spanHere.mission?.title || '';
+    const stripeCount = Math.max(1, Math.ceil(spanHere.slotCount / unitsPerDay));
     return (
       <div
         className={`pp-assignment-block${spanHere.clippedLeft ? ' clipped-left' : ''}${spanHere.clippedRight ? ' clipped-right' : ''}${isGhost ? ' pp-ghost' : ''}`}
@@ -909,8 +1014,8 @@ export const PlanningTab = ({
           e.stopPropagation();
           setAssignmentDialog({
             person,
-            day: days[slotIndex],
-            period: 'AM',
+            day: days[unitDayIndex(slotIndex)],
+            period: unitPeriod(slotIndex) || 'AM',
             editMission: spanHere,
           });
         }}
@@ -919,16 +1024,16 @@ export const PlanningTab = ({
           triggerOnEnterSpace(e, () =>
             setAssignmentDialog({
               person,
-              day: days[slotIndex],
-              period: 'AM',
+              day: days[unitDayIndex(slotIndex)],
+              period: unitPeriod(slotIndex) || 'AM',
               editMission: spanHere,
             }),
           )
         }
       >
         <div className="pp-assignment-days">
-          {Array.from({ length: spanHere.slotCount }, (_, i) => {
-            const dayDate = days[spanHere.startSlotIdx + i];
+          {Array.from({ length: stripeCount }, (_, i) => {
+            const dayDate = days[unitDayIndex(spanHere.startSlotIdx) + i];
             if (!dayDate) return null;
             const dayKey = format(dayDate, 'yyyy-MM-dd');
             const isOn = spanHere.onDays.has(dayKey);
@@ -938,7 +1043,7 @@ export const PlanningTab = ({
                 key={dayKey}
                 className={`pp-assignment-day-stripe${isOn ? ' on' : ' off'}${isWe ? ' we' : ''}`}
                 style={{
-                  width: `${100 / spanHere.slotCount}%`,
+                  width: `${100 / stripeCount}%`,
                   backgroundColor: isOn
                     ? getStatusColor(assignStatus) + 'C0'
                     : getStatusColor(assignStatus) + '25',
@@ -1036,8 +1141,6 @@ export const PlanningTab = ({
 
   return (
     <div className="personnel-tab-content planning-full">
-      {googleBanner}
-
       <Toolbar variant="three-zone" label="Navigation du planning du personnel">
         {setView && setCurrentDate && (
           <PlanningHeader
@@ -1063,10 +1166,17 @@ export const PlanningTab = ({
           setPlanningSearch={setPlanningSearch}
           planningFilter={planningFilter}
           setPlanningFilter={setPlanningFilter}
-          filteredCount={filteredPersons.length}
-          totalCount={persons.length}
+          onPersonCreate={onPersonCreate}
+          searchResults={searchResults}
+          isFavorite={isFavorite}
+          onToggleFavorite={(person) => toggleFavorite(person.id)}
+          onShowPerson={(person) => setSelectedPersonForDetails(person)}
+          onEditPerson={onPersonEdit}
+          onDeletePerson={handleDeletePersonFromSearch}
         />
       </Toolbar>
+
+      {googleBanner}
 
       {filteredPersons.length === 0 ? (
         <EmptyState
@@ -1083,31 +1193,6 @@ export const PlanningTab = ({
       ) : (
         <div className="pp-planning-with-panel">
           <div className="pp-calendar-container">
-            <div className="pp-planning-search-row">
-              <div className="pp-planning-search-wrap" style={{ width: personColumnWidth }}>
-                <SearchBar
-                  value={planningSearch}
-                  onChange={setPlanningSearch}
-                  placeholder="Rechercher…"
-                  size="sm"
-                />
-                {onPersonCreate && (
-                  <Tooltip
-                    content="Ajouter une personne (modification/suppression : clic droit sur la ligne)"
-                    position="bottom"
-                  >
-                    <Button
-                      variant="primary"
-                      className="pp-planning-search-add-btn"
-                      onClick={onPersonCreate}
-                      aria-label="Ajouter une personne"
-                    >
-                      <Plus size={14} />
-                    </Button>
-                  </Tooltip>
-                )}
-              </div>
-            </div>
             <div className="pp-headers-row">
               <div className="pp-column-header" style={{ width: personColumnWidth }}>
                 <span>Permanents</span>
@@ -1151,6 +1236,33 @@ export const PlanningTab = ({
                         </div>
                       ))}
                     </div>
+                  ) : isHalfDay ? (
+                    <>
+                      <div className="pp-header">
+                        {days.map((day) => (
+                          <div
+                            key={day.toISOString()}
+                            className={`pp-header-cell day-header${isWeekendFn(day) ? ' weekend' : ''}${isToday(day) ? ' today' : ''}`}
+                            style={{ gridColumn: 'span 2' }}
+                          >
+                            <div className="pp-day-name">{format(day, 'EEEE', { locale: fr })}</div>
+                            <div className="pp-day-number">
+                              {format(day, 'd MMMM', { locale: fr })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="pp-subheader">
+                        {timeSlots.map((slot, i) => (
+                          <div
+                            key={i}
+                            className={`pp-header-cell period-cell${isWeekendFn(slot.day) ? ' weekend' : ''}${isToday(slot.day) ? ' today' : ''}`}
+                          >
+                            {slot.period}
+                          </div>
+                        ))}
+                      </div>
+                    </>
                   ) : (
                     <div className="pp-header">
                       {days.map((day, i) => (
@@ -1564,6 +1676,7 @@ export const PlanningTab = ({
           day={assignmentDialog.day}
           endDay={assignmentDialog.endDay}
           period={assignmentDialog.period}
+          endPeriod={assignmentDialog.endPeriod}
           skills={skills}
           positions={positions}
           editMission={assignmentDialog.editMission || null}
@@ -1619,14 +1732,17 @@ export const PlanningTab = ({
           y={contextMenu.y}
           person={contextMenu.person}
           onSelect={(type, person) => {
-            const day = contextMenu.day;
+            const day = contextMenu.day || currentDate;
+            const period = contextMenu.period || 'AM';
             setContextMenu(null);
-            if (type === 'suivi') {
+            if (type === 'affectation') {
+              setAssignmentDialog({ person, day, period });
+            } else if (type === 'suivi') {
               onOpenSuivi && onOpenSuivi(person);
             } else if (type === 'conge_paye') {
               setShowLeaveModal({ person, day });
             } else {
-              setPeriodCalendar({ person, type, day });
+              setPeriodCalendar({ person, type, day, period });
             }
           }}
           onClose={() => setContextMenu(null)}
@@ -1638,6 +1754,7 @@ export const PlanningTab = ({
           person={periodCalendar.person}
           periodType={periodCalendar.type}
           initialDate={periodCalendar.day}
+          initialPeriod={periodCalendar.period}
           isAdmin={false}
           onClose={() => setPeriodCalendar(null)}
           onCreated={() => loadPlanning()}

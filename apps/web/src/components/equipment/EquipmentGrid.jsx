@@ -655,7 +655,7 @@ const EquipmentGrid = ({
                     tabIndex={0}
                     style={{
                       background: 'var(--theme-text-secondary)',
-                      color: 'var(--theme-text-inverse)',
+                      color: 'var(--theme-text-on-accent)',
                     }}
                     onClick={(e) => {
                       e.stopPropagation();

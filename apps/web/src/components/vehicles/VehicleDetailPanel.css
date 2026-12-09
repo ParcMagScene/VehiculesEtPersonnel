@@ -33,7 +33,7 @@
 .vehicle-slide-panel .slide-panel-close:hover {
   background: var(--close-btn-hover-bg);
   border-color: var(--close-btn-hover-border);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ═══ Header ═══ */
@@ -74,7 +74,7 @@
 .vdp-slide-name {
   font-size: 15px;
   font-weight: 700;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: block;
   white-space: nowrap;
   overflow: hidden;
@@ -94,7 +94,7 @@
   font-size: var(--font-xs);
   font-weight: 700;
   background: var(--glass-light);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
@@ -253,7 +253,7 @@
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.2s;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .vdp-action-btn:hover {
@@ -522,7 +522,7 @@
   border: none;
   border-radius: var(--radius-md);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;

@@ -115,6 +115,15 @@ const PersonnelPanel = ({
     loadData();
   }, [loadData]);
 
+  // Suppression depuis la recherche du planning : recharge la liste des personnes.
+  const handleDeletePerson = useCallback(
+    async (person) => {
+      await api.deletePerson(person.id);
+      await loadData();
+    },
+    [loadData],
+  );
+
   if (loading) {
     return (
       <div className="personnel-panel">
@@ -159,6 +168,7 @@ const PersonnelPanel = ({
             googleEvents={googleEvents}
             onPersonEdit={openEditDirect}
             onPersonCreate={openCreateDirect}
+            onPersonDelete={handleDeletePerson}
             navigateToPersonId={navigateToPersonId}
             onNavigateToPersonHandled={onNavigateToPersonHandled}
             quickAssignmentSlot={quickAssignmentSlot}

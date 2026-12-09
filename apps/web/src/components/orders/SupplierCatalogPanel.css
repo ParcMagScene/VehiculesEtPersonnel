@@ -85,7 +85,7 @@
 
 .catalog-btn-primary {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 .catalog-btn-primary:hover {
   background: var(--theme-primary-dark);

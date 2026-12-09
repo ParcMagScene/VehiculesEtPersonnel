@@ -11,6 +11,7 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
+  Select,
 } from '@/design-system';
 
 import { STATUS } from '../../constants';
@@ -40,6 +41,7 @@ const TripDetailsModal = ({
   googleMapsApiKey,
   companyAddress = '',
   initialLocations = [],
+  affaires = [], // Affaires liées à la réservation (étapes de livraison)
   combinedEvents = null, // [{event, tripDetail}, ...] pour le mode combiné
 }) => {
   const isCombinedMode = combinedEvents && combinedEvents.length > 1;
@@ -81,6 +83,38 @@ const TripDetailsModal = ({
 
   const [pauses, setPauses] = useState([]);
   const [pausesWithValidatedLocation, setPausesWithValidatedLocation] = useState(new Set());
+
+  // Étapes de livraison : une étape par affaire, stockée comme pause de type
+  // « stop » pour réutiliser la sauvegarde et le calcul d'itinéraire existants.
+  const stops = pauses.filter((p) => p.pauseType === 'stop');
+
+  const mapPauseRow = (p) => ({
+    id: p.id || Date.now() + Math.random(),
+    pauseType: p.pause_type || p.pauseType,
+    affaire: p.affaire || '',
+    location: p.location || '',
+    startTime: p.start_time || p.startTime || '',
+    duration: p.duration || '',
+    notes: p.notes || '',
+  });
+
+  const buildDefaultStops = () =>
+    affaires.filter(Boolean).map((numero, index) => ({
+      id: `stop-${numero}-${index}`,
+      pauseType: 'stop',
+      affaire: numero,
+      location: '',
+      startTime: '',
+      duration: '',
+      notes: '',
+    }));
+
+  // Si aucune étape n'est enregistrée, proposer une étape par affaire liée.
+  const withDefaultStops = (liste) => {
+    if (liste.some((p) => p.pauseType === 'stop')) return liste;
+    const defaults = buildDefaultStops();
+    return defaults.length > 0 ? [...liste, ...defaults] : liste;
+  };
   const [isCalculating, setIsCalculating] = useState(false);
   const [isGoogleMapsLoaded, setIsGoogleMapsLoaded] = useState(false);
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
@@ -122,19 +156,8 @@ const TripDetailsModal = ({
       setIsSaved(!!td);
 
       // Charger les pauses de l'onglet actif
-      if (td?.pauses && Array.isArray(td.pauses)) {
-        const loadedPauses = td.pauses.map((p) => ({
-          id: p.id || Date.now() + Math.random(),
-          pauseType: p.pause_type || p.pauseType,
-          location: p.location || '',
-          startTime: p.start_time || p.startTime || '',
-          duration: p.duration || '',
-          notes: p.notes || '',
-        }));
-        setPauses(loadedPauses);
-      } else {
-        setPauses([]);
-      }
+      const loadedPauses = td?.pauses && Array.isArray(td.pauses) ? td.pauses.map(mapPauseRow) : [];
+      setPauses(withDefaultStops(loadedPauses));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, isCombinedMode]);
@@ -229,15 +252,8 @@ const TripDetailsModal = ({
   // Charger les pauses depuis currentTripDetail au montage
   useEffect(() => {
     if (currentTripDetail?.pauses && Array.isArray(currentTripDetail.pauses)) {
-      const loadedPauses = currentTripDetail.pauses.map((p) => ({
-        id: p.id || Date.now() + Math.random(),
-        pauseType: p.pause_type || p.pauseType,
-        location: p.location || '',
-        startTime: p.start_time || p.startTime || '',
-        duration: p.duration || '',
-        notes: p.notes || '',
-      }));
-      setPauses(loadedPauses);
+      const loadedPauses = currentTripDetail.pauses.map(mapPauseRow);
+      setPauses(withDefaultStops(loadedPauses));
 
       // Marquer les pauses avec location comme validées
       const validatedIds = new Set();
@@ -248,6 +264,7 @@ const TripDetailsModal = ({
       });
       setPausesWithValidatedLocation(validatedIds);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTripDetail]);
 
   // Charger le script Google Maps si nécessaire
@@ -373,9 +390,14 @@ const TripDetailsModal = ({
         vehicle?.type?.toUpperCase().includes('PORTEUR') ||
         vehicle?.type?.toUpperCase().includes('SEMI');
 
-      // Récupérer les pauses avec location pour ce type de trajet
+      // Lieux intermédiaires : pauses validées du trajet + étapes de livraison.
       const relevantPauses = pauses
-        .filter((p) => p.pauseType === type && p.location && pausesWithValidatedLocation.has(p.id))
+        .filter(
+          (p) =>
+            p.location &&
+            ((p.pauseType === type && pausesWithValidatedLocation.has(p.id)) ||
+              (type === 'outbound' && p.pauseType === 'stop')),
+        )
         .map((p) => ({ location: p.location }));
 
       const service = new window.google.maps.DirectionsService();
@@ -447,6 +469,21 @@ const TripDetailsModal = ({
     ]);
   };
 
+  const addStop = () => {
+    setPauses((prev) => [
+      ...prev,
+      {
+        id: Date.now(),
+        pauseType: 'stop',
+        affaire: '',
+        location: '',
+        startTime: '',
+        duration: '',
+        notes: '',
+      },
+    ]);
+  };
+
   const removePause = (id) => {
     setPauses((prev) => prev.filter((p) => p.id !== id));
   };
@@ -472,11 +509,13 @@ const TripDetailsModal = ({
       try {
         setIsCalculating(true);
 
-        // Récupérer les pauses aller avec location validée
+        // Lieux intermédiaires de l'aller : pauses validées + étapes de livraison
         const outboundPauses = pauses
           .filter(
             (p) =>
-              p.pauseType === 'outbound' && p.location && pausesWithValidatedLocation.has(p.id),
+              p.location &&
+              ((p.pauseType === 'outbound' && pausesWithValidatedLocation.has(p.id)) ||
+                p.pauseType === 'stop'),
           )
           .map((p) => ({ location: p.location }));
 
@@ -621,6 +660,7 @@ const TripDetailsModal = ({
           savedData.pauses.map((p) => ({
             id: p.id || Date.now(),
             pauseType: p.pause_type,
+            affaire: p.affaire || '',
             location: p.location,
             startTime: p.start_time,
             duration: p.duration,
@@ -662,6 +702,7 @@ const TripDetailsModal = ({
       const evPauses = td?.pauses || [];
       const outboundPauses = evPauses.filter((p) => (p.pause_type || p.pauseType) === 'outbound');
       const returnPauses = evPauses.filter((p) => (p.pause_type || p.pauseType) === 'return');
+      const stopPauses = evPauses.filter((p) => (p.pause_type || p.pauseType) === 'stop');
 
       if (isFirst) {
         // === PREMIER ÉVÉNEMENT : DÉPART ALLER ===
@@ -687,6 +728,18 @@ const TripDetailsModal = ({
             location: p.location || '',
             time: p.start_time || p.startTime || '',
             duration: p.duration,
+            eventIdx: idx,
+          });
+        });
+
+        // Étapes de livraison
+        stopPauses.forEach((p) => {
+          steps.push({
+            type: 'stop',
+            icon: '📦',
+            label: p.affaire ? `Livraison ${p.affaire}` : 'Livraison',
+            location: p.location || '',
+            time: p.start_time || p.startTime || '',
             eventIdx: idx,
           });
         });
@@ -740,6 +793,18 @@ const TripDetailsModal = ({
             location: p.location || '',
             time: p.start_time || p.startTime || '',
             duration: p.duration,
+            eventIdx: idx,
+          });
+        });
+
+        // Étapes de livraison
+        stopPauses.forEach((p) => {
+          steps.push({
+            type: 'stop',
+            icon: '📦',
+            label: p.affaire ? `Livraison ${p.affaire}` : 'Livraison',
+            location: p.location || '',
+            time: p.start_time || p.startTime || '',
             eventIdx: idx,
           });
         });
@@ -1003,48 +1068,27 @@ const TripDetailsModal = ({
               }
             >
               {(() => {
-                const vehicleType = vehicle?.type?.toUpperCase() || '';
-                let requiredSkill = 'Conduite VL';
-                if (
-                  ['PL', 'CAMION', 'PORTEUR', 'PORTEUR MOYEN', 'TRACTEUR'].some((t) =>
-                    vehicleType.includes(t),
-                  )
-                )
-                  requiredSkill = 'Conduite PL';
-                else if (['SPL', 'SEMI', 'SEMI-REMORQUE'].some((t) => vehicleType.includes(t)))
-                  requiredSkill = 'Conduite SPL';
-                const hierarchy = ['Conduite VL', 'Conduite PL', 'Conduite SPL'];
-                const reqLevel = hierarchy.indexOf(requiredSkill);
-                const qualified = (persons || [])
-                  .filter(
-                    (p) =>
-                      p.status === STATUS.ACTIVE &&
-                      p.skills?.some((s) => {
-                        const sL = hierarchy.indexOf(s.name);
-                        return sL >= 0 && sL >= reqLevel;
-                      }),
-                  )
+                // Tout le personnel actif peut conduire, sans filtre de compétence.
+                const driverOptions = (persons || [])
+                  .filter((p) => p.status === STATUS.ACTIVE)
                   .map((p) => ({
                     id: p.id,
                     name:
                       `${p.firstName || p.first_name || ''} ${p.lastName || p.last_name || ''}`.trim() ||
                       `Personnel #${p.id}`,
                     photo: p.photo || null,
+                    type: p.type || '',
                     skills:
                       p.skills?.filter((s) => s.category === 'conduite').map((s) => s.name) || [],
                   }));
-                const otherDriverNames =
-                  drivers
-                    ?.filter((d) => !qualified.some((q) => q.name === d.name))
-                    .map((d) => d.name) || [];
                 return (
                   <DriverSelect
                     value={formData.driverName}
                     onChange={(name) =>
                       handleChange({ target: { name: 'driverName', value: name } })
                     }
-                    qualifiedDrivers={qualified}
-                    historySuggestions={otherDriverNames}
+                    drivers={driverOptions}
+                    historySuggestions={(drivers || []).map((d) => d.name)}
                   />
                 );
               })()}
@@ -1102,6 +1146,78 @@ const TripDetailsModal = ({
                   className={isSaved ? 'trip-saved-field' : ''}
                 />
               </FormField>
+            </div>
+
+            {/* ÉTAPES DE LIVRAISON */}
+            <div className="trip-stops">
+              <div className="trip-stops-header">
+                <span className="trip-stops-title">📦 Étapes de livraison</span>
+                <span className="trip-stops-count">{stops.length}</span>
+              </div>
+              <p className="trip-stops-hint">
+                Une étape par affaire livrée. Les étapes sont ajoutées à l'itinéraire dans l'ordre
+                affiché.
+              </p>
+              {stops.length === 0 && (
+                <p className="trip-stops-empty">
+                  Aucune étape. Ajoutez une étape pour livrer une ou plusieurs affaires.
+                </p>
+              )}
+              {stops.map((stop, index) => (
+                <div key={stop.id} className="trip-row trip-row-stop">
+                  <span className="trip-stop-rank" title={`Étape ${index + 1}`}>
+                    {index + 1}
+                  </span>
+                  <FormField className="form-group" label="Affaire">
+                    <Select
+                      value={stop.affaire}
+                      onChange={(e) => updatePause(stop.id, 'affaire', e.target.value)}
+                    >
+                      <option value="">Sans affaire</option>
+                      {affaires.map((numero) => (
+                        <option key={numero} value={numero}>
+                          {numero}
+                        </option>
+                      ))}
+                      {stop.affaire && !affaires.includes(stop.affaire) && (
+                        <option value={stop.affaire}>{stop.affaire}</option>
+                      )}
+                    </Select>
+                  </FormField>
+                  <FormField className="form-group" label="Lieu de livraison">
+                    <Input
+                      type="text"
+                      placeholder="Adresse ou lieu enregistré"
+                      value={stop.location}
+                      onChange={(e) => updatePause(stop.id, 'location', e.target.value)}
+                      list="locations-list"
+                      className="trip-stop-field"
+                    />
+                  </FormField>
+                  <FormField className="form-group" label="Heure">
+                    <Input
+                      type="time"
+                      value={stop.startTime}
+                      onChange={(e) => updatePause(stop.id, 'startTime', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField className="form-group" label="-">
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      onClick={() => removePause(stop.id)}
+                      className="remove-pause-btn"
+                      title="Supprimer l'étape"
+                    >
+                      <Trash2 size={16} />
+                    </Button>
+                  </FormField>
+                </div>
+              ))}
+              <Button variant="ghost" type="button" onClick={addStop} className="add-pause-btn">
+                <Plus size={16} />
+                Ajouter une étape de livraison
+              </Button>
             </div>
 
             {/* Pauses ALLER */}

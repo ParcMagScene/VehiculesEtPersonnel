@@ -21,7 +21,7 @@
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
   background: linear-gradient(135deg, var(--theme-primary), var(--theme-primary-light));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 .mailing-header h2 {
   margin: 0;
@@ -40,7 +40,7 @@
     color 0.15s;
 }
 .mailing-close:hover {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   background: var(--close-btn-bg);
 }
 
@@ -171,7 +171,7 @@
 .mailing-add-recipient button {
   padding: 6px 10px;
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -352,7 +352,7 @@
 }
 .mailing-btn.primary {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 .mailing-btn.primary:hover {
   background: var(--theme-primary-dark);

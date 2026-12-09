@@ -47,7 +47,7 @@
   background: linear-gradient(135deg, var(--theme-text-dark), var(--theme-info-dark));
   padding: 28px var(--space-6) var(--space-6);
   text-align: center;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .qr-landing-logo {
@@ -189,7 +189,7 @@
 /* Bouton "Aller au matériel" — accent bleu */
 .qr-landing-btn-equipment {
   background: linear-gradient(135deg, var(--theme-info-dark), var(--theme-info-text));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 

@@ -160,12 +160,19 @@ export default function useCalendarTrips({
         if (found) return found;
         return {
           id: eid,
-          summary: block.affaire || block.clientName || 'Événement',
+          summary: block.prestationName || block.clientName || block.affaire || 'Événement',
           affaire: block.affaire,
-          start: { dateTime: block.startDate || block.date },
-          end: { dateTime: block.endDate || block.date },
+          start: { date: block.startDate || block.date },
+          end: { date: block.endDate || block.date },
         };
       };
+
+      const reservationAffaires =
+        Array.isArray(block.affaires) && block.affaires.length > 0
+          ? block.affaires
+          : block.affaire
+            ? [block.affaire]
+            : [];
 
       if (mode === 'combined' && eventIds.length > 1) {
         const combinedEvents = eventIds
@@ -182,6 +189,7 @@ export default function useCalendarTrips({
             tripDetail: combinedEvents[0].tripDetail,
             combinedEvents: combinedEvents.length > 1 ? combinedEvents : null,
             vehicle,
+            affaires: reservationAffaires,
           });
         }
       } else {
@@ -195,6 +203,7 @@ export default function useCalendarTrips({
             tripDetail: td ? transformTripSnake(td) : undefined,
             combinedEvents: null,
             vehicle,
+            affaires: reservationAffaires,
           });
         }
       }

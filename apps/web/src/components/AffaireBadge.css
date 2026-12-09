@@ -54,7 +54,7 @@
 
 /* ═══ Variante inversée (sur fond coloré) ═══ */
 .affaire-badge-unified.inverted {
-  color: var(--theme-bg-card);
+  color: var(--theme-text-on-accent);
   background: var(--badge-color);
   border-color: transparent;
   opacity: 0.9;

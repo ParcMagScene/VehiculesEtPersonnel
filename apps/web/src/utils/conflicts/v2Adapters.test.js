@@ -111,6 +111,7 @@ describe('conflicts/v2Adapters — readConflictsV2ClientFlag', () => {
   it('false sinon', () => {
     expect(readConflictsV2ClientFlag({ VITE_FEATURE_V2_CONFLICTS: '0' })).toBe(false);
     expect(readConflictsV2ClientFlag({})).toBe(false);
-    expect(readConflictsV2ClientFlag()).toBe(false);
+    // Ne pas dependre du .env.local du poste : valeur absente = false.
+    expect(readConflictsV2ClientFlag({ VITE_FEATURE_V2_CONFLICTS: undefined })).toBe(false);
   });
 });

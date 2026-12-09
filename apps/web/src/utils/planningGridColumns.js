@@ -49,8 +49,9 @@
  */
 export function computeGridColumnsCss({ view, days, module, windowWidth = 1920 }) {
   // Modules qui subdivisent chaque jour en AM/PM (2 cellules par jour)
-  // → Parc (vehicles), Affaires. Le Planning personnel a 1 cellule par jour.
-  const splitsAmPm = module !== 'planning';
+  // → Parc (vehicles), Affaires. Le Planning personnel est splitté en semaine
+  // uniquement (voir le bloc `week`), pour rester lisible en mois/année.
+  const splitsAmPm = module !== 'planning' && module !== 'personnel';
 
   if (view === 'year') {
     // 12 mois. minWidth responsive cote Parc, fixe 120 cote Planning.
@@ -66,13 +67,14 @@ export function computeGridColumnsCss({ view, days, module, windowWidth = 1920 }
   }
 
   if (view === 'week') {
-    // Parc/Affaires: 14 col (7 jours × 2). Planning: 7 col.
-    const factor = splitsAmPm ? 2 : 1;
+    // Parc/Affaires/Personnel: 14 col (7 jours × 2). Planning tâches: 7 col.
+    const factor = splitsAmPm || module === 'personnel' ? 2 : 1;
     const minWidthPerDay =
       windowWidth <= 480 ? 55 : windowWidth <= 768 ? 65 : windowWidth <= 1024 ? 80 : 100;
-    // En mode planning (1 col/jour), on double le minWidth pour conserver
-    // une lisibilite equivalente a la version splittee.
-    const minWidth = splitsAmPm ? Math.round(minWidthPerDay / 2) : minWidthPerDay;
+    // En mode splitté, on divise la largeur par deux.
+    let minWidth = factor === 2 ? Math.round(minWidthPerDay / 2) : minWidthPerDay;
+    // Personnel : garder assez de place pour lire « Entreprise » / « Disponible ».
+    if (module === 'personnel') minWidth = Math.max(minWidth, 56);
     return `repeat(${7 * factor}, minmax(${minWidth}px, 1fr))`;
   }
 

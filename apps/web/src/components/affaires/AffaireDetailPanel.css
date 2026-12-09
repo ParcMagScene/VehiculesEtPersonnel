@@ -38,7 +38,7 @@
 }
 .ui-section-header.detail-section-title .ui-section-badge {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-2xs);
   font-weight: 700;
   padding: var(--space-px) 7px;
@@ -65,7 +65,7 @@
 
 .section-count {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-2xs);
   font-weight: 700;
   padding: var(--space-px) 7px;
@@ -120,7 +120,7 @@
   display: inline-block;
   padding: var(--space-0-5) 10px;
   border-radius: var(--radius-2xl);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -538,14 +538,14 @@
   font-family: var(--font-mono);
   font-size: var(--font-md);
   font-weight: 800;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   letter-spacing: 0.5px;
 }
 
 .slide-panel-type {
   padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) 10px;
   border-radius: var(--radius-2xl);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-2xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -572,7 +572,7 @@
 .slide-panel-close:hover {
   background: var(--close-btn-hover-bg);
   border-color: var(--close-btn-hover-border);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .slide-panel-body {
@@ -633,14 +633,14 @@
   font-family: var(--font-mono);
   font-size: var(--font-xl);
   font-weight: 800;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   letter-spacing: 0.5px;
 }
 
 .dialog-type {
   padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) var(--space-3);
   border-radius: var(--radius-2xl);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -655,7 +655,7 @@
 
 /* .dialog-close base + hover (common) → .shared-close-btn (theme.css) */
 .dialog-close:hover {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .dialog-body {
@@ -717,7 +717,7 @@
 
 .slide-panel-bl-btn:hover {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .slide-panel-open-btn {
@@ -730,7 +730,7 @@
   border-radius: var(--radius-md-lg);
   border: none;
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
@@ -744,7 +744,7 @@
 
 .slide-panel-open-btn:hover {
   background: linear-gradient(135deg, var(--theme-secondary) 0%, var(--theme-primary) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 4px 12px var(--btn-primary-hover-shadow);
   transform: translateY(-1px);
 }
@@ -798,7 +798,7 @@
 
 .section-action-btn.primary {
   background: var(--theme-primary);
-  color: var(--theme-bg-card);
+  color: var(--theme-text-primary);
   border-color: var(--theme-primary);
 }
 .section-action-btn.primary:hover {
@@ -943,7 +943,7 @@
 }
 .tsf-today-btn:hover {
   background: var(--theme-primary);
-  color: var(--theme-bg-card);
+  color: var(--theme-text-primary);
 }
 
 .tsf-notes {
@@ -1168,7 +1168,7 @@
 .inline-btn.confirm {
   background: var(--theme-gradient);
   border-color: transparent;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 2px 6px var(--btn-primary-shadow);
 }
 
@@ -1334,7 +1334,7 @@
 
 .generate-orders-btn:hover:not(:disabled) {
   background: var(--theme-primary-light);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-primary-light);
   border-style: solid;
 }
@@ -1582,7 +1582,7 @@ select.edit-input {
 }
 .link-search-client {
   font-weight: 500;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 .link-search-title {
   color: var(--theme-text-gray);
@@ -1613,7 +1613,7 @@ select.edit-input {
 .linked-affaire-client {
   font-weight: 500;
   font-size: 0.82rem;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 .linked-affaire-title {
   font-size: 0.76rem;

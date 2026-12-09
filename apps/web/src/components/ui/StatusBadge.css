@@ -21,3 +21,9 @@
   align-items: center;
   flex-shrink: 0;
 }
+
+/* En mode sombre, la couleur du statut est éclaircie : elle reste lisible
+   sur le fond sombre de la carte (contraste WCAG AA). */
+[data-theme='dark'] .ui-status-badge {
+  color: color-mix(in srgb, var(--badge-color, #fff) 55%, #fff) !important;
+}

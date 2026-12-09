@@ -34,7 +34,7 @@
   justify-content: space-between;
   padding: var(--space-4) var(--space-5);
   background: linear-gradient(135deg, var(--theme-text-dark), var(--theme-info-dark));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .mr-header h2 {
@@ -48,7 +48,7 @@
 .mr-close {
   background: var(--close-btn-bg);
   border: none;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   cursor: pointer;
   padding: 6px;
   border-radius: var(--radius-sm);
@@ -171,7 +171,7 @@
 
 .mr-action-btn.export {
   background: var(--theme-primary-dark);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-text-dark);
 }
 

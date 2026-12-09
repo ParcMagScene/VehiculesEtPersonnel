@@ -397,7 +397,7 @@
   width: 100%;
   padding: 0.875rem;
   background: var(--btn-success-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--btn-radius);
   font-size: 0.95rem;

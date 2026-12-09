@@ -35,7 +35,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .type-icon.scheduled {
@@ -57,7 +57,7 @@
 .type-title {
   font-size: var(--font-lg);
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   margin-bottom: var(--space-2);
 }
 
@@ -87,7 +87,7 @@
   flex: 1;
   margin: 0;
   font-size: var(--font-xl);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 
 .mobile-maintenances .back-button {
@@ -166,7 +166,7 @@
 
 .mobile-maintenances .btn-submit {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* Liste des interventions */

@@ -189,8 +189,8 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
       // Ajouter les pauses
       if (detail.pauses && detail.pauses.length > 0) {
         const pauseStmt = db.prepare(`
-          INSERT INTO trip_pauses (trip_detail_id, pause_type, location, start_time, duration, notes)
-          VALUES (?, ?, ?, ?, ?, ?)
+          INSERT INTO trip_pauses (trip_detail_id, pause_type, location, start_time, duration, notes, affaire)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
 
         for (const pause of detail.pauses) {
@@ -201,6 +201,7 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
             pause.startTime,
             pause.duration,
             pause.notes,
+            pause.affaire || null,
           );
         }
       }
@@ -282,8 +283,8 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
 
       if (detail.pauses && detail.pauses.length > 0) {
         const pauseStmt = db.prepare(`
-          INSERT INTO trip_pauses (trip_detail_id, pause_type, location, start_time, duration, notes)
-          VALUES (?, ?, ?, ?, ?, ?)
+          INSERT INTO trip_pauses (trip_detail_id, pause_type, location, start_time, duration, notes, affaire)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
 
         for (const pause of detail.pauses) {
@@ -294,6 +295,7 @@ export function setupConfigRoutes(app, authenticateToken, requireAdmin) {
             pause.startTime,
             pause.duration,
             pause.notes,
+            pause.affaire || null,
           );
         }
       }

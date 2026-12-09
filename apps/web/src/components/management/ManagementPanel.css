@@ -245,7 +245,7 @@
 
 .tab-button.active {
   background: var(--theme-bg-card);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   border-bottom-color: var(--tab-color);
   box-shadow: 0 -2px 8px var(--shadow-sm);
 }
@@ -299,7 +299,7 @@
   top: 4px;
   right: 4px;
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: var(--radius-full);
   width: 20px;
   height: 20px;
@@ -348,7 +348,7 @@
 
 .add-section h3 {
   margin: 0;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: var(--font-lg);
 }
 
@@ -554,7 +554,7 @@
 
 .items-section h3 {
   margin: 0 0 1rem;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: var(--font-lg);
 }
 
@@ -600,7 +600,7 @@
 
 .vehicles-subsection h3 {
   margin: 0 0 1rem;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: var(--font-lg);
   padding-bottom: 0.5rem;
   border-bottom: 2px solid var(--theme-border-medium);
@@ -705,7 +705,7 @@
 
 .item-name {
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: 0.95rem;
   grid-column: 1;
 }
@@ -764,7 +764,7 @@
   justify-content: center;
   transition: var(--btn-transition);
   background: var(--theme-primary-light);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .move-button:hover:not(:disabled) {
@@ -792,7 +792,7 @@
 
 .management-panel .edit-button {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .management-panel .edit-button:hover {
@@ -802,7 +802,7 @@
 
 .management-panel .maintenance-button {
   background: var(--theme-success);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .management-panel .maintenance-button:hover {
@@ -812,7 +812,7 @@
 
 .management-panel .delete-button {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .management-panel .delete-button:hover {
@@ -887,7 +887,7 @@
   font-size: var(--font-base);
   transition: var(--btn-transition);
   background: var(--btn-success-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   flex: 1;
 }
 
@@ -918,7 +918,7 @@
 
 .sync-section h3 {
   margin: 0 0 1rem;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-size: var(--font-xl);
 }
 
@@ -1067,7 +1067,7 @@
 }
 
 .sync-tips strong {
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
 }
 
 .sync-example {
@@ -1168,7 +1168,7 @@
 
 .export-button {
   background: linear-gradient(135deg, var(--theme-success-alt) 0%, var(--theme-success-dark) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .export-button:hover {
@@ -1178,7 +1178,7 @@
 
 .import-button {
   background: linear-gradient(135deg, var(--theme-info) 0%, var(--theme-info-dark) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .import-button:hover {

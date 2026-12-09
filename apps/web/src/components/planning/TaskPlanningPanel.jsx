@@ -35,6 +35,7 @@ import { PLANNING_CACHE_TTL, planningCacheKey, planningRangeKey } from './planni
 import { usePlanningModal } from './PlanningModalContext';
 import TaskEditModal from './TaskEditModal';
 const TaskPDFExportModal = lazy(() => import('./TaskPDFExportModal'));
+const TripDetailsModal = lazy(() => import('../vehicles/TripDetailsModal'));
 
 // Listes partagées par l'app (cf. moduleDataNeeds.js) : identité stable quand
 // le parent n'en fournit pas, pour ne pas relancer les mémos à chaque rendu.
@@ -49,8 +50,10 @@ function buildEventStatusMap(list) {
   return map;
 }
 
+import useCalendarTrips from '../vehicles/useCalendarTrips';
 import {
   addDays,
+  extractAffaireNum,
   filterTasksAssignedToPerson,
   formatDateShort,
   getWeekDays,
@@ -64,6 +67,30 @@ import { PlanningDayView, PlanningRecurringPanel } from './PlanningDayView';
 import { GoogleRdvRow, IcalEventRow, MultiAssignWidget, RdvRow } from './PlanningEventRows';
 import { PlanningTaskRow } from './PlanningTaskRow';
 import { PlanningWeekView } from './PlanningWeekView';
+
+// Ordre du workflow d'une affaire : préparation → chargement → départ → livraison…
+const WORKFLOW_RANK = {
+  prep_locations: 10,
+  prep_prestations: 11,
+  prep_ventes: 12,
+  prep_installations: 13,
+  prep_tournees: 14,
+  chargement: 20,
+  depart: 30,
+  courses: 40,
+  enlevement: 41,
+  retour: 42,
+  recuperation: 43,
+  installation: 50,
+  montage: 60,
+  demontage: 61,
+  intervention: 70,
+  depot: 80,
+  taches_prioritaires: 90,
+  taches_secondaires: 91,
+  evenements: 95,
+  manual: 99,
+};
 
 // ==============================================================
 // TaskPlanningPanel — lean container (data + state + routing)
@@ -101,6 +128,23 @@ function TaskPlanningPanel({
   // refléter une réservation créée depuis la modale d'ajout de tâche.
   const [vehicles, setVehicles] = useState(vehiclesProp),
     [reservations, setReservations] = useState(reservationsProp);
+
+  // Trajet et étapes de livraison depuis une tâche : même panneau que le
+  // calendrier des véhicules (cache, config Google Maps, sauvegarde).
+  const {
+    calendarTripModal,
+    setCalendarTripModal,
+    calendarGoogleMapsApiKey,
+    calendarCompanyAddress,
+    handleOpenTripFromCalendar,
+    handleSaveTripFromCalendar,
+  } = useCalendarTrips({
+    vehicles,
+    googleEvents,
+    reservations,
+    view: viewMode === 'week' ? 'week' : 'day',
+    currentDate: selectedDate,
+  });
   const [planningAssignments, setPlanningAssignments] = useState([]),
     [assigningEntity, setAssigningEntity] = useState(null);
   const [expandedRdv, setExpandedRdv] = useState(null),
@@ -131,7 +175,8 @@ function TaskPlanningPanel({
   );
 
   // Remplacer tous les usages de setEventTaskModalEvent(event) par openEventTaskModal(event)
-  const [collapsedSections, setCollapsedSections] = useState({});
+  // Sections repliées par défaut (Événements Google en tête de liste).
+  const [collapsedSections, setCollapsedSections] = useState({ evenements: true });
   const toggleSectionCollapse = useCallback(
     (key) => setCollapsedSections((p) => ({ ...p, [key]: !p[key] })),
     [],
@@ -560,6 +605,38 @@ function TaskPlanningPanel({
     return m;
   }, [affaires]);
 
+  // Tâches du jour regroupées par affaire (2 tâches ou plus).
+  const affaireGroups = useMemo(() => {
+    const byAffaire = new Map();
+    tasks.forEach((t) => {
+      const num = String(
+        t.affaireNum || t.affaire_num || extractAffaireNum(t.title || '') || '',
+      ).toUpperCase();
+      if (!num) return;
+      if (!byAffaire.has(num)) byAffaire.set(num, []);
+      byAffaire.get(num).push(t);
+    });
+
+    const rank = (t) => WORKFLOW_RANK[normalizeSection(t.section || 'manual')] ?? 99;
+    const groups = [];
+    byAffaire.forEach((list, num) => {
+      if (list.length < 2) return;
+      const affaire = affaireByNum.get(num);
+      groups.push({
+        num,
+        name: affaire?.nom || affaire?.titre || '',
+        type: affaire?.type,
+        tasks: [...list].sort((a, b) => rank(a) - rank(b)),
+      });
+    });
+    return groups.sort((a, b) => a.num.localeCompare(b.num));
+  }, [tasks, affaireByNum]);
+
+  const groupedTaskIds = useMemo(
+    () => new Set(affaireGroups.flatMap((g) => g.tasks.map((t) => t.id))),
+    [affaireGroups],
+  );
+
   // ── Enrich affaires with linked Google events, filter duplicates ──
   const {
     enrichedAffaires,
@@ -880,92 +957,6 @@ function TaskPlanningPanel({
     [confirm, toast, loadTasks],
   );
 
-  const handleLinkTaskToAffaire = useCallback(
-    async (taskId, num) => {
-      try {
-        await api.updateTask(taskId, { affaire_num: num });
-        refreshBus.publish('planning');
-        await loadTasks(true);
-        toast.success(`Tâche liée à ${num}`);
-      } catch {
-        toast.error("Impossible de lier la tâche à l'affaire.");
-      }
-    },
-    [loadTasks, toast],
-  );
-
-  const handleLinkTaskToGoogleEvent = useCallback(
-    async (taskId, googleEvent) => {
-      try {
-        await api.updateTask(taskId, {
-          display_event_id: null,
-          source_type: googleEvent ? 'google_event' : 'manual',
-          source_id: googleEvent?.id || null,
-          google_event_title: googleEvent?.summary || null,
-        });
-        refreshBus.publish('planning');
-        await loadTasks(true);
-        toast.success(
-          googleEvent ? 'Tâche liée à un évènement Google' : 'Liaison évènement Google retirée',
-        );
-      } catch {
-        toast.error("Impossible de mettre à jour la liaison avec l'évènement Google.");
-      }
-    },
-    [loadTasks, toast],
-  );
-
-  const handleAssignTaskPerson = useCallback(
-    async (taskId, personId) => {
-      try {
-        await api.updateTask(taskId, { person_id: personId || null });
-        refreshBus.publish('planning');
-        await loadTasks(true);
-        toast.success(personId ? 'Personnel affecté' : 'Affectation retirée');
-      } catch {
-        toast.error("Impossible de mettre à jour l'affectation du personnel.");
-      }
-    },
-    [loadTasks, toast],
-  );
-
-  const handlePostponeTask = useCallback(
-    async (taskId, date, period) => {
-      try {
-        const currentTask = (tasks || []).find((t) => String(t.id) === String(taskId));
-        const isAllDay = period === 'JOURNEE';
-        const payload = { date, all_day: isAllDay ? 1 : 0 };
-        if (isAllDay) {
-          payload.period = 'AM';
-          payload.time = null;
-          payload.end_time = null;
-        } else if (period) {
-          payload.period = period;
-        }
-
-        const prevDate = currentTask?.date || '';
-        if (prevDate && prevDate !== date) {
-          const currentNotes = String(currentTask?.notes || '');
-          const existingRolledMatch = currentNotes.match(
-            /\[report(?:e|ée)\s+depuis\s+(\d{4}-\d{2}-\d{2})\]/i,
-          );
-          const rolledOriginDate = existingRolledMatch?.[1] || prevDate;
-          const cleanNotes = currentNotes
-            .replace(/\s*\[report(?:e|ée)(?:\s+depuis\s+\d{4}-\d{2}-\d{2})?\]/gi, '')
-            .trim();
-          payload.notes = `${cleanNotes}${cleanNotes ? ' ' : ''}[reportée depuis ${rolledOriginDate}]`;
-        }
-
-        await api.updateTask(taskId, payload);
-        refreshBus.publish('planning');
-        await loadTasks(true);
-        toast.success(`Tâche reportée au ${formatDateFr(date)}`);
-      } catch {
-        toast.error('Impossible de reporter la tâche.');
-      }
-    },
-    [loadTasks, tasks, toast],
-  );
   const handleManualLink = useCallback(
     async (event, num) => {
       try {
@@ -1035,6 +1026,103 @@ function TaskPlanningPanel({
     [assignmentsByEntity, assigningEntity, handleToggleAssignment, persons],
   );
 
+  // Retrouve la réservation de véhicule d'une tâche : lien direct, sinon par
+  // numéro d'affaire (une réservation peut porter plusieurs affaires).
+  const findTaskReservation = useCallback(
+    (task) => {
+      const reservationId = task.reservation_id || task.reservationId;
+      if (reservationId) {
+        const direct = (reservations || []).find((r) => String(r.id) === String(reservationId));
+        if (direct) return direct;
+      }
+      const affaireNum =
+        task.affaireNum || task.affaire_num || extractAffaireNum(task.title || '') || '';
+      if (!affaireNum) return null;
+      const wanted = String(affaireNum).toUpperCase();
+      const taskDate = task.date || selectedDate;
+      const candidates = (reservations || []).filter((r) => {
+        const liste =
+          Array.isArray(r.affaires) && r.affaires.length > 0
+            ? r.affaires
+            : r.affaire
+              ? [r.affaire]
+              : [];
+        return liste.some((num) => String(num).toUpperCase() === wanted);
+      });
+      // Seule une réservation qui couvre la date de la tâche est acceptée.
+      return (
+        candidates.find((r) => {
+          const start = r.startDate || r.date || '';
+          const end = r.endDate || start;
+          return taskDate && start <= taskDate && end >= taskDate;
+        }) || null
+      );
+    },
+    [reservations, selectedDate],
+  );
+
+  // Ouvre le trajet de la tâche. Sans réservation, `vehicleId` permet de la
+  // créer pour la date et l'affaire de la tâche, puis de la lier.
+  const handleOpenTaskTrip = useCallback(
+    async (task, vehicleId = '') => {
+      let reservation = findTaskReservation(task);
+
+      if (!reservation && vehicleId) {
+        const date = task.date || selectedDate;
+        const affaireNum = task.affaireNum || task.affaire_num || '';
+        const startPeriod = task.period === 'PM' ? 'PM' : 'AM';
+        try {
+          const created = await api.createReservation({
+            id: `${Date.now()}.${Math.random()}`,
+            vehicleId,
+            date,
+            period: startPeriod,
+            endDate: date,
+            endPeriod: 'PM',
+            affaire: affaireNum,
+            affaires: affaireNum ? [affaireNum] : [],
+            clientName: task.clientName || task.client_name || '',
+            prestationName: task.title || '',
+            notes: '',
+          });
+          reservation = created;
+          try {
+            await api.updateTask(task.id, { reservation_id: created.id });
+          } catch {
+            // Le trajet reste utilisable même si le lien de la tâche échoue.
+          }
+          setReservations((prev) => [...prev, created]);
+          toast.success('Réservation créée et liée à la tâche.');
+          loadTasks(true);
+        } catch (error) {
+          console.error('Création réservation depuis la tâche impossible:', error);
+          toast.error('Impossible de créer la réservation du véhicule.');
+          return;
+        }
+      }
+
+      if (!reservation) {
+        toast.info('Aucune réservation de véhicule liée à cette tâche.');
+        return;
+      }
+
+      const sourceType = task.sourceType || task.source_type || '';
+      const eventId =
+        sourceType === 'google_event'
+          ? task.sourceId || task.source_id
+          : `reservation:${reservation.id}`;
+      await handleOpenTripFromCalendar(reservation, [eventId], 'simple');
+    },
+    [
+      findTaskReservation,
+      handleOpenTripFromCalendar,
+      loadTasks,
+      selectedDate,
+      setReservations,
+      toast,
+    ],
+  );
+
   const renderTaskRow = useCallback(
     (task) => (
       <PlanningTaskRow
@@ -1043,17 +1131,8 @@ function TaskPlanningPanel({
         affaireByNum={affaireByNum}
         onNavigateToEntity={onNavigateToEntity}
         onCycleStatus={cycleStatus}
-        onDelete={handleDelete}
-        onToggleVisible={handleToggleTaskVisible}
         onEdit={openTaskEditModal}
-        onLinkTask={handleLinkTaskToAffaire}
-        onLinkTaskToGoogleEvent={handleLinkTaskToGoogleEvent}
-        onAssignTaskPerson={handleAssignTaskPerson}
-        onPostponeTask={handlePostponeTask}
-        googleEvents={googleEvents}
-        persons={persons}
-        affaires={affaires}
-        selectedDate={selectedDate}
+        onOpenTrip={handleOpenTaskTrip}
         renderMultiAssign={renderMultiAssign}
       />
     ),
@@ -1061,17 +1140,8 @@ function TaskPlanningPanel({
       affaireByNum,
       onNavigateToEntity,
       cycleStatus,
-      handleDelete,
-      handleToggleTaskVisible,
       openTaskEditModal,
-      handleLinkTaskToAffaire,
-      handleLinkTaskToGoogleEvent,
-      handleAssignTaskPerson,
-      handlePostponeTask,
-      googleEvents,
-      persons,
-      affaires,
-      selectedDate,
+      handleOpenTaskTrip,
       renderMultiAssign,
     ],
   );
@@ -1334,6 +1404,8 @@ function TaskPlanningPanel({
       ) : (
         <PlanningDayView
           grouped={grouped}
+          affaireGroups={affaireGroups}
+          groupedTaskIds={groupedTaskIds}
           affairesBySection={affairesBySection}
           googleRdvEvents={googleRdvEvents}
           mergedOtherEvents={mergedOtherEvents}
@@ -1365,6 +1437,22 @@ function TaskPlanningPanel({
 
       {/* ── Modals ── */}
       {ConfirmDialogRenderer}
+      {calendarTripModal && (
+        <Suspense fallback={null}>
+          <TripDetailsModal
+            event={calendarTripModal.event}
+            tripDetail={calendarTripModal.tripDetail}
+            onSave={handleSaveTripFromCalendar}
+            onClose={() => setCalendarTripModal(null)}
+            drivers={[]}
+            persons={personsProp}
+            vehicle={calendarTripModal.vehicle}
+            googleMapsApiKey={calendarGoogleMapsApiKey}
+            companyAddress={calendarCompanyAddress}
+            affaires={calendarTripModal.affaires}
+          />
+        </Suspense>
+      )}
       {showPdfExport && (
         <Suspense fallback={null}>
           <TaskPDFExportModal
@@ -1406,6 +1494,11 @@ function TaskPlanningPanel({
         <TaskEditModal
           task={modal.props.task}
           persons={persons}
+          googleEvents={googleEvents}
+          vehicles={vehicles}
+          onDelete={handleDelete}
+          onToggleVisible={handleToggleTaskVisible}
+          onOpenTrip={handleOpenTaskTrip}
           onSave={() => {
             closeModal();
             loadTasks(true);

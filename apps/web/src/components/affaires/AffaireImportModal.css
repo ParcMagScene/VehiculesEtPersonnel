@@ -86,7 +86,7 @@
 .close-button:hover {
   background: var(--close-btn-hover-bg);
   border-color: var(--close-btn-hover-border);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .affaire-modal-body {
@@ -182,7 +182,7 @@
 
 .browse-button:hover {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* Indicateur de traitement */
@@ -198,7 +198,7 @@
 .btn-view-pdf {
   padding: var(--space-2) var(--space-4);
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--btn-radius);
   font-size: var(--font-base);

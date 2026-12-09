@@ -6,6 +6,8 @@ import {
   Calendar,
   Clock,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
   GitMerge,
   Link2,
@@ -13,6 +15,8 @@ import {
   MapPin,
   Save,
   Search,
+  Trash2,
+  Truck,
   Unlink,
   User,
 } from 'lucide-react';
@@ -140,12 +144,28 @@ const initTitle = (task) => {
   return t || raw;
 };
 
-function TaskEditModal({ task, persons = [], onSave, onClose }) {
+function TaskEditModal({
+  task,
+  persons = [],
+  googleEvents = [],
+  vehicles = [],
+  onSave,
+  onClose,
+  onDelete,
+  onToggleVisible,
+  onOpenTrip,
+}) {
   const toast = useToast();
   const { isFavorite, sortPersonsByFavorites } = usePersonnelFavorites();
   const sourceType = task.sourceType || task.source_type || '';
   const titleInputRef = useRef(null);
   const titleAutoSelectDoneRef = useRef(false);
+  const [tab, setTab] = useState('details');
+  const [tripVehicleId, setTripVehicleId] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
+  const [selectedGoogleEventId, setSelectedGoogleEventId] = useState(
+    String(sourceType === 'google_event' ? task.sourceId || task.source_id || '' : ''),
+  );
   const sortedPersons = useMemo(
     () => sortPersonsByFavorites(persons || []),
     [persons, sortPersonsByFavorites],
@@ -233,6 +253,15 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
   useEffect(() => {
     setMergeOpen(false);
     setMergeCandidates([]);
+    setTab('details');
+    setTripVehicleId('');
+    setSelectedGoogleEventId(
+      String(
+        (task.sourceType || task.source_type) === 'google_event'
+          ? task.sourceId || task.source_id || ''
+          : '',
+      ),
+    );
     titleAutoSelectDoneRef.current = false;
     setForm({
       title: initTitle(task),
@@ -409,13 +438,79 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
     ? `${task.personFirstName} ${task.personLastName || ''}`
     : null;
 
+  const isHidden = task.visible === 0;
+  const vehicleName = task.reservationVehicleName || task.reservation_vehicle_name || '';
+  const vehicleReg = task.reservationVehicleReg || task.reservation_vehicle_reg || '';
+  const hasVehicleLink = !!(task.reservation_id || task.reservationId || vehicleName || vehicleReg);
+
+  // Évènements Google qui chevauchent la journée de la tâche.
+  const googleEventsForLink = useMemo(() => {
+    const linkDate = form.date || task.date;
+    const forDay = (googleEvents || []).filter((ev) => {
+      if (!linkDate) return true;
+      const dayStart = new Date(`${linkDate}T00:00:00`);
+      const dayEnd = new Date(`${linkDate}T23:59:59.999`);
+      const startRaw = ev.start?.dateTime || ev.start?.date;
+      const endRaw = ev.end?.dateTime || ev.end?.date;
+      if (!startRaw) return false;
+      const startAt = new Date(ev.start?.dateTime ? startRaw : `${startRaw}T00:00:00`);
+      const endAt = endRaw
+        ? new Date(ev.end?.dateTime ? endRaw : `${endRaw}T23:59:59.999`)
+        : startAt;
+      return startAt <= dayEnd && endAt >= dayStart;
+    });
+    return forDay.sort((a, b) => {
+      const ad = a.start?.dateTime || a.start?.date || '';
+      const bd = b.start?.dateTime || b.start?.date || '';
+      return ad.localeCompare(bd);
+    });
+  }, [googleEvents, form.date, task.date]);
+
+  const handleToggleVisibility = () => {
+    onToggleVisible?.(task);
+    onClose();
+  };
+
+  const handleDeleteTask = () => {
+    onDelete?.(task.id);
+    onClose();
+  };
+
+  const handleOpenTrip = () => {
+    onOpenTrip?.(task, hasVehicleLink ? undefined : tripVehicleId || undefined);
+    onClose();
+  };
+
+  const handleLinkGoogleEvent = async () => {
+    const ev = googleEventsForLink.find(
+      (event) => String(event.id) === String(selectedGoogleEventId),
+    );
+    setActionBusy(true);
+    try {
+      await api.updateTask(task.id, {
+        display_event_id: null,
+        source_type: ev ? 'google_event' : 'manual',
+        source_id: ev?.id || null,
+        google_event_title: ev?.summary || null,
+      });
+      refreshBus.publish('planning');
+      toast.success(ev ? 'Tâche liée à un évènement Google' : 'Liaison Google retirée');
+      onSave?.();
+      onClose();
+    } catch {
+      toast.error('Impossible de mettre à jour la liaison Google.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   return (
     <>
       <ModalLayout
         open
         onClose={safeClose}
         size="lg"
-        title="Modifier la tâche"
+        title="Tâche"
         icon={<FileText size={18} />}
         className="tem-modal no-resize"
         footer={
@@ -441,246 +536,269 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
           <span className="tem-badge section">{SECTIONS[form.section] || form.section}</span>
         </div>
 
-        {/* Form */}
-        <div className="tem-form">
-          {/* Titre */}
-          <FormField
-            className="tem-field full"
-            label={
-              <>
-                <FileText size={13} /> Titre
-              </>
-            }
+        {/* Onglets */}
+        <div className="tem-tabs" role="tablist" aria-label="Tâche">
+          <Button
+            variant="ghost"
+            role="tab"
+            aria-selected={tab === 'details'}
+            className={`tem-tab${tab === 'details' ? ' active' : ''}`}
+            onClick={() => setTab('details')}
           >
-            <Input
-              ref={titleInputRef}
-              type="text"
-              value={form.title}
-              onChange={(e) => update('title', e.target.value)}
-              onFocus={(e) => {
-                if (titleAutoSelectDoneRef.current) return;
-                titleAutoSelectDoneRef.current = true;
-                const target = e.target;
-                setTimeout(() => target.select(), 0);
-              }}
-              onBlur={(e) => {
-                const v = e.target.value.trim();
-                if (v) update('title', v.charAt(0).toUpperCase() + v.slice(1));
-              }}
-              placeholder="Titre de la tâche..."
-              spellCheck
-              lang="fr"
-              autoComplete="off"
-            />
-          </FormField>
+            <FileText size={13} /> Détails
+          </Button>
+          <Button
+            variant="ghost"
+            role="tab"
+            aria-selected={tab === 'actions'}
+            className={`tem-tab${tab === 'actions' ? ' active' : ''}`}
+            onClick={() => setTab('actions')}
+          >
+            <GitMerge size={13} /> Actions
+          </Button>
+        </div>
 
-          {/* Date + Période */}
-          <div className="tem-row">
+        {tab === 'details' ? (
+          <div className="tem-form">
+            {/* Titre */}
             <FormField
-              className="tem-field"
+              className="tem-field full"
               label={
                 <>
-                  <Calendar size={13} /> Date
+                  <FileText size={13} /> Titre
                 </>
               }
             >
               <Input
-                type="date"
-                value={form.date}
-                onChange={(e) => update('date', e.target.value)}
+                ref={titleInputRef}
+                type="text"
+                value={form.title}
+                onChange={(e) => update('title', e.target.value)}
+                onFocus={(e) => {
+                  if (titleAutoSelectDoneRef.current) return;
+                  titleAutoSelectDoneRef.current = true;
+                  const target = e.target;
+                  setTimeout(() => target.select(), 0);
+                }}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v) update('title', v.charAt(0).toUpperCase() + v.slice(1));
+                }}
+                placeholder="Titre de la tâche..."
+                spellCheck
+                lang="fr"
+                autoComplete="off"
               />
             </FormField>
-            <FormField className="tem-field" label="Période">
-              <Select value={form.period} onChange={(e) => update('period', e.target.value)}>
-                <option value="AM">Matin (AM)</option>
-                <option value="PM">Après-midi (PM)</option>
-                <option value="JOURNEE">Journée (toute la journée)</option>
-              </Select>
-            </FormField>
-          </div>
 
-          {/* Heure début / fin (masquées si Journee) */}
-          {form.period !== 'JOURNEE' && (
+            {/* Date + Période */}
             <div className="tem-row">
               <FormField
                 className="tem-field"
                 label={
                   <>
-                    <Clock size={13} /> Heure début
+                    <Calendar size={13} /> Date
                   </>
                 }
               >
                 <Input
-                  type="time"
-                  value={form.time}
-                  onChange={(e) => update('time', e.target.value)}
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => update('date', e.target.value)}
                 />
               </FormField>
-              <FormField
-                className="tem-field"
-                label={
-                  <>
-                    <Clock size={13} /> Heure fin
-                  </>
-                }
-              >
-                <Input
-                  type="time"
-                  value={form.endTime}
-                  onChange={(e) => update('endTime', e.target.value)}
-                />
+              <FormField className="tem-field" label="Période">
+                <Select value={form.period} onChange={(e) => update('period', e.target.value)}>
+                  <option value="AM">Matin (AM)</option>
+                  <option value="PM">Après-midi (PM)</option>
+                  <option value="JOURNEE">Journée (toute la journée)</option>
+                </Select>
               </FormField>
             </div>
-          )}
 
-          {/* Personnel */}
-          <FormField
-            className="tem-field full"
-            label={
-              <>
-                <User size={13} /> Personnel assigné
-              </>
-            }
-          >
-            <EntityCombobox
-              value={form.personId}
-              onChange={(val) => update('personId', val)}
-              options={sortedPersons.map((p) => ({
-                id: p.id,
-                name: `${isFavorite(p.id) ? '★ ' : ''}${p.firstName} ${p.lastName}`,
-              }))}
-              placeholder="— Aucun —"
-            />
-          </FormField>
-
-          {/* Client (editable, prerempli depuis l'affaire liee ou l'evenement source) */}
-          <FormField className="tem-field full" label="Client">
-            <Input
-              type="text"
-              value={form.clientName}
-              onChange={(e) => update('clientName', e.target.value)}
-              placeholder={
-                selectedAffaire?.client
-                  ? `${selectedAffaire.client} (affaire liée)`
-                  : 'Nom du client...'
-              }
-            />
-          </FormField>
-
-          {/* Affaire liée */}
-          <div className="tem-field full" ref={affaireRef}>
-            <label>
-              <Link2 size={13} /> Affaire
-            </label>
-            {form.affaireNum ? (
-              <div className="tem-affaire-selected">
-                <AffaireBadge numero={form.affaireNum} type={selectedAffaire?.type} />
-                <span className="tem-affaire-client">{selectedAffaire?.client || ''}</span>
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className="tem-affaire-clear"
-                  onClick={() => {
-                    update('affaireNum', '');
-                    update('operationId', '');
-                  }}
-                  title="Retirer l'affaire"
+            {/* Heure début / fin (masquées si Journee) */}
+            {form.period !== 'JOURNEE' && (
+              <div className="tem-row">
+                <FormField
+                  className="tem-field"
+                  label={
+                    <>
+                      <Clock size={13} /> Heure début
+                    </>
+                  }
                 >
-                  <Unlink size={12} />
-                </Button>
-              </div>
-            ) : (
-              <div className="tem-affaire-picker">
-                <div className="tem-affaire-search-wrap">
-                  <Search size={13} className="tem-affaire-search-icon" />
                   <Input
-                    type="text"
-                    value={affaireSearch}
-                    onChange={(e) => {
-                      setAffaireSearch(e.target.value);
-                      setAffaireDropdownOpen(true);
-                    }}
-                    onFocus={() => setAffaireDropdownOpen(true)}
-                    placeholder="Rechercher une affaire…"
-                    className="tem-affaire-search"
+                    type="time"
+                    value={form.time}
+                    onChange={(e) => update('time', e.target.value)}
                   />
-                </div>
-                {affaireDropdownOpen && (
-                  <div className="tem-affaire-dropdown">
-                    {filteredAffaires.length === 0 ? (
-                      <div className="tem-affaire-empty">Aucune affaire trouvée</div>
-                    ) : (
-                      filteredAffaires.map((a) => (
-                        <Button
-                          variant="ghost"
-                          key={a.numeroAffaire}
-                          type="button"
-                          className="tem-affaire-option"
-                          onClick={() => {
-                            setForm((prev) => ({
-                              ...prev,
-                              affaireNum: a.numeroAffaire,
-                              operationId: '',
-                              // Pre-remplir le client si vide ou si c'etait celui d'une autre affaire
-                              clientName: prev.clientName?.trim()
-                                ? prev.clientName
-                                : a.client || prev.clientName || '',
-                            }));
-                            setAffaireSearch('');
-                            setAffaireDropdownOpen(false);
-                          }}
-                        >
-                          <span className="tem-affaire-opt-num">{a.numeroAffaire}</span>
-                          <span className="tem-affaire-opt-client">{a.client || a.nom || ''}</span>
-                          {a.titre && <span className="tem-affaire-opt-titre">{a.titre}</span>}
-                        </Button>
-                      ))
-                    )}
-                  </div>
-                )}
+                </FormField>
+                <FormField
+                  className="tem-field"
+                  label={
+                    <>
+                      <Clock size={13} /> Heure fin
+                    </>
+                  }
+                >
+                  <Input
+                    type="time"
+                    value={form.endTime}
+                    onChange={(e) => update('endTime', e.target.value)}
+                  />
+                </FormField>
               </div>
             )}
-          </div>
 
-          {selectedAffaire && (
-            <FormField className="tem-field full" label="Opération / bon de livraison">
-              <Select
-                value={form.operationId || ''}
-                onChange={(event) => update('operationId', event.target.value)}
-                disabled={operationsLoading || !!operationsError}
-              >
-                <option value="">Affaire entière (sans opération)</option>
-                {affaireOperations.map((operation) => (
-                  <option key={operation.id} value={operation.id}>
-                    {operation.name}
-                    {operation.blFilename ? ` — ${operation.blFilename}` : ''}
+            {/* Personnel */}
+            <FormField
+              className="tem-field full"
+              label={
+                <>
+                  <User size={13} /> Personnel assigné
+                </>
+              }
+            >
+              <EntityCombobox
+                value={form.personId}
+                onChange={(val) => update('personId', val)}
+                options={sortedPersons.map((p) => ({
+                  id: p.id,
+                  name: `${isFavorite(p.id) ? '★ ' : ''}${p.firstName} ${p.lastName}`,
+                }))}
+                placeholder="— Aucun —"
+              />
+            </FormField>
+
+            {/* Client (editable, prerempli depuis l'affaire liee ou l'evenement source) */}
+            <FormField className="tem-field full" label="Client">
+              <Input
+                type="text"
+                value={form.clientName}
+                onChange={(e) => update('clientName', e.target.value)}
+                placeholder={
+                  selectedAffaire?.client
+                    ? `${selectedAffaire.client} (affaire liée)`
+                    : 'Nom du client...'
+                }
+              />
+            </FormField>
+
+            {/* Affaire liée */}
+            <div className="tem-field full" ref={affaireRef}>
+              <label>
+                <Link2 size={13} /> Affaire
+              </label>
+              {form.affaireNum ? (
+                <div className="tem-affaire-selected">
+                  <AffaireBadge numero={form.affaireNum} type={selectedAffaire?.type} />
+                  <span className="tem-affaire-client">{selectedAffaire?.client || ''}</span>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="tem-affaire-clear"
+                    onClick={() => {
+                      update('affaireNum', '');
+                      update('operationId', '');
+                    }}
+                    title="Retirer l'affaire"
+                  >
+                    <Unlink size={12} />
+                  </Button>
+                </div>
+              ) : (
+                <div className="tem-affaire-picker">
+                  <div className="tem-affaire-search-wrap">
+                    <Search size={13} className="tem-affaire-search-icon" />
+                    <Input
+                      type="text"
+                      value={affaireSearch}
+                      onChange={(e) => {
+                        setAffaireSearch(e.target.value);
+                        setAffaireDropdownOpen(true);
+                      }}
+                      onFocus={() => setAffaireDropdownOpen(true)}
+                      placeholder="Rechercher une affaire…"
+                      className="tem-affaire-search"
+                    />
+                  </div>
+                  {affaireDropdownOpen && (
+                    <div className="tem-affaire-dropdown">
+                      {filteredAffaires.length === 0 ? (
+                        <div className="tem-affaire-empty">Aucune affaire trouvée</div>
+                      ) : (
+                        filteredAffaires.map((a) => (
+                          <Button
+                            variant="ghost"
+                            key={a.numeroAffaire}
+                            type="button"
+                            className="tem-affaire-option"
+                            onClick={() => {
+                              setForm((prev) => ({
+                                ...prev,
+                                affaireNum: a.numeroAffaire,
+                                operationId: '',
+                                // Pre-remplir le client si vide ou si c'etait celui d'une autre affaire
+                                clientName: prev.clientName?.trim()
+                                  ? prev.clientName
+                                  : a.client || prev.clientName || '',
+                              }));
+                              setAffaireSearch('');
+                              setAffaireDropdownOpen(false);
+                            }}
+                          >
+                            <span className="tem-affaire-opt-num">{a.numeroAffaire}</span>
+                            <span className="tem-affaire-opt-client">
+                              {a.client || a.nom || ''}
+                            </span>
+                            {a.titre && <span className="tem-affaire-opt-titre">{a.titre}</span>}
+                          </Button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {selectedAffaire && (
+              <FormField className="tem-field full" label="Opération / bon de livraison">
+                <Select
+                  value={form.operationId || ''}
+                  onChange={(event) => update('operationId', event.target.value)}
+                  disabled={operationsLoading || !!operationsError}
+                >
+                  <option value="">Affaire entière (sans opération)</option>
+                  {affaireOperations.map((operation) => (
+                    <option key={operation.id} value={operation.id}>
+                      {operation.name}
+                      {operation.blFilename ? ` — ${operation.blFilename}` : ''}
+                    </option>
+                  ))}
+                </Select>
+                {operationsError && <p role="alert">{operationsError}</p>}
+              </FormField>
+            )}
+
+            {/* Type de tâche */}
+            <FormField
+              className="tem-field full"
+              label={
+                <>
+                  <Briefcase size={13} /> Type
+                </>
+              }
+            >
+              <Select value={form.section} onChange={(e) => update('section', e.target.value)}>
+                {Object.entries(SECTIONS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
                   </option>
                 ))}
               </Select>
-              {operationsError && <p role="alert">{operationsError}</p>}
             </FormField>
-          )}
 
-          {/* Type de tâche */}
-          <FormField
-            className="tem-field full"
-            label={
-              <>
-                <Briefcase size={13} /> Type
-              </>
-            }
-          >
-            <Select value={form.section} onChange={(e) => update('section', e.target.value)}>
-              {Object.entries(SECTIONS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-
-          {/* Lieu / Adresse (affiché pour les sections courses) */}
-          {COURSE_SECTIONS.has(form.section) && (
+            {/* Lieu / Adresse : lieu de l'affaire par défaut, modifiable. */}
             <div className="tem-field full tem-field-location">
               <label>
                 <MapPin size={13} /> Lieu
@@ -689,7 +807,7 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
                 <AddressAutocomplete
                   value={form.locationAddress}
                   onChange={handleLocationChange}
-                  placeholder="Adresse ou lieu de la course…"
+                  placeholder="Adresse ou lieu de la tâche…"
                   className="tem-location-input"
                   prioritySuggestions={locationSuggestions}
                 />
@@ -706,101 +824,220 @@ function TaskEditModal({ task, persons = [], onSave, onClose }) {
                 )}
               </div>
             </div>
-          )}
 
-          {/* Statut */}
-          <FormField className="tem-field full" label="Statut">
-            <Select value={form.status} onChange={(e) => update('status', e.target.value)}>
-              <option value="pending">En attente</option>
-              <option value="in_progress">En cours</option>
-              <option value="done">Terminé</option>
-              <option value="cancelled">Annulé</option>
-            </Select>
-          </FormField>
+            {/* Statut */}
+            <FormField className="tem-field full" label="Statut">
+              <Select value={form.status} onChange={(e) => update('status', e.target.value)}>
+                <option value="pending">En attente</option>
+                <option value="in_progress">En cours</option>
+                <option value="done">Terminé</option>
+                <option value="cancelled">Annulé</option>
+              </Select>
+            </FormField>
 
-          {/* Notes */}
-          <FormField className="tem-field full" label="Notes">
-            <Textarea
-              value={form.notes}
-              onChange={(e) => update('notes', e.target.value)}
-              placeholder="Notes..."
-              rows={3}
-            />
-          </FormField>
-          {/* ── Fusion de tâches ── */}
-          <div className="tem-field full">
-            <div className="tem-merge-header">
+            {/* Notes */}
+            <FormField className="tem-field full" label="Notes">
+              <Textarea
+                value={form.notes}
+                onChange={(e) => update('notes', e.target.value)}
+                placeholder="Notes..."
+                rows={3}
+              />
+            </FormField>
+            {/* ── Fusion de tâches ── */}
+            <div className="tem-field full">
+              <div className="tem-merge-header">
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="tem-merge-toggle"
+                  onClick={mergeOpen ? () => setMergeOpen(false) : openMerge}
+                >
+                  <GitMerge size={13} />
+                  {mergeOpen ? 'Annuler la fusion' : 'Fusionner avec une autre tâche…'}
+                </Button>
+              </div>
+              {mergeOpen && (
+                <div className="tem-merge-panel">
+                  <Input
+                    type="text"
+                    value={mergeSearch}
+                    onChange={(e) => setMergeSearch(e.target.value)}
+                    placeholder="Filtrer par titre ou affaire…"
+                    className="tem-merge-search"
+                  />
+                  {mergeLoadingState ? (
+                    <div className="tem-merge-loading">
+                      <Loader size={14} className="spin" /> Chargement…
+                    </div>
+                  ) : (
+                    <div className="tem-merge-list">
+                      {mergeCandidates
+                        .filter((c) => {
+                          if (!mergeSearch.trim()) return true;
+                          const q = mergeSearch.toLowerCase();
+                          return (
+                            (c.title || '').toLowerCase().includes(q) ||
+                            (c.affaireNum || c.affaire_num || '').toLowerCase().includes(q)
+                          );
+                        })
+                        .slice(0, 20)
+                        .map((c) => (
+                          <div key={c.id} className="tem-merge-item">
+                            <span className="tem-merge-item-title">
+                              {c.affaireNum || c.affaire_num ? (
+                                <strong>{c.affaireNum || c.affaire_num} — </strong>
+                              ) : null}
+                              {initTitle(c)}
+                            </span>
+                            <span className="tem-merge-item-meta">
+                              {c.personFirstName || ''} {c.personLastName || ''} · {c.section || ''}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              type="button"
+                              className="tem-merge-btn"
+                              onClick={() => handleMerge(c.id)}
+                              disabled={merging}
+                            >
+                              {merging ? (
+                                <Loader size={12} className="spin" />
+                              ) : (
+                                <GitMerge size={12} />
+                              )}
+                              Fusionner
+                            </Button>
+                          </div>
+                        ))}
+                      {mergeCandidates.length === 0 && !mergeLoadingState && (
+                        <div className="tem-merge-empty">Aucune autre tâche pour cette date</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="tem-actions">
+            <p className="tem-actions-note">
+              Ces actions s'appliquent immédiatement. Les champs de l'onglet Détails ne sont pas
+              enregistrés.
+            </p>
+
+            <div className="tem-action">
+              <div className="tem-action-head">
+                {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                <span>Visibilité</span>
+              </div>
+              <p className="tem-action-hint">
+                {isHidden
+                  ? 'Cette tâche est masquée dans le planning.'
+                  : 'Cette tâche est visible dans le planning.'}
+              </p>
               <Button
-                variant="ghost"
-                type="button"
-                className="tem-merge-toggle"
-                onClick={mergeOpen ? () => setMergeOpen(false) : openMerge}
+                variant="secondary"
+                className="tem-action-btn"
+                onClick={handleToggleVisibility}
               >
-                <GitMerge size={13} />
-                {mergeOpen ? 'Annuler la fusion' : 'Fusionner avec une autre tâche…'}
+                {isHidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                {isHidden ? 'Afficher la tâche' : 'Masquer la tâche'}
               </Button>
             </div>
-            {mergeOpen && (
-              <div className="tem-merge-panel">
-                <Input
-                  type="text"
-                  value={mergeSearch}
-                  onChange={(e) => setMergeSearch(e.target.value)}
-                  placeholder="Filtrer par titre ou affaire…"
-                  className="tem-merge-search"
-                />
-                {mergeLoadingState ? (
-                  <div className="tem-merge-loading">
-                    <Loader size={14} className="spin" /> Chargement…
-                  </div>
-                ) : (
-                  <div className="tem-merge-list">
-                    {mergeCandidates
-                      .filter((c) => {
-                        if (!mergeSearch.trim()) return true;
-                        const q = mergeSearch.toLowerCase();
-                        return (
-                          (c.title || '').toLowerCase().includes(q) ||
-                          (c.affaireNum || c.affaire_num || '').toLowerCase().includes(q)
-                        );
-                      })
-                      .slice(0, 20)
-                      .map((c) => (
-                        <div key={c.id} className="tem-merge-item">
-                          <span className="tem-merge-item-title">
-                            {c.affaireNum || c.affaire_num ? (
-                              <strong>{c.affaireNum || c.affaire_num} — </strong>
-                            ) : null}
-                            {initTitle(c)}
-                          </span>
-                          <span className="tem-merge-item-meta">
-                            {c.personFirstName || ''} {c.personLastName || ''} · {c.section || ''}
-                          </span>
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            className="tem-merge-btn"
-                            onClick={() => handleMerge(c.id)}
-                            disabled={merging}
-                          >
-                            {merging ? (
-                              <Loader size={12} className="spin" />
-                            ) : (
-                              <GitMerge size={12} />
-                            )}
-                            Fusionner
-                          </Button>
-                        </div>
-                      ))}
-                    {mergeCandidates.length === 0 && !mergeLoadingState && (
-                      <div className="tem-merge-empty">Aucune autre tâche pour cette date</div>
-                    )}
-                  </div>
-                )}
+
+            <div className="tem-action">
+              <div className="tem-action-head">
+                <Truck size={14} />
+                <span>Trajet et livraisons</span>
               </div>
-            )}
+              {hasVehicleLink ? (
+                <>
+                  <p className="tem-action-hint">
+                    {[vehicleName, vehicleReg].filter(Boolean).join(' · ') || 'Réservation liée'}
+                  </p>
+                  <Button variant="secondary" className="tem-action-btn" onClick={handleOpenTrip}>
+                    <MapPin size={14} /> Ouvrir le trajet
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p className="tem-action-hint">
+                    Aucun véhicule réservé. Choisissez un véhicule pour créer la réservation.
+                  </p>
+                  <Select
+                    fullWidth
+                    value={tripVehicleId}
+                    onChange={(event) => setTripVehicleId(event.target.value)}
+                    options={[
+                      { value: '', label: 'Choisir un véhicule' },
+                      ...(vehicles || []).map((vehicle) => ({
+                        value: String(vehicle.id),
+                        label: `${vehicle.name}${vehicle.registration ? ` (${vehicle.registration})` : ''}`,
+                      })),
+                    ]}
+                  />
+                  <Button
+                    variant="secondary"
+                    className="tem-action-btn"
+                    disabled={!tripVehicleId}
+                    onClick={handleOpenTrip}
+                  >
+                    <MapPin size={14} /> Créer et planifier
+                  </Button>
+                </>
+              )}
+            </div>
+
+            <div className="tem-action">
+              <div className="tem-action-head">
+                <Calendar size={14} />
+                <span>Évènement Google</span>
+              </div>
+              <p className="tem-action-hint">
+                Liez cette tâche à un évènement du jour, ou retirez la liaison.
+              </p>
+              <Select
+                fullWidth
+                value={selectedGoogleEventId}
+                onChange={(event) => setSelectedGoogleEventId(event.target.value)}
+                options={[
+                  { value: '', label: 'Aucun évènement Google' },
+                  ...googleEventsForLink.map((event) => ({
+                    value: String(event.id),
+                    label: `${
+                      event.start?.dateTime
+                        ? new Date(event.start.dateTime).toLocaleTimeString('fr-FR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Journée'
+                    } · ${event.summary || 'Sans titre'}`,
+                  })),
+                ]}
+              />
+              <Button
+                variant="secondary"
+                className="tem-action-btn"
+                onClick={handleLinkGoogleEvent}
+                disabled={actionBusy}
+              >
+                {actionBusy ? <Loader size={14} className="spin" /> : <Link2 size={14} />}
+                Appliquer la liaison
+              </Button>
+            </div>
+
+            <div className="tem-action tem-action-danger">
+              <div className="tem-action-head tem-action-head-danger">
+                <Trash2 size={14} />
+                <span>Supprimer</span>
+              </div>
+              <p className="tem-action-hint">Cette action est définitive.</p>
+              <Button variant="danger" className="tem-action-btn" onClick={handleDeleteTask}>
+                <Trash2 size={14} /> Supprimer la tâche
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </ModalLayout>
       {ConfirmDialogRenderer}
     </>

@@ -610,7 +610,7 @@
   padding: 0 5px;
   border-radius: 9px;
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: 0.65rem;
   font-weight: 700;
   margin-left: var(--space-1);
@@ -741,7 +741,7 @@
 .asd-status-btn.active {
   background: var(--btn-color, var(--theme-primary));
   border-color: var(--btn-color, var(--theme-primary));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ── Messages ── */
@@ -967,7 +967,7 @@
 .asd-position-item.selected .asd-position-check {
   background: var(--theme-info);
   border-color: var(--theme-info);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .asd-position-dot {
@@ -1023,7 +1023,7 @@
 }
 .asd-person-remove:hover {
   background: var(--theme-danger, var(--theme-danger));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .asd-add-person-wrapper {

@@ -37,6 +37,7 @@ describe('vehicle API reservations', () => {
       end_date: '2026-12-04',
       end_period: 'PM',
       affaire: 'AF34275',
+      affaires: ['AF34275'],
     });
   });
 });

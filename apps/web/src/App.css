@@ -53,7 +53,7 @@
 }
 
 .loading-overlay p {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   margin-top: 1rem;
   font-size: 0.95rem;
   font-weight: 500;
@@ -61,7 +61,7 @@
 
 .loading-overlay .loading-spinner {
   border-color: var(--glass-light);
-  border-top-color: var(--theme-text-inverse);
+  border-top-color: var(--theme-text-on-accent);
 }
 
 .header {
@@ -93,6 +93,7 @@
   align-items: center;
   gap: 1rem;
   height: 100%;
+  min-width: 0;
 }
 
 .header-logo-area {
@@ -178,6 +179,14 @@
   padding: 0.3rem;
   border-radius: var(--radius-md-lg);
   gap: 0.25rem;
+  /* La barre de modules défile au lieu d'être coupée sur écran étroit. */
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.header-title-container .module-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .header-title-container .module-tab {
@@ -331,7 +340,7 @@
 
 .notification-badge.unified.has-overdue {
   background: linear-gradient(135deg, var(--theme-danger-dark), var(--theme-danger-text-alt));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 2px solid var(--close-btn-hover-bg);
   animation: pulse-overdue 2s ease-in-out infinite;
 }
@@ -350,19 +359,19 @@
 
 .notification-badge.unified.has-critical {
   background: linear-gradient(135deg, var(--theme-danger-dark), var(--theme-danger-text));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 2px solid var(--close-btn-hover-bg);
 }
 
 .notification-badge.unified.has-conflict {
   background: linear-gradient(135deg, var(--theme-warning), var(--theme-warning-dark));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 2px solid var(--close-btn-hover-bg);
 }
 
 .notification-badge.unified.has-reported {
   background: linear-gradient(135deg, var(--theme-danger), var(--theme-danger-dark));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 2px solid var(--close-btn-hover-bg);
   animation: pulse-reported 2s ease-in-out infinite;
 }
@@ -381,20 +390,20 @@
 
 .notification-badge.unified.has-pending {
   background: linear-gradient(135deg, var(--theme-primary-hover), var(--theme-primary-dark));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 2px solid var(--close-btn-hover-bg);
 }
 
 .notification-badge.unified.has-scheduled {
   background: linear-gradient(135deg, var(--theme-info-dark), var(--theme-info-text));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 2px solid var(--close-btn-hover-bg);
 }
 
 /* Badge de demandes de réservation */
 .notification-badge.unified.requests-badge {
   background: linear-gradient(135deg, var(--theme-success-alt), var(--theme-success-text));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: 2px solid var(--close-btn-hover-bg);
   animation: none;
 }
@@ -414,7 +423,7 @@
   top: -4px;
   right: -4px;
   background: var(--theme-bg-card);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-weight: 700;
   font-size: 0.625rem;
   min-width: 18px;
@@ -596,7 +605,7 @@
 
 .notification-section-title .section-count {
   background: var(--theme-primary-dark);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: 0.7rem;
   font-weight: 700;
   min-width: 20px;
@@ -806,7 +815,7 @@
 
 .notif-action-btn.create-intervention {
   background: var(--theme-info);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--theme-info) 28%, transparent);
 }
 
@@ -816,7 +825,7 @@
 
 .notif-action-btn.delete-intervention {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--theme-danger) 28%, transparent);
 }
 
@@ -826,7 +835,7 @@
 
 .notif-action-btn.close-signalement {
   background: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--theme-success-alt) 28%, transparent);
 }
 
@@ -836,7 +845,7 @@
 
 .notif-action-btn.approve {
   background: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   flex: 1;
 }
 
@@ -846,7 +855,7 @@
 
 .notif-action-btn.reject {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   flex: 1;
 }
 
@@ -856,7 +865,7 @@
 
 .notif-action-btn.confirm-reject {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   flex: 1 1 180px;
 }
 
@@ -1109,7 +1118,7 @@
 
 .view-button.active {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   box-shadow: var(--btn-primary-shadow);
 }
 
@@ -1158,7 +1167,7 @@
 /* Bouton Aujourd'hui - Version forcée pour cache refresh */
 .date-navigation .nav-button.today-highlight {
   background: linear-gradient(135deg, var(--theme-info) 0%, var(--theme-info-dark) 100%) !important;
-  color: var(--theme-text-inverse) !important;
+  color: var(--theme-text-on-accent) !important;
   border-color: var(--theme-info) !important;
   font-weight: 600 !important;
   min-width: 150px !important;
@@ -1178,7 +1187,7 @@
 
 .current-date {
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   min-width: 200px;
   text-align: center;
   font-size: var(--font-md);
@@ -1221,7 +1230,7 @@
   position: relative;
   padding: 0.5rem;
   background: var(--theme-gradient-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-full);
   width: 40px;
@@ -1255,7 +1264,7 @@
   top: -4px;
   right: -4px;
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: 0.65rem;
   font-weight: 700;
   min-width: 18px;
@@ -1285,7 +1294,7 @@
   bottom: 24px;
   right: 24px;
   background: var(--theme-gradient-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 12px 18px;
   border-radius: var(--radius-lg);
   display: flex;
@@ -1322,7 +1331,7 @@
 .qr-button {
   padding: 0.5rem;
   background: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -1344,7 +1353,7 @@
 .management-button {
   padding: 0.5rem 1rem;
   background: var(--theme-info);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -1363,7 +1372,7 @@
 .settings-button {
   padding: 0.5rem 1rem;
   background: var(--theme-text-gray);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -1388,7 +1397,7 @@
 .reset-button {
   padding: 0.5rem 1rem;
   background: var(--theme-warning);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -1483,7 +1492,7 @@
   border-bottom: 1px solid var(--theme-border-medium);
   border-right: 1px solid var(--theme-border-medium);
   font-weight: 600;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   position: sticky;
   left: 0;
   z-index: var(--z-base);
@@ -1507,7 +1516,7 @@
   height: 18px;
   border-radius: var(--radius-full);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: 9px;
   font-weight: 600;
   display: flex;
@@ -1929,6 +1938,11 @@
 
 .stocks-container .sub-tab.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-weight: 600;
+}
+
+/* Mode sombre : --theme-primary est clair, le texte blanc manquerait de contraste. */
+[data-theme='dark'] .stocks-container .sub-tab.active {
+  background: var(--theme-primary-dark);
 }

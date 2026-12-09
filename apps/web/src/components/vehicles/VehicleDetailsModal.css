@@ -270,7 +270,7 @@
 
 .vehicle-details-modal .schedule-btn {
   background: var(--btn-success-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .vehicle-details-modal .schedule-btn:hover {
@@ -300,7 +300,7 @@
 
 .vehicle-details-modal .breakdown-btn {
   background: var(--theme-danger-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .vehicle-details-modal .breakdown-btn:hover {

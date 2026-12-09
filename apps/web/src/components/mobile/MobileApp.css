@@ -45,7 +45,7 @@
   width: 44px;
   height: 44px;
   background: var(--theme-gradient);
-  color: var(--theme-bg-card);
+  color: var(--theme-text-primary);
   border-radius: var(--radius-full);
   display: flex;
   align-items: center;
@@ -131,7 +131,7 @@
   left: 16px;
   right: 16px;
   background: linear-gradient(135deg, var(--theme-purple-accent), var(--theme-primary-dark));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 14px 18px;
   border-radius: var(--radius-lg);
   display: flex;

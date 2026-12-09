@@ -13,11 +13,124 @@
 }
 
 .pp-planning-filters {
-  min-width: max-content;
+  min-width: 0;
+}
+
+/* Garder recherche, filtre et bouton Ajouter sur une seule ligne. */
+.ui-toolbar.ui-toolbar--three-zone > .ui-toolbar-group.pp-planning-filters {
+  flex-wrap: nowrap;
 }
 
 .pp-planning-filters-search {
-  min-width: 200px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+/* ── Liste de résultats de la recherche ── */
+.pp-search-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pp-search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-overlay);
+  /* Plus large que le champ : les noms restent lisibles. */
+  width: max(100%, 340px);
+  max-width: calc(100vw - 2 * var(--space-4));
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dropdown);
+}
+
+.pp-search-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+}
+
+.pp-search-item:hover {
+  background: var(--theme-bg-hover);
+}
+
+.pp-search-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1-5) var(--space-2);
+  background: none;
+  border: 0;
+  color: var(--theme-text-primary);
+  font-size: var(--font-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pp-search-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp-search-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: var(--space-1);
+}
+
+.pp-search-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+}
+
+.pp-search-action:hover {
+  background: var(--theme-bg-hover);
+  color: var(--theme-primary);
+}
+
+.pp-search-action.active {
+  color: var(--theme-warning);
+}
+
+.pp-search-action.danger:hover {
+  color: var(--theme-danger);
+}
+
+.pp-search-empty {
+  padding: var(--space-2);
+  color: var(--theme-text-muted);
+  font-size: var(--font-sm);
+  text-align: center;
+}
+
+/* Laisser la recherche se réduire pour garder le bouton Ajouter sur la ligne. */
+.pp-planning-filters-search > *,
+.pp-planning-filters-search input {
+  min-width: 0;
 }
 
 .pp-period-label {
@@ -27,7 +140,7 @@
 .pp-today-btn.highlight {
   background: var(--theme-gradient, var(--theme-primary));
   border-color: transparent;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ─── Filter Select Styling ─── */

@@ -28,7 +28,7 @@
 .prefs-header h3 {
   font-size: var(--font-lg);
   font-weight: 700;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   margin: 0;
   display: flex;
   align-items: center;
@@ -217,7 +217,7 @@
 }
 
 .prefs-tab-grip {
-  color: var(--theme-bg-muted);
+  color: var(--theme-text-secondary);
   cursor: grab;
 }
 
@@ -316,7 +316,7 @@
   height: 18px;
   border-radius: var(--radius-full);
   background: var(--theme-primary);
-  border: 2px solid var(--theme-text-inverse);
+  border: 2px solid var(--theme-text-on-accent);
   box-shadow: 0 1px 4px var(--shadow-xl);
   cursor: pointer;
 }
@@ -325,7 +325,7 @@
   height: 18px;
   border-radius: var(--radius-full);
   background: var(--theme-primary);
-  border: 2px solid var(--theme-text-inverse);
+  border: 2px solid var(--theme-text-on-accent);
   box-shadow: 0 1px 4px var(--shadow-xl);
   cursor: pointer;
 }

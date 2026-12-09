@@ -30,7 +30,7 @@
   padding: 1.5rem 2rem;
   border-bottom: 2px solid var(--theme-border-medium);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: 0.98rem 0.98rem 0 0;
 }
 
@@ -44,7 +44,7 @@
   background: var(--glass-light);
   border: none;
   border-radius: var(--radius-md);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   cursor: pointer;
   padding: 0.5rem;
   display: flex;
@@ -90,7 +90,7 @@
 .month-selector-name {
   font-weight: 700;
   font-size: var(--font-md);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   margin-bottom: 0.75rem;
   text-align: center;
   text-transform: capitalize;

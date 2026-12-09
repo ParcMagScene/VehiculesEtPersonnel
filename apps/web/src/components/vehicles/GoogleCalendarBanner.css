@@ -38,7 +38,7 @@
   padding: 0 1rem;
   align-items: center;
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .google-calendar-banner-grid.closed .banner-new-action-btn {
@@ -96,7 +96,7 @@
 }
 
 .resize-indicator {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-md);
   line-height: 1;
   letter-spacing: -2px;
@@ -132,7 +132,7 @@
   min-width: var(--planning-vehicle-column-width);
   flex-shrink: 0;
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -156,6 +156,30 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
+}
+
+/* Même bouton que les sections de tableaux (Calendar.css), utile hors calendrier. */
+.google-calendar-banner-grid .banner-header-top .section-toggle-button {
+  background: var(--glass-light);
+  border: 1px solid var(--glass);
+  color: var(--theme-text-on-accent);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition:
+    transform 0.2s,
+    background-color 0.2s;
+}
+
+.google-calendar-banner-grid .banner-header-top .section-toggle-button:hover {
+  background: var(--close-btn-hover-bg);
+  transform: scale(1.05);
 }
 
 .banner-header-actions {
@@ -490,7 +514,7 @@
 
 .signin-button {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   padding: 0.75rem 1.5rem;
   border-radius: var(--radius-sm);
@@ -546,6 +570,18 @@
 }
 
 @media (max-width: 768px) {
+  /* Colonne étroite : le libellé du bouton ne doit pas sortir du bandeau. */
+  .banner-new-action-btn {
+    padding: 0.3rem 0.4rem;
+    overflow: hidden;
+  }
+
+  .banner-new-action-btn span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .banner-vehicle-column {
     width: var(--planning-vehicle-column-width-sm);
     min-width: var(--planning-vehicle-column-width-sm);

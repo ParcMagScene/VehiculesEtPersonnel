@@ -21,6 +21,7 @@ import {
   Smartphone,
   Trash2,
   Truck,
+  Tv2,
   Upload,
   UserCircle2,
   Video,
@@ -58,6 +59,7 @@ const EquipmentManagement = React.lazy(() => import('../equipment/EquipmentManag
 const StockManagement = React.lazy(() => import('../orders/StockManagement'));
 const VideoCamerasAdmin = React.lazy(() => import('../video/VideoCamerasAdmin'));
 const AnnuaireSettings = React.lazy(() => import('../annuaire/AnnuaireSettings'));
+const DashboardTvSettings = React.lazy(() => import('../DisplayDashboard/DashboardTvSettings'));
 
 import { ACCENT_COLORS, MANAGEMENT_PALETTE, STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -371,6 +373,18 @@ const ManagementPanel = ({
                 icon: Video,
                 color: ACCENT_COLORS.violetLight,
               },
+              // Configuration réservée aux admins : les routes d'écriture du
+              // Dashboard TV exigent le rôle admin.
+              ...(currentUser?.isAdmin
+                ? [
+                    {
+                      id: 'dashboard-tv',
+                      label: 'Dashboard TV',
+                      icon: Tv2,
+                      color: ACCENT_COLORS.cyan,
+                    },
+                  ]
+                : []),
             ],
           },
           ...(currentUser?.isAdmin
@@ -1138,7 +1152,8 @@ const ManagementPanel = ({
         panelType === 'settings' &&
         activeTab !== 'vehicles' &&
         activeTab !== 'manage-video' &&
-        activeTab !== 'manage-annuaire'
+        activeTab !== 'manage-annuaire' &&
+        activeTab !== 'dashboard-tv'
           ? 'lg'
           : 'xl'
       }
@@ -1190,7 +1205,8 @@ const ManagementPanel = ({
             activeTab !== 'manage-annuaire' &&
             activeTab !== 'manage-equipment' &&
             activeTab !== 'manage-stock' &&
-            activeTab !== 'manage-video' && (
+            activeTab !== 'manage-video' &&
+            activeTab !== 'dashboard-tv' && (
               <div className="add-section">
                 <div className="add-section-header">
                   <h3>
@@ -1487,6 +1503,13 @@ const ManagementPanel = ({
           {/* Configuration Google Calendar (Admin uniquement) */}
           {activeTab === 'google-config' && currentUser?.isAdmin && <GoogleCalendarConfig />}
 
+          {/* Dashboard TV — apparence, messages, couleurs, alertes (Admin uniquement) */}
+          {activeTab === 'dashboard-tv' && currentUser?.isAdmin && (
+            <Suspense fallback={<Spinner size="lg" />}>
+              <DashboardTvSettings currentUser={currentUser} />
+            </Suspense>
+          )}
+
           {/* Accès Mobile (Admin uniquement) */}
           {activeTab === 'mobile' && currentUser?.isAdmin && <MobileAccess />}
 
@@ -1581,7 +1604,8 @@ const ManagementPanel = ({
             activeTab !== 'manage-annuaire' &&
             activeTab !== 'manage-equipment' &&
             activeTab !== 'manage-stock' &&
-            activeTab !== 'manage-video' && (
+            activeTab !== 'manage-video' &&
+            activeTab !== 'dashboard-tv' && (
               <div className="items-section">
                 {activeTab === 'vehicles' ? (
                   <>
@@ -2296,7 +2320,7 @@ const ManagementPanel = ({
                                                       marginLeft: '8px',
                                                       padding: '2px 8px',
                                                       background: 'var(--theme-gradient)',
-                                                      color: 'var(--theme-text-inverse)',
+                                                      color: 'var(--theme-text-on-accent)',
                                                     }}
                                                   >
                                                     Lieu principal

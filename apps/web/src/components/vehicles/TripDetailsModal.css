@@ -109,6 +109,78 @@
   grid-template-columns: 2fr 1fr 1fr auto;
 }
 
+/* Étapes de livraison (une affaire par étape) */
+.trip-stops {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  background: var(--theme-bg-card);
+  border: 2px dashed var(--theme-border-medium);
+  border-radius: var(--radius-md);
+}
+
+.trip-stops-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.trip-stops-title {
+  font-weight: 700;
+  color: var(--theme-text-heading);
+}
+
+.trip-stops-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--theme-primary);
+  color: var(--theme-text-on-accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.trip-stops-hint,
+.trip-stops-empty {
+  margin: 0.35rem 0 0.75rem;
+  font-size: var(--font-sm);
+  color: var(--theme-text-gray);
+}
+
+.trip-stops-empty {
+  font-style: italic;
+}
+
+.trip-row-stop {
+  grid-template-columns: auto 1fr 2fr 1fr auto;
+  align-items: end;
+}
+
+.trip-stop-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-bottom: 0.35rem;
+  border-radius: 50%;
+  background: var(--theme-primary);
+  color: var(--theme-text-on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.trip-stop-field {
+  border-color: var(--theme-primary);
+}
+
+.timeline-step--stop .timeline-step-icon {
+  background: var(--theme-info-bg);
+}
+
 .trip-pause-field {
   background: var(--theme-info-bg);
   border-color: var(--theme-primary);
@@ -171,7 +243,7 @@
 
 .new-location-btn:hover {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   transform: translateY(-1px);
   box-shadow: var(--btn-primary-hover-shadow);
 }
@@ -247,7 +319,7 @@
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--btn-radius);
   cursor: pointer;
@@ -417,7 +489,7 @@
 
 .combined-tab:hover {
   background: var(--close-btn-hover-bg);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .combined-tab.active {
@@ -442,7 +514,7 @@
 
 .combined-tab.active .tab-number {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .combined-tab .tab-title {
@@ -760,7 +832,7 @@
 
 .combined-edit-tab.active .tab-number {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .combined-edit-tab .tab-title {
@@ -813,7 +885,7 @@
 .editing-badge {
   padding: 0.15rem 0.5rem;
   background: var(--theme-indigo);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: var(--radius-xs);
   font-size: 0.7rem;
   font-weight: 600;

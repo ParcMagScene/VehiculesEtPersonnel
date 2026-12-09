@@ -54,13 +54,13 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--glass-light);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-weight: 500;
 }
 
 .maintenance-dialog-header .vehicle-registration {
   background: var(--close-btn-border);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-family: var(--font-mono);
   letter-spacing: 1px;
 }
@@ -823,7 +823,7 @@
 
 .conflict-dates {
   font-size: var(--font-base);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   font-weight: 500;
   margin-bottom: var(--space-1);
 }
@@ -878,7 +878,7 @@
 
 .conflict-change {
   background: var(--theme-info);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .conflict-change:hover {
@@ -889,7 +889,7 @@
 
 .conflict-proceed {
   background: var(--theme-warning);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .conflict-proceed:hover {

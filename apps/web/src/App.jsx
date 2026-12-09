@@ -661,7 +661,7 @@ function AppContent() {
             onNavigateToEntity={handleNavigateToEntity}
             apiNetworkStatus={apiNetworkStatus}
             headerProps={headerProps}
-            showGoogleBanner={showGoogleBanner}
+            showGoogleBanner={showGoogleBanner && activeModule !== 'vehicles'}
             googleBannerProps={googleBannerProps}
             GoogleCalendarBanner={GoogleCalendarBanner}
           >

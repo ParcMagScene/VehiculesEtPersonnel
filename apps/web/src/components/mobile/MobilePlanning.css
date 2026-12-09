@@ -43,7 +43,7 @@
 
 .today-btn {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
@@ -127,12 +127,12 @@
 
 .mobile-day-column.today {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .mobile-day-column.today .mobile-day-name,
 .mobile-day-column.today .mobile-day-date {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .mobile-day-column:last-child {
@@ -235,7 +235,7 @@
   box-shadow: var(--shadow-sm);
   margin: var(--space-0-5);
   z-index: var(--z-base);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   position: relative;
   overflow: visible;
 }
@@ -271,7 +271,7 @@
 }
 
 .mobile-reservation .mobile-item-icon {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .mobile-item-content {
@@ -299,11 +299,11 @@
 }
 
 .mobile-reservation .mobile-item-title {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .mobile-reservation .mobile-item-subtitle {
-  color: var(--theme-bg-card-translucent);
+  color: var(--theme-text-primary);
 }
 
 /* Items de maintenance */

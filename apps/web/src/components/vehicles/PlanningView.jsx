@@ -24,6 +24,7 @@ function PlanningView({
   clients = [],
   drivers = [],
   persons = [],
+  googleBanner = null,
 }) {
   const [planningMode, setPlanningMode] = useState('vehicles'); // 'vehicles' | 'personnel'
   const gridScrollRef = useRef(null);
@@ -253,6 +254,8 @@ function PlanningView({
           </Button>
         </div>
       </div>
+
+      {googleBanner}
 
       <div className="planning-container">
         {/* Colonne fixe */}

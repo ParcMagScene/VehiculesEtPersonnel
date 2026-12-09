@@ -47,7 +47,7 @@
 
 .requests-filters button.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-primary);
 }
 
@@ -168,7 +168,7 @@
   flex: 1;
   padding: 10px;
   background: var(--theme-success-alt);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -188,7 +188,7 @@
   flex: 1;
   padding: 10px;
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -267,7 +267,7 @@
 
 .reject-dialog-actions .confirm {
   background: var(--theme-danger);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ── Responsive ── */

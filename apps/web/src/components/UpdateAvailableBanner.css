@@ -7,7 +7,7 @@
   gap: var(--space-3, 12px);
   padding: var(--space-2, 8px) var(--space-4, 16px);
   background: var(--theme-primary, #4f46e5);
-  color: var(--theme-text-inverse, #fff);
+  color: var(--theme-text-on-accent, #fff);
   border-radius: var(--radius-lg, 12px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   z-index: var(--z-tooltip);

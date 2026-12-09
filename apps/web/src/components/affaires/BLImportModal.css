@@ -42,11 +42,11 @@
   margin: 0;
   font-size: var(--font-lg);
   font-weight: 700;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .bl-loc-header h3 svg {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .bl-loc-header-badge {
@@ -55,7 +55,7 @@
   padding: 3px 10px;
   border-radius: var(--radius-md-lg);
   background: var(--close-btn-bg);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   white-space: nowrap;
 }
 

@@ -51,7 +51,7 @@
 .personnel-error button {
   margin-left: auto;
   background: var(--theme-danger-dark);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-3);
@@ -499,7 +499,7 @@
 
 .skill-chip-select.selected .skill-toggle {
   background: var(--chip-color, var(--theme-info));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--chip-color, var(--theme-info));
 }
 
@@ -535,7 +535,7 @@
   font-size: var(--font-sm);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .pp-table th:first-child,
@@ -1064,7 +1064,7 @@
   background: var(--theme-gradient);
   font-size: var(--font-base);
   font-weight: 600;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1094,7 +1094,7 @@
   background: var(--close-btn-border);
   border: 1px solid var(--glass);
   border-radius: var(--radius-md-lg);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-xs);
   font-weight: 700;
   cursor: pointer;
@@ -1144,7 +1144,7 @@
 
 .pp-section-header {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.5rem 1rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -1175,7 +1175,7 @@
 /* Séparateur de section dans la grille */
 .pp-section-separator {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.5rem 1rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -1207,7 +1207,7 @@
 .pp-section-toggle {
   background: var(--glass-light);
   border: 1px solid var(--glass);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   width: 24px;
   height: 24px;
   border-radius: var(--radius-xs);
@@ -1267,7 +1267,7 @@
 /* Cellule d'en-tête générique */
 .pp-header-cell {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   padding: 0.5rem;
   /* Clippé : le libellé ne doit jamais élargir la piste (cf. .pp-headers-grid) */
   overflow: hidden;
@@ -1296,7 +1296,7 @@
 
 .pp-header-cell.day-header.weekend {
   background: linear-gradient(135deg, var(--theme-warning) 0%, var(--theme-warning-dark) 100%);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .pp-header-cell.day-header.today {
@@ -1377,7 +1377,7 @@
 
 .pp-header-cell.day-header.weekend .pp-day-name,
 .pp-header-cell.day-header.weekend .pp-day-number {
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* ── Content row ── */
@@ -1487,6 +1487,42 @@
 
 .pp-slot:not(.has-assignment):hover {
   background: rgba(102, 126, 234, 0.06);
+}
+
+/* ── Demi-journées AM/PM (vue semaine) ── */
+.pp-slot-half {
+  padding: 0 2px;
+}
+
+.pp-slot-half.pp-slot-pm {
+  border-left: 1px dashed var(--theme-border-medium);
+}
+
+/* Disponibilité par défaut : Entreprise (semaine) / Disponible (week-end). */
+.pp-default-label {
+  align-self: center;
+  margin: auto;
+  max-width: 100%;
+  padding: 0;
+  border-radius: var(--radius-xs);
+  font-size: 0.5rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pp-default-enterprise {
+  color: var(--theme-info);
+  background: var(--theme-info-bg);
+}
+
+.pp-default-available {
+  color: var(--theme-text-muted);
+  background: transparent;
+  border: 1px dashed var(--theme-border-medium);
 }
 
 /* ── Tooltip au survol — système unifié [data-emag-tooltip] de theme.css ── */
@@ -1694,7 +1730,7 @@
   border-radius: var(--radius-xs);
   border: none;
   background: rgba(239, 68, 68, 0.9);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;

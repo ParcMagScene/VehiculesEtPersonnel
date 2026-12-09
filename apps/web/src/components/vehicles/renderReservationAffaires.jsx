@@ -365,10 +365,17 @@ export const renderReservationAffaires = (
     }
   }
 
-  // Pour une réservation simple, un seul événement lié possible
+  // Pour une réservation simple, un seul événement lié possible. Sans événement
+  // Google, les affaires liées suffisent : le trajet se planifie sur la
+  // réservation elle-même (id synthétique « reservation:<id> »).
+  const syntheticEventId =
+    block.id && !block.isMaintenance && (affaires.length > 0 || block.affaire)
+      ? `reservation:${block.id}`
+      : null;
   const singleEventId =
     block.googleEventId ||
-    (block.linkedEventIds && block.linkedEventIds.length > 0 ? block.linkedEventIds[0] : null);
+    (block.linkedEventIds && block.linkedEventIds.length > 0 ? block.linkedEventIds[0] : null) ||
+    syntheticEventId;
 
   if (affaires.length > 0) {
     return (

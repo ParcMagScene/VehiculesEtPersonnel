@@ -59,7 +59,7 @@
 
 .mpers-view-toggle button.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: var(--radius-sm);
 }
 
@@ -117,7 +117,7 @@
   padding: var(--space-1) var(--space-4);
   border: none;
   background: var(--theme-primary-main);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-sm);
   font-weight: 600;
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
@@ -165,7 +165,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-weight: 600;
   font-size: var(--font-base);
   flex-shrink: 0;
@@ -187,7 +187,7 @@
 .mpers-day-name {
   font-weight: 600;
   font-size: var(--font-base);
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   margin-bottom: var(--space-1);
 }
 
@@ -320,7 +320,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-weight: 600;
   font-size: 0.65rem;
   flex-shrink: 0;
@@ -395,7 +395,7 @@
 
 .mpers-week-day-col.today .mpers-week-day-num {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-radius: var(--radius-full);
   width: 22px;
   height: 22px;
@@ -588,7 +588,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-weight: 700;
   font-size: 1.8rem;
 }
@@ -645,7 +645,7 @@
   align-items: center;
   gap: var(--space-2-5);
   padding: var(--space-2-5) 0;
-  color: var(--theme-bg-dark);
+  color: var(--theme-text-primary);
   text-decoration: none;
   font-size: var(--font-base);
   border-bottom: 1px solid var(--theme-bg-tertiary);
@@ -750,7 +750,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-weight: 600;
   font-size: var(--font-lg);
   flex-shrink: 0;

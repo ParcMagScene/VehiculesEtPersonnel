@@ -172,7 +172,7 @@
 }
 .playback-panel__segment-btn.active {
   background: var(--color-primary, var(--theme-primary));
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--color-primary, var(--theme-primary));
 }
 .playback-panel__segment-size {
@@ -246,7 +246,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--theme-bg-card);
+  color: var(--theme-text-primary);
   background: var(--close-btn-bg);
   border: 1px solid var(--glass-light);
 }

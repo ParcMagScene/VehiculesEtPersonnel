@@ -20,7 +20,9 @@ table.app-data-table thead th {
   z-index: var(--z-base, 1);
   padding: var(--space-2) var(--space-3);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse, #fff);
+  /* Toujours du texte clair : le fond est le dégradé de marque dans tous les thèmes.
+     --theme-text-inverse devient sombre en mode sombre, d'où un contraste nul. */
+  color: #fff;
   font-size: var(--font-xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -51,12 +53,12 @@ table.app-data-table thead th.app-sortable {
 }
 table.app-data-table thead th.sortable:hover,
 table.app-data-table thead th.app-sortable:hover {
-  color: var(--theme-bg-indigo-light);
+  opacity: 0.85;
 }
 table.app-data-table thead th .sort-arrow,
 table.app-data-table thead th .app-sort-indicator {
   font-size: 9px;
-  color: var(--theme-bg-indigo-lighter);
+  color: rgba(255, 255, 255, 0.75);
   margin-left: 3px;
   line-height: 1;
 }

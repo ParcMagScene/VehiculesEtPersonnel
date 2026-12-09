@@ -47,7 +47,7 @@
   height: 40px;
   border-radius: var(--radius-lg);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   flex-shrink: 0;
 }
 
@@ -71,7 +71,7 @@
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   font-size: var(--font-xs);
   font-weight: var(--weight-semibold);
 }

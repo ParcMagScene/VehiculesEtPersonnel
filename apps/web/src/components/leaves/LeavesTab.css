@@ -521,7 +521,7 @@
 }
 .lt-filter-btn.active {
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: transparent;
 }
 .lt-filter-btn.pending.active {

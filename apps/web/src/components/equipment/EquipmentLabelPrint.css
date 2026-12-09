@@ -53,7 +53,7 @@
   justify-content: space-between;
   padding: var(--space-4) var(--space-5);
   background: var(--theme-gradient);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 .elp-close {
@@ -65,7 +65,7 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--close-btn-hover-bg);
   background: var(--close-btn-bg);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -246,7 +246,7 @@
 
 .elp-format-btn.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
   border-color: var(--theme-primary);
 }
 
@@ -327,7 +327,7 @@
 
 .elp-toggle-btn.active {
   background: var(--theme-primary);
-  color: var(--theme-text-inverse);
+  color: var(--theme-text-on-accent);
 }
 
 /* Bouton export */

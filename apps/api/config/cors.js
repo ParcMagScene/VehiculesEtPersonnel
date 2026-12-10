@@ -26,6 +26,10 @@ if (process.env.NODE_ENV === 'development') {
     // sans ces deux entrées, un poste sans .env.development reçoit des 500.
     'https://srv-locmat.local:8443',
     'https://192.168.30.250:8443',
+    // Front DEV servi sous /dev/ par le Caddy PROD (port 443) : les POST
+    // partent avec cet Origin ; sans ces entrees ils recoivent un 500.
+    'https://srv-locmat.local',
+    'https://192.168.30.250',
   );
 }
 export const allowedOrigins = (process.env.ALLOWED_ORIGINS || fallbackOrigins.join(','))

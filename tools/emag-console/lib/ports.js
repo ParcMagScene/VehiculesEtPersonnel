@@ -150,13 +150,16 @@ function ensureGlobalOption(content, name, value, edits) {
     if (Number(match[3]) === value) return content
     return content.replace(re, (all, lead, indent) => `${lead}${indent}${name} ${value}`)
   }
-  const anchor = /^\{[ \t]*\n/
+  // Bloc global : première ligne réduite à « { ». Les commentaires et lignes
+  // vides avant lui sont normaux (en-tête du Caddyfile) et ne doivent pas
+  // faire croire que le bloc manque.
+  const anchor = /^([ \t]*\{[ \t]*\r?\n)/m
   if (!anchor.test(content)) {
     edits.push({ label: `Caddyfile ${name}`, from: '(bloc global absent)', to: String(value), missing: true })
     return content
   }
   edits.push({ label: `Caddyfile ${name}`, from: '(absent)', to: String(value) })
-  return content.replace(anchor, (all) => `${all}        ${name} ${value}\n`)
+  return content.replace(anchor, (all, block) => `${block}        ${name} ${value}\n`)
 }
 
 export function transformCaddyfile(content, config, ports) {
@@ -165,9 +168,11 @@ export function transformCaddyfile(content, config, ports) {
   next = ensureGlobalOption(next, 'https_port', ports.prodHttps, edits)
 
   const lines = next.split('\n')
-  const index = lines.findIndex(
-    (line) => line.includes(config.publicHost) && line.includes('{') && !line.includes('#'),
-  )
+  const isSite = (line) => line.includes(config.publicHost) && line.includes('{') && !line.includes('#')
+  // Un bloc `http://… { redir }` en tête de fichier ne doit pas être pris pour
+  // le site : on garde le bloc HTTPS (ou, à défaut, un bloc sans schéma).
+  const plain = lines.findIndex((line) => isSite(line) && !line.trim().startsWith('http://'))
+  const index = plain !== -1 ? plain : lines.findIndex(isSite)
   if (index === -1) {
     edits.push({
       label: `site ${config.publicHost}`,
@@ -177,16 +182,43 @@ export function transformCaddyfile(content, config, ports) {
     })
   } else {
     const indent = lines[index].match(/^[ \t]*/)[0]
-    const addresses =
-      ports.caddy === ports.prodHttps
-        ? [config.publicHost]
-        : [config.publicHost, `${config.publicHost}:${ports.caddy}`]
-    const updated = `${indent}${addresses.join(', ')} {`
-    if (updated.trim() !== lines[index].trim()) {
-      record(edits, `site ${config.publicHost}`, lines[index].trim(), updated.trim())
-      lines[index] = updated
+    const raw = lines[index].trim()
+    const scheme = (raw.match(/^https?:\/\//) || [''])[0]
+    // Un port déjà écrit sur la ligne est conservé (et remappé). Les noms public
+    // et LAN sont ajoutés s'ils manquent : aucune adresse ne disparaît, et aucun
+    // port n'est inventé (une adresse en double ferait refuser le Caddyfile).
+    const hosts = []
+    const names = [raw.replace(/\{.*/, ''), config.publicHost || '', config.lanHost || '']
+    for (const token of names.join(',').split(',')) {
+      // trim avant le motif « fin de chaîne » : le dernier nom garde l'espace
+      // qui précède « { ».
+      const item = token.trim().replace(/^https?:\/\//, '')
+      const match = item.match(/:(\d+)$/)
+      const value = match ? Number(match[1]) : null
+      const host = item.replace(/:\d+$/, '')
+      const port = value === config.ports.caddy ? ports.caddy : value
+      // Une ligne peut déclarer le même nom sur deux ports : le doublon se juge
+      // sur le couple nom + port.
+      if (host && !hosts.some((entry) => entry.host === host && entry.port === port)) {
+        hosts.push({ host, port })
+      }
     }
+    const addresses = hosts.map(({ host, port }) => `${scheme}${host}${port === null ? '' : `:${port}`}`)
+    const updated = `${indent}${addresses.join(', ')} {`
+    record(edits, `site ${config.publicHost}`, raw, updated.trim())
+    lines[index] = updated
     next = lines.join('\n')
+  }
+
+  // Le port alternatif peut aussi être porté par un second bloc de site : on le
+  // renomme pour ne pas laisser un bloc sur l'ancien port.
+  if (Number.isInteger(config.ports.caddy) && ports.caddy !== config.ports.caddy) {
+    const stale = new RegExp(`:${config.ports.caddy}\\b`, 'g')
+    next = next
+      .split('\n')
+      .map((line) => (isSite(line) ? line.replace(stale, `:${ports.caddy}`) : line))
+      .join('\n')
+    record(edits, 'site port alternatif', `:${config.ports.caddy}`, `:${ports.caddy}`)
   }
 
   const oldFront = config.ports.prodFront

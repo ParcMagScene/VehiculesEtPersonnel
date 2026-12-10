@@ -64,6 +64,12 @@ function values(patch = {}) {
   return { ...defaultConfig().ports, ...patch }
 }
 
+// Les fixtures de ce fichier décrivent magsav.duckdns.org, alors que la config
+// par défaut vise le serveur local : on fixe le nom public pour les tests.
+function fixtureConfig() {
+  return { ...defaultConfig(), publicHost: 'magsav.duckdns.org', lanHost: 'magsav.duckdns.org' }
+}
+
 function makeSandbox({ caddyFails = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'emag-console-test-'))
   const files = {
@@ -96,7 +102,7 @@ function makeSandbox({ caddyFails = false } = {}) {
   fs.chmodSync(pm2, 0o755)
   fs.chmodSync(caddy, 0o755)
 
-  const base = defaultConfig()
+  const base = fixtureConfig()
   const config = {
     ...base,
     localProjectDir: dir,
@@ -143,7 +149,7 @@ test('ecosystem : preview, env, origines locales et publiques', () => {
     prodHttpsApi: 5002,
     prodHttps: 8443,
   })
-  const { content } = transformEcosystem(ECOSYSTEM, defaultConfig(), ports)
+  const { content } = transformEcosystem(ECOSYSTEM, fixtureConfig(), ports)
 
   assert.match(content, /"--port", "5000"/)
   assert.match(content, /PORT: "5001"/)
@@ -166,17 +172,64 @@ test('ecosystem : preview, env, origines locales et publiques', () => {
   assert.ok(!origins.includes('http://127.0.0.1:3002'))
 
   // Une seconde passe ne doit pas dupliquer les variables d’environnement.
-  assert.equal(transformEcosystem(content, defaultConfig(), ports).content, content)
+  assert.equal(transformEcosystem(content, fixtureConfig(), ports).content, content)
 })
 
 test('Caddyfile : ports globaux, site et reverse_proxy', () => {
   const ports = values({ prodHttps: 8443, caddyHttp: 8080, caddy: 5000, prodFront: 5000 })
-  const { content } = transformCaddyfile(CADDY, defaultConfig(), ports)
+  const { content } = transformCaddyfile(CADDY, fixtureConfig(), ports)
 
   assert.match(content, /https_port 8443/)
   assert.match(content, /http_port 8080/)
   assert.match(content, /magsav\.duckdns\.org, magsav\.duckdns\.org:5000 \{/)
   assert.match(content, /reverse_proxy localhost:5000/)
+})
+
+test('Caddyfile réel : en-tête commenté, redirection et second bloc de site', () => {
+  // Forme du Caddyfile de production : commentaires en tête (le bloc global
+  // n'est pas sur la première ligne), bloc de redirection du port 80, site
+  // HTTPS, puis un second bloc pour le port 4173 des QR déjà imprimés.
+  const content = [
+    '# Caddy — PROD avec HTTPS local',
+    '# commentaires de garde',
+    '{',
+    '\tservers {',
+    '\t\tprotocols h1 h2',
+    '\t}',
+    '}',
+    '',
+    'http://srv-locmat.local, http://192.168.30.250 {',
+    '\tredir https://{host}{uri} permanent',
+    '}',
+    '',
+    'https://srv-locmat.local, https://192.168.30.250 {',
+    '\ttls internal',
+    '\treverse_proxy localhost:4273',
+    '}',
+    '',
+    'https://srv-locmat.local:4173, https://192.168.30.250:4173 {',
+    '\ttls internal',
+    '\treverse_proxy localhost:4273',
+    '}',
+    '',
+  ].join('\n')
+  const config = { ...fixtureConfig(), publicHost: 'srv-locmat.local', lanHost: 'srv-locmat.local' }
+  const { content: out, edits } = transformCaddyfile(
+    content,
+    config,
+    values({ caddyHttp: 8080, prodHttps: 8443, caddy: 5000, prodFront: 5000 }),
+  )
+
+  assert.match(out, /http_port 8080/)
+  assert.match(out, /https_port 8443/)
+  // La redirection du port 80 reste intacte.
+  assert.match(out, /http:\/\/srv-locmat\.local, http:\/\/192\.168\.30\.250 \{\n\tredir /)
+  // Le site HTTPS ne bouge pas et ne reçoit aucune adresse en double.
+  assert.match(out, /^https:\/\/srv-locmat\.local, https:\/\/192\.168\.30\.250 \{$/m)
+  // Le port alternatif est renommé sur son propre bloc.
+  assert.match(out, /https:\/\/srv-locmat\.local:5000, https:\/\/192\.168\.30\.250:5000 \{/)
+  assert.ok(!out.includes(':4173'), 'aucun bloc ne reste sur 4173')
+  assert.ok(!edits.some((edit) => edit.missing), 'aucun motif ne doit manquer')
 })
 
 test('mediamtx et smoke tests du script de déploiement', () => {

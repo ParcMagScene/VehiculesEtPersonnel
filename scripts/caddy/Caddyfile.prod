@@ -21,6 +21,12 @@
 	}
 }
 
+# Le port 80 renvoie vers le HTTPS standard (443). La redirection est écrite
+# ici : sans elle, Caddy choisit le premier site HTTPS du nom, donc le 4173.
+http://srv-locmat.local, http://192.168.30.250 {
+	redir https://{host}{uri} permanent
+}
+
 # Application : HTTPS signé par l'autorité locale de Caddy.
 https://srv-locmat.local, https://192.168.30.250 {
 	tls internal

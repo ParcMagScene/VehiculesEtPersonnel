@@ -182,16 +182,18 @@ POST /api/auth/login 500 (Internal Server Error)
 La liste attendue sur SRV-LOCMAT, une ligne, sans espace :
 
 ```bash
-ALLOWED_ORIGINS=http://srv-locmat.local,http://srv-locmat.local:4273,http://192.168.30.250,http://192.168.30.250:4273,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5174,http://localhost:5175,http://localhost:5178
+ALLOWED_ORIGINS=https://srv-locmat.local,https://srv-locmat.local:4173,https://srv-locmat.local:4273,https://192.168.30.250,https://192.168.30.250:4173,https://192.168.30.250:4273,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5174,http://localhost:5175,http://localhost:5178
 ```
 
-- `http://srv-locmat.local` et `http://192.168.30.250` : Caddy, port 80.
-- `http://srv-locmat.local:4273` et `http://192.168.30.250:4273` : `vite preview`
-  en direct. Cette origine manquait, d'où les 500.
-- `localhost:4173/5174/5175/5178` : les ports de développement.
+- `https://srv-locmat.local` et `https://192.168.30.250` : Caddy, port 443.
+- `https://…:4173` : les QR codes déjà imprimés.
+- `https://…:4273` : `vite preview` en direct, en HTTPS par Caddy.
+- `localhost:4173/5174/5175/5178` : les ports de développement, en HTTP.
+- Les anciennes entrées en `http://` vers le serveur restent tolérées, au cas où
+  un poste aurait une page en cache.
 
-Un port compte comme une origine différente : `http://srv-locmat.local` et
-`http://srv-locmat.local:4273` sont deux entrées, pas une.
+Un port compte comme une origine différente : `https://srv-locmat.local` et
+`https://srv-locmat.local:4173` sont deux entrées, pas une.
 
 `apps/api/.env` n'est pas versionné. Le modèle versionné est
 `apps/api/.env.example` : il porte la valeur SRV-LOCMAT en commentaire, à

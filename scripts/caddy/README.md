@@ -21,10 +21,17 @@ Les deux services DEV tournent déjà :
 npm run dev:start          # front 5174 + API 3003
 ```
 
-Démarrer l'instance DEV de Caddy (autre terminal, compte `emag`) :
+L'instance DEV de Caddy tourne sous pm2, comme les autres services. Elle
+revient donc au redémarrage de la machine (`pm2 resurrect` par le LaunchDaemon
+`com.PM2`). Compte `emag` :
 
 ```bash
-caddy run --config scripts/caddy/Caddyfile.dev
+pm2 start /Users/emag/.local/bin/caddy --name caddy-dev --interpreter none \
+  -- run --config /Users/ladmin/eM@g/scripts/caddy/Caddyfile.dev
+pm2 save                      # indispensable : sinon resurrect l'ignore
+pm2 restart caddy-dev         # après une modification de la configuration
+pm2 logs caddy-dev --lines 20 --nostream
+pm2 delete caddy-dev          # pour arrêter le DEV
 ```
 
 Contrôles :
@@ -74,13 +81,18 @@ affiche un avertissement à chaque première visite.
 Le port 4173 sert le même build en HTTPS pour les QR codes déjà imprimés, qui
 visent cette adresse. Il a son propre bloc, avec le même certificat.
 
-## 4. État intermédiaire actuellement en service
+## 4. État actuellement en service
 
-La PROD est encore servie en HTTP sur le port 80, et en HTTPS sur le port 4173
-seulement. Le fichier actif `/Users/emag/.config/caddy/Caddyfile` contient donc
-le bloc `http://srv-locmat.local, http://192.168.30.250` d'origine **plus** le
-bloc `https://…:4173`. Le passage du port 80 en HTTPS est l'étape suivante,
-avec `ALLOWED_ORIGINS` et `VITE_PUBLIC_URL` en `https://` puis un deploy.
+La PROD est entièrement en HTTPS : `https://srv-locmat.local` (443), le port
+4173 pour les QR déjà imprimés, et le port 80 qui renvoie vers 443. Le fichier
+actif `/Users/emag/.config/caddy/Caddyfile` est identique à `Caddyfile.prod`.
+
+Deux points concrets :
+
+- la redirection du port 80 est écrite à la main (`redir https://{host}{uri}`).
+  Sans elle, Caddy renvoie vers le 4173, le premier site HTTPS du même nom ;
+- `VITE_PUBLIC_URL` vaut `https://192.168.30.250` : l'adresse du QR est figée
+  au build, donc un changement demande un `npm run deploy`.
 
 L'instance DEV porte `auto_https disable_redirects` : sans cette ligne, Caddy
 prend aussi le port 80 pour rediriger vers 8443 et casse l'accès PROD.

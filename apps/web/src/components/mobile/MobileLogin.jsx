@@ -1,8 +1,8 @@
 import './MobileLogin.css';
 import './MobileSheet.css';
 
-import { Key, LogIn, Mail, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronDown, Key, LogIn, Mail, User, UserPlus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { BottomSheet, Button, Card, FormField, InlineAlert, Input } from '@/design-system';
 
@@ -25,6 +25,31 @@ function MobileLogin({ onLogin }) {
   const [resetNewPasswordConfirm, setResetNewPasswordConfirm] = useState('');
   const [_resetFormName, setResetFormName] = useState('');
   const [resetError, setResetError] = useState('');
+  const [users, setUsers] = useState([]);
+  const [showUserList, setShowUserList] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+
+  // Même liste publique que l'interface desktop, pour choisir un utilisateur
+  // existant au lieu de saisir son email à la main.
+  useEffect(() => {
+    let alive = true;
+    api
+      .getUsersPublic()
+      .then((data) => {
+        if (alive) setUsers(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const handleUserSelect = (user) => {
+    setSelectedUser(user);
+    setEmail(user.email || '');
+    setShowUserList(false);
+    setError('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -85,6 +110,23 @@ function MobileLogin({ onLogin }) {
                 placeholder="Votre nom"
                 required
               />
+            </FormField>
+          )}
+
+          {mode === 'login' && users.length > 0 && (
+            <FormField className="form-group" label="Utilisateur">
+              <Button
+                variant="ghost"
+                type="button"
+                className="user-picker-button"
+                onClick={() => setShowUserList(true)}
+              >
+                <User size={18} />
+                <span className="user-picker-name">
+                  {selectedUser ? selectedUser.name : 'Choisir un utilisateur'}
+                </span>
+                <ChevronDown size={18} />
+              </Button>
             </FormField>
           )}
 
@@ -179,6 +221,26 @@ function MobileLogin({ onLogin }) {
           }}
         />
       )}
+
+      <BottomSheet
+        open={showUserList}
+        onClose={() => setShowUserList(false)}
+        title="👤 Choisir un utilisateur"
+      >
+        <div className="mobile-user-list">
+          {users.map((user) => (
+            <Button
+              key={user.id}
+              variant="ghost"
+              type="button"
+              className={`mobile-user-item${selectedUser?.id === user.id ? ' active' : ''}`}
+              onClick={() => handleUserSelect(user)}
+            >
+              {user.name}
+            </Button>
+          ))}
+        </div>
+      </BottomSheet>
 
       {/* Modal Réinitialisation du mot de passe (reset direct) */}
       <BottomSheet

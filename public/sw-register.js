@@ -80,6 +80,13 @@
     }
   }
 
+  // Hors racine (DEV servi sous /dev/) : pas de service worker. Il
+  // prendrait la portée de tout le site et servirait le cache de la PROD.
+  var swSrc = document.currentScript && document.currentScript.src;
+  if (swSrc && swSrc.indexOf('/sw-register.js') !== swSrc.length - '/sw-register.js'.length) {
+    return;
+  }
+
   window.addEventListener('load', function () {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })

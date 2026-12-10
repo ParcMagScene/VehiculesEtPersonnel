@@ -37,8 +37,7 @@ https://srv-locmat.local:8443, https://192.168.30.250:8443 {
 	}
 
 	# Ancienne adresse de la DEV (racine du 8443) : le front vit sous /dev/.
-	@racine path / /index.html
-	redir @racine /dev/ 308
+	redir / /dev/ 308
 
 	# Tout le reste : front DEV, qui proxifie /api vers l'API DEV (3003).
 	handle {

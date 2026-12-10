@@ -158,15 +158,7 @@ export default defineConfig(({ mode }) => ({
     open: true,
     allowedHosts: true,
     proxy: {
-      '/api': withProxyErrors({
-        target: `http://localhost:${DEV_API_PORT}`,
-        changeOrigin: true
-      }),
-      '/tv-client': withProxyErrors({
-        target: `http://localhost:${DEV_API_PORT}`,
-        changeOrigin: true
-      }),
-      // Mêmes cibles quand la base /dev/ reste dans l'URL (aperçu mobile).
+      // Le front vit sous /dev/ : une seule forme d'URL à traiter.
       '/dev/api': withProxyErrors({
         target: `http://localhost:${DEV_API_PORT}`,
         changeOrigin: true,

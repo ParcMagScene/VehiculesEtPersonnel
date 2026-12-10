@@ -129,8 +129,8 @@ cd "$WEB_DIR"
 
 # Vérification du proxy /api une fois Vite prêt (tâche de fond, ne bloque pas le front).
 (
-  if wait_for_health "http://127.0.0.1:$DEV_WEB_PORT/api/health" "" 60; then
-    echo "   ✅ Proxy Vite → API DEV opérationnel (http://127.0.0.1:$DEV_WEB_PORT/api/health)"
+  if wait_for_health "http://127.0.0.1:$DEV_WEB_PORT/dev/api/health" "" 60; then
+    echo "   ✅ Proxy Vite → API DEV opérationnel (http://127.0.0.1:$DEV_WEB_PORT/dev/api/health)"
   else
     echo "   ⚠️  Proxy Vite → API DEV indisponible après 60 s (API sur $DEV_API_PORT ?)"
   fi

@@ -1,11 +1,14 @@
 /**
- * Générateur PDF minimal (sans dépendance) pour le récapitulatif des accès.
+ * Générateur PDF minimal pour le récapitulatif des accès et le guide
+ * d'accès des collaborateurs.
  *
  * A4 paysage, deux polices Type1 standard (Helvetica / Helvetica-Bold) avec
  * l'encodage WinAnsi : les accents français sont donc rendus correctement sans
  * embarquer de police. Le document est volontairement autonome : la console
- * n'installe rien et le PDF s'ouvre/part directement à l'impression.
+ * n'installe rien et le PDF s'ouvre/part directement à l'impression. Les QR
+ * codes sont dessinés en carrés noirs, sans image.
  */
+import { qrMatrix } from './qr.js'
 
 const PAGE_WIDTH = 842;
 const PAGE_HEIGHT = 595;
@@ -108,12 +111,33 @@ class Doc {
   constructor() {
     this.pages = [];
     this.page = [];
+    // Un tableau de liens par page : ils deviennent des annotations PDF.
+    this.pageLinks = [];
+    this.links = [];
   }
 
   addPage() {
     this.page = [];
+    this.links = [];
     this.pages.push(this.page);
+    this.pageLinks.push(this.links);
     return this.page;
+  }
+
+  /** Texte cliquable : le rectangle du lien couvre le texte affiché. */
+  link(value, x, y, options = {}) {
+    const { url, size = 9, bold = false } = options;
+    this.text(value, x, y, options);
+    const shown = options.maxWidth
+      ? fit(value, size, options.maxWidth, bold)
+      : String(value ?? '');
+    this.links.push({
+      x: Number(x.toFixed(2)),
+      y: Number((y - 2).toFixed(2)),
+      width: Number(approxWidth(shown, size, bold).toFixed(2)),
+      height: size + 3,
+      url: String(url || value || ''),
+    });
   }
 
   rect(x, y, width, height, color) {
@@ -235,7 +259,7 @@ function pageHeading(doc, suffix) {
   return PAGE_HEIGHT - 74;
 }
 
-function buildPdf(pages) {
+function buildPdf(pages, pageLinks = []) {
   const objects = [];
   const setObject = (id, body) => {
     objects[id] = body;
@@ -255,19 +279,41 @@ function buildPdf(pages) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
   );
 
+  // Les annotations de lien viennent après les pages : on réserve leurs numéros
+  // avant d'écrire les objets de page, qui doivent les citer.
+  let nextId = 5 + pages.length * 2;
+  const annotationIds = pages.map((_, index) =>
+    (pageLinks[index] || []).map(() => {
+      const id = nextId;
+      nextId += 1;
+      return id;
+    }),
+  );
+
   pages.forEach((commands, index) => {
     const pageId = 5 + index * 2;
     const contentId = pageId + 1;
     const content = commands.join('\n');
+    const refs = annotationIds[index].map((id) => `${id} 0 R`).join(' ');
     setObject(
       pageId,
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
-        `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`,
+        `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R` +
+        (refs ? ` /Annots [${refs}]` : '') +
+        ' >>',
     );
     setObject(
       contentId,
       `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`,
     );
+    (pageLinks[index] || []).forEach((link, position) => {
+      setObject(
+        annotationIds[index][position],
+        `<< /Type /Annot /Subtype /Link /Rect [${link.x} ${link.y} ` +
+          `${(link.x + link.width).toFixed(2)} ${(link.y + link.height).toFixed(2)}] ` +
+          `/Border [0 0 0] /A << /S /URI /URI (${escapePdf(link.url)}) >> >>`,
+      );
+    });
   });
 
   const maxId = objects.length - 1;
@@ -393,5 +439,192 @@ export function buildAccessPdf(config, access, { generatedAt = new Date(), links
     );
   });
 
-  return buildPdf(doc.pages);
+  return buildPdf(doc.pages, doc.pageLinks);
+}
+
+/* ─────────────────── guide d'accès (document aux collaborateurs) ──────────── */
+
+function wrapLines(text, size, maxWidth, bold = false) {
+  const lines = [];
+  let current = '';
+  for (const word of String(text ?? '').split(/\s+/).filter(Boolean)) {
+    const next = current ? `${current} ${word}` : word;
+    if (current && approxWidth(next, size, bold) > maxWidth) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/** Dessine une matrice QR en carrés noirs ; `y` est le bas du carré. */
+function drawQr(doc, matrix, x, y, box) {
+  doc.rect(x, y, box, box, '1 1 1');
+  const cell = box / matrix.size;
+  for (let row = 0; row < matrix.size; row += 1) {
+    for (let col = 0; col < matrix.size; col += 1) {
+      if (!matrix.data[row * matrix.size + col]) continue;
+      doc.rect(
+        (x + col * cell).toFixed(2),
+        (y + (matrix.size - 1 - row) * cell).toFixed(2),
+        (cell + 0.25).toFixed(2),
+        (cell + 0.25).toFixed(2),
+        '0 0 0',
+      );
+    }
+  }
+}
+
+/** Étapes, dans l'ordre d'affichage, pour les collaborateurs. */
+function guideBlocks({ prodUrl, caUrl }) {
+  return [
+    { type: 'title', text: 'Avant de commencer : le Wi-Fi' },
+    { type: 'bullet', text: 'Connectez l’appareil au Wi-Fi « Mag Scene UBIQUITI ».' },
+    { type: 'bullet', text: 'Mot de passe : Mag2456@' },
+    {
+      type: 'bullet',
+      text: 'N’utilisez pas le réseau « wifi Mag Scene » : le serveur n’y répond pas.',
+    },
+    { type: 'title', text: '1 · Depuis un ordinateur' },
+    { type: 'bullet', text: 'Ouvrez Chrome, Safari, Edge ou Firefox.' },
+    { type: 'bullet', text: 'Tapez l’adresse ci-dessous dans la barre du navigateur.' },
+    { type: 'url', text: prodUrl },
+    {
+      type: 'bullet',
+      text: 'Si le navigateur signale un problème de sécurité, installez le certificat (point 3) : une seule fois par appareil.',
+    },
+    { type: 'bullet', text: 'Connectez-vous avec le compte donné par votre responsable.' },
+    { type: 'title', text: '2 · Depuis un téléphone ou une tablette' },
+    {
+      type: 'bullet',
+      text: 'Installez d’abord le certificat (point 3) : sans lui, la page reste bloquée.',
+    },
+    { type: 'bullet', text: 'Ouvrez l’appareil photo et scannez le QR « Mobile ».' },
+    { type: 'bullet', text: 'Connectez-vous avec le même compte.' },
+    { type: 'title', text: '3 · Installer le certificat (une fois par appareil)' },
+    { type: 'bullet', text: 'Téléchargez le certificat, ou scannez le QR « Certificat » :' },
+    { type: 'url', text: caUrl },
+    {
+      type: 'bullet',
+      text: 'macOS : double-clic sur le fichier, ajoutez-le au trousseau « Système », puis « Toujours approuver ».',
+    },
+    {
+      type: 'bullet',
+      text: 'Windows : double-clic, Installer, puis choisissez « Autorités de certification racines de confiance ».',
+    },
+    {
+      type: 'bullet',
+      text: 'iPhone et iPad : ouvrez le lien dans Safari, Autoriser, puis Réglages › Profil téléchargé › Installer. Ensuite Réglages › Général › Informations › Réglages de confiance › activez « eM@g ».',
+    },
+    {
+      type: 'bullet',
+      text: 'Android : Paramètres › Sécurité › Installer un certificat › Certificat d’AC.',
+    },
+    { type: 'title', text: 'En cas de problème' },
+    { type: 'bullet', text: 'Vérifiez le Wi-Fi, puis retapez l’adresse exacte (le QR code évite les fautes).' },
+    { type: 'bullet', text: 'Si le site ne répond pas, demandez l’adresse IP du serveur à votre responsable.' },
+  ];
+}
+
+export function buildGuidePdf(
+  config,
+  { generatedAt = new Date(), prodUrl, mobileUrl, caUrl } = {},
+) {
+  const doc = new Doc();
+  doc.addPage();
+
+  const stamp = generatedAt.toLocaleString('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  doc.rect(0, PAGE_HEIGHT - 88, PAGE_WIDTH, 88, '0.055 0.1 0.15');
+  doc.text('eM@g — guide d’accès', MARGIN, PAGE_HEIGHT - 42, {
+    size: 22,
+    bold: true,
+    color: '1 1 1',
+  });
+  doc.text('Ordinateur, téléphone, certificat : la marche à suivre.', MARGIN, PAGE_HEIGHT - 64, {
+    size: 11,
+    color: '0.88 0.93 0.98',
+  });
+  doc.text(`Document généré le ${stamp}`, MARGIN, PAGE_HEIGHT - 80, {
+    size: 8.5,
+    color: '0.72 0.8 0.88',
+  });
+
+  const left = MARGIN;
+  const width = 520;
+  const qrX = 610;
+
+  // QR codes et repères, sur la première page uniquement.
+  doc.text('Mobile (téléphone, tablette)', qrX, PAGE_HEIGHT - 116, { size: 10, bold: true });
+  drawQr(doc, qrMatrix(mobileUrl), qrX, PAGE_HEIGHT - 268, 142);
+  doc.link(mobileUrl, qrX, PAGE_HEIGHT - 280, {
+    size: 8,
+    color: '0.1 0.3 0.55',
+    maxWidth: 220,
+  });
+
+  doc.text('Certificat du serveur', qrX, PAGE_HEIGHT - 316, { size: 10, bold: true });
+  drawQr(doc, qrMatrix(caUrl), qrX, PAGE_HEIGHT - 452, 126);
+  doc.link(caUrl, qrX, PAGE_HEIGHT - 464, {
+    size: 8,
+    color: '0.1 0.3 0.55',
+    maxWidth: 220,
+  });
+
+  // Colonne de gauche : les étapes, avec pagination automatique.
+  let y = PAGE_HEIGHT - 112;
+  for (const block of guideBlocks({ prodUrl, caUrl })) {
+    if (block.type === 'title') {
+      if (y < 96) {
+        doc.addPage();
+        y = pageHeading(doc, 'suite du guide');
+      }
+      y -= 5;
+      doc.text(block.text, left, y, { size: 11.5, bold: true });
+      y -= 14;
+      continue;
+    }
+    if (block.type === 'url') {
+      if (y < 62) {
+        doc.addPage();
+        y = pageHeading(doc, 'suite du guide');
+      }
+      const boxWidth = Math.min(width, approxWidth(block.text, 11, true) + 18);
+      doc.rect(left, y - 8, boxWidth, 20, '0.93 0.96 1');
+      doc.link(block.text, left + 8, y, { size: 11, bold: true, color: '0.08 0.24 0.45' });
+      y -= 25;
+      continue;
+    }
+    for (const line of wrapLines(`• ${block.text}`, 9, width)) {
+      if (y < 62) {
+        doc.addPage();
+        y = pageHeading(doc, 'suite du guide');
+      }
+      doc.text(line, left + 2, y, { size: 9, color: '0.24 0.3 0.38' });
+      y -= 12;
+    }
+    y -= 2;
+  }
+
+  doc.pages.forEach((commands, index) => {
+    commands.push(
+      `BT 0.45 0.5 0.57 rg /F1 8 Tf 1 0 0 1 ${MARGIN} 22 Tm (eM@g — guide d’accès · page ${index + 1}/${doc.pages.length}) Tj ET`,
+    );
+    const right = `${config.publicHost} · ${stamp}`;
+    const x = PAGE_WIDTH - MARGIN - approxWidth(right, 8, false);
+    commands.push(
+      `BT 0.45 0.5 0.57 rg /F1 8 Tf 1 0 0 1 ${x.toFixed(2)} 22 Tm (${escapePdf(right)}) Tj ET`,
+    );
+  });
+
+  return buildPdf(doc.pages, doc.pageLinks);
 }

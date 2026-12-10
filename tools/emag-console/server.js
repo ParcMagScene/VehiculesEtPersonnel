@@ -22,7 +22,7 @@ import {
   sanitizeConfigInput,
   saveConfig,
 } from './lib/config.js';
-import { buildAccessPdf } from './lib/pdf.js';
+import { buildAccessPdf, buildGuidePdf } from './lib/pdf.js';
 import { FIXED_PORTS, GUIDED_PORTS, applyPortChanges, planPortChanges } from './lib/ports.js';
 import { MAX_ENTRIES, buildBrowseCommand, parseBrowseOutput, placeLabel } from './lib/browse.js';
 import {
@@ -374,6 +374,32 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="emag-acces-pare-feu-${date}.pdf"`,
+        'Content-Length': pdf.length,
+        'Cache-Control': 'no-store',
+      });
+      res.end(pdf);
+      return;
+    }
+
+    // Guide d'accès pour les collaborateurs : production, mobile (QR codes) et
+    // installation du certificat. Rien d'autre n'y figure.
+    if (req.method === 'GET' && pathname === '/api/guide.pdf') {
+      const config = loadConfig();
+      const links = buildLinks(config);
+      const prodUrl = links.find((link) => link.id === 'prod')?.url || `https://${config.publicHost}/`;
+      const mobileUrl =
+        config.serviceUrls?.mobile ||
+        links.find((link) => link.id === 'mobile')?.url ||
+        `${prodUrl}#/mobile`;
+      const pdf = buildGuidePdf(config, {
+        prodUrl,
+        mobileUrl,
+        caUrl: `${prodUrl.replace(/\/+$/, '')}/emag-ca.crt`,
+      });
+      const date = new Date().toISOString().slice(0, 10);
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="emag-guide-acces-${date}.pdf"`,
         'Content-Length': pdf.length,
         'Cache-Control': 'no-store',
       });

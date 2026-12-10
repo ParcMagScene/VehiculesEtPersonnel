@@ -103,6 +103,31 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
   MediaMTX, recharge Caddy et tente un rollback en cas d’échec. Seuls les
   services concernés sont redémarrés (front, média, Caddy selon les fichiers
   modifiés). Le port TV et le SSH restent hors de ce mode.
+  Le binaire et le Caddyfile viennent de la configuration, avec un couple par
+  cible : `caddyBin`/`caddyfilePath` pour cette machine,
+  `serverCaddyBin`/`serverCaddyfilePath` pour le Mac mini. Les deux postes
+  n'ont pas les mêmes chemins :
+
+  | Clé | Cible | Valeur sur ce poste |
+  | --- | --- | --- |
+  | `caddyBin` | locale | `/opt/homebrew/bin/caddy` |
+  | `caddyfilePath` | locale | `/Users/reunion/eM@g/scripts/caddy/Caddyfile.dev` |
+  | `serverCaddyBin` | serveur | `/Users/emag/.local/bin/caddy` |
+  | `serverCaddyfilePath` | serveur | `/Users/emag/.config/caddy/Caddyfile` |
+
+  Le défaut du code pour `caddyfilePath` est `/opt/homebrew/etc/Caddyfile` ; la
+  valeur ci-dessus est celle enregistrée dans `~/.emag-console/config.json`, sur
+  le fichier DEV de ce dépôt.
+
+  La séparation est nécessaire car une seule paire de clés ne peut pas décrire
+  les deux postes : le binaire Homebrew du Mac personnel n'existe pas sur le
+  Mac mini, et le Caddyfile local est celui de l'instance DEV (port 8443),
+  alors que le serveur utilise le fichier de la PROD (443 et 4173). Si un
+  chemin manque sur la cible, le plan répond `ok: false` avec le chemin fautif
+  et l'application s'arrête avant toute écriture. De même, un Caddyfile
+  d'instance secondaire (`auto_https disable_redirects` ou `admin off`) est
+  refusé : le plan ne peut pas y écrire `http_port`/`https_port`, car les ports
+  80 et 443 appartiennent à l'instance PROD du même Mac.
 - **Chemins** : les boutons « Parcourir… » ouvrent un navigateur de dossiers
   (sur le Mac mini via SSH, ou sur cette machine) : dossiers, volumes montés
   (disques réseau compris) et identification des dossiers projet eM@g
@@ -154,6 +179,14 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
   Node, la présence du projet et sa taille de base. Le mot de passe reste en
   mémoire, jamais dans `config.json` ni dans les arguments de commande ;
   « Oublier le mot de passe » (`POST /api/ssh/forget`) l'efface sans redémarrer.
+- **Guide d'accès** : le bouton « Guide d'accès » imprime `/api/guide.pdf`, un
+document d'une page pour les collaborateurs. Il donne le nom et le mot de passe
+du Wi-Fi à utiliser, l'adresse de production, un QR code mobile, un QR code
+pour le certificat, et la marche à suivre pour l'installer
+(`https://<nom public>/emag-ca.crt`). Les adresses du document sont
+cliquables (liens PDF).
+  Le certificat est distribué par le bloc `@ca` du `Caddyfile` de la PROD ;
+  chaque poste et chaque téléphone l'installe une seule fois.
 - **Réseau & pare-feu** : tableau de tous les ports (adresse, protocole,
   écoute, exposition, règle conseillée) et **PDF récapitulatif**
   (`/api/report.pdf`) à imprimer pour configurer le pare-feu du routeur et du

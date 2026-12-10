@@ -166,9 +166,9 @@ export default defineConfig(({ mode }) => ({
     }
   },
   preview: {
-    // MODE PROD — écoute sur le réseau local : http://srv-locmat.local:4273
-    // Caddy sert le même build sur le port 80 (http://srv-locmat.local).
-    host: '0.0.0.0',
+    // MODE PROD — boucle locale uniquement : Caddy publie le même build en HTTPS
+    // (443 et 4173). Une écoute sur 0.0.0.0 exposerait l'app en HTTP clair.
+    host: '127.0.0.1',
     port: 4273,
     allowedHosts: true,
     headers: {

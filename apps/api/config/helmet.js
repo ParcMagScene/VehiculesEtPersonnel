@@ -73,6 +73,9 @@ const tvHelmetMiddleware = helmet({
       frameSrc: ["'self'", 'blob:'],
       mediaSrc: ["'self'", 'blob:'],
       objectSrc: ["'none'"],
+      // Pas de `upgrade-insecure-requests` (ajouté par défaut par helmet) : en
+      // HTTP, le navigateur demanderait alors le CSS et le JS en HTTPS.
+      upgradeInsecureRequests: null,
     },
   },
   crossOriginEmbedderPolicy: false,

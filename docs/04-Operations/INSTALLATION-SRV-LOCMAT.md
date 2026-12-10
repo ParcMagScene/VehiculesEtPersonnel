@@ -168,6 +168,43 @@ ssh emag@srv-locmat.local 'echo $PATH; command -v npm'
 
 ---
 
+## 4. Origines CORS autorisées : `ALLOWED_ORIGINS`
+
+L'API refuse toute origine absente de `ALLOWED_ORIGINS` (`apps/api/.env`). Une
+origine oubliée casse la connexion et l'écran de demande d'accès :
+
+```
+POST /api/auth/login 500 (Internal Server Error)
+❌ CORS bloqué pour origin: "http://srv-locmat.local:4273"
+[UNHANDLED] POST /api/auth/login: Error: CORS non autorisé
+```
+
+La liste attendue sur SRV-LOCMAT, une ligne, sans espace :
+
+```bash
+ALLOWED_ORIGINS=http://srv-locmat.local,http://srv-locmat.local:4273,http://192.168.30.250,http://192.168.30.250:4273,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5174,http://localhost:5175,http://localhost:5178
+```
+
+- `http://srv-locmat.local` et `http://192.168.30.250` : Caddy, port 80.
+- `http://srv-locmat.local:4273` et `http://192.168.30.250:4273` : `vite preview`
+  en direct. Cette origine manquait, d'où les 500.
+- `localhost:4173/5174/5175/5178` : les ports de développement.
+
+Un port compte comme une origine différente : `http://srv-locmat.local` et
+`http://srv-locmat.local:4273` sont deux entrées, pas une.
+
+`apps/api/.env` n'est pas versionné. Le modèle versionné est
+`apps/api/.env.example` : il porte la valeur SRV-LOCMAT en commentaire, à
+recopier sur un poste neuf avant le premier démarrage de l'API. Après une
+modification, redémarrer le service pour relire le fichier :
+
+```bash
+pm2 restart vehicules-backend --update-env
+pm2 logs vehicules-backend --lines 30 --nostream | grep "Origines CORS"
+```
+
+---
+
 ## ✅ Contrôles après une migration
 
 ```bash
@@ -188,6 +225,10 @@ git fetch origin && git push --dry-run origin dev
 # ssh sans mot de passe
 ssh -o BatchMode=yes emag@srv-locmat.local id -un
 ssh -o BatchMode=yes ladmin@srv-locmat.local id -un
+
+# CORS : l'origine LAN doit être acceptée (en-tête présent)
+curl -sk -D - -o /dev/null -H 'Origin: http://srv-locmat.local:4273' \
+  https://127.0.0.1:3443/api/health | grep -i access-control-allow-origin
 ```
 
 ## Points d'attention

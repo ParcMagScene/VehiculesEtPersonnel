@@ -71,6 +71,11 @@ export function defaultConfig() {
     // Fichiers/binaires utilisés par le mode guidé des ports PROD.
     caddyfilePath: '/opt/homebrew/etc/Caddyfile',
     caddyBin: '/opt/homebrew/bin/caddy',
+    // Autorité racine utilisée par les sondes HTTPS (copie locale du certificat
+    // de Caddy). Sans elle, Node refuse les certificats de l'autorité interne.
+    caCertPath: path.join(CONFIG_DIR, 'caddy-root.crt'),
+    // Dossier de ce poste où arrivent les sauvegardes de la base.
+    backupLocalDir: path.join(os.homedir(), 'emag-backups'),
     // Dernière destination de migration saisie (onglet Migration).
     // Le mot de passe SSH n'est jamais enregistré : il reste en mémoire.
     migration: { host: '', dir: '', db: 'apps/api/vehicules.db' },
@@ -162,6 +167,8 @@ export function normalizeConfig(raw = {}) {
     pm2,
     caddyfilePath: asString(raw?.caddyfilePath, base.caddyfilePath),
     caddyBin: asString(raw?.caddyBin, base.caddyBin),
+    caCertPath: asString(raw?.caCertPath, base.caCertPath),
+    backupLocalDir: asString(raw?.backupLocalDir, base.backupLocalDir),
     migration,
   };
 }
@@ -254,12 +261,12 @@ export function buildAccessMatrix(config) {
     },
     {
       id: 'caddy-alt',
-      service: 'Caddy — port alternatif du site',
+      service: 'Caddy — port alternatif du site (QR imprimés)',
       editable: false,
       where: 'Caddyfile (bloc de site)',
-      address: `http://${lanHost}:${ports.caddy}/`,
+      address: `https://${lanHost}:${ports.caddy}/`,
       port: ports.caddy,
-      protocol: 'HTTP / TCP',
+      protocol: 'HTTPS / TCP',
       bind: '0.0.0.0',
       exposure: 'LAN',
       rule: 'Optionnel : LAN → mini (nom Caddyfile)',
@@ -441,11 +448,11 @@ export function buildLinks(config) {
     },
     {
       id: 'prod-lan',
-      label: 'eM@g PROD — direct LAN / VPN',
+      label: 'eM@g PROD — QR imprimés (port alternatif)',
       ...pick(
         'prodLan',
-        `http://${lanHost}:${ports.caddy}/`,
-        `Caddy :${ports.caddy} — ajouter « ${lanHost} » au site Caddyfile pour ce nom (sinon 400)`,
+        `https://${lanHost}:${ports.caddy}/`,
+        `Caddy :${ports.caddy} en HTTPS — même certificat que le :${ports.prodHttps}`,
       ),
     },
     {

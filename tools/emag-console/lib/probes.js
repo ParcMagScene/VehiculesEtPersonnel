@@ -1,4 +1,25 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import os from 'node:os';
+import path from 'node:path';
+
 const TIMEOUT_MS = 3_500;
+
+/**
+ * Autorité racine de Caddy. Les adresses PROD sont en HTTPS signé par
+ * l'autorité locale : Node ne lit pas le trousseau macOS, donc sans ce fichier
+ * chaque sonde HTTPS échoue en `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` et la
+ * console affiche la PROD en panne alors qu'elle répond.
+ */
+function caBundle(config) {
+  const file = config.caCertPath || path.join(os.homedir(), '.emag-console', 'caddy-root.crt');
+  try {
+    return [fs.readFileSync(file)];
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Sondes de l'onglet « Services ». Une adresse saisie dans
@@ -25,47 +46,67 @@ export function buildProbes(config) {
   ];
 }
 
-async function probe(entry) {
-  const started = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const response = await fetch(entry.url, {
-      signal: controller.signal,
-      redirect: 'manual',
-      headers: { 'user-agent': 'emag-console' },
-    });
+function probe(entry, ca) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    let url;
     try {
-      await response.body?.cancel();
+      url = new URL(entry.url);
     } catch {
-      /* corps déjà consommé/absent */
+      resolve({
+        id: entry.id,
+        label: entry.label,
+        url: entry.url,
+        ok: false,
+        status: 0,
+        ms: 0,
+        error: 'adresse invalide',
+      });
+      return;
     }
-    return {
-      id: entry.id,
-      label: entry.label,
-      url: entry.url,
-      ok: response.status < 400,
-      status: response.status,
-      ms: Date.now() - started,
+    const lib = url.protocol === 'https:' ? https : http;
+    let done = false;
+    const finish = (payload) => {
+      if (done) return;
+      done = true;
+      resolve({
+        id: entry.id,
+        label: entry.label,
+        url: entry.url,
+        ms: Date.now() - started,
+        ...payload,
+      });
     };
-  } catch (error) {
-    return {
-      id: entry.id,
-      label: entry.label,
-      url: entry.url,
-      ok: false,
-      status: 0,
-      ms: Date.now() - started,
-      error:
-        error?.name === 'AbortError'
-          ? 'timeout'
-          : error?.cause?.code || error?.code || error?.message || 'erreur réseau',
-    };
-  } finally {
-    clearTimeout(timer);
-  }
+
+    const request = lib.request(
+      url,
+      {
+        method: 'GET',
+        ca: url.protocol === 'https:' ? ca : undefined,
+        headers: { 'user-agent': 'emag-console' },
+        timeout: TIMEOUT_MS,
+      },
+      (response) => {
+        response.resume();
+        finish({ ok: response.statusCode < 400, status: response.statusCode });
+      },
+    );
+    request.on('timeout', () => request.destroy(new Error('timeout')));
+    request.on('error', (error) => {
+      finish({
+        ok: false,
+        status: 0,
+        error:
+          error?.message === 'timeout'
+            ? 'timeout'
+            : error?.code || error?.message || 'erreur réseau',
+      });
+    });
+    request.end();
+  });
 }
 
 export async function probeAll(config) {
-  return Promise.all(buildProbes(config).map(probe));
+  const ca = caBundle(config);
+  return Promise.all(buildProbes(config).map((entry) => probe(entry, ca)));
 }

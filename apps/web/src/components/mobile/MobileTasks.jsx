@@ -9,6 +9,7 @@ import {
   Clock,
   MapPin,
   RefreshCw,
+  Truck,
   User,
   XCircle,
 } from 'lucide-react';
@@ -49,6 +50,32 @@ const SECTIONS = {
   taches_secondaires: { label: 'Secondaires', emoji: '🟡', color: ACCENT_COLORS.amber },
   manual: { label: 'Autres', emoji: '📋', color: STATUS_COLORS.neutralSoft },
 };
+
+// Ordre logique du workflow : sert a trier les taches d'une meme affaire.
+const WORKFLOW_RANK = {
+  prep_locations: 10,
+  prep_prestations: 10,
+  prep_ventes: 10,
+  prep_installations: 10,
+  prep_tournees: 10,
+  chargement: 20,
+  depart: 30,
+  courses: 40,
+  enlevement: 50,
+  installation: 60,
+  montage: 70,
+  demontage: 80,
+  intervention: 90,
+  recuperation: 100,
+  retour: 110,
+  depot: 120,
+  taches_prioritaires: 130,
+  taches_secondaires: 140,
+  rdv: 150,
+  evenements: 160,
+  manual: 170,
+};
+const rankOf = (task) => WORKFLOW_RANK[task.section] ?? 999;
 
 const STATUS_INFO = {
   pending: { label: 'À faire', icon: Circle, color: '#94a3b8' },
@@ -139,15 +166,51 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
     });
   };
 
-  // Grouper par section (fallback to 'manual' if section not in SECTIONS)
-  const grouped = {};
+  // Regrouper par affaire, puis par section pour les taches sans affaire.
+  // Dans une affaire, les taches suivent l'ordre du workflow.
+  const groups = new Map();
   tasks.forEach((t) => {
+    const num = t.affaireNum || t.affaire_num || '';
     const sec = t.section && SECTIONS[t.section] ? t.section : 'manual';
-    if (!grouped[sec]) grouped[sec] = [];
-    grouped[sec].push(t);
+    const key = num ? `affaire:${num}` : `section:${sec}`;
+    if (!groups.has(key)) {
+      if (num) {
+        const nom = t.affaireNom || t.affaire_nom || '';
+        groups.set(key, {
+          key,
+          kind: 'affaire',
+          label: nom && nom !== num ? `${nom} · ${num}` : num,
+          emoji: '📁',
+          color: STATUS_COLORS.info,
+          tasks: [],
+        });
+      } else {
+        const info = SECTIONS[sec] || SECTIONS.manual;
+        groups.set(key, {
+          key,
+          kind: 'section',
+          label: info.label,
+          emoji: info.emoji,
+          color: info.color,
+          tasks: [],
+        });
+      }
+    }
+    groups.get(key).tasks.push(t);
   });
 
-  const activeSections = Object.keys(SECTIONS).filter((k) => grouped[k]?.length > 0);
+  const orderedGroups = [...groups.values()];
+  orderedGroups.forEach((g) => {
+    g.tasks.sort(
+      (a, b) => rankOf(a) - rankOf(b) || String(a.time || '').localeCompare(String(b.time || '')),
+    );
+  });
+  orderedGroups.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'affaire' ? -1 : 1;
+    const ra = Math.min(...a.tasks.map(rankOf));
+    const rb = Math.min(...b.tasks.map(rankOf));
+    return ra - rb || a.label.localeCompare(b.label);
+  });
   const doneCount = tasks.filter((t) => t.status === STATUS.DONE).length;
   const totalCount = tasks.length;
   const isAdmin = currentUser?.role === ROLES.ADMIN || currentUser?.role === ROLES.MANAGER;
@@ -217,40 +280,48 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
             <RefreshCw size={32} className="spin" />
             <p>Chargement…</p>
           </div>
-        ) : activeSections.length === 0 ? (
+        ) : orderedGroups.length === 0 ? (
           <div className="mobile-tasks-empty">
             <CheckCircle size={40} />
             <p>Aucune tâche pour aujourd'hui</p>
             {!personId && <span>Votre compte n'est pas lié à une fiche personnel</span>}
           </div>
         ) : (
-          activeSections.map((sectionKey) => {
-            const info = SECTIONS[sectionKey] || SECTIONS.manual;
-            const sectionTasks = grouped[sectionKey];
-            const collapsed = collapsedSections.has(sectionKey);
-            const sectionDone = sectionTasks.filter((t) => t.status === STATUS.DONE).length;
+          orderedGroups.map((group) => {
+            const collapsed = collapsedSections.has(group.key);
+            const sectionDone = group.tasks.filter((t) => t.status === STATUS.DONE).length;
 
             return (
-              <div key={sectionKey} className="mobile-tasks-section">
+              <div key={group.key} className="mobile-tasks-section">
                 <Accordion
                   title={
                     <>
-                      <span className="mobile-tasks-section-emoji">{info.emoji}</span>{' '}
-                      <span className="mobile-tasks-section-label">{info.label}</span>{' '}
-                      <span className="mobile-tasks-section-count" style={{ color: info.color }}>
-                        {sectionDone}/{sectionTasks.length}
+                      <span className="mobile-tasks-section-emoji">{group.emoji}</span>{' '}
+                      <span className="mobile-tasks-section-label">{group.label}</span>{' '}
+                      <span className="mobile-tasks-section-count" style={{ color: group.color }}>
+                        {sectionDone}/{group.tasks.length}
                       </span>
                     </>
                   }
                   open={!collapsed}
-                  onToggle={() => toggleSection(sectionKey)}
+                  onToggle={() => toggleSection(group.key)}
                   className="mobile-tasks-section-accordion"
                 >
                   <div className="mobile-tasks-section-items">
-                    {sectionTasks.map((task) => {
+                    {group.tasks.map((task) => {
                       const st = STATUS_INFO[task.status] || STATUS_INFO.pending;
                       const isDone = task.status === STATUS.DONE;
                       const isUpdating = updating === task.id;
+                      const dansGroupeAffaire = group.kind === 'affaire';
+                      // L'API renvoie du snake_case, converti en camelCase cote client.
+                      const affaireNom = task.affaireNom || task.affaire_nom || '';
+                      const vehiculeNom =
+                        task.reservationVehicleName || task.reservation_vehicle_name || '';
+                      const vehiculeImmat =
+                        task.reservationVehicleReg || task.reservation_vehicle_reg || '';
+                      const vehicule = vehiculeNom
+                        ? `${vehiculeNom}${vehiculeImmat ? ` (${vehiculeImmat})` : ''}`
+                        : '';
 
                       return (
                         <SwipeableRow
@@ -289,9 +360,15 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
                                     {task.endTime ? ` → ${task.endTime}` : ''}
                                   </span>
                                 )}
-                                {task.affaireNum && (
+                                {!dansGroupeAffaire && (affaireNom || task.affaireNum) && (
                                   <span className="mobile-task-affaire">
-                                    <Briefcase size={11} /> {task.affaireNum}
+                                    <Briefcase size={11} /> {affaireNom || task.affaireNum}
+                                    {affaireNom && task.affaireNum ? ` · ${task.affaireNum}` : ''}
+                                  </span>
+                                )}
+                                {vehicule && (
+                                  <span className="mobile-task-vehicle">
+                                    <Truck size={11} /> {vehicule}
                                   </span>
                                 )}
                                 {task.locationAddress && (

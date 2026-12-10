@@ -137,13 +137,23 @@
 .mobile-tasks-section-emoji {
   font-size: var(--font-lg);
 }
+.mobile-tasks-section-accordion .ui-accordion__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+}
 .mobile-tasks-section-label {
   flex: 1;
+  min-width: 0;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 .mobile-tasks-section-count {
+  flex: none;
   font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Items */
@@ -256,6 +266,9 @@
 }
 .mobile-task-person {
   color: var(--theme-danger) !important;
+}
+.mobile-task-vehicle {
+  color: var(--theme-accent, var(--theme-primary)) !important;
 }
 
 /* Notes */

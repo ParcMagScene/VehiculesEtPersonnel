@@ -215,7 +215,17 @@ export function setupTaskRoutes(app, authenticateToken) {
                  AND COALESCE(prev.affaire_num, '') = COALESCE(ta.affaire_num, '')
                  AND COALESCE(prev.source_id, '') = COALESCE(ta.source_id, '')
                  AND COALESCE(prev.time, '') = COALESCE(ta.time, '')
-             ) AS rolled_from_date
+             ) AS rolled_from_date,
+             (
+               SELECT a.nom FROM affaires a
+               WHERE a.numero_affaire = ta.affaire_num
+               LIMIT 1
+             ) AS affaire_nom,
+             (
+               SELECT a.client FROM affaires a
+               WHERE a.numero_affaire = ta.affaire_num
+               LIMIT 1
+             ) AS affaire_client
       FROM task_assignments ta
       LEFT JOIN dynamic_display_events dde ON ta.display_event_id = dde.id
       LEFT JOIN persons p ON ta.person_id = p.id

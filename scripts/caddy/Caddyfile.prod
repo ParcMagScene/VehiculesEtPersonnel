@@ -31,6 +31,16 @@ http://srv-locmat.local, http://192.168.30.250 {
 https://srv-locmat.local, https://192.168.30.250 {
 	tls internal
 	encode gzip
+
+	# Autorité racine de Caddy : les postes et les téléphones la téléchargent
+	# ici une fois, puis l'installent pour supprimer l'avertissement HTTPS.
+	@ca path /emag-ca.crt
+	handle @ca {
+		root * "/Users/emag/Library/Application Support/Caddy/pki/authorities/local"
+		rewrite * /root.crt
+		file_server
+	}
+
 	reverse_proxy localhost:4273
 }
 

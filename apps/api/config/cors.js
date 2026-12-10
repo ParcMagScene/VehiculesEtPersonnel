@@ -22,6 +22,10 @@ if (process.env.NODE_ENV === 'development') {
     'http://localhost:5175',
     'http://127.0.0.1:5174',
     'http://127.0.0.1:5175',
+    // Front DEV exposé par Caddy en HTTPS (scripts/caddy/Caddyfile.dev) :
+    // sans ces deux entrées, un poste sans .env.development reçoit des 500.
+    'https://srv-locmat.local:8443',
+    'https://192.168.30.250:8443',
   );
 }
 export const allowedOrigins = (process.env.ALLOWED_ORIGINS || fallbackOrigins.join(','))

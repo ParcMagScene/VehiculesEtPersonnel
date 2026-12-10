@@ -166,8 +166,9 @@ export default defineConfig(({ mode }) => ({
     }
   },
   preview: {
-    // MODE PROD — servi en interne (loopback), Caddy publie en HTTPS sur :443 et :4173
-    host: '127.0.0.1',
+    // MODE PROD — écoute sur le réseau local : http://srv-locmat.local:4273
+    // Caddy sert le même build sur le port 80 (http://srv-locmat.local).
+    host: '0.0.0.0',
     port: 4273,
     allowedHosts: true,
     headers: {

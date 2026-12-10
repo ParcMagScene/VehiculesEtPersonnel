@@ -187,8 +187,12 @@ ALLOWED_ORIGINS=https://srv-locmat.local,https://srv-locmat.local:4173,https://s
 
 - `https://srv-locmat.local` et `https://192.168.30.250` : Caddy, port 443.
 - `https://…:4173` : les QR codes déjà imprimés.
-- `https://…:4273` : `vite preview` en direct, en HTTPS par Caddy.
 - `localhost:4173/5174/5175/5178` : les ports de développement, en HTTP.
+
+`vite preview` n'écoute plus que sur `127.0.0.1:4273`. Aucune origine `:4273`
+n'est donc possible depuis le réseau, et `ALLOWED_ORIGINS` n'en contient plus.
+Tout accès passe par Caddy, en HTTPS ; le port 4273 n'est plus joignable
+depuis un autre poste (`curl http://192.168.30.250:4273` échoue).
 - Les anciennes entrées en `http://` vers le serveur restent tolérées, au cas où
   un poste aurait une page en cache.
 

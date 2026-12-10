@@ -134,6 +134,11 @@ function createServiceUnavailableError() {
 }
 
 export const getApiUrl = () => {
+  // Base non racine (DEV servi sous /dev/) : l'API suit la même base, sinon les
+  // écrans DEV liraient l'API PROD du même nom.
+  const base = import.meta.env.BASE_URL || '/';
+  if (base !== '/') return `${base.replace(/\/+$/, '')}/api`;
+
   const port = window.location.port;
 
   // En dev (Vite) ou preview (Vite preview), le proxy gère /api

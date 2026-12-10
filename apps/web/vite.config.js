@@ -98,6 +98,9 @@ function smartCacheHeaders() {
 }
 
 export default defineConfig(({ mode }) => ({
+    // DEV servi sous /dev/ : l'apercu mobile passe par le port 443 du nom
+    // du serveur, sans numero de port. Le build PROD reste a la racine.
+    base: mode === 'development' ? '/dev/' : '/',
   plugins: [react(), staleAssetReload(), smartCacheHeaders()],
   // Le dossier public est à la racine du monorepo
   publicDir: '../../public',
@@ -162,6 +165,17 @@ export default defineConfig(({ mode }) => ({
       '/tv-client': withProxyErrors({
         target: `http://localhost:${DEV_API_PORT}`,
         changeOrigin: true
+      }),
+      // Mêmes cibles quand la base /dev/ reste dans l'URL (aperçu mobile).
+      '/dev/api': withProxyErrors({
+        target: `http://localhost:${DEV_API_PORT}`,
+        changeOrigin: true,
+        rewrite: (chemin) => chemin.replace(/^\/dev/, '')
+      }),
+      '/dev/tv-client': withProxyErrors({
+        target: `http://localhost:${DEV_API_PORT}`,
+        changeOrigin: true,
+        rewrite: (chemin) => chemin.replace(/^\/dev/, '')
       })
     }
   },

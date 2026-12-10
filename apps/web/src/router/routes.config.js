@@ -120,7 +120,6 @@ export const MOBILE_ROUTES = {
   location: '/mobile/location',
   sonos: '/mobile/sonos',
   suivi: '/mobile/suivi',
-  'dashboard-admin': '/mobile/dashboard-admin',
 };
 
 /** Index inverse path → screen, calculé une fois au load. */
@@ -151,7 +150,6 @@ export const MOBILE_BACK_TARGET = {
   availability: 'parc-dashboard',
   'equipment-qr': 'equipment',
   suivi: 'home',
-  'dashboard-admin': 'home',
 };
 
 export const MOBILE_ACTIVE_TAB_KEY = 'mobileActiveTab';

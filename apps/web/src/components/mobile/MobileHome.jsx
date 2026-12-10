@@ -4,7 +4,6 @@ import {
   Briefcase,
   ClipboardList,
   FileText,
-  LayoutDashboard,
   Map,
   Package,
   Palmtree,
@@ -16,10 +15,9 @@ import {
 
 import { Button } from '@/design-system';
 
-import { userHasPermission, userIsAdmin } from '../../utils/permissions';
+import { userHasPermission } from '../../utils/permissions';
 
 function MobileHome({ onNavigate, currentUser }) {
-  const isAdmin = userIsAdmin(currentUser);
   const canManageEquipment = userHasPermission(currentUser, 'canManageEquipmentMaintenance');
   const canManageCatalog = userHasPermission(currentUser, 'canManageCatalog');
 
@@ -33,7 +31,7 @@ function MobileHome({ onNavigate, currentUser }) {
           onClick={() => onNavigate('parc-dashboard')}
         >
           <Truck size={28} />
-          <span>Parc</span>
+          <span>Véhicules</span>
         </Button>
         <Button
           type="button"
@@ -99,16 +97,6 @@ function MobileHome({ onNavigate, currentUser }) {
           <Map size={28} />
           <span>Plan</span>
         </Button>
-        {isAdmin && (
-          <Button
-            type="button"
-            className="home-grid-item dashboard-admin"
-            onClick={() => onNavigate('dashboard-admin')}
-          >
-            <LayoutDashboard size={28} />
-            <span>Dashboard</span>
-          </Button>
-        )}
       </div>
     </div>
   );

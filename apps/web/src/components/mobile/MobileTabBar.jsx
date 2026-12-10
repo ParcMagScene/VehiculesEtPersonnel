@@ -42,7 +42,7 @@ const SCREEN_TO_TAB = {
   'equipment-qr': 'parc',
   orders: 'orders',
   suivi: 'suivi',
-  // tasks/personnel/leaves/messaging/sonos/dashboard-admin → aucun onglet surligné
+  // tasks/personnel/leaves/messaging/sonos → aucun onglet surligné
 };
 
 function MobileTabBar({ currentScreen, onNavigate, onOpenProfile, profileActive = false }) {

@@ -28,7 +28,6 @@ const SCREEN_TITLES = {
   suivi: 'Suivi',
   'suivi-detail': 'Détail suivi',
   'suivi-add': 'Nouvelle entrée',
-  'dashboard-admin': 'Dashboard',
 };
 
 function MobileHeader({

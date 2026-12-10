@@ -33,7 +33,6 @@ const MobileInventory = lazy(() => import('./MobileInventory'));
 const MobileLocation = lazy(() => import('./MobileLocation'));
 const MobileSonos = lazy(() => import('./MobileSonos'));
 const MobileSuivi = lazy(() => import('./MobileSuivi'));
-const MobileDashboardAdmin = lazy(() => import('./MobileDashboardAdmin'));
 
 function MobileScreenFallback() {
   return (
@@ -73,7 +72,6 @@ function MobileApp({ onSwitchToDesktop }) {
   const [auxDataLoading, setAuxDataLoading] = useState(false);
   const { theme: _theme, isDark, toggleTheme, palette, setPalette } = useTheme();
   const [isLoading, setIsLoading] = useState(true);
-  const isAdmin = !!currentUser?.isAdmin;
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [msgToast, setMsgToast] = useState(null);
 
@@ -661,15 +659,6 @@ function MobileApp({ onSwitchToDesktop }) {
               onBack={() => setCurrentScreen('home')}
               initialDate={routerParams?.date || null}
               initialPersonId={routerParams?.person || null}
-            />
-          </Suspense>
-        )}
-
-        {currentScreen === 'dashboard-admin' && isAdmin && (
-          <Suspense fallback={<MobileScreenFallback />}>
-            <MobileDashboardAdmin
-              currentUser={currentUser}
-              onBack={() => setCurrentScreen('home')}
             />
           </Suspense>
         )}

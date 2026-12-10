@@ -267,3 +267,36 @@ décalage horizontal quand la barre apparaît/disparaît. */
 }
 
 /* Style pour les tooltips — voir theme.css .emag-tooltip */
+
+/* Vue mobile en DEV : largeur de téléphone, centrée, même dans un onglet large.
+   La classe n'est posée qu'en développement (App.jsx), donc la PROD est
+   inchangée. Le `transform` retient les enfants en `position: fixed` (barre
+   d'onglets, feuilles) dans le cadre au lieu de toute la fenêtre. */
+@media (min-width: 481px) {
+  body:has(.mobile-dev-frame) {
+    background: #0b0f14;
+  }
+
+  .mobile-dev-frame {
+    width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+    transform: translateZ(0);
+    box-shadow:
+      0 0 0 1px #2a3648,
+      0 18px 60px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Modales portalisées : même colonne que le cadre. Le `transform` retient
+     leur voile et leur position `fixed` à l'intérieur du cadre. */
+  body:has(.mobile-dev-frame) #emag-modal-root {
+    position: fixed;
+    inset: 0;
+    width: 430px;
+    margin: 0 auto;
+    z-index: 9000;
+    transform: translateZ(0);
+  }
+}

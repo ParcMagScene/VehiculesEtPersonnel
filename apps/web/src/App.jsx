@@ -571,19 +571,27 @@ function AppContent() {
 
   // ═══ Render ═══
 
+  const switchToDesktop = () => {
+    sessionStorage.setItem('forceDesktop', 'true');
+    window.location.hash = '';
+    setIsMobile(false);
+  };
+
+  // DEV : le cadre de téléphone (index.css) centre la vue mobile sur un écran
+  // large, pour la voir à sa largeur réelle dans un onglet.
+  const mobileView = <MobileApp onSwitchToDesktop={switchToDesktop} />;
+
   if (isMobile) {
     return (
       <ErrorBoundary>
         <ToastProvider toast={toast}>
           <PrintPreviewProvider>
             <Suspense fallback={<AppShellFallback label="Chargement..." />}>
-              <MobileApp
-                onSwitchToDesktop={() => {
-                  sessionStorage.setItem('forceDesktop', 'true');
-                  window.location.hash = '';
-                  setIsMobile(false);
-                }}
-              />
+              {import.meta.env.DEV ? (
+                <div className="mobile-dev-frame">{mobileView}</div>
+              ) : (
+                mobileView
+              )}
             </Suspense>
           </PrintPreviewProvider>
         </ToastProvider>

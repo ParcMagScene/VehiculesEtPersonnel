@@ -19,6 +19,9 @@ export const ACTIONS = {
   'dev:stop': { label: 'Arrêter DEV', timeoutMs: 30_000 },
   'dev:restart': { label: 'Redémarrer DEV', timeoutMs: 120_000 },
   'media:restart': { label: 'Redémarrer mediamtx', timeoutMs: 45_000 },
+  // Sauvegarde cohérente de la base (`sqlite3 .backup`) puis copie vers ce
+  // poste. Le détail est dans lib/backup.js ; rien n'est arrêté côté serveur.
+  'db:backup': { label: 'Sauvegarder la base en local', timeoutMs: 900_000 },
 }
 
 export function isAction(action) {
@@ -70,6 +73,9 @@ export function buildCommand(config, action, target) {
     }
     case 'dev:restart':
       return `${buildCommand(config, 'dev:stop', target)}; sleep 2; ${buildCommand(config, 'dev:start', target)}`
+    case 'db:backup':
+      // Traitée par lib/backup.js (snapshot + scp + contrôle) : voir server.js.
+      return 'db:backup'
     default:
       throw new Error(`Action inconnue : ${action}`)
   }

@@ -41,6 +41,7 @@ import {
   isAction,
 } from './lib/actions.js';
 import { probeAll } from './lib/probes.js';
+import { backupDatabaseToLocal } from './lib/backup.js';
 import {
   applyMigration,
   buildDestPreflightCommand,
@@ -164,11 +165,24 @@ async function collectStatus(target) {
   };
 }
 
+// L'appelant a déjà vérifié l'action : seule la route POST /api/action appelle
+// cette fonction, et elle refuse une action inconnue en 400.
 async function runAction(target, action) {
-  if (!isAction(action)) throw new Error(`Action inconnue : ${action}`);
   if (busy.has(target)) throw new Error(`Une action est déjà en cours (${busy.get(target)})`);
 
   const config = loadConfig();
+
+  // La sauvegarde de la base n'est pas une commande unique : snapshot
+  // `sqlite3 .backup` sur la cible, copie vers ce poste, contrôle d'intégrité.
+  if (action === 'db:backup') {
+    busy.set(target, action);
+    try {
+      return await backupDatabaseToLocal(config, target);
+    } finally {
+      busy.delete(target);
+    }
+  }
+
   const command = buildCommand(config, action, target);
   busy.set(target, action);
   try {
@@ -353,7 +367,9 @@ const server = http.createServer(async (req, res) => {
     // Récapitulatif imprimable : tous les ports/adresses + règles pare-feu.
     if (req.method === 'GET' && pathname === '/api/report.pdf') {
       const config = loadConfig();
-      const pdf = buildAccessPdf(config, buildAccessMatrix(config));
+      const pdf = buildAccessPdf(config, buildAccessMatrix(config), {
+        links: buildLinks(config),
+      });
       const date = new Date().toISOString().slice(0, 10);
       res.writeHead(200, {
         'Content-Type': 'application/pdf',
@@ -381,6 +397,9 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.password === 'string' && body.password !== '') {
         setSshPassword(body.password);
       }
+      // Action hors liste blanche : erreur du client, pas du serveur.
+      if (!isAction(body.action))
+        return json(res, 400, { error: `Action inconnue : ${body.action}` });
       return json(res, 200, await runAction(target, body.action));
     }
 

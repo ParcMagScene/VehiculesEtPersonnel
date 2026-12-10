@@ -343,6 +343,36 @@ message d'erreur (dernier état conservé).
 
 ## 7. Sauvegardes et supervision
 
+### Sauvegarder la base sur ce poste (bouton « Données »)
+
+Le bouton **Sauvegarder la base en local** de l'onglet Services :
+
+1. demande à `sqlite3` une copie cohérente (`.backup`) sur la cible, dans
+   `backups/emag-<horodatage>.db` — la PROD continue de tourner, la base est en
+   WAL et un simple `cp` donnerait un fichier incohérent ;
+2. rapatrie ce fichier en `scp` vers `backupLocalDir` (par défaut
+   `~/emag-backups/`) ;
+3. vérifie la copie locale avec `pragma quick_check` et affiche la taille.
+
+Le fichier reste aussi sur le serveur, dans `backups/`. Les deux réglages
+(`backupLocalDir`, base relative `apps/api/vehicules.db`) viennent de
+`~/.emag-console/config.json`.
+
+### Sondes HTTPS et autorité locale de Caddy
+
+La PROD répond en HTTPS signé par l'autorité locale de Caddy. Node ne lit pas
+le trousseau macOS : sans fichier d'autorité, chaque sonde HTTPS échoue en
+`UNABLE_TO_GET_ISSUER_CERT_LOCALLY` et la console affiche la PROD en panne.
+
+Copier une fois l'autorité racine du serveur sur ce poste :
+
+```bash
+scp 'emag@SRV-LOCMAT.local:/Users/emag/Library/Application Support/Caddy/pki/authorities/local/root.crt' \
+  ~/.emag-console/caddy-root.crt
+```
+
+Le chemin est réglable par `caCertPath` dans la configuration.
+
 - `scripts/backup-databases.sh` (déjà branché en `post_update` pm2) : planifier
   un `launchd`/`cron` quotidien vers `~/eM@g/backups/`, et copier ce dossier
   hors du mini (Time Machine ou `rsync` vers le Mac personnel).

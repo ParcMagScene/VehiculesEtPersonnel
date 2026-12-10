@@ -88,6 +88,16 @@
               <button class="btn" data-action="media:restart">Redémarrer mediamtx</button>
             </div>
           </div>
+          <div class="group">
+            <h3>Données</h3>
+            <div class="row" data-group="data">
+              <button class="btn primary" data-action="db:backup">Sauvegarder la base en local</button>
+            </div>
+            <p class="meta">
+              Copie cohérente par <code>sqlite3 .backup</code>, puis rapatriement et contrôle
+              d'intégrité sur ce poste. La PROD continue de tourner.
+            </p>
+          </div>
         </div>
           <pre id="action-output" class="output" hidden></pre>
         </section>

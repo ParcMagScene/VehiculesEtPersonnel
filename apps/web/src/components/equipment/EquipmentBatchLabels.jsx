@@ -19,7 +19,7 @@ import { useMemo, useState } from 'react';
 import { Button, SearchBar, Toolbar } from '@/design-system';
 
 import { APP_BASE_URL } from './equipmentConstants';
-import { analyzeQrBaseUrl } from './qrSafety';
+import { analyzeQrBaseUrl, qrSafetyClass } from './qrSafety';
 
 const cleanName = (s) => (s || '').replace(/^"+|"+$/g, '').replace(/"{2,}/g, '"');
 
@@ -121,10 +121,10 @@ const EquipmentBatchLabels = ({ equipment = [], _onPrintSingle }) => {
   };
 
   const handlePrintBatch = async () => {
-    if (!qrSafety.safe) {
+    if (qrSafety.severity === 'blocked') {
       // eslint-disable-next-line no-alert
       window.alert(
-        `⛔ Impression bloquée — URL non publique : ${APP_BASE_URL}\n\n${qrSafety.reason}\n\nOuvrez l'application via https://magsav.duckdns.org avant de générer les étiquettes.`,
+        `⛔ Impression bloquée — URL inutilisable : ${APP_BASE_URL}\n\n${qrSafety.reason}`,
       );
       return;
     }
@@ -255,10 +255,10 @@ const EquipmentBatchLabels = ({ equipment = [], _onPrintSingle }) => {
   //   • Multi-pages : génère N fichiers "plaque-etiquettes-<ts>-X-sur-N.svg"
   // ═══════════════════════════════════════════════════════════════════════
   const handleExportBatchSVG = async () => {
-    if (!qrSafety.safe) {
+    if (qrSafety.severity === 'blocked') {
       // eslint-disable-next-line no-alert
       window.alert(
-        `⛔ Génération bloquée — URL non publique : ${APP_BASE_URL}\n\n${qrSafety.reason}\n\nOuvrez l'application via https://magsav.duckdns.org avant de générer les étiquettes.`,
+        `⛔ Génération bloquée — URL inutilisable : ${APP_BASE_URL}\n\n${qrSafety.reason}`,
       );
       return;
     }
@@ -505,8 +505,8 @@ const EquipmentBatchLabels = ({ equipment = [], _onPrintSingle }) => {
     <div className="ebl-container">
       {/* Bandeau sécurité — affiche l'URL qui sera gravée dans les QR.
           Bloque export/impression si l'URL pointe vers localhost / IP privée / non-HTTPS. */}
-      <div className={`ebl-qr-safety ${qrSafety.safe ? 'ok' : 'danger'}`}>
-        {qrSafety.safe ? (
+      <div className={`ebl-qr-safety ${qrSafetyClass(qrSafety.severity)}`}>
+        {qrSafety.severity === 'ok' ? (
           <>
             <CheckCircle2 size={16} aria-hidden="true" />
             <span>
@@ -518,15 +518,21 @@ const EquipmentBatchLabels = ({ equipment = [], _onPrintSingle }) => {
           <>
             <AlertTriangle size={18} aria-hidden="true" />
             <div className="ebl-qr-safety-text">
-              <strong>⛔ Gravé LASER bloqué — URL non publique</strong>
+              <strong>
+                {qrSafety.severity === 'warning'
+                  ? '⚠️ Avertissement — URL locale'
+                  : '⛔ Gravé LASER bloqué — URL inutilisable'}
+              </strong>
               <div>
                 Les QR encoderaient&nbsp;: <code>{APP_BASE_URL}</code>
               </div>
               <div>{qrSafety.reason}</div>
-              <div>
-                Ouvrez l'application via <code>https://magsav.duckdns.org</code> avant de générer
-                les étiquettes.
-              </div>
+              {qrSafety.severity === 'blocked' && (
+                <div>
+                  Ouvrez l'application via une <code>URL publique en HTTPS</code> avant de générer
+                  les étiquettes.
+                </div>
+              )}
             </div>
           </>
         )}

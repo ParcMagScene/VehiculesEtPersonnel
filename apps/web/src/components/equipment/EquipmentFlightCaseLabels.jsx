@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/design-system';
 
 import { APP_BASE_URL } from './equipmentConstants';
-import { analyzeQrBaseUrl } from './qrSafety';
+import { analyzeQrBaseUrl, qrSafetyClass } from './qrSafety';
 import TEMPLATE_SVG from './templates/PlaquesIDVierges.svg?raw';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -673,7 +673,7 @@ const EquipmentFlightCaseLabels = ({ equipment = [] }) => {
 
   // Aperçu auto : régénère le SVG dès que la sélection ou les champs changent
   useEffect(() => {
-    if (!selectedRef || !fields || !qrSafety.safe) {
+    if (!selectedRef || !fields || qrSafety.severity === 'blocked') {
       setPreviewSvg(null);
       return undefined;
     }
@@ -698,13 +698,13 @@ const EquipmentFlightCaseLabels = ({ equipment = [] }) => {
     return () => {
       alive = false;
     };
-  }, [selectedRef, fields, logoDataUrl, qrSafety.safe]);
+  }, [selectedRef, fields, logoDataUrl, qrSafety.severity]);
 
   const handleExport = async () => {
-    if (!qrSafety.safe) {
+    if (qrSafety.severity === 'blocked') {
       // eslint-disable-next-line no-alert
       window.alert(
-        `⛔ Génération bloquée — URL non publique : ${APP_BASE_URL}\n\n${qrSafety.reason}\n\nOuvrez l'application via https://magsav.duckdns.org avant de générer les plaques.`,
+        `⛔ Génération bloquée — URL inutilisable : ${APP_BASE_URL}\n\n${qrSafety.reason}`,
       );
       return;
     }
@@ -734,8 +734,8 @@ const EquipmentFlightCaseLabels = ({ equipment = [] }) => {
   return (
     <div className="efc-container">
       {/* Bandeau sécurité QR */}
-      <div className={`efc-qr-safety ${qrSafety.safe ? 'ok' : 'danger'}`}>
-        {qrSafety.safe ? (
+      <div className={`efc-qr-safety ${qrSafetyClass(qrSafety.severity)}`}>
+        {qrSafety.severity === 'ok' ? (
           <>
             <CheckCircle2 size={16} aria-hidden="true" />
             <span>
@@ -747,15 +747,21 @@ const EquipmentFlightCaseLabels = ({ equipment = [] }) => {
           <>
             <AlertTriangle size={18} aria-hidden="true" />
             <div className="efc-qr-safety-text">
-              <strong>⛔ Gravé LASER bloqué — URL non publique</strong>
+              <strong>
+                {qrSafety.severity === 'warning'
+                  ? '⚠️ Avertissement — URL locale'
+                  : '⛔ Gravé LASER bloqué — URL inutilisable'}
+              </strong>
               <div>
                 Les QR encoderaient&nbsp;: <code>{APP_BASE_URL}</code>
               </div>
               <div>{qrSafety.reason}</div>
-              <div>
-                Ouvrez l'application via <code>https://magsav.duckdns.org</code> avant de générer
-                les plaques.
-              </div>
+              {qrSafety.severity === 'blocked' && (
+                <div>
+                  Ouvrez l'application via une <code>URL publique en HTTPS</code> avant de générer
+                  les plaques.
+                </div>
+              )}
             </div>
           </>
         )}

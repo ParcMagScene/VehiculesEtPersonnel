@@ -99,12 +99,14 @@ const SHEET_CSS = `    * { margin: 0; padding: 0; box-sizing: border-box; }
 export async function buildEquipmentSheetHtml(eq, photosList = [], logosList = []) {
   if (!eq) return null;
 
-  // Verrou sécurité : ne PAS générer si l'URL QR n'est pas publique HTTPS
+  // Verrou sécurité : ne PAS générer si l'URL QR est absente ou invalide.
+  // Une URL locale reste acceptée : la fiche s'imprime, les QR ne seront
+  // lisibles que depuis ce réseau (avertissement affiché dans l'aperçu).
   const qrSafety = analyzeQrBaseUrl(APP_BASE_URL);
-  if (!qrSafety.safe) {
+  if (qrSafety.severity === 'blocked') {
     // eslint-disable-next-line no-alert
     window.alert(
-      `⛔ Impression bloquée — URL non publique : ${APP_BASE_URL}\n\n${qrSafety.reason}\n\nOuvrez l'application via https://magsav.duckdns.org avant d'imprimer la fiche.`,
+      `⛔ Impression bloquée — URL inutilisable : ${APP_BASE_URL}\n\n${qrSafety.reason}`,
     );
     return null;
   }

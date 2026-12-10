@@ -363,3 +363,9 @@
     justify-content: center;
   }
 }
+
+.elp-qr-safety.warning {
+  background: var(--theme-bg-warning-light, #fffbeb);
+  color: var(--theme-warning, #b45309);
+  border: 1px solid var(--theme-warning, #b45309);
+}

@@ -535,3 +535,18 @@
     font-size: var(--font-sm);
   }
 }
+
+/* URL locale : avertissement, l'impression reste possible */
+.ebl-qr-safety.warning {
+  background: var(--theme-bg-warning-light, #fffbeb);
+  color: var(--theme-warning, #b45309);
+  border-bottom-color: var(--theme-warning, #b45309);
+  border-bottom-width: 2px;
+  align-items: flex-start;
+}
+
+.ebl-qr-safety.warning strong {
+  font-size: 0.95rem;
+  display: block;
+  margin-bottom: 2px;
+}

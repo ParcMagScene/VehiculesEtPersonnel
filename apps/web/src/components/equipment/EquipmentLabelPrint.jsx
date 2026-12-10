@@ -8,7 +8,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Button, Input, Modal, ModalBody, ModalFooter, ModalHeader } from '@/design-system';
 
 import { APP_BASE_URL } from './equipmentConstants';
-import { analyzeQrBaseUrl } from './qrSafety';
+import { analyzeQrBaseUrl, qrSafetyClass } from './qrSafety';
 
 const cleanName = (s) => (s || '').replace(/^"+|"+$/g, '').replace(/"{2,}/g, '"');
 
@@ -124,9 +124,9 @@ const EquipmentLabelPrint = ({ equipment, onClose }) => {
   };
 
   const handleExport = () => {
-    if (!qrSafety.safe) {
+    if (qrSafety.severity === 'blocked') {
       // eslint-disable-next-line no-alert
-      window.alert(`⛔ Export bloqué — URL non publique : ${APP_BASE_URL}\n\n${qrSafety.reason}`);
+      window.alert(`⛔ Export bloqué — URL inutilisable : ${APP_BASE_URL}\n\n${qrSafety.reason}`);
       return;
     }
     if (exportFormat === 'SVG') handleExportSVG();
@@ -134,10 +134,10 @@ const EquipmentLabelPrint = ({ equipment, onClose }) => {
   };
 
   const handlePrint = async () => {
-    if (!qrSafety.safe) {
+    if (qrSafety.severity === 'blocked') {
       // eslint-disable-next-line no-alert
       window.alert(
-        `⛔ Impression bloquée — URL non publique : ${APP_BASE_URL}\n\n${qrSafety.reason}`,
+        `⛔ Impression bloquée — URL inutilisable : ${APP_BASE_URL}\n\n${qrSafety.reason}`,
       );
       return;
     }
@@ -239,8 +239,8 @@ const EquipmentLabelPrint = ({ equipment, onClose }) => {
       </ModalHeader>
 
       <ModalBody>
-        <div className={`elp-qr-safety ${qrSafety.safe ? 'ok' : 'danger'}`}>
-          {qrSafety.safe ? (
+        <div className={`elp-qr-safety ${qrSafetyClass(qrSafety.severity)}`}>
+          {qrSafety.severity === 'ok' ? (
             <>
               <CheckCircle2 size={14} aria-hidden="true" />
               <span>
@@ -254,11 +254,23 @@ const EquipmentLabelPrint = ({ equipment, onClose }) => {
             <>
               <AlertTriangle size={16} aria-hidden="true" />
               <div>
-                <strong>⛔ Bloqué — URL non publique</strong>
-                <div>{qrSafety.reason}</div>
+                <strong>
+                  {qrSafety.severity === 'warning'
+                    ? '⚠️ Avertissement — URL locale'
+                    : '⛔ Bloqué — URL inutilisable'}
+                </strong>
                 <div>
-                  Ouvrez <code>https://magsav.duckdns.org</code> avant d'imprimer/exporter.
+                  QR &rarr;{' '}
+                  <code>
+                    {APP_BASE_URL}/#/mobile/equipment/{eq.uid || '<UID>'}
+                  </code>
                 </div>
+                <div>{qrSafety.reason}</div>
+                {qrSafety.severity === 'blocked' && (
+                  <div>
+                    Ouvrez une <code>URL publique en HTTPS</code> avant d'imprimer/exporter.
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -411,7 +423,7 @@ const EquipmentLabelPrint = ({ equipment, onClose }) => {
           variant="secondary"
           onClick={handleExport}
           disabled={!qrSafety.safe}
-          title={qrSafety.safe ? undefined : qrSafety.reason}
+          title={qrSafety.severity === 'ok' ? undefined : qrSafety.reason}
         >
           <Download size={16} />
           {exportFormat}
@@ -420,7 +432,7 @@ const EquipmentLabelPrint = ({ equipment, onClose }) => {
           variant="primary"
           onClick={handlePrint}
           disabled={!qrSafety.safe}
-          title={qrSafety.safe ? undefined : qrSafety.reason}
+          title={qrSafety.severity === 'ok' ? undefined : qrSafety.reason}
         >
           <Printer size={16} />
           Imprimer {quantity > 1 ? '(' + quantity + ')' : ''}

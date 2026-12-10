@@ -177,3 +177,10 @@
   width: 100%;
   height: 100%;
 }
+
+.efc-qr-safety.warning {
+  background: var(--theme-warning-bg, rgba(245, 158, 11, 0.1));
+  border-color: var(--theme-warning, #f59e0b);
+  color: var(--theme-warning-text, #92400e);
+  font-weight: 500;
+}

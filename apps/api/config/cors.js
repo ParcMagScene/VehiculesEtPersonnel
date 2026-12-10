@@ -4,13 +4,17 @@ import logger from '../logger.js';
 
 // Construire la liste d'origines autorisées à partir de ALLOWED_ORIGINS (env)
 // Fallback sur localhost uniquement si rien n'est configuré
+// Un port compte comme une origine : le port 80 (Caddy) et le port 4273
+// (vite preview en direct) sont deux entrees distinctes.
 const fallbackOrigins = [
   'http://localhost:4173',
   'http://127.0.0.1:4173',
   'http://localhost:4273',
   'http://127.0.0.1:4273',
   'http://192.168.30.250',
+  'http://192.168.30.250:4273',
   'http://srv-locmat.local',
+  'http://srv-locmat.local:4273',
 ];
 if (process.env.NODE_ENV === 'development') {
   fallbackOrigins.push(

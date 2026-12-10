@@ -28,6 +28,14 @@ https://srv-locmat.local, https://192.168.30.250 {
 	reverse_proxy localhost:4273
 }
 
+# Compatibilité des QR codes déjà imprimés, qui visent le port 4173.
+# Même site, même certificat, port explicite.
+https://srv-locmat.local:4173, https://192.168.30.250:4173 {
+	tls internal
+	encode gzip
+	reverse_proxy localhost:4273
+}
+
 # Services locaux (.mag) — HTTP uniquement, pas de TLS.
 http://dashboard.mag {
 	reverse_proxy localhost:3001

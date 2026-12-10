@@ -15,6 +15,9 @@
 {
 	# Pas d'API d'administration : la configuration ne change qu'au redémarrage.
 	admin off
+	# Ne pas ouvrir le port 80 : il appartient à l'instance PROD. Sans cette
+	# ligne, Caddy prend aussi :80 pour rediriger vers le 8443.
+	auto_https disable_redirects
 	# Journal lisible dans la sortie standard (repris par pm2 ou nohup).
 	log {
 		output stdout

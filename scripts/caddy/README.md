@@ -11,7 +11,7 @@ environnement :
 | Fichier          | Environnement | Adresse                              | Cible          |
 | ---------------- | ------------- | ------------------------------------ | -------------- |
 | `Caddyfile.dev`  | DEV           | `https://srv-locmat.local:8443`      | Vite DEV, 5174 |
-| `Caddyfile.prod` | PROD          | `https://srv-locmat.local` (443)     | 4273           |
+| `Caddyfile.prod` | PROD          | `https://srv-locmat.local` (443) + `:4173` | 4273      |
 
 ## 1. DEV
 
@@ -71,4 +71,16 @@ affiche un avertissement à chaque première visite.
 3. Redémarrer `caddy` (`pm2 restart caddy`), puis vérifier
    `curl -Is https://srv-locmat.local/`.
 
-Le port 4173 (QR déjà imprimés) peut être ajouté au même bloc si besoin.
+Le port 4173 sert le même build en HTTPS pour les QR codes déjà imprimés, qui
+visent cette adresse. Il a son propre bloc, avec le même certificat.
+
+## 4. État intermédiaire actuellement en service
+
+La PROD est encore servie en HTTP sur le port 80, et en HTTPS sur le port 4173
+seulement. Le fichier actif `/Users/emag/.config/caddy/Caddyfile` contient donc
+le bloc `http://srv-locmat.local, http://192.168.30.250` d'origine **plus** le
+bloc `https://…:4173`. Le passage du port 80 en HTTPS est l'étape suivante,
+avec `ALLOWED_ORIGINS` et `VITE_PUBLIC_URL` en `https://` puis un deploy.
+
+L'instance DEV porte `auto_https disable_redirects` : sans cette ligne, Caddy
+prend aussi le port 80 pour rediriger vers 8443 et casse l'accès PROD.

@@ -188,8 +188,7 @@ export function transformCaddyfile(content, config, ports) {
     // et LAN sont ajoutés s'ils manquent : aucune adresse ne disparaît, et aucun
     // port n'est inventé (une adresse en double ferait refuser le Caddyfile).
     const hosts = []
-    const names = [raw.replace(/\{.*/, ''), config.publicHost || '', config.lanHost || '']
-    for (const token of names.join(',').split(',')) {
+    for (const token of raw.replace(/\{.*/, '').split(',')) {
       // trim avant le motif « fin de chaîne » : le dernier nom garde l'espace
       // qui précède « { ».
       const item = token.trim().replace(/^https?:\/\//, '')
@@ -201,6 +200,15 @@ export function transformCaddyfile(content, config, ports) {
       // sur le couple nom + port.
       if (host && !hosts.some((entry) => entry.host === host && entry.port === port)) {
         hosts.push({ host, port })
+      }
+    }
+    // Les noms absents (public, LAN) reprennent le port déjà écrit sur la ligne.
+    // Aucun port nouveau n'est inventé : le fichier DEV sur :8443 reste sur
+    // :8443, et le nom public n'y ouvre pas un site sur 443.
+    for (const name of [config.publicHost || '', config.lanHost || '']) {
+      const host = name.trim().replace(/^https?:\/\//, '')
+      if (host && !hosts.some((entry) => entry.host === host)) {
+        hosts.push({ host, port: hosts.length > 0 ? hosts[0].port : null })
       }
     }
     const addresses = hosts.map(({ host, port }) => `${scheme}${host}${port === null ? '' : `:${port}`}`)
@@ -281,6 +289,13 @@ function projectDir(config, target) {
   return target === 'local' ? config.localProjectDir : config.serverProjectDir
 }
 
+/** Binaire et Caddyfile à utiliser : les chemins dépendent de la cible. */
+function caddyPaths(config, target) {
+  return target === 'server'
+    ? { bin: config.serverCaddyBin, file: config.serverCaddyfilePath }
+    : { bin: config.caddyBin, file: config.caddyfilePath }
+}
+
 function fileList(config, target) {
   const dir = projectDir(config, target)
   return [
@@ -294,7 +309,7 @@ function fileList(config, target) {
     {
       id: 'caddy',
       label: 'Caddyfile',
-      path: config.caddyfilePath,
+      path: caddyPaths(config, target).file,
       transform: transformCaddyfile,
       required: true,
     },
@@ -337,16 +352,30 @@ export function validateGuidedValues(values, config) {
   return { ok: true, values: port }
 }
 
+/** Vérifie, sur la cible, que le binaire Caddy et le Caddyfile existent. */
+async function checkCaddyPaths(config, target) {
+  const caddy = caddyPaths(config, target)
+  const command =
+    `[ -x ${quote(caddy.bin)} ] && echo bin-ok || echo bin-absent; ` +
+    `[ -f ${quote(caddy.file)} ] && echo file-ok || echo file-absent`
+  const result = await runOnTarget(config, target, command, { timeoutMs: 15_000, cwd: '/' })
+  const output = `${result.stdout}${result.stderr}`
+  return { bin: output.includes('bin-ok'), caddyfile: output.includes('file-ok') }
+}
+
 async function computePlan(config, target, rawValues) {
   const validated = validateGuidedValues(rawValues, config)
   if (!validated.ok) return validated
   const ports = validated.values
   const files = fileList(config, target)
-  const reads = await Promise.all(
-    files.map((file) =>
-      runOnTarget(config, target, `cat ${quote(file.path)}`, { timeoutMs: 15_000, cwd: '/' }),
+  const [reads, found] = await Promise.all([
+    Promise.all(
+      files.map((file) =>
+        runOnTarget(config, target, `cat ${quote(file.path)}`, { timeoutMs: 15_000, cwd: '/' }),
+      ),
     ),
-  )
+    checkCaddyPaths(config, target),
+  ])
 
   // Le fichier peut avoir dérivé de la config (bascule serveur/local, édition
   // manuelle) : on réécrit les anciennes valeurs du front depuis le fichier,
@@ -413,11 +442,44 @@ async function computePlan(config, target, rawValues) {
     warnings.push('MediaMTX est redémarré : les flux vidéo sont coupés quelques secondes.')
   }
 
+  // Les chemins Caddy viennent de la config de la console : s'ils sont faux pour
+  // cette cible, l'application échouerait au milieu du script. On bloque donc
+  // dès le plan, avant toute écriture.
+  const caddy = caddyPaths(config, target)
+  const caddyPathsErrors = []
+  if (!found.bin) {
+    caddyPathsErrors.push(`binaire Caddy introuvable ou non exécutable : ${caddy.bin}`)
+  }
+  if (!found.caddyfile) {
+    caddyPathsErrors.push(`Caddyfile introuvable : ${caddy.file}`)
+  }
+
+  // Une instance secondaire (DEV) coupe la redirection automatique pour ne pas
+  // prendre le port 80 : lui écrire http_port/https_port volerait les ports de
+  // l'instance PROD du même Mac.
+  const caddyFile = results.find((file) => file.id === 'caddy')
+  const secondaryInstance =
+    /auto_https\s+disable_redirects|admin\s+off/.test(caddyFile?.original || '') &&
+    (caddyFile?.edits || []).some(
+      (edit) => edit.label === 'Caddyfile http_port' || edit.label === 'Caddyfile https_port',
+    )
+  const caddyScopeErrors = secondaryInstance
+    ? [
+        `Caddyfile d'instance secondaire (${caddy.file}) : il désactive la redirection ` +
+          `automatique pour laisser les ports 80 et 443 à l'instance PROD de ce Mac. ` +
+          `Le plan ne peut pas y écrire http_port/https_port : utilisez le Caddyfile de la PROD.`,
+      ]
+    : []
+
   const usable = results.filter((file) => !file.error)
   const changed = usable.some((file) => file.changed)
 
   return {
-    ok: missing.length === 0 && missingFields.length === 0,
+    ok:
+      missing.length === 0 &&
+      missingFields.length === 0 &&
+      caddyPathsErrors.length === 0 &&
+      caddyScopeErrors.length === 0,
     target,
     projectDir: projectDir(config, target),
     values: ports,
@@ -427,11 +489,15 @@ async function computePlan(config, target, rawValues) {
     warnings,
     changed,
     error:
-      missing.length > 0
-        ? missing.map((file) => `${file.label} : ${file.error}`).join(' ; ')
-        : missingFields.length > 0
-          ? `Motifs introuvables : ${missingFields.map((edit) => edit.label).join(', ')}`
-          : null,
+      caddyPathsErrors.length > 0
+        ? `${caddyPathsErrors.join(' ; ')}. Vérifiez caddyBin/caddyfilePath (local) et serverCaddyBin/serverCaddyfilePath (serveur).`
+        : caddyScopeErrors.length > 0
+          ? caddyScopeErrors.join(' ; ')
+          : missing.length > 0
+            ? missing.map((file) => `${file.label} : ${file.error}`).join(' ; ')
+            : missingFields.length > 0
+              ? `Motifs introuvables : ${missingFields.map((edit) => edit.label).join(', ')}`
+              : null,
   }
 }
 
@@ -465,7 +531,7 @@ function restartNeeds(plan, changedIds) {
   }
 }
 
-function restartCommands(config, ports, needs) {
+function restartCommands(config, ports, needs, caddy) {
   const { bin } = config.pm2
   const lines = [
     `PORT=${ports.prodHttpApi} HTTPS_PORT=${ports.prodHttpsApi} ` +
@@ -483,12 +549,12 @@ function restartCommands(config, ports, needs) {
     lines.push(`${bin} restart ${quote(config.pm2.media)} --update-env`)
   }
   if (needs.caddy) {
-    lines.push(`${quote(config.caddyBin)} reload --config "$caddy" --adapter caddyfile`)
+    lines.push(`${quote(caddy.bin)} reload --config "$caddy" --adapter caddyfile`)
   }
   return lines.join('\n')
 }
 
-function rollbackCommands(config, needs) {
+function rollbackCommands(config, needs, caddy) {
   const { bin, api, web, media } = config.pm2
   const lines = [
     `  ${bin} delete ${needs.front ? `${quote(web)} ${quote(api)}` : quote(api)} >/dev/null 2>&1`,
@@ -503,22 +569,21 @@ function rollbackCommands(config, needs) {
     lines.push(`  ${bin} restart ${quote(media)} --update-env >/dev/null 2>&1`)
   }
   if (needs.caddy) {
-    lines.push(
-      `  ${quote(config.caddyBin)} reload --config "$caddy" --adapter caddyfile >/dev/null 2>&1`,
-    )
+    lines.push(`  ${quote(caddy.bin)} reload --config "$caddy" --adapter caddyfile >/dev/null 2>&1`)
   }
   return lines
 }
 
 function buildApplyScript(config, target, plan, { healthAttempts = 30, frontAttempts = 20 } = {}) {
   const dir = projectDir(config, target)
+  const caddy = caddyPaths(config, target)
   const usable = plan.files.filter((file) => !file.error && file.changed)
   const paths = usable.map((file) => file.path)
   const needs = restartNeeds(plan, new Set(usable.map((file) => file.id)))
   const lines = [
     'set -e',
     `cd ${quote(dir)}`,
-    `caddy=${quote(config.caddyfilePath)}`,
+    `caddy=${quote(caddy.file)}`,
     'swapped=0',
     'success=0',
     'rollback() {',
@@ -535,7 +600,7 @@ function buildApplyScript(config, target, plan, { healthAttempts = 30, frontAtte
       `  [ -f ${quote(filePath)}.emag-bak ] && cp ${quote(filePath)}.emag-bak ${quote(filePath)}`,
     )
   }
-  lines.push(...rollbackCommands(config, needs))
+  lines.push(...rollbackCommands(config, needs, caddy))
   for (const filePath of paths) {
     lines.push(`  rm -f ${quote(filePath)}.emag-new`)
   }
@@ -553,7 +618,7 @@ function buildApplyScript(config, target, plan, { healthAttempts = 30, frontAtte
   }
 
   if (needs.caddy) {
-    lines.push(`${quote(config.caddyBin)} validate --config "$caddy.emag-new" --adapter caddyfile`)
+    lines.push(`${quote(caddy.bin)} validate --config "$caddy.emag-new" --adapter caddyfile`)
   }
 
   for (const filePath of paths) {
@@ -565,7 +630,7 @@ function buildApplyScript(config, target, plan, { healthAttempts = 30, frontAtte
   for (const filePath of paths) {
     lines.push(`mv ${quote(filePath)}.emag-new ${quote(filePath)}`)
   }
-  lines.push(restartCommands(config, plan.values, needs))
+  lines.push(restartCommands(config, plan.values, needs, caddy))
 
   // Vérifications post-redémarrage (échec => rollback via trap).
   lines.push(

@@ -13,6 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   applyPortChanges,
+  planPortChanges,
   transformCaddyfile,
   transformDeployScript,
   transformEcosystem,
@@ -230,6 +231,65 @@ test('Caddyfile réel : en-tête commenté, redirection et second bloc de site',
   assert.match(out, /https:\/\/srv-locmat\.local:5000, https:\/\/192\.168\.30\.250:5000 \{/)
   assert.ok(!out.includes(':4173'), 'aucun bloc ne reste sur 4173')
   assert.ok(!edits.some((edit) => edit.missing), 'aucun motif ne doit manquer')
+})
+
+test('plan : binaire Caddy absent signalé avant toute écriture', async () => {
+  const sandbox = makeSandbox()
+  try {
+    const config = { ...sandbox.config, caddyBin: path.join(sandbox.dir, 'bin/caddy-absent') }
+    const plan = await planPortChanges(config, 'local', values())
+
+    assert.equal(plan.ok, false)
+    assert.match(plan.error, /binaire Caddy introuvable/)
+    assert.ok(!fs.existsSync(`${sandbox.files.ecosystem}.emag-new`), 'aucune écriture temporaire')
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
+test('plan : Caddyfile absent signalé avant toute écriture', async () => {
+  const sandbox = makeSandbox()
+  try {
+    const config = { ...sandbox.config, caddyfilePath: path.join(sandbox.dir, 'absent.Caddyfile') }
+    const plan = await planPortChanges(config, 'local', values())
+
+    assert.equal(plan.ok, false)
+    assert.match(plan.error, /Caddyfile introuvable/)
+    assert.ok(!fs.existsSync(`${sandbox.files.ecosystem}.emag-new`), 'aucune écriture temporaire')
+  } finally {
+    sandbox.cleanup()
+  }
+})
+
+test('plan : refuse les ports PROD sur un Caddyfile d’instance secondaire', async () => {
+  const sandbox = makeSandbox()
+  try {
+    // Forme du Caddyfile DEV : redirection automatique coupée pour laisser les
+    // ports 80/443 à l’instance PROD du même poste.
+    fs.writeFileSync(
+      sandbox.files.caddy,
+      [
+        '# Caddy — instance DEV',
+        '{',
+        '\tadmin off',
+        '\tauto_https disable_redirects',
+        '}',
+        '',
+        'https://magsav.duckdns.org:8443 {',
+        '\ttls internal',
+        '\treverse_proxy 127.0.0.1:5174',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    const plan = await planPortChanges(sandbox.config, 'local', values())
+
+    assert.equal(plan.ok, false)
+    assert.match(plan.error, /instance secondaire/)
+    assert.match(plan.error, /80 et 443/)
+  } finally {
+    sandbox.cleanup()
+  }
 })
 
 test('mediamtx et smoke tests du script de déploiement', () => {

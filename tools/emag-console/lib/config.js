@@ -71,6 +71,9 @@ export function defaultConfig() {
     // Fichiers/binaires utilisés par le mode guidé des ports PROD.
     caddyfilePath: '/opt/homebrew/etc/Caddyfile',
     caddyBin: '/opt/homebrew/bin/caddy',
+    // Cible distante : ses chemins n'ont rien à voir avec ceux de ce poste.
+    serverCaddyfilePath: '/Users/emag/.config/caddy/Caddyfile',
+    serverCaddyBin: '/Users/emag/.local/bin/caddy',
     // Autorité racine utilisée par les sondes HTTPS (copie locale du certificat
     // de Caddy). Sans elle, Node refuse les certificats de l'autorité interne.
     caCertPath: path.join(CONFIG_DIR, 'caddy-root.crt'),
@@ -167,6 +170,8 @@ export function normalizeConfig(raw = {}) {
     pm2,
     caddyfilePath: asString(raw?.caddyfilePath, base.caddyfilePath),
     caddyBin: asString(raw?.caddyBin, base.caddyBin),
+    serverCaddyfilePath: asString(raw?.serverCaddyfilePath, base.serverCaddyfilePath),
+    serverCaddyBin: asString(raw?.serverCaddyBin, base.serverCaddyBin),
     caCertPath: asString(raw?.caCertPath, base.caCertPath),
     backupLocalDir: asString(raw?.backupLocalDir, base.backupLocalDir),
     migration,

@@ -3057,3 +3057,61 @@
 .wk-expanded-section-label.wk-section-display {
   color: var(--text-muted);
 }
+
+/* ─── Mobile : la ligne se replie sur trois rangées ───
+   `.event-row-cols` impose `flex-wrap: nowrap` plus bas dans ce fichier : la
+   ligne mesurait plus de 900 px et le panneau la coupait. Le véhicule,
+   l'horaire et l'équipe restaient hors de l'écran.
+   Rien ici ne touche l'ordinateur : tout est dans la requête de média. */
+@media (max-width: 768px) {
+  .task-planning-panel .task-row.event-row-cols {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  /* Colonnes à leur largeur naturelle, sans trait ni retrait à gauche. */
+  .task-planning-panel .task-row .ev-col-affaire,
+  .task-planning-panel .task-row .ev-col-type,
+  .task-planning-panel .task-row .ev-col-vehicle,
+  .task-planning-panel .task-row .ev-col-time,
+  .task-planning-panel .task-row .ev-col-personnel {
+    flex: 0 1 auto;
+    width: auto;
+  }
+
+  .task-planning-panel .task-row .ev-col-nom,
+  .task-planning-panel .task-row .ev-col-client,
+  .task-planning-panel .task-row .ev-col-vehicle,
+  .task-planning-panel .task-row .ev-col-time,
+  .task-planning-panel .task-row .ev-col-personnel {
+    border-left: none;
+    padding-left: 0;
+  }
+
+  /* Rangée 1 : coche, type, nom. Rangée 2 : véhicule, horaire, équipe.
+     Rangée 3 : numéro d'affaire et client. */
+  .task-planning-panel .task-row .ev-col-nom {
+    flex: 1 1 55%;
+  }
+  .task-planning-panel .task-row .ev-col-vehicle {
+    order: 1;
+  }
+  .task-planning-panel .task-row .ev-col-time {
+    order: 2;
+  }
+  .task-planning-panel .task-row .ev-col-personnel {
+    order: 3;
+  }
+  .task-planning-panel .task-row .ev-col-affaire {
+    order: 4;
+  }
+  .task-planning-panel .task-row .ev-col-client {
+    flex: 1 1 40%;
+    order: 5;
+  }
+
+  /* Placeholder vide, inutile une fois la ligne repliée. */
+  .task-planning-panel .task-row .ev-col-spacer {
+    display: none;
+  }
+}

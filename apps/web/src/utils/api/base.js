@@ -134,21 +134,10 @@ function createServiceUnavailableError() {
 }
 
 export const getApiUrl = () => {
-  // Base non racine (DEV servi sous /dev/) : l'API suit la même base, sinon les
-  // écrans DEV liraient l'API PROD du même nom.
-  const base = import.meta.env.BASE_URL || '/';
-  if (base !== '/') return `${base.replace(/\/+$/, '')}/api`;
-
-  const port = window.location.port;
-
-  // En dev (Vite) ou preview (Vite preview), le proxy gère /api
-  if (port === '5174' || port === '5175' || port === '4173') {
-    return '/api';
-  }
-
-  // Sinon, requêtes same-origin (ex: accès direct au backend sur :3002 ou :3443)
-  // Utiliser le même protocole/host/port que la page courante
-  return `${window.location.origin}/api`;
+  // L'API suit la base de la page : `/api` à la racine, `/dev/api` sous /dev/.
+  // Sans cela, un écran DEV interrogerait l'API PROD du même nom. La base Vite
+  // finit toujours par « / », et la requête reste same-origin.
+  return `${import.meta.env.BASE_URL || '/'}api`;
 };
 
 export const API_URL = getApiUrl();

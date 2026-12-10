@@ -10,5 +10,6 @@ export const toThumbUrl = (src, size = 80) => {
   if (!src || typeof src !== 'string') return src;
   if (!src.startsWith('/Photos/')) return src;
   const rel = src.slice('/Photos/'.length);
-  return `/api/photos/thumb?p=${encodeURIComponent(rel)}&size=${size}`;
+  // Même base que la page : '/api…' à la racine, '/dev/api…' sous /dev/.
+  return `${import.meta.env.BASE_URL}api/photos/thumb?p=${encodeURIComponent(rel)}&size=${size}`;
 };

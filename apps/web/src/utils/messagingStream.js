@@ -123,7 +123,10 @@ function connect() {
   if (!streamStarted) return;
   closeSource();
 
-  const es = new EventSource('/api/messaging/sse', { withCredentials: true });
+  // La base de la page : sans elle, l'écran DEV écouterait le flux de la PROD.
+  const es = new EventSource(`${import.meta.env.BASE_URL}api/messaging/sse`, {
+    withCredentials: true,
+  });
   source = es;
 
   es.addEventListener('unread_update', (event) => {

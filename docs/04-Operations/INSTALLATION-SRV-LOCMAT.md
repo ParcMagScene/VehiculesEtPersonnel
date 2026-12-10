@@ -100,6 +100,37 @@ git ls-remote origin dev
 git fetch origin
 ```
 
+### Synchroniser le dépôt : un seul compte
+
+Le dépôt appartient à `ladmin`, la deploy key appartient à `emag`. Les deux
+comptes doivent donc écrire dans `.git`. Réglage à faire une fois, en `ladmin`
+dans le dépôt :
+
+```bash
+git config core.sharedRepository group
+chgrp -R staff .git
+chmod -R g+rwX .git
+find .git -type d -exec chmod g+ws {} \;
+```
+
+`core.sharedRepository group` fait créer par git des fichiers `660` et des
+dossiers `2770` : les deux comptes restent capables de commiter et de récupérer.
+Sans cela, `emag` échoue avec `failed to write object` et `ladmin` n'a aucun
+accès GitHub.
+
+La synchronisation se fait ensuite en `emag`, qui détient la clé :
+
+```bash
+# sur SRV-LOCMAT, en emag
+cd /Users/ladmin/eM@g && ./scripts/srv-sync.sh
+./scripts/srv-sync.sh --deploy    # récupère puis déploie
+```
+
+Le script `scripts/srv-sync.sh` fait `git pull --ff-only origin dev`, affiche le
+commit obtenu et le nombre de fichiers modifiés, puis lance `npm run deploy`
+avec `--deploy`. Il remet aussi `node` et `pm2` dans le `PATH`, ce qu'une
+session SSH non interactive ne fait pas.
+
 ---
 
 ## 3. Node et npm hors session nvm

@@ -28,10 +28,10 @@ function MobileAccess() {
   const [posterCount, setPosterCount] = useState(1);
   const [posterFormat, setPosterFormat] = useState('A4');
 
-  // URL publique de l'interface mobile : on utilise toujours le domaine
-  // public (DuckDNS) pour que le QR fonctionne aussi bien depuis le LAN
-  // que depuis l'extérieur (4G/Wi-Fi invité). Configurable via VITE_PUBLIC_URL.
-  const PUBLIC_BASE = import.meta.env.VITE_PUBLIC_URL || 'https://magsav.duckdns.org';
+  // URL de l'interface mobile : par défaut l'adresse qui sert cette page, pour
+  // que le QR pointe sur un hôte joignable. VITE_PUBLIC_URL force un domaine
+  // fixe (par exemple le domaine public, utile hors du LAN).
+  const PUBLIC_BASE = import.meta.env.VITE_PUBLIC_URL || window.location.origin;
   const mobileUrl = `${PUBLIC_BASE}/#/mobile`;
 
   const copyToClipboard = () => {

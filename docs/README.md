@@ -42,6 +42,7 @@
 - [PLAN_MAINTENANCE.md](04-Operations/PLAN_MAINTENANCE.md) — Cycles de maintenance, monitoring, procédures
 - [ROLLBACK_PLAN.md](04-Operations/ROLLBACK_PLAN.md) — Procédures de rollback en cas d'incident
 - [STABILISATION-2026-05.md](04-Operations/STABILISATION-2026-05.md) — Rapport de stabilisation (base du rapport Étape 2)
+- [INSTALLATION-SRV-LOCMAT.md](04-Operations/INSTALLATION-SRV-LOCMAT.md) — Installation du serveur de production : LaunchDaemon pm2, deploy key, PATH node hors nvm
 
 ### 📋 05-Specs
 - [README.md](05-Specs/README.md) — Index des spécifications

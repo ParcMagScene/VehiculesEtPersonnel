@@ -1,0 +1,169 @@
+# 🖥️ Installation de SRV-LOCMAT
+
+> Serveur de production : Mac mini, `srv-locmat.local` / `192.168.30.250`.
+> Deux comptes : `ladmin` (propriétaire du dossier projet) et `emag` (services pm2).
+> Cette page décrit les quatre réglages à refaire sur un nouveau poste.
+
+Le projet vit dans `/Users/ladmin/eM@g`. Les services pm2 tournent sous `emag`
+et utilisent `/Users/emag/.pm2`.
+
+---
+
+## 1. Démarrage au boot : LaunchDaemon `com.PM2`
+
+`pm2 startup` seul ne suffit pas : sur macOS il écrit un **agent de session**
+dans `~/Library/LaunchAgents`, et il échoue si le dossier n'existe pas :
+
+```
+Target path   /Users/ladmin/Library/LaunchAgents/pm2.emag.plist
+[PM2][ERROR] Failure when trying to write startup script
+```
+
+Un agent ne démarre qu'à l'ouverture de session. Pour un serveur sans session
+ouverte, il faut un **démon système** dans `/Library/LaunchDaemons`.
+
+Fichier `/Library/LaunchDaemons/com.PM2.plist` (`root:wheel`, `644`) :
+
+```xml
+<key>Label</key><string>com.PM2</string>
+<key>UserName</key><string>emag</string>
+<key>KeepAlive</key><true/>
+<key>RunAtLoad</key><true/>
+<key>OnDemand</key><false/>
+<key>LaunchOnlyOnce</key><true/>
+<key>ProgramArguments</key>
+<array>
+  <string>/bin/sh</string>
+  <string>-c</string>
+  <string>/Users/emag/.nvm/versions/node/v22.24.0/lib/node_modules/pm2/bin/pm2 resurrect</string>
+</array>
+<key>EnvironmentVariables</key>
+<dict>
+  <key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin:/Users/emag/.nvm/versions/node/v22.24.0/bin</string>
+  <key>PM2_HOME</key><string>/Users/emag/.pm2</string>
+</dict>
+```
+
+`LaunchOnlyOnce` est indispensable : avec `KeepAlive` seul, launchd relance
+`pm2 resurrect` en boucle, car la commande se termine après avoir démarré les
+process.
+
+Enregistrer la liste des process, sinon `resurrect` ne démarre rien :
+
+```bash
+pm2 save          # écrit /Users/emag/.pm2/dump.pm2
+```
+
+Installation et contrôle :
+
+```bash
+sudo install -m 644 -o root -g wheel com.PM2.plist /Library/LaunchDaemons/
+plutil -lint /Library/LaunchDaemons/com.PM2.plist
+# après redémarrage
+pm2 list && curl -sk https://127.0.0.1:3443/api/health
+```
+
+Ne pas charger le démon à chaud quand les process tournent déjà : `resurrect`
+créerait des doublons sur les mêmes ports.
+
+---
+
+## 2. Accès GitHub de `emag` : deploy key
+
+Le dépôt distant est `git@github.com:ParcMagScene/VehiculesEtPersonnel.git`.
+
+```bash
+# sur SRV-LOCMAT, en emag
+ssh-keygen -t ed25519 -N "" -C "emag@srv-locmat" -f ~/.ssh/id_ed25519
+ssh-keyscan -t rsa,ecdsa,ed25519 github.com >> ~/.ssh/known_hosts
+cat ~/.ssh/id_ed25519.pub
+```
+
+Clé actuelle : `SHA256:cAmqlXn/XBT17EiSqBKN2KTq7vbiuYs6m57GxxtFpH8`.
+
+Dans GitHub : dépôt → Settings → Deploy keys → Add deploy key.
+Cocher **Allow write access** si le serveur doit aussi faire des `git push`.
+
+C'est une deploy key, pas une clé de compte : elle n'ouvre que ce dépôt.
+
+Le dépôt appartient à `ladmin`, donc `git` refuse de travailler dedans pour un
+autre compte. À déclarer une fois :
+
+```bash
+git config --global --add safe.directory /Users/ladmin/eM@g
+```
+
+Contrôle :
+
+```bash
+git ls-remote origin dev
+git fetch origin
+```
+
+---
+
+## 3. Node et npm hors session nvm
+
+`node` et `npm` vivent dans nvm :
+`/Users/emag/.nvm/versions/node/v22.24.0/bin`.
+
+Une session SSH non interactive ne charge pas le profil du shell : son `PATH`
+reste `/usr/bin:/bin:/usr/sbin:/sbin`. Le hook husky de `git push` échoue alors :
+
+```
+.husky/pre-push: line 27: npm: command not found
+```
+
+Un lien dans `/usr/local/bin` ne règle rien : ce dossier n'existe pas sur ce
+Mac, et il n'est pas dans ce `PATH`. La solution est de faire passer le `PATH`
+par `sshd` :
+
+```bash
+# /etc/ssh/sshd_config  (sauvegarder le fichier avant)
+PermitUserEnvironment yes
+sudo sshd -t && sudo launchctl kickstart -k system/com.openssh.sshd
+```
+
+```bash
+# /Users/emag/.ssh/environment  (chmod 600)
+PATH=/Users/emag/.nvm/versions/node/v22.24.0/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+```
+
+Contrôle (nouvelle connexion obligatoire) :
+
+```bash
+ssh emag@srv-locmat.local 'echo $PATH; command -v npm'
+```
+
+---
+
+## ✅ Contrôles après une migration
+
+```bash
+# services
+pm2 list                                   # 4 process online
+pm2 save
+curl -sk https://127.0.0.1:3443/api/health # prod
+curl -s  http://127.0.0.1:3003/api/health  # dev
+
+# démarrage au boot
+plutil -lint /Library/LaunchDaemons/com.PM2.plist
+ls -l /Library/LaunchDaemons/com.PM2.plist # root:wheel 644
+
+# git depuis emag, hooks compris
+cd /Users/ladmin/eM@g
+git fetch origin && git push --dry-run origin dev
+
+# ssh sans mot de passe
+ssh -o BatchMode=yes emag@srv-locmat.local id -un
+ssh -o BatchMode=yes ladmin@srv-locmat.local id -un
+```
+
+## Points d'attention
+
+- `pm2 startup` doit rester un `LaunchDaemon` : un agent de session ne démarre
+  pas sans ouverture de session, et l'ouverture automatique n'est pas activée.
+- `PermitUserEnvironment yes` laisse chaque compte définir ses variables dans
+  `~/.ssh/environment`. Garder une sauvegarde de `sshd_config`.
+- `pkill`/`pm2 restart` sur `vehicules-backend` et `vehicules` touche la
+  production : à faire uniquement sur demande.

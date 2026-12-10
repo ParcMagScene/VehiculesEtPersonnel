@@ -48,7 +48,7 @@ KIOSK_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
 KIOSK_HOME="${KIOSK_HOME:-/home/$KIOSK_USER}"
 NSS_DB="sql:$KIOSK_HOME/.pki/nssdb"
 TV_URL="https://$HOST/tv-client/index.html"
-CA_URL="https://$HOST$CA_URL_PATH"
+CA_URL="http://$HOST$CA_URL_PATH"
 
 say() { printf '\n▶ %s\n' "$*"; }
 ok() { printf '   ✅ %s\n' "$*"; }
@@ -110,8 +110,8 @@ fi
 id "$KIOSK_USER" >/dev/null 2>&1 || die "utilisateur inconnu : $KIOSK_USER"
 
 say "1. Autorité racine de Caddy"
-# Le premier téléchargement ignore le certificat : il n'est pas encore connu.
-curl -fsk -m 20 "$CA_URL" -o /tmp/emag-ca.crt || die "téléchargement impossible : $CA_URL"
+# Téléchargement en HTTP : le poste ne connaît pas encore le certificat.
+curl -fsS -m 20 "$CA_URL" -o /tmp/emag-ca.crt || die "téléchargement impossible : $CA_URL"
 openssl x509 -in /tmp/emag-ca.crt -noout >/dev/null 2>&1 || die "le fichier reçu n'est pas un certificat"
 install -m 644 /tmp/emag-ca.crt /usr/local/share/ca-certificates/emag-ca.crt
 update-ca-certificates >/dev/null

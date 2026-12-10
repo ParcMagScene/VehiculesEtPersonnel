@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>eM@g — installer le certificat</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bleu: #1e3a5f;
+        --fond: #f6f8fb;
+        --carte: #ffffff;
+        --texte: #14202e;
+        --gris: #5a6b7d;
+        --vert: #1c7c4a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px 48px;
+        background: var(--fond);
+        color: var(--texte);
+        font: 16px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+      }
+      header {
+        background: var(--bleu);
+        color: #fff;
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 22px;
+        line-height: 1.25;
+      }
+      header p {
+        margin: 0;
+        font-size: 14px;
+        opacity: 0.85;
+      }
+      section {
+        background: var(--carte);
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+      }
+      h2 {
+        margin: 0 0 10px;
+        font-size: 17px;
+      }
+      ol,
+      ul {
+        margin: 0;
+        padding-left: 22px;
+      }
+      li {
+        margin-bottom: 8px;
+      }
+      .bouton {
+        display: block;
+        text-align: center;
+        background: var(--vert);
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+        padding: 14px 18px;
+        border-radius: 10px;
+        margin: 6px 0 14px;
+      }
+      .bouton.secondaire {
+        background: var(--bleu);
+      }
+      code {
+        background: #eef2f7;
+        border-radius: 5px;
+        padding: 1px 5px;
+        font-size: 14px;
+      }
+      .note {
+        color: var(--gris);
+        font-size: 14px;
+      }
+      .alerte {
+        border-left: 4px solid #d97706;
+        padding-left: 12px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fond: #10161d;
+          --carte: #17202a;
+          --texte: #e8eef5;
+          --gris: #9aa9b8;
+        }
+        code {
+          background: #223040;
+        }
+        section {
+          border-color: #24313f;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Installer le certificat eM@g</h1>
+        <p>Une seule fois par appareil. Ensuite, le site s’ouvre sans avertissement.</p>
+      </header>
+
+      <section>
+        <h2>1 · Télécharger</h2>
+        <p class="note">
+          Wi-Fi « Mag Scene UBIQUITI », mot de passe <code>Mag2456@</code>. Sur
+          « wifi Mag Scene », le serveur ne répond pas.
+        </p>
+        <a class="bouton" href="/emag-ca.crt" download="emag-ca.crt">
+          Télécharger le certificat
+        </a>
+        <p class="note">Cette page est en HTTP : c’est normal, le certificat n’est pas encore installé.</p>
+      </section>
+
+      <section>
+        <h2>2 · iPhone et iPad</h2>
+        <ol>
+          <li>Ouvrez cette page dans <strong>Safari</strong> (pas Chrome).</li>
+          <li>Appuyez sur « Télécharger le certificat », puis <strong>Autoriser</strong>.</li>
+          <li>Réglages › <strong>Profil téléchargé</strong> › <strong>Installer</strong> (mot de passe de l’appareil).</li>
+          <li>
+            Réglages › Général › Informations › <strong>Réglages de confiance</strong> :
+            activez « Caddy Local Authority … ».
+          </li>
+        </ol>
+        <p class="note">Sans l’étape 4, Safari redemande le certificat à chaque ouverture.</p>
+      </section>
+
+      <section>
+        <h2>3 · Android</h2>
+        <ol>
+          <li>Téléchargez le certificat avec le bouton ci-dessus.</li>
+          <li>
+            Paramètres › Sécurité › <strong>Chiffrement et identifiants</strong> ›
+            <strong>Installer un certificat</strong> › <strong>Certificat d’AC</strong>.
+          </li>
+          <li>Choisissez le fichier <code>emag-ca.crt</code> (dossier Téléchargements).</li>
+        </ol>
+        <p class="note alerte">
+          Android affiche « un tiers peut surveiller votre réseau » : c’est normal
+          pour un certificat interne. Appuyez sur « Installer quand même ».
+        </p>
+      </section>
+
+      <section>
+        <h2>4 · Se connecter</h2>
+        <a class="bouton secondaire" href="/">Ouvrir eM@g</a>
+        <ul>
+          <li>Connectez-vous avec le compte donné par votre responsable.</li>
+          <li>
+            Pour un raccourci sur l’écran d’accueil : créez-le maintenant, puis
+            connectez-vous une fois dedans (il garde sa propre session).
+          </li>
+          <li>
+            Sur Android, si Chrome affiche une erreur pendant l’installation de
+            l’application, utilisez le menu › « Ajouter à l’écran d’accueil ».
+          </li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

@@ -53,10 +53,16 @@ L'API DEV doit accepter l'origine HTTPS : `ALLOWED_ORIGINS` de
 Fichier : `~/Library/Application Support/Caddy/pki/authorities/local/root.crt`
 (téléchargeable en DEV sur `https://srv-locmat.local:8443/emag-ca.crt`).
 
+En PROD, les téléphones passent par une page en **HTTP** :
+`http://srv-locmat.local/ca` (`ca-install.html`). Le port 80 sert ce fichier et
+`/emag-ca.crt` sans redirection. C'est volontaire : un appareil qui ne connaît
+pas encore l'autorité ne peut pas accepter la page HTTPS, et l'avertissement
+accepté à la main ne suit pas dans un raccourci d'écran d'accueil.
+
 - **iPhone / iPad** : envoyer le fichier par AirDrop ou par mail, l'ouvrir,
   puis Réglages → Général → VPN et gestion de l'appareil → installer le
   profil. Ensuite Réglages → Général → À propos → Réglages de confiance des
-  certificats → activer « Caddy Local Authority ».
+  certificats → activer « Caddy Local Authority … ».
 - **Android** : Réglages → Sécurité → Chiffrement et identifiants → Installer
   un certificat → Certificat d'autorité → choisir `root.crt`.
 - **macOS** : double-clic sur `root.crt`, ajouter au trousseau « Système »,
@@ -83,9 +89,11 @@ visent cette adresse. Il a son propre bloc, avec le même certificat.
 
 ## 4. État actuellement en service
 
-La PROD est entièrement en HTTPS : `https://srv-locmat.local` (443), le port
-4173 pour les QR déjà imprimés, et le port 80 qui renvoie vers 443. Le fichier
-actif `/Users/emag/.config/caddy/Caddyfile` est identique à `Caddyfile.prod`.
+La PROD est entièrement en HTTPS : `https://srv-locmat.local` (443) et le port
+4173 pour les QR déjà imprimés. Le port 80 renvoie vers 443, sauf deux
+adresses en HTTP pour installer le certificat sur les téléphones :
+`/ca` (page d'installation) et `/emag-ca.crt` (le fichier). Le fichier actif
+`/Users/emag/.config/caddy/Caddyfile` est identique à `Caddyfile.prod`.
 
 Deux points concrets :
 

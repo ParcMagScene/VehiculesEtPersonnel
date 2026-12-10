@@ -240,6 +240,43 @@ basculée PROD et points à ne pas oublier : voir `scripts/caddy/README.md`.
 
 ---
 
+## 6. Certificat sur les téléphones et raccourcis d'écran d'accueil
+
+En PROD, le port 80 ne redirige plus tout vers HTTPS. Deux adresses y restent
+en HTTP, exprès :
+
+| Adresse | Contenu |
+| --- | --- |
+| `http://srv-locmat.local/ca` | page d'installation (`scripts/caddy/ca-install.html`) |
+| `http://srv-locmat.local/emag-ca.crt` | le certificat à télécharger |
+
+Raison : un téléphone qui ne connaît pas encore l'autorité ne peut pas ouvrir
+la page HTTPS, et l'avertissement accepté à la main ne suit pas dans un
+raccourci d'écran d'accueil (nouveau processus). Sans autorité de confiance, le
+raccourci redemande le certificat à chaque ouverture.
+
+Points à respecter :
+
+- **iPhone et iPad** : télécharger dans Safari, Réglages › Profil téléchargé ›
+  Installer, puis Réglages › Général › Informations › Réglages de confiance et
+  activer « Caddy Local Authority … ». Sans cette activation, Safari redemande
+  le certificat.
+- **Android** : Paramètres › Sécurité › Chiffrement et identifiants › Installer
+  un certificat › Certificat d'AC. Le message « un tiers peut surveiller votre
+  réseau » est normal.
+- **Raccourci** : le créer après l'installation du certificat, puis se
+  connecter une fois dedans. Un raccourci garde sa propre session, séparée de
+  celle du navigateur.
+- **Android, erreur pendant l'installation de l'application** : Chrome délègue
+  la création de l'application à des serveurs Google, qui ne savent pas
+  résoudre un nom `.local`. Utiliser le menu › « Ajouter à l'écran d'accueil » :
+  le raccourci est simple et fonctionne.
+
+Le certificat du site est renouvelé par Caddy toutes les 12 heures. Avec
+l'autorité installée, ce renouvellement ne demande rien à l'utilisateur.
+
+---
+
 ## ✅ Contrôles après une migration
 
 ```bash

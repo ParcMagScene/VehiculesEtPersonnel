@@ -19,7 +19,7 @@ planning.
 | Élément | Valeur |
 | --- | --- |
 | Adresse du kiosk | `https://srv-locmat.local/tv-client/index.html` |
-| Autorité racine | `https://srv-locmat.local/emag-ca.crt` |
+| Autorité racine | `http://srv-locmat.local/emag-ca.crt` |
 | Magasin système | `/usr/local/share/ca-certificates/emag-ca.crt` |
 | Chromium (NSS) | `~/.pki/nssdb`, nom « eM@g Caddy CA » |
 | Lanceur | `/usr/local/bin/cage-tv-start.sh` |

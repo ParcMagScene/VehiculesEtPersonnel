@@ -494,7 +494,7 @@ function guideBlocks({ prodUrl, caUrl }) {
     { type: 'url', text: prodUrl },
     {
       type: 'bullet',
-      text: 'Si le navigateur signale un problème de sécurité, installez le certificat (point 3) : une seule fois par appareil.',
+      text: 'Si le navigateur signale un problème de sécurité, installez le certificat (point 3).',
     },
     { type: 'bullet', text: 'Connectez-vous avec le compte donné par votre responsable.' },
     { type: 'title', text: '2 · Depuis un téléphone ou une tablette' },
@@ -504,8 +504,12 @@ function guideBlocks({ prodUrl, caUrl }) {
     },
     { type: 'bullet', text: 'Ouvrez l’appareil photo et scannez le QR « Mobile ».' },
     { type: 'bullet', text: 'Connectez-vous avec le même compte.' },
+    {
+      type: 'bullet',
+      text: 'Raccourci d’écran d’accueil : créez-le après le certificat, puis connectez-vous dedans une fois.',
+    },
     { type: 'title', text: '3 · Installer le certificat (une fois par appareil)' },
-    { type: 'bullet', text: 'Téléchargez le certificat, ou scannez le QR « Certificat » :' },
+    { type: 'bullet', text: 'Ouvrez cette page, ou scannez le QR « Certificat » :' },
     { type: 'url', text: caUrl },
     {
       type: 'bullet',
@@ -517,14 +521,14 @@ function guideBlocks({ prodUrl, caUrl }) {
     },
     {
       type: 'bullet',
-      text: 'iPhone et iPad : ouvrez le lien dans Safari, Autoriser, puis Réglages › Profil téléchargé › Installer. Ensuite Réglages › Général › Informations › Réglages de confiance › activez « eM@g ».',
+      text: 'iPhone et iPad : ouvrez la page dans Safari, Autoriser, puis Réglages › Profil téléchargé › Installer. Ensuite Réglages › Général › Informations › Réglages de confiance › activez « Caddy Local Authority … ». Sans cette activation, le certificat est redemandé.',
     },
     {
       type: 'bullet',
       text: 'Android : Paramètres › Sécurité › Installer un certificat › Certificat d’AC.',
     },
     { type: 'title', text: 'En cas de problème' },
-    { type: 'bullet', text: 'Vérifiez le Wi-Fi, puis retapez l’adresse exacte (le QR code évite les fautes).' },
+    { type: 'bullet', text: 'Vérifiez le Wi-Fi, puis scannez le QR : il évite les fautes de frappe.' },
     { type: 'bullet', text: 'Si le site ne répond pas, demandez l’adresse IP du serveur à votre responsable.' },
   ];
 }

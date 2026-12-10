@@ -24,7 +24,30 @@
 # Le port 80 renvoie vers le HTTPS standard (443). La redirection est écrite
 # ici : sans elle, Caddy choisit le premier site HTTPS du nom, donc le 4173.
 http://srv-locmat.local, http://192.168.30.250 {
-	redir https://{host}{uri} permanent
+	# Le certificat et son mode d'emploi passent en HTTP : un téléphone qui ne
+	# connaît pas encore l'autorité ne peut pas accepter une page HTTPS, et un
+	# avertissement accepté à la main ne suit pas dans un raccourci d'écran
+	# d'accueil (nouveau processus). Ces deux adresses restent donc ouvertes.
+	@ca80 path /emag-ca.crt
+	handle @ca80 {
+		root * "/Users/emag/Library/Application Support/Caddy/pki/authorities/local"
+		rewrite * /root.crt
+		header Content-Type "application/x-x509-ca-cert"
+		header Content-Disposition "attachment; filename=\"emag-ca.crt\""
+		file_server
+	}
+
+	@page80 path /ca /ca/
+	handle @page80 {
+		root * "/Users/ladmin/eM@g/scripts/caddy"
+		rewrite * /ca-install.html
+		header Content-Type "text/html; charset=utf-8"
+		file_server
+	}
+
+	handle {
+		redir https://{host}{uri} permanent
+	}
 }
 
 # Application : HTTPS signé par l'autorité locale de Caddy.

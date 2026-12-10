@@ -391,11 +391,10 @@ const server = http.createServer(async (req, res) => {
         config.serviceUrls?.mobile ||
         links.find((link) => link.id === 'mobile')?.url ||
         `${prodUrl}#/mobile`;
-      const pdf = buildGuidePdf(config, {
-        prodUrl,
-        mobileUrl,
-        caUrl: `${prodUrl.replace(/\/+$/, '')}/emag-ca.crt`,
-      });
+      // Le certificat se télécharge depuis une page en HTTP (port 80) : un
+      // téléphone qui ne le connaît pas encore ne peut pas ouvrir la page HTTPS.
+      const caUrl = `${prodUrl.replace(/\/+$/, '').replace(/^https:/, 'http:')}/ca`;
+      const pdf = buildGuidePdf(config, { prodUrl, mobileUrl, caUrl });
       const date = new Date().toISOString().slice(0, 10);
       res.writeHead(200, {
         'Content-Type': 'application/pdf',

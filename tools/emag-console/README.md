@@ -183,10 +183,12 @@ s'arrête (`KeepAlive`). Elle reste accessible sur `http://127.0.0.1:4319/`
 document d'une page pour les collaborateurs. Il donne le nom et le mot de passe
 du Wi-Fi à utiliser, l'adresse de production, un QR code mobile, un QR code
 pour le certificat, et la marche à suivre pour l'installer
-(`https://<nom public>/emag-ca.crt`). Les adresses du document sont
-cliquables (liens PDF).
-  Le certificat est distribué par le bloc `@ca` du `Caddyfile` de la PROD ;
-  chaque poste et chaque téléphone l'installe une seule fois.
+(`http://<nom public>/ca`). Les adresses du document sont cliquables (liens
+  PDF).
+  La page `/ca` et le fichier `/emag-ca.crt` sont servis en HTTP par le
+  `Caddyfile` de la PROD : un appareil qui ne connaît pas encore le certificat
+  ne peut pas ouvrir la page HTTPS. Chaque poste et chaque téléphone l'installe
+  une seule fois.
 - **Réseau & pare-feu** : tableau de tous les ports (adresse, protocole,
   écoute, exposition, règle conseillée) et **PDF récapitulatif**
   (`/api/report.pdf`) à imprimer pour configurer le pare-feu du routeur et du

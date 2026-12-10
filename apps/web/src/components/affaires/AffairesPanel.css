@@ -524,12 +524,23 @@
   flex-flow: column nowrap;
   flex: 1;
   min-width: 0;
-  overflow: hidden auto;
+  /* Les colonnes ont une largeur fixe (AFFAIRES_COLS) : leur somme dépasse la
+     largeur de la fenêtre. Le défilement horizontal garde toutes les colonnes
+     atteignables au lieu de les couper. */
+  overflow: auto;
   min-height: 0;
   border: 1px solid var(--theme-border);
   border-radius: var(--radius-md-lg);
   background: var(--theme-bg-card);
   transition: flex 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* L'en-tête et les lignes prennent la largeur de leurs colonnes, et au moins
+   celle de la liste. Elles défilent ensemble. */
+.affaires-list .affaire-table-header,
+.affaires-list .affaire-row {
+  width: max-content;
+  min-width: 100%;
 }
 
 .affaires-empty {

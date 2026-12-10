@@ -109,7 +109,7 @@ métier les contournent — `<label>...<input/></label>` ou
 | [suivi/IncidentsSuiviPanel.jsx](../../apps/web/src/components/suivi/IncidentsSuiviPanel.jsx) | 513 | Supprimer ticket |
 | [planning/TaskPlanningPanel.jsx](../../apps/web/src/components/planning/TaskPlanningPanel.jsx) | 400 | Clear completed tasks |
 | [equipment/EquipmentPanel.jsx](../../apps/web/src/components/equipment/EquipmentPanel.jsx) | 910 | Backfill Locmat references |
-| [mobile/MobileDashboardAdmin.jsx](../../apps/web/src/components/mobile/MobileDashboardAdmin.jsx) | 123 | Supprimer entrée |
+| mobile/MobileDashboardAdmin.jsx (écran supprimé) | 123 | Supprimer entrée |
 
 > ✅ **Action de ce chantier** : 7 migrations appliquées (commit séparé).
 

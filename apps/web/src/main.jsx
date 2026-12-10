@@ -53,6 +53,10 @@ window.addEventListener('unhandledrejection', (event) => {
 
 startOptionalThemeLoaders();
 
+// Titre de l'onglet : « eM@g PROD » en production, « eM@g DEV » en développement.
+// useDocumentBadge garde ce titre et y ajoute seulement le compteur.
+document.title = import.meta.env.PROD ? 'eM@g PROD' : 'eM@g DEV';
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     {/* [Sprint A] BrowserRouter posé à la racine — fondation non-cassante.

@@ -205,6 +205,35 @@ pm2 logs vehicules-backend --lines 30 --nostream | grep "Origines CORS"
 
 ---
 
+## 5. HTTPS sur le réseau local
+
+Le bloc DuckDNS servait de certificat public. Sans lui, Caddy ne servait plus
+que du HTTP : mots de passe et cookie de session passaient en clair.
+
+La solution est l'autorité locale de Caddy (`tls internal`). Caddy signe
+lui-même les certificats de `srv-locmat.local` et de `192.168.30.250`, les
+renouvelle seul, et n'a besoin d'aucun domaine public.
+
+| Fichier                     | Usage                          | Adresse                                  |
+| --------------------------- | ------------------------------ | ---------------------------------------- |
+| `scripts/caddy/Caddyfile.dev`  | instance DEV, port 8443     | `https://srv-locmat.local:8443`          |
+| `scripts/caddy/Caddyfile.prod` | PROD, ports 80 et 443       | `https://srv-locmat.local`               |
+
+Démarrage en DEV (l'API DEV doit accepter l'origine https dans
+`apps/api/.env.development`) :
+
+```bash
+npm run dev:start
+caddy run --config scripts/caddy/Caddyfile.dev   # autre terminal
+```
+
+L'autorité racine se télécharge sur `https://srv-locmat.local:8443/emag-ca.crt`.
+Tant qu'elle n'est pas installée sur un appareil, le navigateur affiche un
+avertissement, mais la connexion est déjà chiffrée. Procédure par appareil,
+basculée PROD et points à ne pas oublier : voir `scripts/caddy/README.md`.
+
+---
+
 ## ✅ Contrôles après une migration
 
 ```bash
@@ -229,6 +258,9 @@ ssh -o BatchMode=yes ladmin@srv-locmat.local id -un
 # CORS : l'origine LAN doit être acceptée (en-tête présent)
 curl -sk -D - -o /dev/null -H 'Origin: http://srv-locmat.local:4273' \
   https://127.0.0.1:3443/api/health | grep -i access-control-allow-origin
+
+# HTTPS local (instance DEV) : certificat signé par l'autorité de Caddy
+curl -kIs https://srv-locmat.local:8443/api/health | head -1
 ```
 
 ## Points d'attention

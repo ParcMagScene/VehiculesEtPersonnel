@@ -1,0 +1,42 @@
+# =============================================================
+# Caddy — PROD avec HTTPS local (autorité interne)
+#
+# Remplace le bloc `http://srv-locmat.local, http://192.168.30.250` de
+# /Users/emag/.config/caddy/Caddyfile. Caddy ajoute la redirection
+# HTTP (port 80) vers HTTPS automatiquement pour un site en https://.
+#
+#   pm2 restart caddy      (après copie dans ~/.config/caddy/Caddyfile)
+#
+# Avant de basculer, voir scripts/caddy/README.md section 3 :
+# ALLOWED_ORIGINS en https:// et VITE_PUBLIC_URL en https:// puis deploy.
+# =============================================================
+
+{
+	servers {
+		protocols h1 h2
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Application : HTTPS signé par l'autorité locale de Caddy.
+https://srv-locmat.local, https://192.168.30.250 {
+	tls internal
+	encode gzip
+	reverse_proxy localhost:4273
+}
+
+# Services locaux (.mag) — HTTP uniquement, pas de TLS.
+http://dashboard.mag {
+	reverse_proxy localhost:3001
+}
+
+http://adguard.mag {
+	reverse_proxy localhost:8080
+}
+
+http://sav.mag {
+	reverse_proxy localhost:4273
+}

@@ -1,0 +1,74 @@
+# HTTPS sur le réseau local (Caddy, autorité interne)
+
+Le serveur n'a pas de domaine public : Let's Encrypt ne peut pas délivrer de
+certificat. Caddy sait signer lui-même les certificats avec une **autorité
+locale** (`tls internal`). Les navigateurs affichent un avertissement tant que
+cette autorité n'est pas installée sur l'appareil.
+
+Ce dossier contient la configuration, à raison d'une instance par
+environnement :
+
+| Fichier          | Environnement | Adresse                              | Cible          |
+| ---------------- | ------------- | ------------------------------------ | -------------- |
+| `Caddyfile.dev`  | DEV           | `https://srv-locmat.local:8443`      | Vite DEV, 5174 |
+| `Caddyfile.prod` | PROD          | `https://srv-locmat.local` (443)     | 4273           |
+
+## 1. DEV
+
+Les deux services DEV tournent déjà :
+
+```bash
+npm run dev:start          # front 5174 + API 3003
+```
+
+Démarrer l'instance DEV de Caddy (autre terminal, compte `emag`) :
+
+```bash
+caddy run --config scripts/caddy/Caddyfile.dev
+```
+
+Contrôles :
+
+```bash
+curl -kIs https://srv-locmat.local:8443/ | head -1          # HTTP/2 200
+curl -kIs https://srv-locmat.local:8443/api/health         # 200
+echo | openssl s_client -connect srv-locmat.local:8443 2>/dev/null \
+  | openssl x509 -noout -issuer -subject
+# issuer=C=US, O=Caddy, CN=Caddy Local Authority - 2026 ECC Root
+```
+
+L'API DEV doit accepter l'origine HTTPS : `ALLOWED_ORIGINS` de
+`apps/api/.env.development` contient `https://srv-locmat.local:8443` et
+`https://192.168.30.250:8443`. Un port compte comme une origine.
+
+## 2. Installer l'autorité sur les appareils
+
+Fichier : `~/Library/Application Support/Caddy/pki/authorities/local/root.crt`
+(téléchargeable en DEV sur `https://srv-locmat.local:8443/emag-ca.crt`).
+
+- **iPhone / iPad** : envoyer le fichier par AirDrop ou par mail, l'ouvrir,
+  puis Réglages → Général → VPN et gestion de l'appareil → installer le
+  profil. Ensuite Réglages → Général → À propos → Réglages de confiance des
+  certificats → activer « Caddy Local Authority ».
+- **Android** : Réglages → Sécurité → Chiffrement et identifiants → Installer
+  un certificat → Certificat d'autorité → choisir `root.crt`.
+- **macOS** : double-clic sur `root.crt`, ajouter au trousseau « Système »,
+  puis ouvrir le certificat et choisir « Toujours approuver ».
+
+Sans cette installation, HTTPS fonctionne quand même, mais le navigateur
+affiche un avertissement à chaque première visite.
+
+## 3. PROD
+
+`Caddyfile.prod` remplace le bloc `http://srv-locmat.local` de
+`/Users/emag/.config/caddy/Caddyfile`. Points à ne pas oublier :
+
+1. `apps/api/.env` : ajouter `https://srv-locmat.local` et
+   `https://192.168.30.250` à `ALLOWED_ORIGINS`.
+2. `apps/web/.env.production` : passer `VITE_PUBLIC_URL` en `https://` — la
+   valeur est figée au build, donc un `npm run deploy` est nécessaire pour que
+   le QR code pointe sur HTTPS.
+3. Redémarrer `caddy` (`pm2 restart caddy`), puis vérifier
+   `curl -Is https://srv-locmat.local/`.
+
+Le port 4173 (QR déjà imprimés) peut être ajouté au même bloc si besoin.

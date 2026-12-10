@@ -1,0 +1,40 @@
+# =============================================================
+# Caddy — instance DEV avec HTTPS local (autorité interne)
+#
+# Sert le front de développement (Vite, 5174) en HTTPS sur le port
+# 8443, sans toucher à l'instance de production (port 80/443).
+#
+#   caddy run --config scripts/caddy/Caddyfile.dev
+#
+# Le certificat est signé par l'autorité interne de Caddy, créée au
+# premier démarrage dans :
+#   ~/Library/Application Support/Caddy/pki/authorities/local/root.crt
+# Installez ce fichier sur les appareils pour supprimer l'avertissement.
+# =============================================================
+
+{
+	# Pas d'API d'administration : la configuration ne change qu'au redémarrage.
+	admin off
+	# Journal lisible dans la sortie standard (repris par pm2 ou nohup).
+	log {
+		output stdout
+		format console
+	}
+}
+
+https://srv-locmat.local:8443, https://192.168.30.250:8443 {
+	# Certificat signé par l'autorité locale de Caddy (pas de domaine public).
+	tls internal
+
+	# Téléchargement de l'autorité racine, pour les téléphones.
+	@ca path /emag-ca.crt
+	handle @ca {
+		root * /Users/emag/.config/caddy/pki
+		file_server
+	}
+
+	# Tout le reste : front DEV, qui proxifie /api vers l'API DEV (3003).
+	handle {
+		reverse_proxy 127.0.0.1:5174
+	}
+}

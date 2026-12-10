@@ -3058,12 +3058,13 @@
   color: var(--text-muted);
 }
 
-/* ─── Mobile : la ligne se replie sur trois rangées ───
+/* ─── Écran étroit et tablette en portrait : la ligne se replie sur trois rangées ───
    `.event-row-cols` impose `flex-wrap: nowrap` plus bas dans ce fichier : la
-   ligne mesurait plus de 900 px et le panneau la coupait. Le véhicule,
+   ligne mesure au moins 829 px et le panneau la coupait. Le véhicule,
    l'horaire et l'équipe restaient hors de l'écran.
-   Rien ici ne touche l'ordinateur : tout est dans la requête de média. */
-@media (max-width: 768px) {
+   Le seuil est à 900 px : sous cette largeur, la ligne ne tient pas dans le
+   panneau. Au-dessus, elle tient et rien ne change. */
+@media (max-width: 900px) {
   .task-planning-panel .task-row.event-row-cols {
     flex-wrap: wrap;
     row-gap: var(--space-1);
@@ -3113,5 +3114,61 @@
   /* Placeholder vide, inutile une fois la ligne repliée. */
   .task-planning-panel .task-row .ev-col-spacer {
     display: none;
+  }
+
+  /* L'en-tête de colonnes de la vue Jour se replie comme les lignes :
+     mêmes largeurs naturelles, même ordre, mêmes groupes par rangée.
+     L'en-tête de la vue Semaine est exclu : il tient sur une ligne. */
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-affaire,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-type,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-vehicle,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-time,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-personnel {
+    flex: 0 1 auto;
+    width: auto;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-nom,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-client,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-vehicle,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-time,
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-personnel {
+    border-left: none;
+    padding-left: 0;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-nom {
+    flex: 1 1 55%;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-client {
+    flex: 1 1 40%;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-vehicle {
+    order: 1;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-time {
+    order: 2;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-personnel {
+    order: 4;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-affaire {
+    order: 5;
+  }
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-client {
+    order: 6;
+  }
+  /* Le placeholder devient le retour à la ligne, juste après l'heure :
+     l'en-tête garde les mêmes groupes que les lignes. */
+  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-spacer {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 0;
+    padding: 0;
+    border: 0;
+    order: 3;
+    margin-bottom: calc(-1 * var(--space-1));
   }
 }

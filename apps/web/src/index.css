@@ -298,5 +298,12 @@ décalage horizontal quand la barre apparaît/disparaît. */
     margin: 0 auto;
     z-index: 9000;
     transform: translateZ(0);
+    /* La racine vide couvre le cadre : sans cela elle avale tous les clics. */
+    pointer-events: none;
+  }
+
+  /* Les modales et leurs voiles restent cliquables. */
+  body:has(.mobile-dev-frame) #emag-modal-root > * {
+    pointer-events: auto;
   }
 }

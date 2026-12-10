@@ -37,8 +37,8 @@ export function defaultConfig() {
     serverProjectDir: REPO_ROOT,
     // Mac personnel — utilisé quand on pilote « cette machine » (target=local)
     localProjectDir: REPO_ROOT,
-    // Accès publics et LAN
-    publicHost: 'magsav.duckdns.org',
+    // Accès réseau : plus de nom public, on reste sur le LAN
+    publicHost: host,
     lanHost: host,
     consolePort: 4319,
     // Adresses saisies à la main (vide = calculée depuis nom + port).

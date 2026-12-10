@@ -9,8 +9,8 @@ const fallbackOrigins = [
   'http://127.0.0.1:4173',
   'http://localhost:4273',
   'http://127.0.0.1:4273',
-  'https://magsav.duckdns.org',
-  'https://magsav.duckdns.org:4173',
+  'http://192.168.30.250',
+  'http://srv-locmat.local',
 ];
 if (process.env.NODE_ENV === 'development') {
   fallbackOrigins.push(

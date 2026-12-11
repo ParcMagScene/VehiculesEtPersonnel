@@ -91,8 +91,13 @@ Vérification : `npm test --workspace=apps/web` et la suite `tests/api-smoke/`.
    - CORS, limites de débit, logs et choix du fichier `.env` : déjà en valeurs
      PROD, donc inchangés.
    Application : `NODE_ENV=production pm2 restart vehicules-backend --update-env`.
-   `NODE_ENV` vit dans l'environnement pm2, pas dans `.env` : un redémarrage le
-   garde, une recréation du processus le perd.
+   Durabilité, deux sources :
+   - `NODE_ENV=production` dans `apps/api/.env` (hors dépôt) : le backend le lit
+     au démarrage, même si pm2 recrée le processus sans variable.
+   - `pm2 save` : le dump (`~/.pm2/dump.pm2`) porte `NODE_ENV`, et le lanceur
+     launchd `com.emag.pm2.plist` exécute `pm2 resurrect` au démarrage.
+   Vérifié par `pm2 stop` puis `pm2 start` sans `--update-env` : `NODE_ENV`
+   reste `production`, santé à 200, journal en `mode: production`.
    Contrôles après bascule : `/api/health` à 200, journal de démarrage en
    `mode: production` sans erreur fatale, et ouvertures de flux réelles en PROD
    (`start_stream` 200, paths `prod-cam-*` avec lecteurs).

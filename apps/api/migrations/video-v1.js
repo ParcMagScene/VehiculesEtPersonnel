@@ -184,6 +184,29 @@ export function runVideoMigrations(db) {
     logger.warn('Migration video_access_logs (actions):', e.message);
   }
 
+  // ─── 5quater. Détections locales (IA) sur les enregistrements ───
+  //     Une ligne par personne suivie : instant, boîte, score et vignette.
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS video_detections (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      camera_id INTEGER NOT NULL,
+      label TEXT NOT NULL DEFAULT 'person',
+      track_id INTEGER,
+      detected_at TEXT NOT NULL,
+      segment_start TEXT,
+      score REAL NOT NULL,
+      bbox TEXT NOT NULL,
+      thumbnail TEXT,
+      created_at DATETIME DEFAULT (datetime('now'))
+    )`);
+    db.exec(
+      'CREATE INDEX IF NOT EXISTS idx_video_detections_camera ON video_detections(camera_id, detected_at)',
+    );
+    logger.info('  ✅ Migration video: table video_detections OK');
+  } catch (e) {
+    logger.warn('Migration video_detections:', e.message);
+  }
+
   // ─── 6. Table camera_presets (vues multi-caméras) ───
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS camera_presets (

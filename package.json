@@ -20,6 +20,7 @@
     "preview": "npm run preview --workspace=apps/web",
     "console": "node tools/emag-console/server.js",
     "console:dmg": "bash tools/emag-console/build-macos-dmg.sh",
+    "ai:model": "node scripts/fetch-video-ai-model.mjs",
     "deploy": "bash scripts/safe-deploy.sh",
     "lint": "npm run lint --workspace=apps/web && npm run lint --workspace=apps/api",
     "lint:fix": "npm run lint:fix --workspace=apps/web && npm run lint:fix --workspace=apps/api",

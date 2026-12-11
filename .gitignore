@@ -153,3 +153,7 @@ apps/api/.nvr-password.tmp
 
 # Comptes de test locaux (identifiants)
 .emag-test-accounts.md
+
+# Modèle IA vidéo (34 Mo) : récupéré par `npm run ai:model`
+apps/api/models/*.onnx
+apps/api/models/*.onnx.part

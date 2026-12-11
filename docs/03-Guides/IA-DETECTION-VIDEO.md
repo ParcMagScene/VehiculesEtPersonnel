@@ -1,0 +1,123 @@
+# 🤖 Détection locale (IA) — Module Vidéo
+
+> Détecter les personnes dans les enregistrements, sur le serveur, sans service en ligne.
+
+---
+
+## Ce que fait le service
+
+- Un modèle YOLOX-s (licence Apache-2.0) tourne sur le serveur avec ONNX Runtime.
+- Les images sont extraites des segments archivés par ffmpeg.
+- Chaque personne reçoit un numéro de suivi tant qu'elle reste visible.
+- Aucune image ne quitte le réseau : pas de compte, pas de quota, pas de cloud.
+
+Fichiers :
+
+| Fichier | Rôle |
+| --- | --- |
+| `apps/api/videoAiService.js` | lecture des images, détection, suivi, vignettes, zoom, export |
+| `apps/api/models/yolox_s.onnx` | poids du modèle (34 Mo, non versionné) |
+| `scripts/fetch-video-ai-model.mjs` | téléchargement du modèle |
+| `apps/api/videoRoutes.js` | routes REST |
+| `apps/api/migrations/video-v1.js` | table `video_detections` |
+
+Réglages par variables d'environnement :
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `VIDEO_AI_MODEL` | `apps/api/models/yolox_s.onnx` | chemin du modèle |
+| `VIDEO_AI_DIR` | `archive/detections` | dossier des vignettes |
+| `VIDEO_AI_SCORE` | `0.35` | seuil de confiance |
+
+## Installation sur un serveur neuf
+
+Les dépendances sont dans `apps/api/package.json` : ONNX Runtime et ffmpeg.
+
+```bash
+npm install                 # installe les dépendances, puis récupère le modèle
+npm run ai:model            # ou seulement le modèle, à la demande
+npm run ai:model -- --force # retélécharge même si le fichier est là
+```
+
+Le modèle vient de la version YOLOX officielle (Apache-2.0). Le script vérifie
+son empreinte SHA-256 : un fichier incomplet est refusé et supprimé.
+
+Le fichier de modèle n'est pas versionné. Sans lui, les routes d'analyse
+répondent une erreur qui rappelle la commande `npm run ai:model`.
+
+## Routes
+
+Toutes les routes demandent un jeton et le rôle administrateur.
+
+| Méthode | Route | Rôle |
+| --- | --- | --- |
+| `POST` | `/api/video/cameras/:id/analyze` | analyse une fenêtre d'enregistrement |
+| `GET` | `/api/video/cameras/:id/detections?date=AAAA-MM-JJ` | liste les détections du jour |
+| `GET` | `/api/video/detections/:id/thumbnail` | vignette de la personne |
+| `GET` | `/api/video/detections/:id/zoom?scale=1..6` | recadrage agrandi |
+| `GET` | `/api/video/detections/:id/clip?seconds=2..120` | séquence MP4 autour de la détection |
+| `POST` | `/api/video/ai/detect` | détection sur une image fournie |
+
+### Analyse d'un enregistrement
+
+```http
+POST /api/video/cameras/15/analyze
+Content-Type: application/json
+
+{ "start": "2026-12-11T18:06:00+01:00", "duration": 120 }
+```
+
+Réponse : `{ "success": true, "frames": 120, "persons": 1, "detections": [...] }`.
+
+L'analyse prend environ 0,1 s par image. Une minute d'enregistrement demande
+donc une douzaine de secondes.
+
+### Détection sur une image (autres modules)
+
+```http
+POST /api/video/ai/detect
+Content-Type: application/json
+
+{ "image": "data:image/jpeg;base64,..." }
+```
+
+Réponse : `{ "success": true, "detections": [{ "label": "person", "score": 0.89, "bbox": [x, y, w, h] }] }`.
+
+Les coordonnées sont dans une image 640 × 640, avec bandes noires si le format
+d'origine n'est pas carré. Taille maximale : 8 Mo.
+
+## Utilisation depuis le web
+
+```js
+import api from '@/utils/api';
+
+// Analyse d'un segment archivé
+await api.analyzeRecording(cameraId, segment.start, 120);
+
+// Liste des personnes trouvées
+const { detections } = await api.getVideoDetections(cameraId, '2026-12-11');
+
+// Image agrandie et séquence exportable
+const image = api.getDetectionZoomUrl(detections[0].id, 4);
+const clip = api.getDetectionClipUrl(detections[0].id, 10);
+
+// Détection sur une photo, pour un autre module
+const result = await api.detectPersonsInImage(dataUrl);
+```
+
+## Rétention des vignettes
+
+Les vignettes et leurs détections sont purgées après **14 jours**
+(`DETECTION_RETENTION_DAYS`). La purge tourne au démarrage de l'API, puis
+toutes les 6 heures. Elle supprime aussi les lignes `video_detections` de la
+même période, pour éviter des vignettes sans image.
+
+## Limites connues
+
+- Seules les personnes sont détectées (classe `person` du modèle).
+- L'analyse d'une minute prend une douzaine de secondes : elle reste manuelle.
+- Le sous-flux (352 × 288) donne des personnes petites : le seuil de 0,35 évite
+  les fausses détections, mais une personne très éloignée peut être manquée.
+- Les plaques d'immatriculation ne sont pas encore lues : il faut un modèle
+  dédié (détection + OCR), non installé sur ce serveur.
+- L'analyse se fait sur l'archive du serveur, pas directement sur le NVR.

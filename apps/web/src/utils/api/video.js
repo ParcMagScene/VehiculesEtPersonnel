@@ -58,6 +58,45 @@ export function registerVideoMethods(ApiClient) {
     return `${API_URL}/video/cameras/${cameraId}/archive/segment?${params.toString()}`;
   };
 
+  // ── Détections locales (IA) ──
+
+  // Analyse une fenêtre d'enregistrement : personnes détectées et suivies.
+  ApiClient.prototype.analyzeRecording = async function (cameraId, start, duration = 120) {
+    const data = await this.request(`/video/cameras/${cameraId}/analyze`, {
+      method: 'POST',
+      body: JSON.stringify({ start, duration }),
+    });
+    return toCamelCase(data);
+  };
+
+  // Détections enregistrées pour une caméra et une date.
+  ApiClient.prototype.getVideoDetections = async function (cameraId, date) {
+    const data = await this.request(
+      `/video/cameras/${cameraId}/detections?date=${encodeURIComponent(date)}`,
+    );
+    return toCamelCase(data);
+  };
+
+  ApiClient.prototype.getDetectionThumbnailUrl = function (id) {
+    return `${API_URL}/video/detections/${id}/thumbnail`;
+  };
+
+  ApiClient.prototype.getDetectionZoomUrl = function (id, scale = 3) {
+    return `${API_URL}/video/detections/${id}/zoom?scale=${scale}`;
+  };
+
+  ApiClient.prototype.getDetectionClipUrl = function (id, seconds = 10) {
+    return `${API_URL}/video/detections/${id}/clip?seconds=${seconds}`;
+  };
+
+  // Détection sur une image : point d'entrée pour les autres modules d'eM@g.
+  ApiClient.prototype.detectPersonsInImage = async function (dataUrl) {
+    return this.request('/video/ai/detect', {
+      method: 'POST',
+      body: JSON.stringify({ image: dataUrl }),
+    });
+  };
+
   // ── WebRTC ──
 
   ApiClient.prototype.whepNegotiate = async function (cameraId, offerSdp) {

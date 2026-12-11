@@ -3,6 +3,8 @@
 // Routes REST : cameras CRUD, WebRTC, PTZ, snapshots, logs
 // ═══════════════════════════════════════════════════════════════
 
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import db from './database.js';
@@ -23,6 +25,7 @@ import {
   whepSchema,
 } from './schemas/video.js';
 import {
+  ARCHIVE_DIR,
   archiveStatus,
   ensureArchivePath,
   listArchiveSegments,
@@ -55,6 +58,16 @@ import {
   whepExchange,
   whepPlaybackExchange,
 } from './videoProxyService.js';
+import {
+  analyzeSegment,
+  cropImage,
+  DETECTION_RETENTION_DAYS,
+  DETECTIONS_DIR,
+  detectImage,
+  exportClip,
+  purgeDetectionFiles,
+  writeThumbnail,
+} from './videoAiService.js';
 
 // ── Purge des paths orphelins au démarrage du module ──
 // Une caméra supprimée avant le correctif de nettoyage, ou une base restaurée,
@@ -1472,6 +1485,242 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     } catch (error) {
       logger.warn(`Archive segment ${id}: ${error.message}`);
       res.status(502).json({ success: false, error: error.message });
+    }
+  });
+
+  // ── Détections locales (IA) ──
+  // Un modèle YOLOX tourne sur le serveur. Aucune image ne sort du réseau.
+  // L'analyse se fait sur les segments archivés, puis le résultat est rangé
+  // dans `video_detections`. Le suivi donne un numéro par personne.
+
+  /** Retrouve le fichier d'archive qui contient un instant donné. */
+  const findArchiveFile = async (cameraId, startIso) => {
+    const dir = join(ARCHIVE_DIR, `cam-${cameraId}-sub`);
+    let names;
+    try {
+      names = await readdir(dir);
+    } catch {
+      return null;
+    }
+    const target = new Date(startIso).getTime();
+    if (Number.isNaN(target)) return null;
+    let best = null;
+    for (const name of names) {
+      if (!name.endsWith('.mp4')) continue;
+      const match = name.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})/);
+      if (!match) continue;
+      const fileStart = new Date(
+        Number(match[1]),
+        Number(match[2]) - 1,
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        Number(match[6]),
+      ).getTime();
+      if (fileStart <= target && (!best || fileStart > best.start)) {
+        best = { start: fileStart, path: join(dir, name), name };
+      }
+    }
+    return best;
+  };
+
+  const detectionById = (req) => {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return null;
+    return db.prepare('SELECT * FROM video_detections WHERE id = ?').get(id) || null;
+  };
+
+  // Purge des vignettes et des détections au-delà de la rétention.
+  // Une vignette pèse quelques dizaines de Ko : sans purge, le dossier
+  // grossit sans fin. Les lignes sans vignette partent aussi.
+  const purgeOldDetections = async () => {
+    const cutoff = new Date(
+      Date.now() - DETECTION_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    try {
+      const files = await purgeDetectionFiles(DETECTION_RETENTION_DAYS);
+      const rows = db.prepare('DELETE FROM video_detections WHERE detected_at < ?').run(cutoff);
+      if (files.removed || rows.changes) {
+        logger.info(
+          `🧹 IA: purge de plus de ${DETECTION_RETENTION_DAYS} jours — ` +
+            `${files.removed} vignette(s), ${rows.changes} détection(s)`,
+        );
+      }
+    } catch (error) {
+      logger.warn(`Purge des détections IA impossible: ${error.message}`);
+    }
+  };
+  purgeOldDetections();
+  // unref() : ne pas retenir le processus en fin de test.
+  setInterval(purgeOldDetections, 6 * 60 * 60 * 1000).unref();
+
+  // Analyse d'une fenêtre d'enregistrement : personnes + suivi.
+  app.post('/api/video/cameras/:id/analyze', authenticateToken, requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const start = String(req.body?.start || '');
+    const duration = Math.min(Math.max(Number(req.body?.duration) || 120, 5), 1800);
+    if (isNaN(id) || !start || Number.isNaN(new Date(start).getTime())) {
+      return res.status(400).json({ success: false, error: 'Paramètres invalides' });
+    }
+    try {
+      const found = await findArchiveFile(id, start);
+      if (!found) {
+        return res
+          .status(404)
+          .json({ success: false, error: 'Aucun segment archivé pour cet instant' });
+      }
+      const startSec = Math.max(0, (new Date(start).getTime() - found.start) / 1000);
+      const result = await analyzeSegment({
+        cameraId: id,
+        filePath: found.path,
+        segmentStart: start,
+        startSec,
+        fps: 1,
+        maxFrames: duration,
+      });
+
+      const insert = db.prepare(`INSERT INTO video_detections
+        (camera_id, label, track_id, detected_at, segment_start, score, bbox, thumbnail)
+        VALUES (?, 'person', ?, ?, ?, ?, ?, ?)`);
+      let saved = 0;
+      for (const event of result.events) {
+        let thumbnail = null;
+        try {
+          thumbnail = await writeThumbnail(event, found.path);
+        } catch (error) {
+          logger.warn(`Vignette IA ${id}: ${error.message}`);
+        }
+        insert.run(
+          id,
+          event.trackId,
+          event.detectedAt,
+          start,
+          event.score,
+          JSON.stringify(event.bbox),
+          thumbnail,
+        );
+        saved += 1;
+      }
+      res.json({
+        success: true,
+        cameraId: id,
+        frames: result.frames,
+        persons: saved,
+        detections: result.events.map((event) => ({
+          detectedAt: event.detectedAt,
+          score: event.score,
+          trackId: event.trackId,
+        })),
+      });
+    } catch (error) {
+      logger.error('POST /api/video/cameras/:id/analyze:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Détections enregistrées pour une caméra et une date (heure locale).
+  app.get('/api/video/cameras/:id/detections', authenticateToken, requireAdmin, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const date = String(req.query.date || '');
+    if (isNaN(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ success: false, error: 'Paramètres invalides' });
+    }
+    try {
+      const rows = db
+        .prepare(
+          `SELECT id, camera_id, label, track_id, detected_at, score, bbox, thumbnail
+           FROM video_detections
+           WHERE camera_id = ?
+             AND substr(datetime(detected_at, 'localtime'), 1, 10) = ?
+           ORDER BY detected_at`,
+        )
+        .all(id, date);
+      // Pas de cache : une analyse ajoute des lignes a chaque passage.
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        cameraId: id,
+        date,
+        detections: rows.map((row) => ({ ...row, bbox: JSON.parse(row.bbox) })),
+      });
+    } catch (error) {
+      logger.error('GET /api/video/cameras/:id/detections:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+
+  // Vignette d'une détection.
+  app.get('/api/video/detections/:id/thumbnail', authenticateToken, requireAdmin, (req, res) => {
+    const row = detectionById(req);
+    if (!row || !row.thumbnail) {
+      return res.status(404).json({ success: false, error: 'Vignette absente' });
+    }
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.sendFile(join(DETECTIONS_DIR, row.thumbnail));
+  });
+
+  // Zoom : recadrage autour de la personne, agrandi sans perte visible.
+  app.get('/api/video/detections/:id/zoom', authenticateToken, requireAdmin, async (req, res) => {
+    const row = detectionById(req);
+    if (!row) return res.status(404).json({ success: false, error: 'Détection inconnue' });
+    const scale = Math.min(Math.max(Number(req.query.scale) || 3, 1), 6);
+    try {
+      const found = await findArchiveFile(row.camera_id, row.segment_start || row.detected_at);
+      if (!found) return res.status(404).json({ success: false, error: 'Segment absent' });
+      const offset = (new Date(row.detected_at).getTime() - found.start) / 1000;
+      const image = await cropImage(found.path, offset, JSON.parse(row.bbox), scale);
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.send(image);
+    } catch (error) {
+      logger.error('GET /api/video/detections/:id/zoom:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Export d'une séquence autour de la détection (fichier MP4).
+  app.get('/api/video/detections/:id/clip', authenticateToken, requireAdmin, async (req, res) => {
+    const row = detectionById(req);
+    if (!row) return res.status(404).json({ success: false, error: 'Détection inconnue' });
+    const seconds = Math.min(Math.max(Number(req.query.seconds) || 10, 2), 120);
+    try {
+      const found = await findArchiveFile(row.camera_id, row.segment_start || row.detected_at);
+      if (!found) return res.status(404).json({ success: false, error: 'Segment absent' });
+      const offset = Math.max(0, (new Date(row.detected_at).getTime() - found.start) / 1000 - 2);
+      const clip = await exportClip(found.path, offset, seconds);
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Content-Disposition', `attachment; filename="detection-${row.id}.mp4"`);
+      res.setHeader('Content-Length', String(clip.length));
+      res.send(clip);
+    } catch (error) {
+      logger.error('GET /api/video/detections/:id/clip:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Détection sur une image fournie : sert aux autres modules d'eM@g.
+  app.post('/api/video/ai/detect', authenticateToken, requireAdmin, async (req, res) => {
+    const image = String(req.body?.image || '');
+    const match = image.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
+    if (!match) {
+      return res.status(400).json({ success: false, error: 'Image base64 attendue' });
+    }
+    try {
+      const buffer = Buffer.from(match[2], 'base64');
+      if (buffer.length > 8 * 1024 * 1024) {
+        return res.status(413).json({ success: false, error: 'Image trop lourde (8 Mo max)' });
+      }
+      const detections = await detectImage(buffer, match[1]);
+      res.json({
+        success: true,
+        detections: detections.map((item) => ({
+          label: 'person',
+          score: Number(item.score.toFixed(3)),
+          bbox: item.bbox.map((value) => Math.round(value)),
+        })),
+      });
+    } catch (error) {
+      logger.error('POST /api/video/ai/detect:', error);
+      res.status(500).json({ success: false, error: error.message });
     }
   });
 

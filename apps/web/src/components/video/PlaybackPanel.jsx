@@ -9,11 +9,15 @@ import {
   Archive,
   Calendar,
   Clock,
+  Download,
   Film,
   Loader,
   Pause,
   Play,
+  Sparkles,
   Square,
+  X,
+  ZoomIn,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -40,6 +44,15 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
   // Archive du serveur : utilisée quand le NVR ne garde plus la date demandée.
   const [archiveSegments, setArchiveSegments] = useState([]);
   const [archiveUrl, setArchiveUrl] = useState(null);
+
+  // Détections locales (IA) : personnes trouvées dans les segments archivés.
+  const [detections, setDetections] = useState([]);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [detectionError, setDetectionError] = useState(null);
+  const [detectionRefresh, setDetectionRefresh] = useState(0);
+  const [activeDetection, setActiveDetection] = useState(null);
+  const [zoomScale, setZoomScale] = useState(3);
+  const [clipSeconds, setClipSeconds] = useState(10);
 
   // Commandes du lecteur : pause et position dans le segment.
   const [paused, setPaused] = useState(false);
@@ -89,16 +102,14 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
         if (!isMountedRef.current) return;
         const list = result.recordings || [];
         setRecordings(list);
-        setArchiveSegments([]);
-        if (list.length === 0) {
-          // Le NVR ne garde que quelques jours : on regarde l'archive du serveur.
-          const archive = await api.getArchiveSegments(cameraId, day).catch(() => null);
-          if (!isMountedRef.current) return;
-          const archived = archive?.segments || [];
-          setArchiveSegments(archived);
-          if (archived.length === 0) {
-            setSearchError('Aucun enregistrement trouvé pour cette date');
-          }
+        // Le NVR ne garde que quelques jours : on liste aussi l'archive du
+        // serveur. Elle sert au repli de relecture et à l'analyse IA.
+        const archive = await api.getArchiveSegments(cameraId, day).catch(() => null);
+        if (!isMountedRef.current) return;
+        const archived = archive?.segments || [];
+        setArchiveSegments(archived);
+        if (list.length === 0 && archived.length === 0) {
+          setSearchError('Aucun enregistrement trouvé pour cette date');
         }
       } catch (e) {
         if (!isMountedRef.current) return;
@@ -121,6 +132,47 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
     setPaused(false);
     setPositionSec(0);
   }, [stopWhep]);
+
+  // Charge les détections de la caméra et de la date choisies.
+  useEffect(() => {
+    if (!selectedCameraId) {
+      setDetections([]);
+      return undefined;
+    }
+    let alive = true;
+    api
+      .getVideoDetections(selectedCameraId, date)
+      .then((data) => {
+        if (alive) setDetections(data.detections || []);
+      })
+      .catch((error) => {
+        if (!alive) return;
+        setDetections([]);
+        setDetectionError(error?.message || 'Chargement des détections impossible');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedCameraId, date, detectionRefresh]);
+
+  // Analyse un segment archivé : les personnes sont détectées puis rangées.
+  const analyzeSegmentIA = useCallback(
+    async (segment) => {
+      if (!selectedCameraId) return;
+      setAnalyzing(true);
+      setDetectionError(null);
+      try {
+        const duration = Math.max(10, Math.min(120, Math.round(segment.duration)));
+        await api.analyzeRecording(selectedCameraId, segment.start, duration);
+        setDetectionRefresh((value) => value + 1);
+      } catch (error) {
+        setDetectionError(error.response?.data?.error || 'Analyse impossible');
+      } finally {
+        setAnalyzing(false);
+      }
+    },
+    [selectedCameraId],
+  );
 
   const handleSelectCamera = useCallback(
     (cameraId) => {
@@ -370,22 +422,131 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
           </div>
           <div className="playback-panel__segments">
             {archiveSegments.map((segment, i) => (
+              <div className="playback-panel__segment-row" key={i}>
+                <Button
+                  variant="ghost"
+                  className="playback-panel__segment-btn"
+                  onClick={() => startArchivePlayback(segment)}
+                >
+                  <Play size={12} />
+                  <span>
+                    {formatArchiveTime(segment.start)} →{' '}
+                    {formatArchiveTime(segment.start, segment.duration)}
+                  </span>
+                  <span className="playback-panel__segment-size">
+                    {Math.max(1, Math.round(segment.duration / 60))} min
+                  </span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="playback-panel__segment-ai"
+                  onClick={() => analyzeSegmentIA(segment)}
+                  disabled={analyzing}
+                  title="Détecter les personnes (IA locale)"
+                >
+                  {analyzing ? <Loader size={12} className="spin" /> : <Sparkles size={12} />}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Détections locales (IA) */}
+      <div className="playback-panel__ai">
+        <div className="playback-panel__timeline-header">
+          <Sparkles size={14} />
+          <span>
+            Détections (IA) — {detections.length} personne{detections.length > 1 ? 's' : ''} sur
+            cette date
+          </span>
+          {analyzing && <Loader size={12} className="spin" />}
+        </div>
+        {detections.length === 0 && !analyzing && (
+          <p className="playback-panel__ai-hint">
+            Cliquez sur l'étoile d'un segment archivé : les personnes sont détectées et suivies sur
+            le serveur, sans envoi à l'extérieur.
+          </p>
+        )}
+        {detections.length > 0 && (
+          <div className="playback-panel__ai-strip">
+            {detections.map((item) => (
               <Button
                 variant="ghost"
-                key={i}
-                className="playback-panel__segment-btn"
-                onClick={() => startArchivePlayback(segment)}
+                key={item.id}
+                className="playback-panel__ai-card"
+                onClick={() => setActiveDetection(item)}
+                title={`Personne ${item.trackId} à ${formatDetectionTime(item.detectedAt)}`}
               >
-                <Play size={12} />
-                <span>
-                  {formatArchiveTime(segment.start)} →{' '}
-                  {formatArchiveTime(segment.start, segment.duration)}
-                </span>
-                <span className="playback-panel__segment-size">
-                  {Math.max(1, Math.round(segment.duration / 60))} min
-                </span>
+                <img src={api.getDetectionThumbnailUrl(item.id)} alt="" loading="lazy" />
+                <span>{formatDetectionTime(item.detectedAt)}</span>
+                <span className="playback-panel__ai-score">{Math.round(item.score * 100)} %</span>
               </Button>
             ))}
+          </div>
+        )}
+        {detectionError && <p className="playback-panel__ai-error">{detectionError}</p>}
+      </div>
+
+      {/* Éditeur : zoom et export d'une détection */}
+      {activeDetection && (
+        <div className="playback-panel__editor" role="dialog" aria-modal="true">
+          <div className="playback-panel__editor-card">
+            <div className="playback-panel__editor-head">
+              <strong>
+                Personne {activeDetection.trackId} —{' '}
+                {formatDetectionTime(activeDetection.detectedAt)}
+              </strong>
+              <Button variant="ghost" onClick={() => setActiveDetection(null)} aria-label="Fermer">
+                <X size={16} />
+              </Button>
+            </div>
+            <img
+              className="playback-panel__editor-image"
+              src={api.getDetectionZoomUrl(activeDetection.id, zoomScale)}
+              alt="Personne détectée"
+            />
+            <div className="playback-panel__editor-zoom">
+              <ZoomIn size={14} />
+              <input
+                type="range"
+                min="1"
+                max="6"
+                step="1"
+                value={zoomScale}
+                onChange={(event) => setZoomScale(Number(event.target.value))}
+              />
+              <span>x{zoomScale}</span>
+            </div>
+            <div className="playback-panel__editor-actions">
+              <a
+                className="playback-panel__editor-link"
+                href={api.getDetectionZoomUrl(activeDetection.id, zoomScale)}
+                download={`personne-${activeDetection.id}.jpg`}
+              >
+                <Download size={14} /> Image
+              </a>
+              <a
+                className="playback-panel__editor-link"
+                href={api.getDetectionClipUrl(activeDetection.id, clipSeconds)}
+                download={`detection-${activeDetection.id}.mp4`}
+              >
+                <Download size={14} /> Séquence
+              </a>
+              {[5, 10, 30].map((value) => (
+                <Button
+                  key={value}
+                  variant="ghost"
+                  className={`playback-panel__editor-duration${
+                    clipSeconds === value ? ' is-active' : ''
+                  }`}
+                  onClick={() => setClipSeconds(value)}
+                  aria-pressed={clipSeconds === value}
+                >
+                  {value} s
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -508,6 +669,17 @@ function parseTime(dateStr) {
 function formatArchiveTime(isoStart, offsetSeconds = 0) {
   const date = new Date(new Date(isoStart).getTime() + offsetSeconds * 1000);
   return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+// Heure:minute:seconde d'une détection (heure locale du poste).
+function formatDetectionTime(isoValue) {
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 }
 
 function formatClock(totalSeconds) {

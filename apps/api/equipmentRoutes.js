@@ -1959,11 +1959,20 @@ export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) 
 
       let photos = [];
       let logos = [];
+      const photoVersions = {};
 
       try {
         photos = readdirSync(photosDir)
           .filter((f) => /\.(jpg|jpeg|png|gif|webp|avif)$/i.test(f))
           .slice(0, 500);
+        // Version de chaque photo (mtime) : cle de cache cote front.
+        for (const f of photos) {
+          try {
+            photoVersions[f] = Math.floor(statSync(join(photosDir, f)).mtimeMs);
+          } catch (_e) {
+            /* fichier illisible : pas de version */
+          }
+        }
       } catch (_e) {
         /* dossier inexistant */
       }
@@ -1976,7 +1985,7 @@ export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) 
         /* dossier inexistant */
       }
 
-      res.json({ photos, logos });
+      res.json({ photos, logos, photoVersions });
     } catch (error) {
       logger.error(error);
       res.status(500).json({ success: false, error: 'Erreur serveur interne' });

@@ -74,8 +74,27 @@ function staleAssetReload() {
 
 // Plugin : headers de cache intelligents (HTML = no-cache, assets hashés = immutable)
 function smartCacheHeaders() {
+  // Photo versionnée : même règle côté serveur de dev (Vite sert /Photos/).
+  const versionedPhoto = (url) => /\/Photos\/[^?]*[?&]v=[^&]+/.test(url || '');
+  const forceLongCache = (res) => {
+    const origSetHeader = res.setHeader.bind(res);
+    res.setHeader = (name, value) => {
+      if (String(name).toLowerCase() === 'cache-control') {
+        return origSetHeader(name, 'public, max-age=31536000, immutable');
+      }
+      return origSetHeader(name, value);
+    };
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  };
   return {
     name: 'smart-cache-headers',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!versionedPhoto(req.url)) return next();
+        forceLongCache(res);
+        next();
+      });
+    },
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url || '';
@@ -84,6 +103,10 @@ function smartCacheHeaders() {
           if (name.toLowerCase() === 'cache-control') {
             // Assets avec hash → cache longue durée (le hash change à chaque build)
             if (url.startsWith('/assets/') && /-[a-zA-Z0-9_]{6,}\.(js|css|woff2?|ttf|svg|png|jpg|webp)$/.test(url)) {
+              return origSetHeader(name, 'public, max-age=31536000, immutable');
+            }
+            // Photo versionnée (?v=…) → cache long : l'URL change avec le fichier
+            if (/\/Photos\/[^?]*[?&]v=[^&]+/.test(url)) {
               return origSetHeader(name, 'public, max-age=31536000, immutable');
             }
             // HTML et autres → pas de cache

@@ -1,4 +1,5 @@
 // API — Parc Matériel (Catégories, Items, SAV, Listes, Photos, Assignments)
+import { setPhotoVersions } from '../photoThumb';
 
 export function registerEquipmentMethods(ApiClient) {
   Object.assign(ApiClient.prototype, {
@@ -184,7 +185,10 @@ export function registerEquipmentMethods(ApiClient) {
 
     // Photos
     async getEquipmentPhotos() {
-      return this.request('/equipment-photos');
+      const data = await this.request('/equipment-photos');
+      // Versions (mtime) des photos : cle de cache des URLs de vignette.
+      setPhotoVersions(data?.photoVersions);
+      return data;
     },
     async uploadEquipmentPhotos(files) {
       const formData = new FormData();

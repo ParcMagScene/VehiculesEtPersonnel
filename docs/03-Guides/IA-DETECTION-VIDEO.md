@@ -177,7 +177,10 @@ n'est gardée que si le centre de sa boîte tombe dans une zone active.
 - `PUT /api/video/cameras/:id/zones` remplace la liste (`{ "zones": [] }`
   l'efface).
 
-L'interface de dessin sur l'image de la caméra n'est pas encore livrée.
+Le dessin se fait dans la fiche de la caméra (Paramètres → Caméras vidéo).
+On trace un rectangle sur l'image, on nomme la zone, puis on l'enregistre.
+Une zone tracée mais non enregistrée déclenche une alerte si l'on ferme la
+fiche.
 
 ## Limites connues
 

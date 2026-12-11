@@ -137,6 +137,21 @@ export function registerVideoMethods(ApiClient) {
     return URL.createObjectURL(blob);
   };
 
+  // ── Zones de détection ──
+
+  ApiClient.prototype.getCameraZones = async function (cameraId) {
+    const data = await this.request(`/video/cameras/${cameraId}/zones`);
+    return data.zones || [];
+  };
+
+  ApiClient.prototype.updateCameraZones = async function (cameraId, zones) {
+    const data = await this.request(`/video/cameras/${cameraId}/zones`, {
+      method: 'PUT',
+      body: JSON.stringify({ zones }),
+    });
+    return data.zones || [];
+  };
+
   // ── Admin ──
 
   ApiClient.prototype.getVideoLogs = async function (params = {}) {

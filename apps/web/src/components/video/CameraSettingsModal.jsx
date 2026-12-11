@@ -19,6 +19,7 @@ import {
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
 import CameraThumb from './CameraThumb';
+import CameraZonesEditor from './CameraZonesEditor';
 
 const BRANDS = ['generic', 'Hikvision', 'Dahua', 'Ezviz', 'Amcrest', 'Axis', 'ONVIF'];
 
@@ -46,6 +47,24 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const { guardClose } = useDirtyForm(form, { confirmer: confirm });
   const safeClose = guardClose(onClose);
+  const [zonesDirty, setZonesDirty] = useState(false);
+  // Une zone tracée mais non enregistrée est perdue à la fermeture : on
+  // demande confirmation, comme pour le reste du formulaire.
+  const closeModal = () => {
+    if (!zonesDirty) {
+      safeClose();
+      return;
+    }
+    confirm({
+      title: 'Zones non enregistrées',
+      message: 'Une zone vient d’être tracée mais n’est pas enregistrée. Fermer sans enregistrer ?',
+      confirmLabel: 'Fermer sans enregistrer',
+      cancelLabel: 'Continuer l’édition',
+      variant: 'danger',
+      destructive: true,
+      onConfirm: onClose,
+    });
+  };
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -104,7 +123,7 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
     <>
       <ModalLayout
         open
-        onClose={safeClose}
+        onClose={closeModal}
         title={camera?.id ? 'Modifier la caméra' : 'Ajouter une caméra'}
         size="lg"
         bodyClassName="camera-settings-form"
@@ -121,7 +140,7 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
               </Button>
             )}
             <div style={{ flex: 1 }} />
-            <Button variant="ghost" onClick={safeClose} type="button">
+            <Button variant="ghost" onClick={closeModal} type="button">
               Annuler
             </Button>
             <Button
@@ -155,6 +174,9 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
                 </Button>
               </div>
             </div>
+          )}
+          {camera?.id && (
+            <CameraZonesEditor key={camera.id} camera={camera} onDirtyChange={setZonesDirty} />
           )}
           <div className="form-row">
             <FormField className="form-group" label="Nom" required>

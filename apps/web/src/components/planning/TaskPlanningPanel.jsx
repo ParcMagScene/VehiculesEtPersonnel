@@ -994,6 +994,22 @@ function TaskPlanningPanel({
     },
     [openEventTaskModal],
   );
+
+  // Bouton « Tâches » de l'en-tête de groupe (vue jour) : ouvre le modal de
+  // planification des étapes de l'affaire, ancre sur le jour ouvert.
+  const openAffaireTasksFromGroup = useCallback(
+    (group) => {
+      const affaire = affaireByNum.get(group.num);
+      openAffaireTaskModal({
+        ...(affaire || {}),
+        numeroAffaire: group.num,
+        type: affaire?.type || group.type,
+        client: affaire?.client || group.name,
+        dateDebut: selectedDate,
+      });
+    },
+    [affaireByNum, openAffaireTaskModal, selectedDate],
+  );
   const icalToGoogleLike = useCallback((ev) => {
     const s = ev.start || '',
       e = ev.end || '';
@@ -1404,6 +1420,7 @@ function TaskPlanningPanel({
           grouped={grouped}
           affaireGroups={affaireGroups}
           groupedTaskIds={groupedTaskIds}
+          onOpenAffaireTasks={openAffaireTasksFromGroup}
           affairesBySection={affairesBySection}
           googleRdvEvents={googleRdvEvents}
           mergedOtherEvents={mergedOtherEvents}

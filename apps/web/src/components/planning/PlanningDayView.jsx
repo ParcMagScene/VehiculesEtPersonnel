@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Edit2,
   Link,
+  ListChecks,
   Plus,
   RefreshCw,
   Repeat,
@@ -505,6 +506,7 @@ const PlanningDayView = React.memo(function PlanningDayView({
   grouped,
   affaireGroups = [],
   groupedTaskIds,
+  onOpenAffaireTasks,
   affairesBySection,
   googleRdvEvents,
   mergedOtherEvents,
@@ -603,6 +605,16 @@ const PlanningDayView = React.memo(function PlanningDayView({
                 <span className="affaire-group-count">
                   {group.tasks.length} tâches · ordre du workflow
                 </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="affaire-group-tasks-btn"
+                  style={{ marginLeft: 'auto' }}
+                  title="Planifier les autres tâches de cette affaire"
+                  onClick={() => onOpenAffaireTasks?.(group)}
+                >
+                  <ListChecks size={14} /> Tâches
+                </Button>
               </div>
               <div className="affaire-group-tasks">
                 {group.tasks.map((task) => renderTaskRow(task))}

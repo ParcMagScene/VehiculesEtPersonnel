@@ -545,42 +545,54 @@ export async function fetchSnapshot(camera, password) {
   const pass = password || '';
   const ip = camera.ip;
   const httpPort = camera.http_port || 80;
+  const ch = camera.channel || 1;
 
-  let url;
-  if (camera.snapshot_path) {
-    url = `http://${ip}:${httpPort}${camera.snapshot_path}`;
-  } else if (brand.includes('hikvision') || brand.includes('ezviz')) {
-    const ch = camera.channel || 1;
-    url = `http://${ip}:${httpPort}/ISAPI/Streaming/channels/${ch}01/picture`;
+  // Chemin par defaut selon la marque.
+  let defaultPath;
+  if (brand.includes('hikvision') || brand.includes('ezviz')) {
+    defaultPath = `/ISAPI/Streaming/channels/${ch}01/picture`;
   } else if (brand.includes('dahua') || brand.includes('amcrest')) {
-    const ch = camera.channel || 1;
-    url = `http://${ip}:${httpPort}/cgi-bin/snapshot.cgi?channel=${ch}`;
+    defaultPath = `/cgi-bin/snapshot.cgi?channel=${ch}`;
   } else if (brand.includes('axis')) {
-    url = `http://${ip}:${httpPort}/axis-cgi/jpg/image.cgi`;
+    defaultPath = '/axis-cgi/jpg/image.cgi';
   } else {
-    url = `http://${ip}:${httpPort}/snapshot.jpg`;
+    defaultPath = '/snapshot.jpg';
   }
+
+  // Un chemin personnalise peut etre faux (marque changee, chemin recopie).
+  // On l essaie d abord, puis le chemin par defaut de la marque.
+  const paths = camera.snapshot_path
+    ? [camera.snapshot_path, defaultPath].filter(
+        (path, index, list) => list.indexOf(path) === index,
+      )
+    : [defaultPath];
 
   const authHeader = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
-
-  try {
-    const res = await fetch(url, {
-      headers: { Authorization: authHeader },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (!res.ok) return null;
-    const buffer = Buffer.from(await res.arrayBuffer());
-    const contentType = res.headers.get('content-type') || 'image/jpeg';
-    return { buffer, contentType };
-  } catch (e) {
-    clearTimeout(timeout);
-    logger.warn(`Snapshot failed for ${camera.name}: ${e.message}`);
-    return null;
+  for (const path of paths) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(`http://${ip}:${httpPort}${path}`, {
+        headers: { Authorization: authHeader },
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (!res.ok) continue;
+      const contentType = res.headers.get('content-type') || 'image/jpeg';
+      // Certains NVR repondent 200 avec un message texte au lieu d une image.
+      if (!contentType.startsWith('image/')) {
+        logger.warn(`Snapshot refuse par ${camera.name} (${path}): ${contentType}`);
+        continue;
+      }
+      const buffer = Buffer.from(await res.arrayBuffer());
+      return { buffer, contentType };
+    } catch (e) {
+      clearTimeout(timeout);
+      logger.warn(`Snapshot failed for ${camera.name} (${path}): ${e.message}`);
+    }
   }
+  return null;
 }
 
 // ── Commandes PTZ ──

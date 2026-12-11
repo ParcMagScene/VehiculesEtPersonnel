@@ -1,0 +1,369 @@
+/* ═══════════════════════════════════════════════════════════════
+   CameraPlanView.css — Vue Plan des caméras
+   ═══════════════════════════════════════════════════════════════ */
+
+.camera-plan {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3);
+}
+
+.camera-plan--loading {
+  align-items: center;
+  justify-content: center;
+  color: var(--theme-text-muted);
+}
+
+.camera-plan__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.camera-plan__floors {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.camera-plan__hint {
+  flex: 1;
+  margin: 0;
+  min-width: 220px;
+  color: var(--theme-text-muted);
+  font-size: var(--font-sm);
+}
+
+.camera-plan__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.camera-plan__saved {
+  margin: 0;
+  color: var(--theme-cyan-border);
+  font-size: var(--font-sm);
+}
+
+.camera-plan__body {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.camera-plan__canvas {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--glass-light);
+  border-radius: var(--radius-md, 6px);
+  background: var(--theme-bg-darker);
+  overflow: auto;
+}
+
+.camera-plan__canvas:focus-visible {
+  outline: 2px solid var(--theme-cyan-border);
+  outline-offset: 2px;
+}
+
+.camera-plan__svg {
+  width: 100%;
+  max-height: 100%;
+  touch-action: none;
+}
+
+.camera-plan__floor {
+  fill: rgba(15, 23, 42, 0.4);
+}
+
+.camera-plan__zone {
+  fill-opacity: 0.18;
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+  stroke: currentcolor;
+}
+
+.camera-plan__cam {
+  cursor: grab;
+}
+
+.camera-plan__cam:active {
+  cursor: grabbing;
+}
+
+.camera-plan__cone {
+  fill: currentcolor;
+  fill-opacity: 0.28;
+  stroke: currentcolor;
+  stroke-opacity: 0.75;
+  stroke-width: 1.5;
+}
+
+.camera-plan__dot {
+  fill: currentcolor;
+  stroke: var(--theme-bg-darker);
+  stroke-width: 2;
+}
+
+.camera-plan__cam--online {
+  color: var(--theme-success-border, #22c55e);
+}
+
+.camera-plan__cam--offline {
+  color: var(--theme-text-muted);
+}
+
+.camera-plan__cam--error {
+  color: var(--theme-danger-border, #ef4444);
+}
+
+.camera-plan__cam.is-selected .camera-plan__dot {
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.camera-plan__name {
+  fill: var(--theme-text-primary);
+  font-size: 18px;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--theme-bg-darker);
+  stroke-width: 4px;
+}
+
+.camera-plan__handle line {
+  stroke: #fff;
+  stroke-opacity: 0.6;
+  stroke-dasharray: 5 4;
+  stroke-width: 2;
+}
+
+.camera-plan__handle circle {
+  fill: #fff;
+  cursor: crosshair;
+}
+
+.camera-plan__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 260px;
+  min-height: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--glass-light);
+  border-radius: var(--radius-md, 6px);
+  background: var(--theme-bg-darker);
+  overflow: auto;
+}
+
+.camera-plan__side-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-sm);
+}
+
+.camera-plan__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.camera-plan__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.camera-plan__item:hover {
+  background: var(--glass-light);
+}
+
+.camera-plan__item.is-selected {
+  border-color: var(--theme-cyan-border);
+  background: var(--glass-light);
+}
+
+.camera-plan__item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.camera-plan__item-name {
+  overflow: hidden;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camera-plan__item-meta {
+  color: var(--theme-text-muted);
+  font-size: var(--font-xs);
+}
+
+.camera-plan__status {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--theme-text-muted);
+}
+
+.camera-plan__status--online {
+  background: var(--theme-success-border, #22c55e);
+}
+
+.camera-plan__status--error {
+  background: var(--theme-danger-border, #ef4444);
+}
+
+.camera-plan__editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--glass-light);
+  border-radius: var(--radius-md, 6px);
+  background: var(--theme-bg-darker);
+}
+
+.camera-plan__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--theme-text-muted);
+  font-size: var(--font-sm);
+}
+
+.camera-plan__angle {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-sm);
+  text-align: right;
+}
+
+/* Miniature de caméra */
+.camera-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--glass-light);
+  border-radius: var(--radius-sm, 4px);
+  background: #000;
+  flex-shrink: 0;
+}
+
+.camera-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-thumb__icon,
+.camera-thumb--empty {
+  color: var(--theme-text-muted);
+}
+
+@media (max-width: 900px) {
+  .camera-plan__body {
+    flex-direction: column;
+  }
+
+  .camera-plan__side {
+    width: 100%;
+    max-height: 240px;
+  }
+}
+
+.camera-plan__nudge {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* Aperçu dans la fiche de configuration */
+.camera-settings__preview {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--glass-light);
+  border-radius: var(--radius-md, 6px);
+  background: var(--theme-bg-darker);
+}
+
+.camera-settings__preview-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.camera-settings__preview-hint {
+  color: var(--theme-text-muted);
+  font-size: var(--font-xs);
+}
+
+/* Colonne Aperçu du tableau d administration */
+.cam-admin__thumb-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.camera-plan__nudge {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* Aperçu dans la fiche de configuration */
+.camera-settings__preview {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--glass-light);
+  border-radius: var(--radius-md, 6px);
+  background: var(--theme-bg-darker);
+}
+
+.camera-settings__preview-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.camera-settings__preview-hint {
+  color: var(--theme-text-muted);
+  font-size: var(--font-xs);
+}
+
+/* Colonne Aperçu du tableau d administration */
+.cam-admin__thumb-cell {
+  width: 1%;
+  white-space: nowrap;
+}

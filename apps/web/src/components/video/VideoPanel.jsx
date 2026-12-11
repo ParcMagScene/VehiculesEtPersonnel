@@ -11,6 +11,7 @@ import {
   Grid,
   LayoutGrid,
   List,
+  Map,
   Maximize2,
   Monitor,
   RefreshCw,
@@ -37,6 +38,7 @@ import { useProxyStatus } from '../../hooks/useProxyStatus';
 import { usePTZ } from '../../hooks/usePTZ';
 import { useToast } from '../../hooks/useToast';
 import CameraGrid from './CameraGrid';
+import CameraPlanView from './CameraPlanView';
 import CameraPTZControls from './CameraPTZControls';
 import PlaybackPanel from './PlaybackPanel';
 import PresetPanel from './PresetPanel';
@@ -238,6 +240,12 @@ const VideoPanel = () => {
                 title: 'Presets multi-caméras',
                 'aria-label': 'Presets multi-caméras',
               },
+              {
+                value: 'plan',
+                icon: Map,
+                title: 'Plan des caméras',
+                'aria-label': 'Plan des caméras',
+              },
             ]}
           />
 
@@ -382,6 +390,8 @@ const VideoPanel = () => {
           />
         </div>
       )}
+
+      {viewMode === 'plan' && <CameraPlanView cameras={cameras} onSaved={refresh} />}
 
       {viewMode === 'list' && (
         <div className="video-panel__list">

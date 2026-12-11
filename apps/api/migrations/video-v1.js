@@ -6,6 +6,11 @@
 import logger from '../logger.js';
 
 export function runVideoMigrations(db) {
+  // ─── 0. Position des caméras sur le plan du dépôt ───
+  // `plan_x` et `plan_y` sont en coordonnées du plan (viewBox du JSON des
+  // zones) ; `plan_angle` est l'orientation en degrés, 0 = vers le haut.
+  ensureCameraPlanColumns(db);
+
   // ─── 1. Table cameras ───
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS cameras (
@@ -182,5 +187,27 @@ export function runVideoMigrations(db) {
     );
   } catch (_) {
     /* ignore */
+  }
+}
+
+/** Ajouter une colonne seulement si elle manque (migration idempotente). */
+function ensureColumn(db, table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (columns.some((c) => c.name === column)) return false;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  return true;
+}
+
+export function ensureCameraPlanColumns(db) {
+  try {
+    const added = [
+      ensureColumn(db, 'cameras', 'plan_floor', "TEXT DEFAULT 'RDC'"),
+      ensureColumn(db, 'cameras', 'plan_x', 'REAL'),
+      ensureColumn(db, 'cameras', 'plan_y', 'REAL'),
+      ensureColumn(db, 'cameras', 'plan_angle', 'INTEGER DEFAULT 0'),
+    ].filter(Boolean).length;
+    if (added > 0) logger.info(`  ✅ Migration video: ${added} colonne(s) de plan ajoutée(s)`);
+  } catch (e) {
+    logger.warn('Migration video plan:', e.message);
   }
 }

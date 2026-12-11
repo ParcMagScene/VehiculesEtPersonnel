@@ -28,6 +28,10 @@ export const cameraCreateSchema = z
     snapshot_path: optStr(1000),
     notes: optStr(5000),
     channel: z.coerce.number().int().min(1).optional().default(1),
+    plan_floor: optStr(10),
+    plan_x: z.coerce.number().min(0).max(10000).optional().nullable(),
+    plan_y: z.coerce.number().min(0).max(10000).optional().nullable(),
+    plan_angle: z.coerce.number().int().min(0).max(359).optional().nullable(),
   })
   .passthrough();
 
@@ -53,6 +57,10 @@ export const cameraUpdateSchema = z
     notes: optStr(5000),
     sort_order: optInt,
     channel: z.coerce.number().int().min(1).optional().nullable(),
+    plan_floor: optStr(10),
+    plan_x: z.coerce.number().min(0).max(10000).optional().nullable(),
+    plan_y: z.coerce.number().min(0).max(10000).optional().nullable(),
+    plan_angle: z.coerce.number().int().min(0).max(359).optional().nullable(),
   })
   .passthrough();
 

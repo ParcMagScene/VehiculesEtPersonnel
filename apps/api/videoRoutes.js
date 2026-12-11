@@ -45,6 +45,7 @@ import {
   whepExchange,
   whepPlaybackExchange,
 } from './videoProxyService.js';
+import { ensureCameraPlanColumns } from './migrations/video-v1.js';
 
 // ── Purge des paths orphelins au démarrage du module ──
 // Une caméra supprimée avant le correctif de nettoyage, ou une base restaurée,
@@ -229,6 +230,10 @@ export function resolveCameraUpdate(existing, input = {}) {
 }
 
 export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
+  // Les colonnes de position sur le plan doivent exister, meme sur une base
+  // creee sans migration (tests). L appel est idempotent.
+  ensureCameraPlanColumns(db);
+
   // ═══ Garde d'accès ═══
   // Le module est réservé aux administrateurs dans l'interface : toutes les
   // routes utilisateur portent `requireAdmin`, y compris le cycle de vie du
@@ -250,6 +255,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         SELECT id, name, brand, model, ip, rtsp_url, rtsp_port, http_port,
                username, password_encrypted, ptz_supported, location, affaire_id,
                zone, enabled, stream_profile, channel, status, sort_order, notes,
+               plan_floor, plan_x, plan_y, plan_angle,
                last_seen, created_at, updated_at
         FROM cameras ORDER BY sort_order, name
       `,
@@ -279,7 +285,8 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         SELECT id, name, brand, model, ip, rtsp_url, rtsp_port, http_port,
                username, password_encrypted, ptz_supported, location, affaire_id,
                zone, enabled, stream_profile, snapshot_path, channel, status,
-               sort_order, notes, last_seen, created_at, updated_at
+               sort_order, notes, plan_floor, plan_x, plan_y, plan_angle,
+               last_seen, created_at, updated_at
         FROM cameras WHERE id = ?
       `,
         )
@@ -319,6 +326,10 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
           snapshot_path,
           notes,
           channel,
+          plan_floor,
+          plan_x,
+          plan_y,
+          plan_angle,
         } = req.body;
 
         if (!name || !ip)
@@ -336,8 +347,9 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
             `
         INSERT INTO cameras (name, brand, model, ip, rtsp_url, rtsp_port, http_port,
           username, password_encrypted, ptz_supported, location, affaire_id, zone,
-          enabled, stream_profile, snapshot_path, notes, channel)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          enabled, stream_profile, snapshot_path, notes, channel,
+          plan_floor, plan_x, plan_y, plan_angle)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
           )
           .run(
@@ -359,6 +371,10 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
             snapshot_path || null,
             notes || null,
             channel || 1,
+            plan_floor || 'RDC',
+            plan_x ?? null,
+            plan_y ?? null,
+            plan_angle ?? 0,
           );
 
         const camera = db.prepare('SELECT * FROM cameras WHERE id = ?').get(result.lastInsertRowid);
@@ -412,6 +428,10 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
           notes,
           sort_order,
           channel,
+          plan_floor,
+          plan_x,
+          plan_y,
+          plan_angle,
         } = req.body;
 
         // Chiffrer le nouveau mot de passe seulement s'il est fourni.
@@ -429,7 +449,8 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
           name = ?, brand = ?, model = ?, ip = ?, rtsp_url = ?, rtsp_port = ?,
           http_port = ?, username = ?, password_encrypted = ?, ptz_supported = ?,
           location = ?, affaire_id = ?, zone = ?, enabled = ?, stream_profile = ?,
-          snapshot_path = ?, notes = ?, sort_order = ?, channel = ?, updated_at = datetime('now')
+          snapshot_path = ?, notes = ?, sort_order = ?, channel = ?,
+          plan_floor = ?, plan_x = ?, plan_y = ?, plan_angle = ?, updated_at = datetime('now')
         WHERE id = ?
       `,
         ).run(
@@ -452,6 +473,10 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
           notes ?? existing.notes,
           sort_order ?? existing.sort_order,
           channel ?? existing.channel ?? 1,
+          plan_floor ?? existing.plan_floor ?? 'RDC',
+          plan_x ?? existing.plan_x ?? null,
+          plan_y ?? existing.plan_y ?? null,
+          plan_angle ?? existing.plan_angle ?? 0,
           id,
         );
 
@@ -686,7 +711,10 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         const camera = db.prepare('SELECT * FROM cameras WHERE id = ? AND enabled = 1').get(id);
         if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
 
-        const pwd = decryptPassword(camera.password_encrypted) || '';
+        // Meme chaine que les autres appels : un mot de passe peut vivre
+        // seulement dans l URL RTSP enregistree.
+        const pwd =
+          decryptPassword(camera.password_encrypted) || extractPasswordFromRtspUrl(camera) || '';
         const snapshot = await fetchSnapshot(camera, pwd);
 
         if (!snapshot)

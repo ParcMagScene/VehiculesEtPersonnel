@@ -13,6 +13,7 @@ import { Button, InlineAlert, Spinner, Tooltip } from '@/design-system';
 import { useCameraList } from '../../hooks/useCameraList';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useToast } from '../../hooks/useToast';
+import CameraThumb from './CameraThumb';
 
 const CameraSettingsModal = lazy(() => import('./CameraSettingsModal'));
 
@@ -161,6 +162,7 @@ const VideoCamerasAdmin = () => {
           <table className="cam-admin__table">
             <thead>
               <tr>
+                <th>Aperçu</th>
                 <th>Caméra</th>
                 <th>État</th>
                 <th>Réseau</th>
@@ -172,6 +174,9 @@ const VideoCamerasAdmin = () => {
             <tbody>
               {filtered.map((cam) => (
                 <tr key={cam.id} className={cam.enabled ? '' : 'cam-admin__row--off'}>
+                  <td className="cam-admin__thumb-cell">
+                    <CameraThumb camera={cam} width={88} height={50} />
+                  </td>
                   <td>
                     <div className="cam-admin__name">{cam.name}</div>
                     <div className="cam-admin__muted">

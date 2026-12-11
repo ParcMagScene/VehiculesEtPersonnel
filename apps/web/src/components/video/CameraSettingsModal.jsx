@@ -2,7 +2,7 @@
 // CameraSettingsModal.jsx — Modal de configuration d'une caméra
 // ═══════════════════════════════════════════════════════════════
 
-import { Save, TestTube2, Trash2 } from 'lucide-react';
+import { RefreshCw, Save, TestTube2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -18,6 +18,7 @@ import {
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
+import CameraThumb from './CameraThumb';
 
 const BRANDS = ['generic', 'Hikvision', 'Dahua', 'Ezviz', 'Amcrest', 'Axis', 'ONVIF'];
 
@@ -49,6 +50,7 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
   const [testResult, setTestResult] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [previewKey, setPreviewKey] = useState(0);
   const hasStoredPassword = !!camera?.hasPassword;
   const hasCustomRtspUrl = !!camera?.hasCustomRtspUrl;
 
@@ -134,6 +136,26 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
       >
         <form onSubmit={handleSubmit}>
           {saveError && <InlineAlert>{saveError}</InlineAlert>}
+          {camera?.id && (
+            <div className="camera-settings__preview">
+              <CameraThumb camera={camera} width={240} height={135} refreshKey={previewKey} />
+              <div className="camera-settings__preview-side">
+                <strong>{camera.name}</strong>
+                <span className="camera-settings__preview-hint">
+                  Image du flux enregistré, mise à jour par la caméra.
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onClick={() => setPreviewKey((key) => key + 1)}
+                  aria-label="Rafraîchir l’aperçu"
+                >
+                  <RefreshCw size={14} /> Rafraîchir l’aperçu
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="form-row">
             <FormField className="form-group" label="Nom" required>
               <Input

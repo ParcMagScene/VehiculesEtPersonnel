@@ -115,7 +115,8 @@ function getKeyBuffer() {
   if (_keyBuffer) return _keyBuffer;
   // Fallback : lire la clé directement depuis le fichier .env si dotenv n'a pas chargé
   if (!process.env.VIDEO_CIPHER_KEY) {
-    for (const envName of ['.env.development', '.env']) {
+    // Uniquement `.env` : PROD ne doit pas lire la cle de DEV.
+    for (const envName of ['.env']) {
       try {
         const content = fs.readFileSync(join(__dir, envName), 'utf8');
         const match = content.match(/^VIDEO_CIPHER_KEY=(.+)$/m);
@@ -295,9 +296,50 @@ export function buildRtspUrl(camera, password) {
   return `rtsp://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${camera.ip}:${port}${path}`;
 }
 
+// ── Préfixe des noms de flux ──
+// DEV et PROD partagent un seul MediaMTX. Sans préfixe, un nettoyage lancé
+// depuis DEV supprimait les paths `cam-<id>` et `playback-<id>` de PROD.
+// `VIDEO_STREAM_PREFIX` vaut `dev` ou `prod` ; vide conserve l'ancien nom.
+export function normalizeStreamPrefix(value) {
+  const raw = String(value || '')
+    .trim()
+    .toLowerCase();
+  if (!raw) return '';
+  return raw.endsWith('-') ? raw : `${raw}-`;
+}
+
+// Lu à chaque appel : `dotenv` est chargé par `database.js`, et l'ordre des
+// imports ne doit pas décider du nom des paths.
+function currentPrefix() {
+  return normalizeStreamPrefix(process.env.VIDEO_STREAM_PREFIX);
+}
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Nom du path MediaMTX d'une caméra (`<prefix>cam-<id>` ou `<prefix>playback-<id>`). */
+export function streamNameFor(cameraId, kind = 'cam') {
+  return `${currentPrefix()}${kind}-${cameraId}`;
+}
+
+export function getStreamPrefix() {
+  return currentPrefix();
+}
+
+/**
+ * Relecture d'un nom de path. Renvoie l'identifiant de caméra, ou null si le
+ * path n'appartient pas à cet environnement (autre préfixe, ou nom inconnu).
+ */
+export function parseStreamName(name, prefix = currentPrefix()) {
+  const pattern = new RegExp(`^${escapeRegex(prefix)}(?:cam|playback)-(\\d+)$`);
+  const match = pattern.exec(String(name || ''));
+  return match ? match[1] : null;
+}
+
 // ── Enregistrer une source RTSP dans MediaMTX ──
 export async function registerStreamInProxy(cameraId, rtspUrl) {
-  const streamName = `cam-${cameraId}`;
+  const streamName = streamNameFor(cameraId);
   try {
     // Ajouter le path dans MediaMTX via son API
     const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/add/${streamName}`, {
@@ -320,14 +362,14 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
         body: JSON.stringify({ source: rtspUrl }),
       });
       if (!res2.ok) {
-        logger.warn(`MediaMTX: impossible d'enregistrer cam-${cameraId}: ${res2.status}`);
+        logger.warn(`MediaMTX: impossible d'enregistrer ${streamName}: ${res2.status}`);
         return false;
       }
     }
-    logger.info(`📹 Stream cam-${cameraId} enregistré dans MediaMTX`);
+    logger.info(`📹 Stream ${streamName} enregistré dans MediaMTX`);
     return true;
   } catch (e) {
-    logger.warn(`MediaMTX non disponible pour cam-${cameraId}: ${e.message}`);
+    logger.warn(`MediaMTX non disponible pour ${streamName}: ${e.message}`);
     return false;
   }
 }
@@ -338,7 +380,7 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
 // Best-effort : un proxy arrêté ne doit pas empêcher la suppression en base.
 export async function removeStreamFromProxy(cameraId) {
   const results = [];
-  for (const streamName of [`cam-${cameraId}`, `playback-${cameraId}`]) {
+  for (const streamName of [streamNameFor(cameraId), streamNameFor(cameraId, 'playback')]) {
     try {
       const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${streamName}`, {
         method: 'DELETE',
@@ -370,6 +412,8 @@ export async function removeStreamFromProxy(cameraId) {
 // Un path `cam-<id>` / `playback-<id>` dont la caméra n'existe plus en base
 // (suppression antérieure au nettoyage, restauration de base, import…) reste
 // sinon dans MediaMTX pour toujours.
+// Seuls les paths de son préfixe sont examinés : DEV ne voit pas ceux de PROD,
+// et inversement.
 export async function purgeOrphanStreamPaths(validCameraIds = []) {
   const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/list`, {
     headers: mtxHeaders(),
@@ -386,8 +430,8 @@ export async function purgeOrphanStreamPaths(validCameraIds = []) {
   const valid = new Set(validCameraIds.map((id) => String(id)));
   const orphans = items
     .filter((p) => {
-      const match = /^(?:cam|playback)-(\d+)$/.exec(p.name || '');
-      return match && !valid.has(match[1]);
+      const cameraId = parseStreamName(p.name);
+      return cameraId !== null && !valid.has(cameraId);
     })
     .map((p) => p.name);
 
@@ -420,7 +464,7 @@ export async function purgeOrphanStreamPaths(validCameraIds = []) {
 // Lève une VideoProxyError typée : le code distingue proxy arrêté, source
 // injoignable, source muette (timeout) et identifiants refusés.
 export async function whepExchange(cameraId, clientOfferSdp, options = {}) {
-  const streamName = `cam-${cameraId}`;
+  const streamName = streamNameFor(cameraId);
   const timeoutMs = options.timeoutMs || WHEP_TIMEOUT_MS;
 
   let res;
@@ -482,7 +526,8 @@ export async function whepExchange(cameraId, clientOfferSdp, options = {}) {
 export async function whepDelete(sessionLocation) {
   if (!sessionLocation) return;
   try {
-    // MediaMTX renvoie une location relative (`/cam-1/whep/<id>`) :
+    // MediaMTX renvoie une location relative (`/cam-1/whep/<id>`, ou
+    // `/prod-cam-1/whep/<id>` selon le préfixe) :
     // sans préfixe, fetch échouait et la session restait ouverte.
     const url = sessionLocation.startsWith('http')
       ? sessionLocation
@@ -706,7 +751,7 @@ export function buildPlaybackRtspUrl(camera, password, channel, startTime, endTi
 
 /** Enregistrer le stream playback dans MediaMTX (path séparé) */
 export async function registerPlaybackInProxy(cameraId, rtspUrl) {
-  const streamName = `playback-${cameraId}`;
+  const streamName = streamNameFor(cameraId, 'playback');
   const pathConfig = {
     source: rtspUrl,
     sourceOnDemand: true,
@@ -760,7 +805,7 @@ export async function registerPlaybackInProxy(cameraId, rtspUrl) {
 
 /** WHEP exchange pour un stream playback */
 export async function whepPlaybackExchange(cameraId, clientOfferSdp) {
-  const streamName = `playback-${cameraId}`;
+  const streamName = streamNameFor(cameraId, 'playback');
   try {
     const res = await fetch(`${MEDIAMTX_WEBRTC}/${streamName}/whep`, {
       method: 'POST',

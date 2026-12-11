@@ -21,7 +21,11 @@ import {
   buildRtspUrl,
   decryptPassword,
   encryptPassword,
+  getStreamPrefix,
   isBlockedIP,
+  normalizeStreamPrefix,
+  parseStreamName,
+  streamNameFor,
 } from '../../apps/api/videoProxyService.js';
 
 // videoRoutes.js importe database.js -> ouverture du fichier SQLite. On ferme
@@ -240,5 +244,39 @@ describe('videoRoutes.maskRtspUri (T-P0-17 log leak)', () => {
     assert.equal(maskRtspUri(undefined), null);
     assert.equal(maskRtspUri(''), null);
     assert.equal(maskRtspUri(42), null);
+  });
+});
+
+describe('videoProxyService — préfixe des flux (séparation DEV / PROD)', () => {
+  it('normalise VIDEO_STREAM_PREFIX', () => {
+    assert.equal(normalizeStreamPrefix('dev'), 'dev-');
+    assert.equal(normalizeStreamPrefix('PROD-'), 'prod-');
+    assert.equal(normalizeStreamPrefix('  '), '');
+    assert.equal(normalizeStreamPrefix(undefined), '');
+    assert.equal(normalizeStreamPrefix(null), '');
+  });
+
+  it('nomme les paths avec le préfixe chargé', () => {
+    // Le module lit `.env` au chargement : le test suit le préfixe effectif,
+    // pour ne pas dépendre du fichier d'environnement présent sur la machine.
+    const prefix = getStreamPrefix();
+    assert.match(prefix, /^(dev-|prod-|)$/, `préfixe inattendu: ${prefix}`);
+    assert.equal(streamNameFor(7), `${prefix}cam-7`);
+    assert.equal(streamNameFor(7, 'playback'), `${prefix}playback-7`);
+  });
+
+  it('ne reconnaît que les paths de son propre préfixe', () => {
+    assert.equal(parseStreamName('dev-cam-12', 'dev-'), '12');
+    assert.equal(parseStreamName('dev-playback-12', 'dev-'), '12');
+    assert.equal(parseStreamName('prod-cam-12', 'dev-'), null, 'PROD ne doit pas être purgé par DEV');
+    assert.equal(parseStreamName('cam-12', 'dev-'), null, 'ancien nom sans préfixe');
+    assert.equal(parseStreamName('dev-camix-12', 'dev-'), null);
+    assert.equal(parseStreamName('', 'dev-'), null);
+  });
+
+  it('reconnaît les anciens noms quand aucun préfixe n’est configuré', () => {
+    assert.equal(parseStreamName('cam-12', ''), '12');
+    assert.equal(parseStreamName('playback-12', ''), '12');
+    assert.equal(parseStreamName('dev-cam-12', ''), null);
   });
 });

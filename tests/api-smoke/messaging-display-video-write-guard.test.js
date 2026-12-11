@@ -6,7 +6,8 @@
  * édition et suppression de message.
  * Display : médias, messages et alarme de test (écrans, playlists, templates et
  * configuration restaient déjà réservés aux administrateurs).
- * Vidéo : presets de caméras.
+ * Vidéo : presets de caméras (désormais réservés aux administrateurs, voir
+ * `video-access-guard.test.js`).
  *
  * Restent ouverts volontairement : `POST /messaging/conversations/:id/read`
  * (marque la conversation lue pour soi), le heartbeat d'écran (télémétrie),
@@ -132,9 +133,6 @@ describe('display — écritures refusées aux comptes lecture seule', () => {
 
 describe('vidéo — écritures refusées aux comptes lecture seule', () => {
   const refused = [
-    ['POST', '/api/video/presets', { name: 'Preset', camera_ids: [1] }],
-    ['PUT', '/api/video/presets/1', { name: 'Preset' }],
-    ['DELETE', '/api/video/presets/1', undefined],
   ];
 
   for (const [method, path, body] of refused) {
@@ -161,9 +159,6 @@ describe('écritures autorisées aux autres profils', () => {
     ['PUT', '/api/display/messages/1', {}],
     ['DELETE', '/api/display/messages/1', undefined],
     ['POST', '/api/display/tv/test-alarm', {}],
-    ['POST', '/api/video/presets', {}],
-    ['PUT', '/api/video/presets/1', {}],
-    ['DELETE', '/api/video/presets/1', undefined],
   ];
 
   for (const [method, path, body] of allowed) {

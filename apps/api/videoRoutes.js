@@ -88,6 +88,9 @@ setInterval(() => {
   for (const [key, entry] of streamRateMap) {
     if (now - entry.windowStart > STREAM_RATE_WINDOW * 2) streamRateMap.delete(key);
   }
+  for (const [key, entry] of streamStartMap) {
+    if (now - entry.windowStart > STREAM_LOOP_WINDOW * 2) streamStartMap.delete(key);
+  }
 }, 300_000).unref();
 
 function checkStreamRate(userId) {
@@ -100,6 +103,38 @@ function checkStreamRate(userId) {
   }
   entry.count++;
   return entry.count <= STREAM_RATE_MAX;
+}
+
+// Signal de boucle de reconnexion.
+// Un écran sain ouvre un flux par caméra, puis le garde. Une boucle (négociation
+// qui échoue, réseau instable, onglet qui se recharge) relance la même caméra
+// sans arrêt. On compte les ouvertures réussies par utilisateur et par caméra,
+// sur une minute, et on écrit un avertissement au-delà du seuil.
+const streamStartMap = new Map();
+const STREAM_LOOP_WINDOW = 60_000; // 1 min
+const STREAM_LOOP_MAX = 8; // ouvertures du même flux par minute
+
+function trackStreamStart(userId, cameraId, userName) {
+  const now = Date.now();
+  const key = `start_${userId}`;
+  const entry = streamStartMap.get(key);
+  if (!entry || now - entry.windowStart > STREAM_LOOP_WINDOW) {
+    streamStartMap.set(key, {
+      windowStart: now,
+      cameras: new Map([[cameraId, 1]]),
+      warned: new Set(),
+    });
+    return;
+  }
+  const count = (entry.cameras.get(cameraId) || 0) + 1;
+  entry.cameras.set(cameraId, count);
+  if (count > STREAM_LOOP_MAX && !entry.warned.has(cameraId)) {
+    entry.warned.add(cameraId);
+    logger.warn(
+      `⚠️ Boucle de reconnexion vidéo : ${count} ouvertures du flux caméra ${cameraId} ` +
+        `en moins d'une minute (utilisateur ${userName || userId}) — vérifiez l'écran et le réseau`,
+    );
+  }
 }
 
 // Nom affiché pour le journal vidéo. Le jeton JWT peut ne pas porter `name`
@@ -193,12 +228,12 @@ export function resolveCameraUpdate(existing, input = {}) {
 }
 
 export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
-  // ═══ Garde d'écriture ═══
-  // Les presets de caméras portent `requireNotReadOnly` (création, édition,
-  // suppression). Restent ouvertes, volontairement, les routes de flux :
-  // `POST /api/video/cameras/:id/whep` ouvre une session de visionnage et
-  // `POST /api/video/sessions/:token/close` la referme — c'est le cycle de vie
-  // d'un flux en lecture, pas une écriture métier (rate limit par utilisateur).
+  // ═══ Garde d'accès ═══
+  // Le module est réservé aux administrateurs dans l'interface : toutes les
+  // routes utilisateur portent `requireAdmin`, y compris le cycle de vie du
+  // flux (`cameras/:id/whep`, `sessions/:token/close`), les captures et les
+  // presets. La variante TV (`tv/...`) s'authentifie par jeton d'écran.
+  // `requireNotReadOnly` reste utilisé par l'édition d'une caméra.
 
   // ════════════════════════════════════════
   // CAMERAS CRUD
@@ -467,94 +502,111 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   // ════════════════════════════════════════
 
   // POST /api/video/cameras/:id/whep — Négociation WHEP complète (offre client → réponse serveur)
-  app.post('/api/video/cameras/:id/whep', authenticateToken, validate(whepSchema), (req, res) => {
-    (async () => {
-      try {
-        const id = parseInt(req.params.id, 10);
-        if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
-        if (!checkStreamRate(req.user.id))
-          return res.status(429).json({ success: false, error: 'Trop de requêtes vidéo' });
+  app.post(
+    '/api/video/cameras/:id/whep',
+    authenticateToken,
+    requireAdmin,
+    validate(whepSchema),
+    (req, res) => {
+      (async () => {
+        try {
+          const id = parseInt(req.params.id, 10);
+          if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+          if (!checkStreamRate(req.user.id))
+            return res.status(429).json({ success: false, error: 'Trop de requêtes vidéo' });
 
-        const { sdp: clientOffer } = req.body;
-        if (!clientOffer)
-          return res.status(400).json({ success: false, error: 'SDP offer requis' });
+          const { sdp: clientOffer } = req.body;
+          if (!clientOffer)
+            return res.status(400).json({ success: false, error: 'SDP offer requis' });
 
-        const camera = db.prepare('SELECT * FROM cameras WHERE id = ? AND enabled = 1').get(id);
-        if (!camera)
-          return res
-            .status(404)
-            .json({ success: false, error: 'Caméra introuvable ou désactivée' });
+          const camera = db.prepare('SELECT * FROM cameras WHERE id = ? AND enabled = 1').get(id);
+          if (!camera)
+            return res
+              .status(404)
+              .json({ success: false, error: 'Caméra introuvable ou désactivée' });
 
-        const pwd = decryptPassword(camera.password_encrypted) || '';
-        const rtspUrl = buildRtspUrl(camera, pwd);
+          const pwd = decryptPassword(camera.password_encrypted) || '';
+          const rtspUrl = buildRtspUrl(camera, pwd);
 
-        // Sonde TCP rapide : distinguer « caméra injoignable » d'un proxy arrêté
-        // avant de lancer une négociation WHEP qui attendrait plusieurs secondes.
-        const target = getRtspTarget(camera);
-        const probe = await probeRtspEndpoint(target.host, target.port);
-        if (!probe.reachable) {
-          const message = `Source RTSP injoignable (${target.host}:${target.port}) — ${describeNetworkError(probe.errorCode)}`;
-          logger.warn(`POST /api/video/cameras/${id}/whep: SOURCE_UNREACHABLE ${message}`);
-          return res.status(502).json({
-            success: false,
-            code: 'SOURCE_UNREACHABLE',
-            error: message,
-            detail: {
-              host: target.host,
-              port: target.port,
-              errorCode: probe.errorCode,
-              timeoutMs: probe.timeoutMs ?? null,
-            },
-          });
-        }
+          // Sonde TCP rapide : distinguer « caméra injoignable » d'un proxy arrêté
+          // avant de lancer une négociation WHEP qui attendrait plusieurs secondes.
+          const target = getRtspTarget(camera);
+          const probe = await probeRtspEndpoint(target.host, target.port);
+          if (!probe.reachable) {
+            const message = `Source RTSP injoignable (${target.host}:${target.port}) — ${describeNetworkError(probe.errorCode)}`;
+            logger.warn(`POST /api/video/cameras/${id}/whep: SOURCE_UNREACHABLE ${message}`);
+            return res.status(502).json({
+              success: false,
+              code: 'SOURCE_UNREACHABLE',
+              error: message,
+              detail: {
+                host: target.host,
+                port: target.port,
+                errorCode: probe.errorCode,
+                timeoutMs: probe.timeoutMs ?? null,
+              },
+            });
+          }
 
-        // S'assurer que le stream est enregistré dans MediaMTX
-        await registerStreamInProxy(id, rtspUrl);
+          // S'assurer que le stream est enregistré dans MediaMTX
+          await registerStreamInProxy(id, rtspUrl);
 
-        // Négociation WHEP : envoyer l'offre client, recevoir la réponse
-        const result = await whepExchange(id, clientOffer);
+          // Négociation WHEP : envoyer l'offre client, recevoir la réponse
+          const result = await whepExchange(id, clientOffer);
 
-        // Créer la session
-        const token = generateSessionToken();
-        storeSession(token, { cameraId: id, userId: req.user.id, location: result.location });
+          trackStreamStart(req.user.id, id, resolveUserName(req.user.id, req.user.name));
 
-        db.prepare(
-          `INSERT INTO video_sessions (camera_id, user_id, session_token, status)
+          // Créer la session
+          const token = generateSessionToken();
+          storeSession(token, { cameraId: id, userId: req.user.id, location: result.location });
+
+          db.prepare(
+            `INSERT INTO video_sessions (camera_id, user_id, session_token, status)
           VALUES (?, ?, ?, 'active')`,
-        ).run(id, req.user.id, token);
+          ).run(id, req.user.id, token);
 
-        // Mettre à jour le statut de la caméra
-        db.prepare(
-          `UPDATE cameras SET status = 'online', last_seen = datetime('now') WHERE id = ?`,
-        ).run(id);
+          // Mettre à jour le statut de la caméra
+          db.prepare(
+            `UPDATE cameras SET status = 'online', last_seen = datetime('now') WHERE id = ?`,
+          ).run(id);
 
-        logVideoAccess(req.user.id, req.user.name, id, camera.name, 'start_stream', req.ip, null, {
-          userAgent: req.get('user-agent') || null,
-          resourceUri: maskRtspUri(rtspUrl),
-          responseStatus: 200,
-        });
-
-        res.json({ answerSdp: result.answerSdp, sessionToken: token });
-      } catch (error) {
-        if (error instanceof VideoProxyError) {
-          logger.warn(
-            `POST /api/video/cameras/${req.params.id}/whep: ${error.code} — ${error.message}`,
+          logVideoAccess(
+            req.user.id,
+            req.user.name,
+            id,
+            camera.name,
+            'start_stream',
+            req.ip,
+            null,
+            {
+              userAgent: req.get('user-agent') || null,
+              resourceUri: maskRtspUri(rtspUrl),
+              responseStatus: 200,
+            },
           );
-          return res.status(error.status).json({
-            success: false,
-            code: error.code,
-            error: error.message,
-            detail: error.detail,
-          });
+
+          res.json({ answerSdp: result.answerSdp, sessionToken: token });
+        } catch (error) {
+          if (error instanceof VideoProxyError) {
+            logger.warn(
+              `POST /api/video/cameras/${req.params.id}/whep: ${error.code} — ${error.message}`,
+            );
+            return res.status(error.status).json({
+              success: false,
+              code: error.code,
+              error: error.message,
+              detail: error.detail,
+            });
+          }
+          logger.error('POST whep:', error);
+          res.status(500).json({ success: false, error: 'Erreur serveur' });
         }
-        logger.error('POST whep:', error);
-        res.status(500).json({ success: false, error: 'Erreur serveur' });
-      }
-    })();
-  });
+      })();
+    },
+  );
 
   // POST /api/video/sessions/:token/close — Fermer une session
-  app.post('/api/video/sessions/:token/close', authenticateToken, (req, res) => {
+  app.post('/api/video/sessions/:token/close', authenticateToken, requireAdmin, (req, res) => {
     try {
       const { token } = req.params;
       const session = getSession(token);
@@ -622,7 +674,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   // ════════════════════════════════════════
 
   // GET /api/video/cameras/:id/snapshot — Capture instantanée
-  app.get('/api/video/cameras/:id/snapshot', authenticateToken, (req, res) => {
+  app.get('/api/video/cameras/:id/snapshot', authenticateToken, requireAdmin, (req, res) => {
     (async () => {
       try {
         const id = parseInt(req.params.id, 10);
@@ -713,7 +765,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   // GET /api/video/proxy-status — Statut de MediaMTX (accessible à tous les utilisateurs authentifiés)
   // Point d'entrée universel du module Vidéo : on y lance aussi la purge des
   // paths orphelins (une seule fois par processus).
-  app.get('/api/video/proxy-status', authenticateToken, (_req, res) => {
+  app.get('/api/video/proxy-status', authenticateToken, requireAdmin, (_req, res) => {
     launchOrphanPathPurgeOnce();
     (async () => {
       try {
@@ -816,7 +868,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   // ════════════════════════════════════════
 
   // GET /api/video/cameras/:id/recordings?date=YYYY-MM-DD — Rechercher les enregistrements
-  app.get('/api/video/cameras/:id/recordings', authenticateToken, (req, res) => {
+  app.get('/api/video/cameras/:id/recordings', authenticateToken, requireAdmin, (req, res) => {
     (async () => {
       try {
         const id = parseInt(req.params.id, 10);
@@ -867,11 +919,11 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     })();
   });
 
-  // ── Flux vidéo (sans `requireNotReadOnly`) ──
-  // `playback` et `tv/cameras/:id/whep` ouvrent un flux (WHEP) : elles ne
-  // modifient aucune donnée métier, et la variante TV s'authentifie par jeton
-  // d'écran, sans compte utilisateur. Même raisonnement que `cameras/:id/whep` et
-  // `sessions/:token/close`, laissées ouvertes.
+  // ── Flux vidéo ──
+  // `playback` ouvre un flux (WHEP) : ce n'est pas une écriture métier, mais
+  // le module est réservé aux administrateurs dans l'interface. Les routes de
+  // flux, de capture et de statut portent donc `requireAdmin`, comme le reste
+  // du module. La variante TV (`tv/...`) s'authentifie par jeton d'écran.
 
   // POST /api/video/cameras/:id/playback — Démarrer la relecture (WHEP)
   app.post(
@@ -940,6 +992,8 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
             });
 
           // Session
+          trackStreamStart(req.user.id, id, resolveUserName(req.user.id, req.user.name));
+
           const token = generateSessionToken();
           storeSession(token, {
             cameraId: id,
@@ -1028,6 +1082,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         }
         await registerStreamInProxy(camera.id, rtspUrl);
         const result = await whepExchange(camera.id, clientOffer);
+        trackStreamStart('tv', camera.id, 'écran TV');
         logVideoAccess(0, 'TV-Client', camera.id, camera.name, 'start_stream', req.ip);
         res.json({ answerSdp: result.answerSdp });
       } catch (error) {
@@ -1052,7 +1107,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
 
   // GET /api/video/presets — Presets partagés + perso de l'utilisateur
   // [AUDIT FIX V2] Filtrer par is_shared OU user_id
-  app.get('/api/video/presets', authenticateToken, (req, res) => {
+  app.get('/api/video/presets', authenticateToken, requireAdmin, (req, res) => {
     try {
       const presets = db
         .prepare(
@@ -1075,7 +1130,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   app.post(
     '/api/video/presets',
     authenticateToken,
-    requireNotReadOnly,
+    requireAdmin,
     validate(presetCreateSchema),
     (req, res) => {
       try {
@@ -1115,11 +1170,11 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // PUT /api/video/presets/:id — Modifier un preset
-  // [AUDIT FIX V2] Vérifier propriétaire ou admin
+  // Route réservée aux administrateurs (comme l'écran vidéo)
   app.put(
     '/api/video/presets/:id',
     authenticateToken,
-    requireNotReadOnly,
+    requireAdmin,
     validate(presetUpdateSchema),
     (req, res) => {
       try {
@@ -1127,11 +1182,6 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
         const existing = db.prepare('SELECT * FROM camera_presets WHERE id = ?').get(id);
         if (!existing) return res.status(404).json({ success: false, error: 'Preset introuvable' });
-        if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
-          return res
-            .status(403)
-            .json({ success: false, error: 'Vous ne pouvez modifier que vos propres presets' });
-        }
         const { name, camera_ids } = req.body;
         if (
           camera_ids &&
@@ -1174,18 +1224,13 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // DELETE /api/video/presets/:id — Supprimer un preset
-  // [AUDIT FIX V2] Vérifier propriétaire ou admin
-  app.delete('/api/video/presets/:id', authenticateToken, requireNotReadOnly, (req, res) => {
+  // Route réservée aux administrateurs (comme l'écran vidéo)
+  app.delete('/api/video/presets/:id', authenticateToken, requireAdmin, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
       const existing = db.prepare('SELECT * FROM camera_presets WHERE id = ?').get(id);
       if (!existing) return res.status(404).json({ success: false, error: 'Preset introuvable' });
-      if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
-        return res
-          .status(403)
-          .json({ success: false, error: 'Vous ne pouvez supprimer que vos propres presets' });
-      }
       db.prepare('DELETE FROM camera_presets WHERE id = ?').run(id);
       res.json({ success: true });
     } catch (error) {

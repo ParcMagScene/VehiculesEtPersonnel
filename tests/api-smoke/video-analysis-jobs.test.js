@@ -232,3 +232,60 @@ describe('analyse coupée par un redémarrage', () => {
     assert.equal(job.frames, 7);
   });
 });
+
+describe('ré-analyse du même segment', () => {
+  let server;
+  let baseUrl;
+  const person = {
+    cameraId: CAMERA_ID,
+    detectedAt: '2026-12-11T10:00:25.000Z',
+    trackId: 1,
+    score: 0.9,
+    bbox: [0.1, 0.2, 0.4, 0.6],
+    timeSec: 5,
+  };
+  const countDetections = () =>
+    db.prepare('SELECT COUNT(*) AS total FROM video_detections WHERE camera_id = ?').get(CAMERA_ID)
+      .total;
+
+  before(async () => {
+    ({ server, baseUrl } = await startServer({
+      analyze: async () => ({ frames: 30, events: [person] }),
+    }));
+  });
+
+  after(async () => {
+    if (server) await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('remplace les détections au lieu de les ajouter', async () => {
+    for (let pass = 1; pass <= 2; pass += 1) {
+      const { status, body } = await send(
+        baseUrl,
+        'POST',
+        `/api/video/cameras/${CAMERA_ID}/analyze`,
+        { start: START, duration: 60 },
+      );
+      assert.equal(status, 202);
+      const job = await waitForJob(baseUrl, body.job.id, 'termine');
+      assert.equal(job.persons, 1);
+      assert.equal(countDetections(), 1, `passage ${pass} : une seule ligne attendue`);
+    }
+  });
+
+  it('garde les détections des autres segments', async () => {
+    const other = '2026-12-11T10:30:00';
+    const { status, body } = await send(
+      baseUrl,
+      'POST',
+      `/api/video/cameras/${CAMERA_ID}/analyze`,
+      {
+        start: other,
+        duration: 60,
+      },
+    );
+    assert.equal(status, 202);
+    await waitForJob(baseUrl, body.job.id, 'termine');
+    assert.equal(countDetections(), 2, 'les deux segments restent enregistrés');
+  });
+});

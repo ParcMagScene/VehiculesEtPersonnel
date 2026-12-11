@@ -1596,6 +1596,12 @@ export function setupVideoRoutes(
 
   /** Range les détections d'une analyse terminée. */
   const saveAnalysis = async (cameraId, start, filePath, events) => {
+    // Une ré-analyse du même segment remplace ses détections au lieu de les
+    // ajouter encore : sans cela le panneau montre des lignes en double.
+    db.prepare('DELETE FROM video_detections WHERE camera_id = ? AND segment_start = ?').run(
+      cameraId,
+      start,
+    );
     const insert = db.prepare(`INSERT INTO video_detections
       (camera_id, label, track_id, detected_at, segment_start, score, bbox, thumbnail)
       VALUES (?, 'person', ?, ?, ?, ?, ?, ?)`);

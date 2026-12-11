@@ -235,14 +235,15 @@ header {
 #regular-events-list li.affaire-group,
 .recurrent-events-list li.affaire-group {
   position: relative;
-  margin-left: 0.45em;
 }
+/* L'accolade se dessine dans la marge interne de la ligne : aucune ligne ne
+   bouge, les heures restent alignees verticalement. */
 #events-list li.affaire-group::before,
 #regular-events-list li.affaire-group::before,
 .recurrent-events-list li.affaire-group::before {
   content: '';
   position: absolute;
-  left: -0.38em;
+  left: 0.1em;
   top: 0;
   bottom: 0;
   width: 0.3em;

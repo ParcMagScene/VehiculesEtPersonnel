@@ -76,7 +76,29 @@ Vérification : `npm test --workspace=apps/web` et la suite `tests/api-smoke/`.
 
 1. `VIDEO_CIPHER_KEY` ajoutée dans `apps/api/.env` (PROD), même valeur que DEV tant qu'aucun mot de passe n'est stocké. **Fait.**
 2. Repli `.env.development` retiré : `videoProxyService.js` ne lit plus que `.env`. **Fait.**
-3. Lancer le backend PROD avec `NODE_ENV=production`, pour activer le garde-fou `:130-137`. **Reste à faire** (change le comportement d'autres modules, à planifier séparément).
+3. Backend PROD lancé avec `NODE_ENV=production`. **Fait le 11/12/2026.**
+   Effets mesurés avant la bascule :
+   - `JWT_SECRET` : contrôle fatal au démarrage. Le secret PROD fait 96 caractères,
+     il passe.
+   - `VIDEO_CIPHER_KEY` : contrôle fatal déjà en place, la clé est présente.
+   - Cookie du reset de mot de passe (`adminRoutes.js`) : prend le drapeau
+     `Secure`. Le cookie de connexion (`authRoutes.js`) ne dépend pas de
+     `NODE_ENV`, il suit `COOKIE_SECURE`.
+   - Session inactive : rien ne change, `SESSION_IDLE_TIMEOUT_HOURS=24` est
+     dans `.env` et le délai s'applique sans `NODE_ENV`.
+   - `/api/health` affiche l'environnement ; Sentry passe en `production`
+     (sans effet, `SENTRY_DSN` absent).
+   - CORS, limites de débit, logs et choix du fichier `.env` : déjà en valeurs
+     PROD, donc inchangés.
+   Application : `NODE_ENV=production pm2 restart vehicules-backend --update-env`.
+   `NODE_ENV` vit dans l'environnement pm2, pas dans `.env` : un redémarrage le
+   garde, une recréation du processus le perd.
+   Contrôles après bascule : `/api/health` à 200, journal de démarrage en
+   `mode: production` sans erreur fatale, et ouvertures de flux réelles en PROD
+   (`start_stream` 200, paths `prod-cam-*` avec lecteurs).
+   Non testé : connexion et reset de mot de passe, faute d'identifiant PROD.
+   Retour arrière : `pm2 delete vehicules-backend:env.NODE_ENV` puis
+   `pm2 restart vehicules-backend --update-env`.
 4. Noms de flux préfixés : `VIDEO_STREAM_PREFIX` (`dev` / `prod`), via `streamNameFor` et `parseStreamName` dans `videoProxyService.js`. Tous les appels passent par ces deux fonctions. **Fait.**
 5. Purger une fois les anciens paths `cam-*` / `playback-*` sans préfixe. **Fait** (nettoyage manuel après redémarrage).
 

@@ -162,6 +162,7 @@ function ModuleHost({
                 <VehicleSlidePanel
                   vehicle={selectedVehicleForDetails}
                   maintenances={data.maintenances}
+                  reservations={data.reservations}
                   currentUser={currentUser}
                   onClose={() => setSelectedVehicleForDetails(null)}
                   onOpenDialog={(v) => {

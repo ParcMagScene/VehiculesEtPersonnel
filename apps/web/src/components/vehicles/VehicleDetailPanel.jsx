@@ -14,7 +14,13 @@ import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 /* ═══════════════════════════════════════════════
    Contenu partagé : infos véhicule
    ═══════════════════════════════════════════════ */
-const VehicleDetailContent = ({ vehicle, maintenances = [], currentUser, onAction }) => {
+const VehicleDetailContent = ({
+  vehicle,
+  maintenances = [],
+  reservations = [],
+  currentUser,
+  onAction,
+}) => {
   const [mileageHistory, setMileageHistory] = useState([]);
   const isAdmin = currentUser?.isAdmin === true;
 
@@ -41,6 +47,34 @@ const VehicleDetailContent = ({ vehicle, maintenances = [], currentUser, onActio
   const vehicleMaintenances = maintenances
     .filter((m) => m.vehicleId === vehicle.id)
     .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  // Réservations à venir et en cours du véhicule (5 au plus).
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const upcomingReservations = reservations
+    .filter(
+      (r) =>
+        r.vehicleId === vehicle.id &&
+        r.status !== 'cancelled' &&
+        (r.endDate || r.startDate || '') >= todayISO,
+    )
+    .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')))
+    .slice(0, 5);
+  const isOngoingReservation = (r) => {
+    const start = r.startDate || '';
+    const end = r.endDate || start;
+    return start <= todayISO && todayISO <= end;
+  };
+  const periodLabel = (period) => (period === 'AM' ? 'Matin' : period === 'PM' ? 'Après-midi' : '');
+  const formatReservationRange = (r) => {
+    const start = formatDateSimple(r.startDate);
+    const startPeriod = periodLabel(r.startPeriod);
+    const sameDay = !r.endDate || r.endDate === r.startDate;
+    const startText = `${start}${startPeriod ? ` · ${startPeriod}` : ''}`;
+    if (sameDay) return startText;
+    const end = formatDateSimple(r.endDate);
+    const endPeriod = periodLabel(r.endPeriod);
+    return `${startText} → ${end}${endPeriod ? ` · ${endPeriod}` : ''}`;
+  };
 
   const controlesTechniques = vehicle.controlesTechniques
     ? typeof vehicle.controlesTechniques === 'string'
@@ -242,6 +276,37 @@ const VehicleDetailContent = ({ vehicle, maintenances = [], currentUser, onActio
         </div>
       </section>
 
+      {/* Réservations / disponibilités */}
+      <section className="vdp-section">
+        <h4 className="vdp-section-title">
+          <Calendar size={14} /> Réservations ({upcomingReservations.length})
+        </h4>
+        {upcomingReservations.length === 0 ? (
+          <p className="vdp-empty">Aucune réservation à venir — véhicule disponible</p>
+        ) : (
+          <div className="vdp-intervention-list">
+            {upcomingReservations.map((r) => (
+              <div
+                key={r.id}
+                className={`vdp-intervention-item ${
+                  isOngoingReservation(r) ? 'status-in-progress' : 'status-planned'
+                }`}
+              >
+                <div className="vdp-intervention-header">
+                  <span className="vdp-intervention-type">{formatReservationRange(r)}</span>
+                  {isOngoingReservation(r) && getStatusBadge('in_progress')}
+                </div>
+                {(r.clientName || r.affaire) && (
+                  <div className="vdp-intervention-desc">
+                    {[r.clientName, r.affaire].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Contrôles techniques */}
       {controlesTechniques.length > 0 && (
         <section className="vdp-section">
@@ -319,6 +384,7 @@ const VehicleDetailContent = ({ vehicle, maintenances = [], currentUser, onActio
 const VehicleSlidePanel = ({
   vehicle,
   maintenances,
+  reservations = [],
   currentUser,
   onClose,
   onOpenDialog,
@@ -409,6 +475,7 @@ const VehicleSlidePanel = ({
         <VehicleDetailContent
           vehicle={currentVehicle}
           maintenances={maintenances}
+          reservations={reservations}
           currentUser={currentUser}
           onAction={onAction}
         />

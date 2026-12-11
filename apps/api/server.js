@@ -153,6 +153,7 @@ import { setupOrdersV2Routes } from './v2/ordersRoutes.js';
 import { setupPlanningV2Routes } from './v2/planningRoutes.js';
 import { setupSavV2Routes } from './v2/savRoutes.js';
 import { setupVehicleRoutes } from './vehicleRoutes.js';
+import { startVideoRetention, stopVideoRetention } from './videoRetention.js';
 import { setupVideoRoutes } from './videoRoutes.js';
 import { attachWebSocketServer } from './ws/index.js';
 
@@ -694,6 +695,7 @@ function bootBackgroundJobs() {
   cleanExpiredSessionsTimer = setInterval(cleanExpiredSessions, 30 * 60 * 1000);
   startEshopCatalogAutoSync();
   startControlesScheduler(db);
+  startVideoRetention();
 }
 
 function stopBackgroundJobs() {
@@ -704,6 +706,11 @@ function stopBackgroundJobs() {
   if (cleanExpiredSessionsTimer) {
     clearInterval(cleanExpiredSessionsTimer);
     cleanExpiredSessionsTimer = null;
+  }
+  try {
+    stopVideoRetention();
+  } catch {
+    /* silencieux */
   }
   try {
     stopEshopCatalogAutoSync();

@@ -193,7 +193,7 @@ const LoginForm = ({ onLogin, onLoginPin }) => {
       <div className="login-container">
         <div className="login-header">
           <img
-            src={publicUrl('Logos/LogoEmag.png')}
+            src={publicUrl('Logos/LogoEmagTransp.png')}
             alt="eM@g Scene"
             className="login-logo"
             width="2500"

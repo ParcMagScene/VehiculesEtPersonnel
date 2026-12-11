@@ -166,11 +166,21 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
       try {
         const duration = Math.max(10, Math.min(120, Math.round(segment.duration)));
         let job = await api.analyzeRecording(selectedCameraId, segment.start, duration);
+        // Un redémarrage de l'API coupe le suivi : on réessaie avant d'abandonner,
+        // sinon l'état « echec » écrit au démarrage ne serait jamais lu.
+        let pollsFailed = 0;
         // 450 tours de 2 s : on arrête au bout de 15 minutes.
         for (let tour = 0; job.status === 'en_cours' && tour < 450; tour += 1) {
           await new Promise((done) => setTimeout(done, 2000));
-          job = await api.getAnalysisJob(selectedCameraId, job.id);
-          setAnalyzeFrames(job.frames);
+          try {
+            job = await api.getAnalysisJob(selectedCameraId, job.id);
+            pollsFailed = 0;
+            setAnalyzeFrames(job.frames);
+          } catch (error) {
+            pollsFailed += 1;
+            // 15 tours = 30 s de serveur injoignable : on abandonne.
+            if (pollsFailed >= 15) throw error;
+          }
         }
         if (job.status === 'en_cours') {
           setDetectionError('Analyse trop longue : relancez-la plus tard');

@@ -7,9 +7,9 @@
 // au modèle une par une. Le suivi garde un numéro par personne.
 
 import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +21,7 @@ const ort = require('onnxruntime-node');
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-export const MODEL_PATH = process.env.VIDEO_AI_MODEL || resolve(__dirname, 'models/yolox_s.onnx');
+const MODEL_PATH = process.env.VIDEO_AI_MODEL || resolve(__dirname, 'models/yolox_s.onnx');
 export const DETECTIONS_DIR = process.env.VIDEO_AI_DIR
   ? resolve(process.env.VIDEO_AI_DIR)
   : resolve(__dirname, '../../archive/detections');
@@ -76,13 +76,16 @@ async function* readFrames(filePath, fps, startSec = 0) {
   if (startSec > 0) args.push('-ss', String(startSec));
   args.push('-i', filePath, '-vf', filter, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1');
   const child = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  // Écoute posée tout de suite : un enfant déjà terminé ne rendrait
+  // jamais l'événement et l'attente resterait bloquée.
+  const closed = new Promise((done) => child.on('close', done));
 
-  let buffer = Buffer.alloc(0);
   let stderr = '';
   child.stderr.on('data', (chunk) => {
     stderr += chunk.toString();
   });
 
+  let buffer = Buffer.alloc(0);
   try {
     for await (const chunk of child.stdout) {
       buffer = Buffer.concat([buffer, chunk]);
@@ -92,11 +95,12 @@ async function* readFrames(filePath, fps, startSec = 0) {
       }
     }
   } finally {
-    child.kill('SIGKILL');
+    // Analyse arrêtée avant la fin : on coupe ffmpeg.
+    if (child.exitCode === null) child.kill('SIGKILL');
   }
 
-  const code = await new Promise((done) => child.on('close', done));
-  if (code !== 0 && code !== null && code !== 137) {
+  const code = await closed;
+  if (code !== 0 && code !== null) {
     throw new Error(`ffmpeg a échoué (${code}) : ${stderr.slice(0, 200)}`);
   }
 }
@@ -141,13 +145,10 @@ function decodePersons(output) {
     const cy = (data[base + 1] + gy) * step;
     const w = Math.exp(data[base + 2]) * step;
     const h = Math.exp(data[base + 3]) * step;
+    const x = Math.max(0, cx - w / 2);
+    const y = Math.max(0, cy - h / 2);
     found.push({
-      bbox: [
-        Math.max(0, cx - w / 2),
-        Math.max(0, cy - h / 2),
-        Math.min(INPUT_SIZE, w),
-        Math.min(INPUT_SIZE, h),
-      ],
+      bbox: [x, y, Math.min(INPUT_SIZE - x, w), Math.min(INPUT_SIZE - y, h)],
       score,
     });
   }
@@ -166,7 +167,7 @@ function buildInput(frame) {
 }
 
 /** Détecte les personnes d'une image RGB 640x640. */
-export async function detectPersons(session, frame) {
+async function detectPersons(session, frame) {
   const tensor = new ort.Tensor('float32', buildInput(frame), [1, 3, INPUT_SIZE, INPUT_SIZE]);
   const outputs = await session.run({ images: tensor });
   return decodePersons(outputs.output);
@@ -224,10 +225,10 @@ function cropFilter(bbox, scale) {
 }
 
 /** Exécute ffmpeg et rend la sortie en mémoire (image ou vidéo courte). */
-function runFfmpeg(args) {
+function runFfmpeg(args, input = null) {
   return new Promise((done, fail) => {
     const child = spawn(ffmpegPath, ['-hide_banner', '-loglevel', 'error', ...args], {
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     });
     const chunks = [];
     let stderr = '';
@@ -239,6 +240,7 @@ function runFfmpeg(args) {
       if (code === 0) done(Buffer.concat(chunks));
       else fail(new Error(`ffmpeg ${code} : ${stderr.slice(0, 200)}`));
     });
+    if (input) child.stdin.end(input);
   });
 }
 
@@ -262,7 +264,7 @@ export function cropImage(filePath, timeSec, bbox, scale = 3) {
 }
 
 /** Enregistre une vignette recadrée sur la personne (zoom x2). */
-export async function saveCrop(filePath, timeSec, bbox, outPath) {
+async function saveCrop(filePath, timeSec, bbox, outPath) {
   const buffer = await cropImage(filePath, timeSec, bbox, 2);
   await mkdir(dirname(outPath), { recursive: true });
   await writeFile(outPath, buffer);
@@ -270,10 +272,9 @@ export async function saveCrop(filePath, timeSec, bbox, outPath) {
 
 /** Extrait une séquence autour d'une détection, sans réencodage. */
 export function exportClip(filePath, startSec, seconds) {
-  const from = Math.max(0, startSec);
   return runFfmpeg([
     '-ss',
-    String(from),
+    String(Math.max(0, startSec)),
     '-i',
     filePath,
     '-t',
@@ -288,41 +289,32 @@ export function exportClip(filePath, startSec, seconds) {
   ]);
 }
 
+const INPUT_FORMATS = {
+  'image/png': 'png_pipe',
+  'image/webp': 'webp_pipe',
+};
+
 /** Détecte les personnes d'une image fournie en mémoire (JPEG ou PNG). */
 export async function detectImage(buffer, mime = 'image/jpeg') {
-  const session = await getSession();
-  const args = [
-    '-f',
-    mime === 'image/png' ? 'png_pipe' : mime === 'image/webp' ? 'webp_pipe' : 'jpeg_pipe',
-    '-i',
-    'pipe:0',
-    '-frames:v',
-    '1',
-    '-vf',
-    `scale=${INPUT_SIZE}:${INPUT_SIZE}:force_original_aspect_ratio=decrease,pad=${INPUT_SIZE}:${INPUT_SIZE}:(ow-iw)/2:(oh-ih)/2`,
-    '-f',
-    'rawvideo',
-    '-pix_fmt',
-    'rgb24',
-    'pipe:1',
-  ];
-  const frame = await new Promise((done, fail) => {
-    const child = spawn(ffmpegPath, ['-hide_banner', '-loglevel', 'error', ...args], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    const chunks = [];
-    let stderr = '';
-    child.stdout.on('data', (chunk) => chunks.push(chunk));
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString();
-    });
-    child.on('close', (code) => {
-      if (code === 0) done(Buffer.concat(chunks).subarray(0, FRAME_BYTES));
-      else fail(new Error(`ffmpeg image ${code} : ${stderr.slice(0, 200)}`));
-    });
-    child.stdin.end(buffer);
-  });
-  return detectPersons(session, frame);
+  const raw = await runFfmpeg(
+    [
+      '-f',
+      INPUT_FORMATS[mime] || 'jpeg_pipe',
+      '-i',
+      'pipe:0',
+      '-frames:v',
+      '1',
+      '-vf',
+      `scale=${INPUT_SIZE}:${INPUT_SIZE}:force_original_aspect_ratio=decrease,pad=${INPUT_SIZE}:${INPUT_SIZE}:(ow-iw)/2:(oh-ih)/2`,
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      'pipe:1',
+    ],
+    buffer,
+  );
+  return detectPersons(await getSession(), raw.subarray(0, FRAME_BYTES));
 }
 
 /**
@@ -387,8 +379,8 @@ export async function writeThumbnail(event, filePath) {
 export const DETECTION_RETENTION_DAYS = 14;
 
 /** Supprime les vignettes plus vieilles que `maxAgeDays`. */
-export async function purgeDetectionFiles(maxAgeDays = DETECTION_RETENTION_DAYS) {
-  const cutoff = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
+export async function purgeDetectionFiles() {
+  const cutoff = Date.now() - DETECTION_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   let names;
   try {
     names = await readdir(DETECTIONS_DIR);

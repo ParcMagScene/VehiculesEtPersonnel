@@ -28,6 +28,7 @@ Réglages par variables d'environnement :
 | `VIDEO_AI_MODEL` | `apps/api/models/yolox_s.onnx` | chemin du modèle |
 | `VIDEO_AI_DIR` | `archive/detections` | dossier des vignettes |
 | `VIDEO_AI_SCORE` | `0.35` | seuil de confiance |
+| `VIDEO_AI_MODEL_URL` | dépôt officiel | autre source du modèle (miroir local) |
 
 ## Installation sur un serveur neuf
 
@@ -69,7 +70,7 @@ Content-Type: application/json
 
 Réponse : `{ "success": true, "frames": 120, "persons": 1, "detections": [...] }`.
 
-L'analyse prend environ 0,1 s par image. Une minute d'enregistrement demande
+L'analyse prend environ 0,2 s par image. Une minute d'enregistrement demande
 donc une douzaine de secondes.
 
 ### Détection sur une image (autres modules)

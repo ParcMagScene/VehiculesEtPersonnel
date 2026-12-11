@@ -25,6 +25,16 @@ import {
   whepSchema,
 } from './schemas/video.js';
 import {
+  analyzeSegment,
+  cropImage,
+  detectImage,
+  DETECTION_RETENTION_DAYS,
+  DETECTIONS_DIR,
+  exportClip,
+  purgeDetectionFiles,
+  writeThumbnail,
+} from './videoAiService.js';
+import {
   ARCHIVE_DIR,
   archiveStatus,
   ensureArchivePath,
@@ -58,16 +68,6 @@ import {
   whepExchange,
   whepPlaybackExchange,
 } from './videoProxyService.js';
-import {
-  analyzeSegment,
-  cropImage,
-  DETECTION_RETENTION_DAYS,
-  DETECTIONS_DIR,
-  detectImage,
-  exportClip,
-  purgeDetectionFiles,
-  writeThumbnail,
-} from './videoAiService.js';
 
 // ── Purge des paths orphelins au démarrage du module ──
 // Une caméra supprimée avant le correctif de nettoyage, ou une base restaurée,
@@ -1538,7 +1538,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       Date.now() - DETECTION_RETENTION_DAYS * 24 * 60 * 60 * 1000,
     ).toISOString();
     try {
-      const files = await purgeDetectionFiles(DETECTION_RETENTION_DAYS);
+      const files = await purgeDetectionFiles();
       const rows = db.prepare('DELETE FROM video_detections WHERE detected_at < ?').run(cutoff);
       if (files.removed || rows.changes) {
         logger.info(

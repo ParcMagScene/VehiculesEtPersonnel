@@ -1857,3 +1857,47 @@ select.edit-input {
   margin: var(--space-1-5) 0 0;
   font-style: italic;
 }
+
+/* Correction en ligne du lieu de livraison */
+.detail-lieu {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.detail-lieu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--theme-text-muted);
+  cursor: pointer;
+}
+
+.detail-lieu-btn:hover {
+  color: var(--theme-text);
+  border-color: var(--theme-primary);
+}
+
+.detail-lieu-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.detail-lieu-aide {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--theme-text-muted);
+}
+
+.detail-lieu-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

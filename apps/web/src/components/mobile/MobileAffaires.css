@@ -741,3 +741,57 @@
   font-size: 0.76rem;
   color: var(--theme-text-muted);
 }
+
+/* Lieu de livraison modifiable */
+.maff-lieu-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.maff-lieu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--theme-text-muted);
+}
+
+.maff-lieu-btn:active {
+  color: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.maff-lieu-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.maff-lieu-input {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-sm);
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
+.maff-lieu-aide {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--theme-text-muted);
+}
+
+.maff-lieu-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

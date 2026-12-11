@@ -69,6 +69,7 @@ import { useDirtyForm } from '../../hooks/useDirtyForm';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import { useRetainedValue } from '../../hooks/useRetainedValue';
 import { AFFAIRE_TYPE_SECTIONS, AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
+import { buildAffairePayload } from '../../utils/affairePayload';
 import { AFFAIRE_STATUS_MAP, getAvailableTransitions } from '../../utils/affaireWorkflow';
 import api, { getApiUrl } from '../../utils/api';
 import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
@@ -245,10 +246,45 @@ const AffaireDetailContent = ({
   const [newOperationName, setNewOperationName] = useState('');
   const [newOperationBlId, setNewOperationBlId] = useState('');
   const [savingOperation, setSavingOperation] = useState(false);
+  // ═══ Correction du lieu de livraison ═══
+  const [editingLieu, setEditingLieu] = useState(false);
+  const [lieuDraft, setLieuDraft] = useState('');
+  const [savingLieu, setSavingLieu] = useState(false);
+  const [lieuOverride, setLieuOverride] = useState(null);
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const { getFavoriteDisplayName, sortPersonsByFavorites } = usePersonnelFavorites();
   const fileInputRef = useRef(null);
   const feedbackTimerRef = useRef(null);
+
+  useEffect(() => {
+    setLieuOverride(null);
+    setEditingLieu(false);
+  }, [affaire.numeroAffaire]);
+
+  const lieuAffiche = lieuOverride ?? affaire.adresseLivraison ?? '';
+
+  const saveLieuLivraison = async () => {
+    if (savingLieu) return;
+    setSavingLieu(true);
+    const lieu = lieuDraft.trim();
+    try {
+      await api.updateAffaire(
+        affaire.id,
+        buildAffairePayload({ ...affaire, adresseLivraison: lieu }),
+      );
+      setLieuOverride(lieu);
+      setEditingLieu(false);
+      onDataChanged?.({ ...affaire, adresseLivraison: lieu });
+    } catch (err) {
+      console.error('Erreur lieu de livraison:', err);
+      alert(
+        'Erreur lors de l’enregistrement du lieu de livraison : ' +
+          (err.message || 'Erreur serveur'),
+      );
+    } finally {
+      setSavingLieu(false);
+    }
+  };
 
   const {
     annotate,
@@ -1607,9 +1643,54 @@ const AffaireDetailContent = ({
             </div>
             <div className="detail-field full-width">
               <div className="detail-label">
-                <MapPin size={12} /> Lieu
+                <MapPin size={12} /> Lieu de livraison
               </div>
-              <span>{capitalizeText(affaire.adresseLivraison) || '—'}</span>
+              {editingLieu ? (
+                <div className="detail-lieu-edit">
+                  <AddressAutocomplete
+                    aria-label="Lieu de livraison"
+                    value={lieuDraft}
+                    onChange={setLieuDraft}
+                    className="edit-input"
+                    placeholder="Adresse du lieu de livraison"
+                    prioritySuggestions={savedLocationSuggestions}
+                  />
+                  <p className="detail-lieu-aide">
+                    Corrigez l&apos;adresse du client reprise du BL. Les tâches et le trajet
+                    utilisent ce lieu.
+                  </p>
+                  <div className="detail-lieu-actions">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setEditingLieu(false)}
+                      disabled={savingLieu}
+                    >
+                      <X size={14} /> Annuler
+                    </Button>
+                    <Button variant="success" onClick={saveLieuLivraison} disabled={savingLieu}>
+                      <Save size={14} /> {savingLieu ? 'Enregistrement...' : 'Enregistrer'}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <span className="detail-lieu">
+                  {capitalizeText(lieuAffiche) || '—'}
+                  {editable && affaire.id ? (
+                    <button
+                      type="button"
+                      className="detail-lieu-btn"
+                      title="Modifier le lieu de livraison"
+                      aria-label="Modifier le lieu de livraison"
+                      onClick={() => {
+                        setLieuDraft(affaire.adresseLivraison || '');
+                        setEditingLieu(true);
+                      }}
+                    >
+                      <Edit3 size={12} />
+                    </button>
+                  ) : null}
+                </span>
+              )}
             </div>
             {(affaire.eventName || affaire.titre) && (
               <div className="detail-field full-width">

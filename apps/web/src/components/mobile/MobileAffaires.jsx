@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ClipboardList,
   DollarSign,
+  Edit3,
   FileText,
   MapPin,
   Package,
@@ -27,6 +28,7 @@ import { Avatar, Button, SearchBar, Spinner } from '@/design-system';
 import { STATUS } from '../../constants';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import { AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
+import { buildAffairePayload } from '../../utils/affairePayload';
 import api from '../../utils/api';
 import MobileLocationButton from './MobileLocationButton';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
@@ -45,6 +47,10 @@ function MobileAffaires({ onBack, initialAffaireNum = null }) {
   const [affaires, setAffaires] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedAffaire, setSelectedAffaire] = useState(null);
+  // Correction du lieu de livraison depuis la fiche
+  const [editingLieu, setEditingLieu] = useState(false);
+  const [lieuDraft, setLieuDraft] = useState('');
+  const [savingLieu, setSavingLieu] = useState(false);
   const [detailData, setDetailData] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [currentDate, setCurrentDate] = useState(startOfDay(new Date()));
@@ -122,8 +128,37 @@ function MobileAffaires({ onBack, initialAffaireNum = null }) {
   const navigate = (dir) => setCurrentDate((prev) => addDays(prev, dir));
   const isToday = isSameDay(currentDate, new Date());
 
+  // Enregistre le lieu corrigé et met à jour la fiche et la liste.
+  const saveLieuLivraison = useCallback(async () => {
+    if (!selectedAffaire?.id || savingLieu) return;
+    setSavingLieu(true);
+    const lieu = lieuDraft.trim();
+    try {
+      await api.updateAffaire(
+        selectedAffaire.id,
+        buildAffairePayload({ ...selectedAffaire, adresseLivraison: lieu }),
+      );
+      setSelectedAffaire((prev) => (prev ? { ...prev, adresseLivraison: lieu } : prev));
+      setAffaires((prev) =>
+        prev.map((item) =>
+          item.id === selectedAffaire.id ? { ...item, adresseLivraison: lieu } : item,
+        ),
+      );
+      setEditingLieu(false);
+    } catch (err) {
+      console.error('Erreur lieu de livraison:', err);
+      alert(
+        'Erreur lors de l’enregistrement du lieu de livraison : ' +
+          (err.message || 'Erreur serveur'),
+      );
+    } finally {
+      setSavingLieu(false);
+    }
+  }, [selectedAffaire, lieuDraft, savingLieu]);
+
   // Charger les détails quand on sélectionne une affaire
   const openDetail = useCallback(async (affaire) => {
+    setEditingLieu(false);
     setSelectedAffaire(affaire);
     if (!affaire?.numeroAffaire) {
       setDetailData(null);
@@ -268,15 +303,58 @@ function MobileAffaires({ onBack, initialAffaireNum = null }) {
             </div>
           )}
 
-          {/* Adresse */}
-          {a.adresseLivraison && (
-            <div className="maff-detail-section">
-              <h4>
-                <MapPin size={16} /> Lieu
-              </h4>
-              <MobileLocationButton className="maff-detail-row" address={a.adresseLivraison} />
-            </div>
-          )}
+          {/* Lieu de livraison, modifiable */}
+          <div className="maff-detail-section">
+            <h4>
+              <MapPin size={16} /> Lieu de livraison
+            </h4>
+            {editingLieu ? (
+              <div className="maff-lieu-edit">
+                <textarea
+                  className="maff-lieu-input"
+                  value={lieuDraft}
+                  onChange={(event) => setLieuDraft(event.target.value)}
+                  placeholder="Adresse du lieu de livraison"
+                  rows={3}
+                  aria-label="Lieu de livraison"
+                />
+                <p className="maff-lieu-aide">Corrigez l&apos;adresse du client reprise du BL.</p>
+                <div className="maff-lieu-actions">
+                  <Button
+                    variant="ghost"
+                    onClick={() => setEditingLieu(false)}
+                    disabled={savingLieu}
+                  >
+                    Annuler
+                  </Button>
+                  <Button variant="success" onClick={saveLieuLivraison} disabled={savingLieu}>
+                    {savingLieu ? 'Enregistrement...' : 'Enregistrer'}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="maff-lieu-row">
+                {a.adresseLivraison ? (
+                  <MobileLocationButton className="maff-detail-row" address={a.adresseLivraison} />
+                ) : (
+                  <span className="maff-detail-row muted">Non renseigné</span>
+                )}
+                {a.id ? (
+                  <button
+                    type="button"
+                    className="maff-lieu-btn"
+                    aria-label="Modifier le lieu de livraison"
+                    onClick={() => {
+                      setLieuDraft(a.adresseLivraison || '');
+                      setEditingLieu(true);
+                    }}
+                  >
+                    <Edit3 size={15} />
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </div>
 
           {/* Description */}
           {a.description && (

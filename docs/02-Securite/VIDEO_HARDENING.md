@@ -1,8 +1,8 @@
 # SPEC — Sécurisation du module Vidéo (MediaMTX + proxy backend)
 
-> **Version** : 1.0.0
+> **Version** : 1.1.0
 > **Statut** : `Actif — durcissement continu`
-> **Dernière MÀJ** : 8 décembre 2026
+> **Dernière MÀJ** : 11 décembre 2026
 > **Ticket source** : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) — T-P0-17.
 
 ---
@@ -20,46 +20,59 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
 |---|--------|---------|----------|
 | V1 | **SSRF** via URI RTSP fabriquée | Admin saisissant `rtsp://127.0.0.1:22/` ou une IP link-local | `isBlockedIP()` (loopback IPv4/IPv6, link-local, ULA, `10.*`, `172.16-31.*`, `169.254.*`) |
 | V2 | **Fuite credentials caméra** | Dump DB, log accidentel, réponse API | Chiffrement AES-256-GCM (`VIDEO_CIPHER_KEY`), `rtsp_url` et `password_encrypted` absents des réponses, drapeaux `has_password` / `has_custom_rtsp_url`, masquage `***@` |
-| V3 | **Publication arbitraire** sur MediaMTX | Publish RTSP depuis le LAN/WAN | Bind loopback en production, pas d’exposition WAN, auth interne si publication légitime |
+| V3 | **Publication arbitraire** sur MediaMTX | Publish RTSP depuis le LAN/WAN | API et RTSP sur loopback, WebRTC sur l’adresse locale, authentification interne active (compte `emag-backend`) |
 | V4 | **Fuite URI RTSP** dans les logs | Log d’une URL complète | Masquage systématique dans `video_access_logs.resource_uri` et les logs |
 | V5 | **Abus de rate** | Boucle start/stop ou WHEP | 120 requêtes/min/utilisateur, reconnexions front bornées |
 | V6 | **Traçabilité insuffisante** | Accès non attribuable | `video_access_logs` : utilisateur, caméra, action, IP, user-agent, request-id, URI masquée, statut |
 
 ---
 
-## 2. État constaté au 8 décembre 2026
+## 2. État constaté au 11 décembre 2026
 
-- **API MediaMTX** : le `mediamtx.yml` local écoute encore sur `:9997`
-  (toutes interfaces), et non `127.0.0.1:9997`.
-- **RTSP** : le fichier local écoute sur `:8554` (toutes interfaces), alors que
-  le canevas `mediamtx.yml.example` cible `127.0.0.1:8554`.
-- **WHEP** : `:8889` est exposé sur toutes interfaces pour permettre aux
-  clients du LAN de lire les flux ; il doit rester derrière le reverse proxy
-  et ne jamais être publié sur le WAN.
-- **Paths** : `cam-<id>` et `playback-<id>` sont créés dynamiquement par le
-  backend via l’API MediaMTX, avec `sourceOnDemand`. Aucun credential n’est
-  stocké dans `mediamtx.yml`.
-- **Credentials** : les mots de passe sont chiffrés en base. Une URL RTSP
-  personnalisée peut contenir d’anciens identifiants ; depuis le correctif
-  `buildRtspUrl`, un mot de passe fourni remplace ceux de l’URL avant
-  publication dans MediaMTX.
+- **API MediaMTX** : `127.0.0.1:9997`, authentification interne active.
+- **RTSP** : `127.0.0.1:8554`. Aucun client externe : toutes les sources sont
+  en `pull`.
+- **WHEP et média WebRTC** : `192.168.30.250:8889` (TCP) et
+  `192.168.30.250:8189` (UDP), c’est-à-dire l’adresse IPv4 du réseau local
+  uniquement. Cette adresse n’est écrite dans aucun fichier : elle est
+  détectée au démarrage.
+- **Authentification** : `authMethod: internal`. Seul le compte
+  `emag-backend` est autorisé, avec les permissions `api` et `read`. Sans
+  identifiant, l’API répond 401. Le backend envoie cet identifiant sur tous
+  ses appels : paths, WHEP, statut, purge.
+- **Configuration générée** : `mediamtx.yml` est écrit par
+  `scripts/render-mediamtx-config.mjs` à partir de `mediamtx.yml.tpl`. Le
+  modèle contient `{{LAN_IP}}` et `{{MEDIAMTX_PASSWORD}}`, jamais une adresse.
+  L’adresse vient de `apps/api/lanIp.js` : interface de la route par défaut,
+  commande appelée en `/sbin/route`.
+- **Lancement** : pm2 lance `scripts/start-mediamtx.sh`. Le script régénère la
+  configuration, puis démarre MediaMTX. Il résout `node` en chemin absolu
+  (`MEDIAMTX_NODE`, Homebrew, nvm, puis PATH en dernier recours). Il ne dépend
+  donc pas du PATH de pm2 ni du PATH de démarrage du serveur.
+- **Paths** : `cam-<id>` et `playback-<id>` sont créés à la demande par le
+  backend via l’API MediaMTX, avec `sourceOnDemand`.
+- **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
+  saisi remplace celui d’une URL RTSP personnalisée avant publication.
 
-> ⚠️ Le fichier `mediamtx.yml` local n’est pas encore aligné sur la cible
-> loopback. C’est un point à corriger avant toute exposition du proxy au WAN.
+> ⚠️ La restriction au réseau local vient de la liaison réseau, pas d’un
+> pare-feu. Les règles `pf` restent à appliquer pour filtrer au niveau paquet.
+> Deux lignes de `.env` gardent encore l’adresse en dur : `API_BASE_URL` et
+> `ALLOWED_ORIGINS` (hors module vidéo).
 
 ---
 
 ## 3. Isolation réseau
 
-Le fichier `mediamtx.yml` est **hors dépôt Git** (voir `.gitignore`). Chaque
-déploiement doit suivre le canevas `mediamtx.yml.example` :
+`mediamtx.yml` reste **hors dépôt Git** (`.gitignore`). Il est régénéré à
+chaque démarrage depuis `mediamtx.yml.tpl`, qui ne contient aucune adresse :
 
 ```yaml
 api: yes
 apiAddress: 127.0.0.1:9997
 
 webrtc: yes
-webrtcAddress: :8889
+webrtcAddress: {{LAN_IP}}:8889
+webrtcLocalUDPAddress: {{LAN_IP}}:8189
 
 rtsp: yes
 rtspAddress: 127.0.0.1:8554
@@ -67,16 +80,27 @@ rtspAddress: 127.0.0.1:8554
 rtmp: no
 hls: no
 srt: no
+
+authMethod: internal
+authInternalUsers:
+  - user: emag-backend
+    pass: {{MEDIAMTX_PASSWORD}}
+    permissions:
+      - action: api
+      - action: read
 ```
 
-- **API** : loopback uniquement. Un accès distant passe par un tunnel SSH.
+- **API** : loopback uniquement, et authentifiée. Un accès distant passe par
+  un tunnel SSH.
 - **RTSP** : loopback uniquement tant que toutes les sources sont en `pull`.
-  Pour un `push` légitime, ajouter `authMethod: internal` et des utilisateurs
-  restreints par IP.
-- **WHEP** : ne pas exposer 8889 directement sur Internet. Le reverse proxy
-  TLS doit être le seul point d’entrée.
-- **Firewall** : vérifier depuis l’extérieur que 9997 / 8554 / 8889 sont
-  fermés (`nmap`).
+  Un `push` légitime demanderait un utilisateur supplémentaire avec
+  `action: publish`.
+- **WHEP et média** : uniquement l’adresse du réseau local. Depuis un autre
+  réseau, il n’y a pas de réponse.
+- **Adresse** : détectée par `apps/api/lanIp.js`. Pour forcer une valeur,
+  définir `EMAG_LAN_IP` avant le script de rendu.
+- **Pare-feu** : la liaison réseau ne remplace pas un filtrage paquet. Les
+  règles `pf` restent à appliquer avec les droits administrateur.
 
 ---
 
@@ -118,10 +142,14 @@ Actions : `view`, `snapshot`, `ptz`, `start_stream`, `stop_stream`,
 ## 6. Checklist déploiement production
 
 - [ ] `VIDEO_CIPHER_KEY` défini dans `.env` prod (64 caractères hex).
-- [ ] `mediamtx.yml` prod : `apiAddress: 127.0.0.1:9997`,
-      `rtspAddress: 127.0.0.1:8554`.
+- [ ] `mediamtx.yml` généré : `apiAddress: 127.0.0.1:9997`,
+      `rtspAddress: 127.0.0.1:8554`, `webrtcAddress` = adresse locale.
+- [ ] `authMethod: internal` actif, compte `emag-backend` présent dans les
+      deux `.env` (`MEDIAMTX_USER`, `MEDIAMTX_PASSWORD`).
+- [ ] pm2 lance `scripts/start-mediamtx.sh`, pas le binaire directement.
 - [ ] Aucun port MediaMTX accessible depuis le WAN (9997, 8554, 8889).
-- [ ] WHEP derrière le reverse proxy TLS, jamais exposé en clair.
+- [ ] WHEP et média accessibles seulement depuis le réseau local
+      (revoir la configuration si le proxy sort du réseau).
 - [ ] Rate limit actif sur les routes WHEP / snapshots.
 - [ ] `video_access_logs` contient les colonnes d’audit (13 colonnes).
 - [ ] Tests `video-proxy-service` verts (SSRF, chiffrement, URL personnalisée).
@@ -138,8 +166,14 @@ Actions : `view`, `snapshot`, `ptz`, `start_stream`, `stop_stream`,
 - Une rotation de mot de passe peut être annulée en ressaisissant l’ancien
   mot de passe dans la fiche caméra ; le path MediaMTX est patché à la
   prochaine négociation WHEP.
-- Le fichier `mediamtx.yml` n’est jamais modifié automatiquement par le code :
-  seul `mediamtx.yml.example` documente la cible.
+- `mediamtx.yml` est généré : pour revenir à un état antérieur, restaurer
+  une sauvegarde `/tmp/mediamtx.yml.bak-*`, ou modifier `mediamtx.yml.tpl`
+  puis relancer `scripts/start-mediamtx.sh`.
+- Si l’adresse détectée est fausse, définir `EMAG_LAN_IP` et `MEDIAMTX_NODE`
+  dans l’environnement pm2, puis `pm2 restart mediamtx`.
+
+Plan de corrections issu de l’audit du 11 décembre 2026 :
+[`PLAN-CORRECTIONS-VIDEO.md`](../03-Guides/PLAN-CORRECTIONS-VIDEO.md).
 
 Réf. : [`EXECUTION_PLAN_EMAG_3_0.md`](../08-Pilotage/EXECUTION_PLAN_EMAG_3_0.md) —
 T-P0-17.

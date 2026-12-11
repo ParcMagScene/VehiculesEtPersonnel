@@ -1,0 +1,152 @@
+# Plan de corrections — système Vidéo
+
+> **Version** : 1.1.0 — 11 décembre 2026
+> **Source** : audit du système Vidéo (lecture de code, base PROD, état des services)
+> **Statut** : lots 0, 1 et 1b faits le 11 décembre 2026 ; lots 2 à 6 à faire
+> **Référence** : `docs/02-Securite/VIDEO_HARDENING.md`
+
+---
+
+## 1. Règles du chantier
+
+- Chaque lot se fait d'abord en DEV (`:3003`, `:5174`, `/dev/`). PROD seulement sur demande.
+- Un lot = un commit, message en français, scope `video`.
+- Aucun lot ne touche `apps/web/src/components/planning/TaskPlanningPanel.css`.
+- Aucune élévation de droits. Pour un réglage système, passer par `request_elevation`.
+- `mediamtx.yml` est hors dépôt (`.gitignore:77`) et **généré** au démarrage depuis `mediamtx.yml.tpl`. Ne pas l'éditer à la main : modifier le modèle, puis `pm2 restart mediamtx`.
+- Contrôle avant chaque commit : `npm run lint` puis `npm test`.
+
+## 2. Les lots
+
+### Lot 0 — Préparation (0,5 j)
+
+1. Copier `mediamtx.yml` en `mediamtx.yml.bak-<date>` dans `/tmp`.
+2. Relever l'état de départ : `lsof -nP -iTCP -sTCP:LISTEN | grep mediamtx`,
+   `sqlite3 -readonly apps/api/vehicules.db "select status,count(*) from video_sessions group by status"`.
+3. Décider du sort de `can_manage_video` : la brancher, ou la retirer de la liste blanche.
+4. Écrire le lot 0 dans le ticket, avec l'état de départ.
+
+### Lot 1 — Fermer les accès (critique, 0,5 j)
+
+| Action | Fichier |
+|---|---|
+| API MediaMTX sur loopback + authentification interne | `mediamtx.yml` |
+| RTSP sur loopback | `mediamtx.yml` |
+| WHEP `:8889` limité au LAN, jamais au WAN | `mediamtx.yml` + pare-feu |
+| Aligner le canevas versionné | `mediamtx.yml.example` |
+
+Vérifications :
+
+- `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:9997/v3/config/paths/list` → 401 sans identifiant.
+- `lsof` → plus de `*:9997` ni `*:8554`.
+- Une caméra s'affiche en DEV. Le média WebRTC utilise le port UDP 8189 : le garder ouvert pour le LAN, sinon plus d'image.
+
+Risque : fermer UDP 8189 coupe toute la vidéo. Retour arrière : restaurer le `.bak` et `pm2 restart mediamtx`.
+
+**État au 11 décembre 2026 : fait.** L'API et le RTSP sont sur loopback, l'authentification est active, et MediaMTX n'écoute plus que sur l'adresse du réseau local. Détail dans le lot 1b ci-dessous.
+
+#### Lot 1b — Authentification et démarrage automatique (fait, 1 j)
+
+| Élément | État réel |
+|---|---|
+| API MediaMTX | `127.0.0.1:9997`, `authMethod: internal`, compte `emag-backend` (`api`, `read`) |
+| RTSP | `127.0.0.1:8554` |
+| WHEP et média | adresse IPv4 du réseau local, `8889` TCP et `8189` UDP |
+| Appels du backend | en-tête Basic sur tous les appels à MediaMTX (`videoProxyService.js`) |
+| Fermeture de session WHEP | URL absolue ; avant, l'URL relative échouait et la session restait ouverte |
+| Configuration | `mediamtx.yml.tpl` + `scripts/render-mediamtx-config.mjs` → `mediamtx.yml` |
+| Adresse locale | `apps/api/lanIp.js` (interface de la route par défaut, `/sbin/route`) ; surcharge `EMAG_LAN_IP` |
+| Lanceur pm2 | `scripts/start-mediamtx.sh` ; `node` en chemin absolu, surcharge `MEDIAMTX_NODE` |
+| Identifiants | `MEDIAMTX_USER` et `MEDIAMTX_PASSWORD` dans `.env` et `.env.development` |
+| Contrôles faits | 401 sans identifiant, 200 avec, WHEP 200, 27 tests vidéo, démarrage avec `PATH=/usr/bin:/bin` |
+
+Reste à faire pour ce lot : les règles `pf` (droits administrateur), et l'adresse en dur de `API_BASE_URL` et `ALLOWED_ORIGINS` dans `apps/api/.env`.
+
+### Lot 2 — Droits cohérents (0,5 j)
+
+1. Ajouter `requireVideoAccess` dans `apps/api/middleware/authorize.js`. Il accepte admin, ou `can_manage_video` si la permission est conservée.
+2. L'appliquer aux 12 routes de `apps/api/videoRoutes.js`, dont WHEP `:455`, fermeture `:542`, snapshot `:610`, proxy-status `:701`, enregistrements `:804`, presets `:1040`.
+3. Garder `verifyTvToken` sur les routes TV, avec la même règle.
+4. Test : compléter `tests/api-smoke/messaging-display-video-write-guard.test.js` avec un compte non-admin sur WHEP et snapshot.
+
+Vérification : `npm test --workspace=apps/web` et la suite `tests/api-smoke/`.
+
+### Lot 3 — Clé et séparation DEV/PROD (0,5 j)
+
+1. Ajouter `VIDEO_CIPHER_KEY` dans `apps/api/.env` (PROD), même valeur que DEV tant qu'aucun mot de passe n'est stocké.
+2. Retirer le repli `.env.development` dans `videoProxyService.js:119`.
+3. Lancer le backend PROD avec `NODE_ENV=production`, pour activer le garde-fou `:130-137`.
+4. Préfixer les noms de flux : `VIDEO_STREAM_PREFIX` (`dev` / `prod`) dans `registerStreamInProxy`, `registerPlaybackInProxy`, `removeStreamFromProxy`, `purgeOrphanStreamPaths`, `whepExchange`, `whepPlaybackExchange`.
+5. Purger une fois les anciens paths `cam-*` / `playback-*` sans préfixe.
+
+Vérification : une caméra du DEV ne coupe plus une caméra PROD. Les deux écrans fonctionnent en même temps.
+
+### Lot 4 — Nettoyage et supervision (1 j)
+
+1. Fermer les sessions inactives depuis plus de 24 h. Au démarrage, puis toutes les 30 min. Même forme que `apps/api/server.js:694`.
+2. Purger `video_access_logs` au-delà de 90 jours, une fois par jour. Ajouter un index sur `created_at`.
+3. Contrôler MediaMTX en fin de déploiement : `/api/health` ne suffit pas, ajouter le test de `127.0.0.1:9997` dans `scripts/safe-deploy.sh`.
+4. Signaler une boucle de reconnexion : compter les `start_stream` par minute par utilisateur.
+
+Vérification : les 135 sessions actives tombent à un nombre réel. Le journal cesse de grossir sans limite.
+
+### Lot 5 — Fiabilité de l'écran (2 j)
+
+1. Une seule fonction de négociation WHEP : nouveau `apps/web/src/hooks/useWhepSession.js`, utilisée par `useWebRTCStream.js` et `PlaybackPanel.jsx`. Fermer `RTCPeerConnection` et la session dans tous les cas d'erreur et au démontage.
+2. Relecture : ajouter `controls`, la pause et la barre de temps.
+3. État proxy rafraîchi : recharger `proxy-status` toutes les 30 s, et après une erreur de flux.
+4. « Tester » une caméra avec les valeurs du formulaire, pas avec celles de la base (`CameraSettingsModal.jsx:73`).
+5. PTZ : pas d'arrêt automatique à 5 s. Envoyer `stop` sur `keyup`, `blur` et `visibilitychange`.
+6. Son : bouton muet / actif au lieu de `muted` en dur.
+7. Mémoire : `URL.revokeObjectURL` après chaque miniature, et versionner l'URL des vignettes.
+8. Presets : état `saving`, écran de chargement, garde sur `cameraIds`.
+9. Accessibilité : `aria-label` sur les boutons icônes, timeline utilisable au clavier.
+10. Tests : ajouter des tests sur la négociation WHEP et sur `PresetPanel`.
+
+Vérification : à l'écran en DEV, sur une vraie caméra. Deux onglets ouverts puis fermés ne laissent aucune session `active` en base.
+
+### Lot 6 — Documentation et garde-fous (0,5 j)
+
+1. Mettre `docs/02-Securite/VIDEO_HARDENING.md` à l'état réel après les lots 1 à 3.
+2. Ajouter `mediamtx.yml` à `scripts/backup-databases.sh` (copie de configuration, pas de secret en clair).
+3. Écrire un `docs/04-Operations/RUNBOOK-VIDEO.md` : redémarrer MediaMTX, lire `/api/video/proxy-status`, vérifier une caméra.
+4. Interdire la publication RTSP venue du LAN : le documenter et le tester.
+
+## 3. Ordre et dépendances
+
+| Ordre | Lot | Durée | Dépend de |
+|---|---|---|---|
+| 1 | 0 — Préparation | 0,5 j | — |
+| 2 | 1 — Accès réseau | 0,5 j | 0 |
+| 3 | 3 — Clé et séparation | 0,5 j | 1 |
+| 4 | 2 — Droits | 0,5 j | 1 |
+| 5 | 4 — Nettoyage et supervision | 1 j | 3 |
+| 6 | 5 — Fiabilité écran | 2 j | 2 |
+| 7 | 6 — Documentation | 0,5 j | 1 à 5 |
+
+Total : environ 5,5 jours. Les lots 1 à 3 sont à faire avant toute ouverture du proxy hors du LAN.
+
+État : lots 0, 1 et 1b faits le 11 décembre 2026. Lots 2 à 6 à faire.
+
+## 4. Risques
+
+| Risque | Effet | Parade |
+|---|---|---|
+| UDP 8189 fermé | Aucune image | Tester une caméra après chaque changement de pare-feu |
+| Authentification MediaMTX mal réglée | Flux refusés (401) | Tester l'API avant de redémarrer le backend |
+| Préfixe de flux | Écran TV et presets cassés | Poser le préfixe en DEV d'abord, puis PROD au redémarrage |
+| Purge des sessions | Client en cours déconnecté | Ne fermer que les sessions sans activité depuis 24 h |
+| `NODE_ENV=production` | Autres garde-fous activés d'un coup | Redémarrer en DEV, lire les logs, puis PROD |
+
+## 5. Hors périmètre
+
+- Support multi-marques de la relecture NVR (aujourd'hui Dahua seulement).
+- Serveur TURN pour un accès vidéo hors du LAN.
+- Refonte graphique du module.
+- Nouvelles fonctions (détection, alarmes, export).
+
+## 6. Points non vérifiés par l'audit
+
+- Accès réel depuis le WAN ou le réseau invité.
+- Lecture vidéo à l'écran : non observée.
+- Comportement de `pm2 resurrect` après redémarrage de la machine.

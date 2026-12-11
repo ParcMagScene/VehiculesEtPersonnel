@@ -9,6 +9,7 @@ import net from 'net';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
+import { getLanIPv4 } from './lanIp.js';
 import logger from './logger.js';
 
 // ── Diagnostic proxy / source ──
@@ -194,7 +195,23 @@ export function decryptPassword(encryptedStr) {
 
 // ── Configuration MediaMTX ──
 const MEDIAMTX_API = process.env.MEDIAMTX_API_URL || 'http://127.0.0.1:9997';
-const MEDIAMTX_WEBRTC = process.env.MEDIAMTX_WEBRTC_URL || 'http://127.0.0.1:8889';
+// Adresse du proxy WHEP : le reseau local detecte au demarrage
+// (MediaMTX n ecoute plus que sur cette adresse).
+const MEDIAMTX_WEBRTC =
+  process.env.MEDIAMTX_WEBRTC_URL || `http://${getLanIPv4() || '127.0.0.1'}:8889`;
+
+// ── Authentification MediaMTX ──
+// Quand MediaMTX exige un compte interne (`auth.method: internal`), chaque
+// appel du backend porte un en-tête Basic. Sans identifiants dans
+// l'environnement, aucun en-tête n'est ajouté (configuration loopback seule).
+const MEDIAMTX_USER = process.env.MEDIAMTX_USER || '';
+const MEDIAMTX_PASSWORD = process.env.MEDIAMTX_PASSWORD || '';
+
+function mtxHeaders(extra = {}) {
+  if (!MEDIAMTX_USER) return extra;
+  const token = Buffer.from(`${MEDIAMTX_USER}:${MEDIAMTX_PASSWORD}`).toString('base64');
+  return { ...extra, Authorization: `Basic ${token}` };
+}
 
 // ── Session tokens ──
 const activeSessions = new Map();
@@ -285,7 +302,7 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
     // Ajouter le path dans MediaMTX via son API
     const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/add/${streamName}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: mtxHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         source: rtspUrl,
         sourceOnDemand: true,
@@ -299,7 +316,7 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
       // Path déjà existant : MediaMTX expose `patch` (et non `edit`, qui répond 404).
       const res2 = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${streamName}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: mtxHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ source: rtspUrl }),
       });
       if (!res2.ok) {
@@ -325,6 +342,7 @@ export async function removeStreamFromProxy(cameraId) {
     try {
       const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${streamName}`, {
         method: 'DELETE',
+        headers: mtxHeaders(),
         signal: AbortSignal.timeout(2000),
       });
       if (res.ok) {
@@ -354,6 +372,7 @@ export async function removeStreamFromProxy(cameraId) {
 // sinon dans MediaMTX pour toujours.
 export async function purgeOrphanStreamPaths(validCameraIds = []) {
   const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/list`, {
+    headers: mtxHeaders(),
     signal: AbortSignal.timeout(3000),
   });
   if (!res.ok) {
@@ -378,6 +397,7 @@ export async function purgeOrphanStreamPaths(validCameraIds = []) {
     try {
       const del = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${streamName}`, {
         method: 'DELETE',
+        headers: mtxHeaders(),
         signal: AbortSignal.timeout(2000),
       });
       if (del.ok || del.status === 404) {
@@ -407,7 +427,7 @@ export async function whepExchange(cameraId, clientOfferSdp, options = {}) {
   try {
     res = await fetch(`${MEDIAMTX_WEBRTC}/${streamName}/whep`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/sdp' },
+      headers: mtxHeaders({ 'Content-Type': 'application/sdp' }),
       body: clientOfferSdp,
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -462,7 +482,12 @@ export async function whepExchange(cameraId, clientOfferSdp, options = {}) {
 export async function whepDelete(sessionLocation) {
   if (!sessionLocation) return;
   try {
-    await fetch(sessionLocation, { method: 'DELETE' });
+    // MediaMTX renvoie une location relative (`/cam-1/whep/<id>`) :
+    // sans préfixe, fetch échouait et la session restait ouverte.
+    const url = sessionLocation.startsWith('http')
+      ? sessionLocation
+      : `${MEDIAMTX_WEBRTC}${sessionLocation}`;
+    await fetch(url, { method: 'DELETE', headers: mtxHeaders() });
   } catch {
     /* ignore */
   }
@@ -693,6 +718,7 @@ export async function registerPlaybackInProxy(cameraId, rtspUrl) {
     // MediaMTX expose `delete` (et non `remove`, qui répond 404).
     const delRes = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${streamName}`, {
       method: 'DELETE',
+      headers: mtxHeaders(),
     }).catch(() => null);
     if (delRes?.ok) {
       await new Promise((r) => setTimeout(r, 500));
@@ -701,7 +727,7 @@ export async function registerPlaybackInProxy(cameraId, rtspUrl) {
     // Créer le path frais
     const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/add/${streamName}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: mtxHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(pathConfig),
     });
     if (res.ok) {
@@ -714,7 +740,7 @@ export async function registerPlaybackInProxy(cameraId, rtspUrl) {
     if (res.status === 400) {
       const patchRes = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${streamName}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: mtxHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(pathConfig),
       });
       if (patchRes.ok) {
@@ -738,7 +764,7 @@ export async function whepPlaybackExchange(cameraId, clientOfferSdp) {
   try {
     const res = await fetch(`${MEDIAMTX_WEBRTC}/${streamName}/whep`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/sdp' },
+      headers: mtxHeaders({ 'Content-Type': 'application/sdp' }),
       body: clientOfferSdp,
     });
     if (!res.ok) {
@@ -758,7 +784,10 @@ export async function whepPlaybackExchange(cameraId, clientOfferSdp) {
 // ── Statut MediaMTX ──
 export async function getProxyStatus() {
   try {
-    const res = await fetch(`${MEDIAMTX_API}/v3/paths/list`, { signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${MEDIAMTX_API}/v3/paths/list`, {
+      headers: mtxHeaders(),
+      signal: AbortSignal.timeout(3000),
+    });
     if (!res.ok) return { running: false, paths: [] };
     const data = await res.json();
     return { running: true, paths: data.items || [] };

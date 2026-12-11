@@ -36,6 +36,7 @@
 - [GUIDE_DEVELOPPEUR.md](03-Guides/GUIDE_DEVELOPPEUR.md) — Installation, configuration, déploiement, commandes
 - [GUIDE_GOOGLE_OAUTH2.md](03-Guides/GUIDE_GOOGLE_OAUTH2.md) — Configuration Google OAuth2 et Calendar
 - [GUIDE_SONOS.md](03-Guides/GUIDE_SONOS.md) — Module Sonos : architecture, discovery, contrôle
+- [PLAN-CORRECTIONS-VIDEO.md](03-Guides/PLAN-CORRECTIONS-VIDEO.md) — Plan de corrections du système Vidéo, issu de l’audit du 11 décembre 2026
 
 ### ⚙️ 04-Operations
 - [CHECKLIST_PRODUCTION.md](04-Operations/CHECKLIST_PRODUCTION.md) — Checklist pré-déploiement production

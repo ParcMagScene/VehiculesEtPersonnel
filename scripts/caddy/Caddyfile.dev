@@ -39,6 +39,19 @@ https://srv-locmat.local:8443, https://192.168.30.250:8443 {
 	# Ancienne adresse de la DEV (racine du 8443) : le front vit sous /dev/.
 	redir / /dev/ 308
 
+	# Fichiers publics demandes en absolu (/Logos/..., /Photos/..., /avatars/...,
+	# /photos-list.json...). Quelques ecrans les appellent encore a la racine ;
+	# sous /dev/ ils sortiraient de la base Vite et repondraient 404.
+	# Tout fichier present dans public/ est donc servi a la racine.
+	@fromPublic file {
+		root /Users/ladmin/eM@g/public
+		try_files {path}
+	}
+	handle @fromPublic {
+		root * /Users/ladmin/eM@g/public
+		file_server
+	}
+
 	# Tout le reste : front DEV, qui proxifie /api vers l'API DEV (3003).
 	handle {
 		reverse_proxy 127.0.0.1:5174

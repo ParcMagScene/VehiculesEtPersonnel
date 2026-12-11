@@ -21,6 +21,7 @@ const CameraGrid = ({
   onSelectCamera,
   selectedCameraId,
   onPlayback,
+  onStreamError,
 }) => {
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
 
@@ -53,6 +54,7 @@ const CameraGrid = ({
           onFullscreen={handleFullscreen}
           isFullscreen
           onPlayback={onPlayback}
+          onStreamError={onStreamError}
         />
       </div>
     );
@@ -74,6 +76,7 @@ const CameraGrid = ({
             onSelect={onSelectCamera}
             isSelected={selectedCameraId === cam.id}
             onPlayback={onPlayback}
+            onStreamError={onStreamError}
           />
         ))}
         {/* Remplir les slots vides */}

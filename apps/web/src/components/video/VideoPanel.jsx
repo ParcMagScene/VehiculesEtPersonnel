@@ -33,9 +33,9 @@ import {
 
 import { useCameraList } from '../../hooks/useCameraList';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { useProxyStatus } from '../../hooks/useProxyStatus';
 import { usePTZ } from '../../hooks/usePTZ';
 import { useToast } from '../../hooks/useToast';
-import api from '../../utils/api';
 import CameraGrid from './CameraGrid';
 import CameraPTZControls from './CameraPTZControls';
 import PlaybackPanel from './PlaybackPanel';
@@ -53,7 +53,6 @@ const VideoPanel = () => {
   const { cameras, loading, error, refresh } = useCameraList();
   const [viewMode, setViewMode] = useState('grid'); // grid | list | admin
   const [selectedCamera, setSelectedCamera] = useState(null);
-  const [proxyAvailable, setProxyAvailable] = useState(false);
   const [playbackCameraId, setPlaybackCameraId] = useState(null);
 
   // État grille (remonté de CameraGrid)
@@ -68,13 +67,8 @@ const VideoPanel = () => {
   const { startMove, stopMove, moving } = usePTZ(selectedCamera);
   const activeKeys = useRef(new Set());
 
-  // Vérifier si MediaMTX est disponible au chargement
-  useEffect(() => {
-    api
-      .getVideoProxyStatus()
-      .then((status) => setProxyAvailable(status?.running === true))
-      .catch(() => setProxyAvailable(false));
-  }, []);
+  // État du proxy : relu au montage, toutes les 30 s, et après une erreur de flux.
+  const { proxyAvailable, refresh: refreshProxy } = useProxyStatus();
 
   const enabledCameras = cameras.filter((c) => c.enabled);
 
@@ -340,6 +334,7 @@ const VideoPanel = () => {
                 onSelectCamera={handleSelectCamera}
                 selectedCameraId={selectedCamera?.id}
                 onPlayback={handlePlayback}
+                onStreamError={refreshProxy}
               />
               {selectedCamera?.ptzSupported && (
                 <div className="video-panel__ptz-sidebar">

@@ -20,6 +20,7 @@ const CameraPlayerWebRTC = ({
   onSelect,
   isSelected = false,
   onPlayback,
+  onStreamError,
 }) => {
   const { videoRef, status, error, errorCode, connect, disconnect } = useWebRTCStream(camera);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
@@ -31,6 +32,11 @@ const CameraPlayerWebRTC = ({
       isMountedRef.current = false;
     };
   }, []);
+
+  // Prévient le parent quand le flux échoue : il recharge l'état du proxy.
+  useEffect(() => {
+    if (status === 'error') onStreamError?.(errorCode || 'STREAM_ERROR');
+  }, [status, errorCode, onStreamError]);
 
   useEffect(() => {
     if (autoConnect && camera?.enabled) {

@@ -6,6 +6,7 @@ import './VideoPanel.css';
 
 import { useEffect, useState } from 'react';
 
+import { useProxyStatus } from '../../hooks/useProxyStatus';
 import api from '../../utils/api';
 import CameraPlayerWebRTC from './CameraPlayerWebRTC';
 import { normalizePresetSize, presetColumns, presetSlots } from './presetLayout';
@@ -13,8 +14,8 @@ import { normalizePresetSize, presetColumns, presetSlots } from './presetLayout'
 const PresetDetachedView = ({ presetId }) => {
   const [preset, setPreset] = useState(null);
   const [cameras, setCameras] = useState([]);
-  const [proxyAvailable, setProxyAvailable] = useState(false);
   const [error, setError] = useState(null);
+  const { proxyAvailable, refresh: refreshProxy } = useProxyStatus();
 
   useEffect(() => {
     let cancelled = false;
@@ -22,10 +23,9 @@ const PresetDetachedView = ({ presetId }) => {
     const loadData = async () => {
       setError(null);
       try {
-        const [allPresets, allCameras, proxyStatus] = await Promise.all([
+        const [allPresets, allCameras] = await Promise.all([
           api.getVideoPresets(),
           api.getVideoCameras(),
-          api.getVideoProxyStatus().catch(() => ({ running: false })),
         ]);
         if (cancelled) return;
 
@@ -38,7 +38,6 @@ const PresetDetachedView = ({ presetId }) => {
 
         setPreset(found);
         setCameras(allCameras);
-        setProxyAvailable(proxyStatus?.running === true);
         document.title = `Preset — ${found.name}`;
       } catch (err) {
         if (cancelled) return;
@@ -118,6 +117,7 @@ const PresetDetachedView = ({ presetId }) => {
               camera={camera}
               autoConnect={proxyAvailable}
               connectDelay={idx * 500}
+              onStreamError={refreshProxy}
             />
           );
         })}

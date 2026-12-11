@@ -9,9 +9,12 @@
 // fichier que `apps/web/src/utils/pollScheduler.js`) : un seul minuteur et un
 // seul écouteur de visibilité pour le kiosque, au lieu d'un `setInterval` par
 // cadence.
-import { registerPoll } from '/tv-client/pollScheduler.js';
+import { registerPoll } from './pollScheduler.js';
 
-const API_BASE = window.location.origin;
+// Base de l'application : `/` en PROD, `/dev/` en DEV. La page vit dans
+// `<base>tv-client/`, donc l'API et les fichiers publics sont un niveau au-dessus.
+const APP_BASE = new URL('../', window.location.href).pathname.replace(/\/$/, '');
+const API_BASE = `${window.location.origin}${APP_BASE}`;
 
 // Mode embed : iframe preview/direct du Dashboard admin. Force le rendu
 // desktop TV meme sur iframes etroites (< 768px) qui declencheraient
@@ -235,7 +238,7 @@ function installAudioUnlock() {
 
 /** Joue le signal SNCF */
 function playAlarmSound() {
-  playSound('alarm-sncf', '/SNCF.wav', 'alarme SNCF');
+  playSound('alarm-sncf', '../SNCF.wav', 'alarme SNCF');
 }
 
 /** Vérifie toutes les secondes si une tâche arrive à échéance */
@@ -385,7 +388,10 @@ function startTaskAlert(alert) {
   const taskId = String(alert.taskId);
   if (activeTaskAlerts.has(taskId)) return;
 
-  const soundPath = alert.soundPath || '/alert-sounds/bell.wav';
+  // Les chemins de son viennent de la base en absolu (`/alert-sounds/...`) :
+  // on les ramene sous la base de l'application pour le DEV.
+  const rawSound = alert.soundPath || '/alert-sounds/bell.wav';
+  const soundPath = rawSound.startsWith('/') ? `${APP_BASE}${rawSound}` : rawSound;
   // Son joué une fois ; s'il est refusé (kiosk sans geste) il reste en attente
   // et est rejoué automatiquement par le moteur audio.
   playSound(taskAlertSoundKey(taskId), soundPath, `alerte tâche ${taskId}`);
@@ -449,7 +455,10 @@ function applyTVState(state) {
     // Logo
     if (state.logoUrl) {
       const logoEl = document.getElementById('logo');
-      if (logoEl) logoEl.src = state.logoUrl;
+      // Le logo vient de la base en absolu (`/display-logo/...`).
+      if (logoEl) {
+        logoEl.src = state.logoUrl.startsWith('/') ? `${APP_BASE}${state.logoUrl}` : state.logoUrl;
+      }
     }
 
     // Sneaky photo
@@ -541,6 +550,29 @@ import { orderEventsByAffairePhase } from './eventOrdering.js?v=20261203a';
 // ===============================================
 //  RENDU DES ÉVÉNEMENTS
 // ===============================================
+/**
+ * Marque les taches consecutives d'une meme affaire pour dessiner une accolade.
+ * Les classes sont posees sur les <li> : aucune structure HTML ne change.
+ */
+function applyAffaireGroups(events, items) {
+  let i = 0;
+  while (i < events.length) {
+    const num = events[i].affaire_num || '';
+    let j = i;
+    while (num && j + 1 < events.length && (events[j + 1].affaire_num || '') === num) j++;
+    if (num && j > i) {
+      for (let k = i; k <= j; k++) {
+        const li = items[k];
+        if (!li) continue;
+        li.classList.add('affaire-group');
+        if (k === i) li.classList.add('affaire-group-start');
+        if (k === j) li.classList.add('affaire-group-end');
+      }
+    }
+    i = j + 1;
+  }
+}
+
 function renderEvents(events) {
   // Filtrer les événements terminés
   const activeEvents = events.filter(e => {
@@ -563,10 +595,12 @@ function renderEvents(events) {
     } else {
       if (regularSection) regularSection.style.display = '';
       regularList.innerHTML = '';
-      regular.forEach(event => {
+      const regularItems = regular.map(event => {
         const li = createEventElement(event);
         regularList.appendChild(li);
+        return li;
       });
+      applyAffaireGroups(regular, regularItems);
     }
   }
 
@@ -578,10 +612,12 @@ function renderEvents(events) {
     } else {
       if (recurrentSection) recurrentSection.style.display = '';
       recurrentList.innerHTML = '';
-      recurrent.forEach(event => {
+      const recurrentItems = recurrent.map(event => {
         const li = createEventElement(event);
         recurrentList.appendChild(li);
+        return li;
       });
+      applyAffaireGroups(recurrent, recurrentItems);
     }
   }
 }
@@ -631,7 +667,7 @@ function createEventElement(event) {
   // Garder l'icône du type de tâche et afficher aussi l'adresse si elle existe.
   let taskTypeContent;
   if (locationIcon) {
-    taskTypeContent = `<div class="location-icon"><img src="/api/display/gifs/${encodeURIComponent(locationIcon)}" alt="${escapeHtml(event.sectionLabel || '')}"></div>`;
+    taskTypeContent = `<div class="location-icon"><img src="../api/display/gifs/${encodeURIComponent(locationIcon)}" alt="${escapeHtml(event.sectionLabel || '')}"></div>`;
   } else {
     taskTypeContent = event.sectionLabel
       ? `<span class="location-section-label">${escapeHtml(event.sectionLabel)}</span>`
@@ -684,8 +720,8 @@ async function toggleEventComplete(eventId, li) {
   const strEventId = String(eventId);
   const isCompleted = completedEvents.includes(strEventId);
   const endpoint = isCompleted
-    ? '/api/display/tv/uncomplete-event'
-    : '/api/display/tv/complete-event';
+    ? '../api/display/tv/uncomplete-event'
+    : '../api/display/tv/complete-event';
 
   try {
     const response = await tvFetch(`${API_BASE}${endpoint}`, {
@@ -852,7 +888,8 @@ function updateSonosWidget(data) {
   // et beneficier de la CSP img-src alors que le rendu passe par 'self'.
   function toProxyIfExternal(url) {
     if (!url) return url;
-    if (/^https?:\/\//i.test(url)) return `/api/sonos/logo?url=${encodeURIComponent(url)}`;
+    if (/^https?:\/\//i.test(url))
+      return `${APP_BASE}/api/sonos/logo?url=${encodeURIComponent(url)}`;
     return url;
   }
 
@@ -865,16 +902,16 @@ function updateSonosWidget(data) {
       // artwork (logo officiel de la station via GetMediaInfo, pochette album,
       // favicon ICY, ...) dans albumArtURI. service.logo n'est qu'un ultime fallback.
       const rawArtUrl =
-        data.albumArtURI || data.albumArt || data.service?.logo || '/display-logo/logo.png';
+        data.albumArtURI || data.albumArt || data.service?.logo || '../display-logo/logo.png';
       const artUrl = toProxyIfExternal(rawArtUrl);
       if (albumArt._failedUrls && albumArt._failedUrls.has(artUrl)) {
-        albumArt.src = '/display-logo/logo.png';
+        albumArt.src = '../display-logo/logo.png';
       } else if (albumArt.src !== artUrl) {
         albumArt.onerror = () => {
           albumArt.onerror = null;
           if (!albumArt._failedUrls) albumArt._failedUrls = new Set();
           albumArt._failedUrls.add(artUrl);
-          albumArt.src = '/display-logo/logo.png';
+          albumArt.src = '../display-logo/logo.png';
         };
         albumArt.src = artUrl;
       }

@@ -19,7 +19,10 @@
  */
 
 (function tvClientV2() {
-  const API_BASE = window.location.origin;
+  // Base de l'app : '/' en PROD, '/dev' en DEV. La page vit dans
+  // <base>/tv-client/v2/, donc on remonte de deux niveaux.
+  const APP_BASE = new URL('../../', window.location.href).pathname.replace(/\/$/, '');
+  const API_BASE = `${window.location.origin}${APP_BASE}`;
   const params = new URLSearchParams(window.location.search);
   const SCREEN_ID = params.get('screen_id') || '1';
 
@@ -219,7 +222,7 @@
 
   function openSseSignals(screenId) {
     setStatus('pending', 'Connexion SSE…');
-    const es = new EventSource(`/api/v2/display/signals/stream?screen_id=${encodeURIComponent(screenId)}`);
+    const es = new EventSource(`${API_BASE}/api/v2/display/signals/stream?screen_id=${encodeURIComponent(screenId)}`);
     es.addEventListener('snapshot', (evt) => {
       try {
         const data = JSON.parse(evt.data);

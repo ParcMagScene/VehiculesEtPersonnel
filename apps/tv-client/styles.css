@@ -230,6 +230,40 @@ header {
   cursor: default;
 }
 
+/* Accolade : plusieurs taches de la meme affaire, l'une sous l'autre. */
+#events-list li.affaire-group,
+#regular-events-list li.affaire-group,
+.recurrent-events-list li.affaire-group {
+  position: relative;
+  margin-left: 0.45em;
+}
+#events-list li.affaire-group::before,
+#regular-events-list li.affaire-group::before,
+.recurrent-events-list li.affaire-group::before {
+  content: '';
+  position: absolute;
+  left: -0.38em;
+  top: 0;
+  bottom: 0;
+  width: 0.3em;
+  border-left: 2px solid var(--primary-color, #00e1ff);
+  opacity: 0.55;
+}
+#events-list li.affaire-group-start::before,
+#regular-events-list li.affaire-group-start::before,
+.recurrent-events-list li.affaire-group-start::before {
+  top: 50%;
+  border-top: 2px solid var(--primary-color, #00e1ff);
+  border-top-left-radius: 0.3em;
+}
+#events-list li.affaire-group-end::before,
+#regular-events-list li.affaire-group-end::before,
+.recurrent-events-list li.affaire-group-end::before {
+  bottom: 50%;
+  border-bottom: 2px solid var(--primary-color, #00e1ff);
+  border-bottom-left-radius: 0.3em;
+}
+
 /* Événements toute la journée */
 #events-list li.all-day-event,
 #regular-events-list li.all-day-event,

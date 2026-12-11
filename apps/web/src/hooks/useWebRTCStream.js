@@ -1,8 +1,9 @@
 // Hook — Flux WebRTC pour une caméra (WHEP : client envoie l'offre, serveur répond)
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { STATUS, TIMING } from '../constants';
+import { STATUS } from '../constants';
 import api from '../utils/api';
+import { useWhepSession } from './useWhepSession';
 
 export function useWebRTCStream(camera) {
   const [status, setStatus] = useState('idle'); // idle | connecting | streaming | error
@@ -10,13 +11,13 @@ export function useWebRTCStream(camera) {
   // Code d'erreur renvoyé par l'API (SOURCE_UNREACHABLE, PROXY_UNAVAILABLE…),
   // affiché tel quel pour ne pas masquer la cause réelle.
   const [errorCode, setErrorCode] = useState(null);
-  const pcRef = useRef(null);
-  const videoRef = useRef(null);
-  const sessionTokenRef = useRef(null);
   const reconnectTimer = useRef(null);
   const reconnectAttempts = useRef(0);
   const connectRef = useRef(null); // Ref pour éviter les closures stale
   const MAX_RECONNECT = 2;
+
+  // Toute la mécanique WHEP (peer, session, fermeture) vit dans le hook commun.
+  const { videoRef, start, stop } = useWhepSession();
 
   const doReconnect = useCallback(() => {
     if (reconnectAttempts.current >= MAX_RECONNECT) {
@@ -26,15 +27,8 @@ export function useWebRTCStream(camera) {
       return;
     }
     reconnectAttempts.current++;
-    if (pcRef.current) {
-      pcRef.current.close();
-      pcRef.current = null;
-    }
-    if (sessionTokenRef.current) {
-      api.closeVideoSession(sessionTokenRef.current).catch(() => {});
-      sessionTokenRef.current = null;
-    }
-    // Appeler connect via ref pour avoir la version courante
+    // Appeler connect via ref pour avoir la version courante. `start` ferme
+    // lui-même la négociation précédente.
     connectRef.current?.();
   }, []);
 
@@ -46,98 +40,50 @@ export function useWebRTCStream(camera) {
     setErrorCode(null);
 
     try {
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-      });
-      pcRef.current = pc;
-
-      pc.addTransceiver('video', { direction: 'recvonly' });
-      pc.addTransceiver('audio', { direction: 'recvonly' });
-
-      pc.ontrack = (event) => {
-        if (videoRef.current && event.streams?.[0]) {
-          videoRef.current.srcObject = event.streams[0];
-          setStatus('streaming');
-        }
-      };
-
-      pc.oniceconnectionstatechange = () => {
-        const state = pc.iceConnectionState;
-        if (state === 'connected' || state === STATUS.COMPLETED) {
-          reconnectAttempts.current = 0;
-          clearTimeout(reconnectTimer.current);
-        } else if (state === 'disconnected') {
-          // Temporaire — attendre 5s avant de reconnecter
-          clearTimeout(reconnectTimer.current);
-          reconnectTimer.current = setTimeout(() => {
-            if (pcRef.current?.iceConnectionState === 'disconnected') {
-              doReconnect();
-            }
-          }, 5000);
-        } else if (state === 'failed') {
-          doReconnect();
-        }
-      };
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      await new Promise((resolve) => {
-        if (pc.iceGatheringState === 'complete') return resolve();
-        const check = () => {
-          if (pc.iceGatheringState === 'complete') {
-            pc.removeEventListener('icegatheringstatechange', check);
-            resolve();
+      await start({
+        negotiate: (sdp) => api.whepNegotiate(camera.id, sdp),
+        onStreaming: () => setStatus('streaming'),
+        onIceStateChange: (state) => {
+          if (state === 'connected' || state === STATUS.COMPLETED) {
+            reconnectAttempts.current = 0;
+            clearTimeout(reconnectTimer.current);
+          } else if (state === 'disconnected') {
+            // Temporaire — attendre 5 s avant de reconnecter
+            clearTimeout(reconnectTimer.current);
+            reconnectTimer.current = setTimeout(() => doReconnect(), 5000);
+          } else if (state === 'failed') {
+            doReconnect();
           }
-        };
-        pc.addEventListener('icegatheringstatechange', check);
-        setTimeout(resolve, TIMING.STATUS_CLEAR);
+        },
       });
-
-      const result = await api.whepNegotiate(camera.id, pc.localDescription.sdp);
-      if (!result?.answerSdp) {
-        throw new Error('Proxy vidéo indisponible');
-      }
-      sessionTokenRef.current = result.sessionToken;
-
-      await pc.setRemoteDescription({ type: 'answer', sdp: result.answerSdp });
     } catch (e) {
       setStatus('error');
       setErrorCode(e?.response?.data?.code || e?.code || null);
       setError(e.message || 'Erreur de connexion WebRTC');
     }
-  }, [camera?.id, camera?.enabled, doReconnect]);
+  }, [camera?.id, camera?.enabled, doReconnect, start]);
 
   // Garder connect à jour dans la ref
   useEffect(() => {
     connectRef.current = connect;
   }, [connect]);
 
-  const disconnect = useCallback(async () => {
+  const disconnect = useCallback(() => {
     clearTimeout(reconnectTimer.current);
     reconnectAttempts.current = 0;
-    if (pcRef.current) {
-      pcRef.current.close();
-      pcRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    if (sessionTokenRef.current) {
-      api.closeVideoSession(sessionTokenRef.current).catch(() => {});
-      sessionTokenRef.current = null;
-    }
+    stop();
     setStatus('idle');
     setError(null);
     setErrorCode(null);
-  }, []);
+  }, [stop]);
 
-  // Cleanup au démontage
+  // Cleanup au démontage : le peer et la session sont fermés par `useWhepSession`,
+  // ici on arrête seulement les relances.
   useEffect(() => {
     return () => {
-      disconnect();
+      clearTimeout(reconnectTimer.current);
     };
-  }, [disconnect]);
+  }, []);
 
   return { videoRef, status, error, errorCode, connect, disconnect };
 }

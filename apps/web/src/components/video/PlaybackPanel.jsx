@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, DateField, Select, Tooltip } from '@/design-system';
 
-import { TIMING } from '../../constants';
+import { useWhepSession } from '../../hooks/useWhepSession';
 import api from '../../utils/api';
 
 const PlaybackPanel = ({ cameras, initialCameraId }) => {
@@ -25,12 +25,13 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
   const [playbackError, setPlaybackError] = useState(null);
   const [currentSegment, setCurrentSegment] = useState(null);
 
-  const videoRef = useRef(null);
-  const pcRef = useRef(null);
-  const sessionTokenRef = useRef(null);
   const connectingRef = useRef(false);
   const retryCountRef = useRef(0);
   const isMountedRef = useRef(true);
+
+  // Négociation WHEP commune au direct et à la relecture : un seul peer, une
+  // seule session, fermeture dans tous les cas d'erreur.
+  const { videoRef, start: startWhep, stop: stopWhep } = useWhepSession();
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -69,21 +70,11 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
 
   // Arrêter le playback en cours
   const stopPlayback = useCallback(async () => {
-    if (pcRef.current) {
-      pcRef.current.close();
-      pcRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    if (sessionTokenRef.current) {
-      api.closeVideoSession(sessionTokenRef.current).catch(() => {});
-      sessionTokenRef.current = null;
-    }
+    stopWhep();
     setPlaying(false);
     setConnecting(false);
     setCurrentSegment(null);
-  }, []);
+  }, [stopWhep]);
 
   // Démarrer le playback d'un segment
   const startPlayback = useCallback(
@@ -96,73 +87,31 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
       setCurrentSegment({ startTime, endTime });
 
       try {
-        const pc = new RTCPeerConnection({
-          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-        });
-        pcRef.current = pc;
-
-        pc.addTransceiver('video', { direction: 'recvonly' });
-        pc.addTransceiver('audio', { direction: 'recvonly' });
-
-        pc.ontrack = (event) => {
-          if (videoRef.current && event.streams?.[0]) {
-            videoRef.current.srcObject = event.streams[0];
+        await startWhep({
+          negotiate: (sdp) => api.startPlayback(selectedCameraId, sdp, startTime, endTime),
+          onStreaming: () => {
             setPlaying(true);
             setConnecting(false);
-          }
-        };
-
-        pc.oniceconnectionstatechange = () => {
-          const state = pc.iceConnectionState;
-          if (state === 'connected') {
-            retryCountRef.current = 0;
-          }
-          if (state === 'failed' || state === 'disconnected') {
-            if (retryCountRef.current < 3) {
-              retryCountRef.current++;
-              setPlaybackError(`Connexion perdue — tentative ${retryCountRef.current}/3...`);
-              setPlaying(false);
-              setTimeout(() => {
-                if (isMountedRef.current && pcRef.current === pc) {
-                  startPlayback(startTime, endTime);
-                }
-              }, 2000);
-            } else {
-              setPlaybackError('Connexion perdue — échec après 3 tentatives');
-              setPlaying(false);
+          },
+          onIceStateChange: (state) => {
+            if (state === 'connected') {
+              retryCountRef.current = 0;
             }
-          }
-        };
-
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-
-        // Attendre ICE gathering
-        await new Promise((resolve) => {
-          if (pc.iceGatheringState === 'complete') return resolve();
-          const check = () => {
-            if (pc.iceGatheringState === 'complete') {
-              pc.removeEventListener('icegatheringstatechange', check);
-              resolve();
+            if (state === 'failed' || state === 'disconnected') {
+              if (retryCountRef.current < 3) {
+                retryCountRef.current++;
+                setPlaybackError(`Connexion perdue — tentative ${retryCountRef.current}/3...`);
+                setPlaying(false);
+                setTimeout(() => {
+                  if (isMountedRef.current) startPlayback(startTime, endTime);
+                }, 2000);
+              } else {
+                setPlaybackError('Connexion perdue — échec après 3 tentatives');
+                setPlaying(false);
+              }
             }
-          };
-          pc.addEventListener('icegatheringstatechange', check);
-          setTimeout(resolve, TIMING.STATUS_CLEAR);
+          },
         });
-
-        const result = await api.startPlayback(
-          selectedCameraId,
-          pc.localDescription.sdp,
-          startTime,
-          endTime,
-        );
-
-        if (!result?.answerSdp) {
-          throw new Error('Flux de relecture indisponible');
-        }
-        sessionTokenRef.current = result.sessionToken;
-
-        await pc.setRemoteDescription({ type: 'answer', sdp: result.answerSdp });
       } catch (e) {
         setPlaybackError(e.message || 'Erreur de connexion');
         setConnecting(false);
@@ -171,7 +120,7 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
         connectingRef.current = false;
       }
     },
-    [selectedCameraId, stopPlayback],
+    [selectedCameraId, startWhep, stopPlayback],
   );
 
   // Recherche automatique dès qu'une caméra et une date sont sélectionnées

@@ -77,9 +77,7 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.name.trim() || !form.ip.trim()) return;
+  const doSave = async () => {
     setSaving(true);
     setSaveError(null);
     try {
@@ -89,6 +87,27 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!form.name.trim() || !form.ip.trim()) return;
+    // L'enregistrement ferme la fiche : sans cette garde, une zone tracée
+    // mais non enregistrée serait perdue sans avertissement.
+    if (!zonesDirty) {
+      doSave();
+      return;
+    }
+    confirm({
+      title: 'Zones non enregistrées',
+      message:
+        'Une zone vient d’être tracée mais n’est pas enregistrée. Enregistrer la caméra ferme la fiche et cette zone sera perdue. Enregistrez d’abord les zones de détection.',
+      confirmLabel: 'Enregistrer la caméra sans les zones',
+      cancelLabel: 'Continuer l’édition',
+      variant: 'danger',
+      destructive: true,
+      onConfirm: doSave,
+    });
   };
 
   const handleTest = async () => {

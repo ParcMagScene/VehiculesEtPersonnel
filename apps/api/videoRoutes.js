@@ -1594,51 +1594,39 @@ export function setupVideoRoutes(
     logger.info(`🧹 IA: ${interrupted.changes} analyse(s) interrompue(s) par le redémarrage`);
   }
 
-  // Deux départs du même segment peuvent différer de quelques millisecondes :
-  // le décalage se compare donc avec cette tolérance.
+  // Une ré-analyse du même segment remplace ses détections au lieu de les
+  // ajouter. Clé : nom du fichier (le dossier de l'archive est ignoré) et
+  // décalage de départ, avec 0,5 s de tolérance car deux départs à quelques
+  // millisecondes d'écart visent le même segment. Un arrondi laisserait un
+  // trou entre 0,499 et 0,501.
   const SEGMENT_START_TOLERANCE_SEC = 0.5;
 
   /** Range les détections d'une analyse terminée. */
   const saveAnalysis = async (job, events) => {
-    // Une ré-analyse du même segment remplace ses détections au lieu de les
-    // ajouter encore. La clé est le nom du fichier et le décalage de départ :
-    // elle ne dépend ni du format d'heure envoyé par le client, ni du dossier
-    // de l'archive. Les lignes écrites avant ce changement gardent le chemin
-    // complet : la comparaison porte sur la fin de la chaîne, donc le nom.
-    // Le décalage vient d'une heure client : deux départs à quelques
-    // millisecondes d'écart visent le même segment. Un arrondi laisserait un
-    // trou au passage d'une seconde à l'autre (0,499 et 0,501), donc la
-    // comparaison se fait avec une tolérance d'une demi-seconde.
-    const segment = basename(String(job.file_path || ''));
-    const segmentSec = Number(job.start_sec) || 0;
+    const segment = basename(job.file_path);
     db.prepare(
       `DELETE FROM video_detections
        WHERE camera_id = ? AND ABS(segment_sec - ?) <= ?
          AND (segment_file = ? OR substr(segment_file, -length(?)) = ?)`,
-    ).run(job.camera_id, segmentSec, SEGMENT_START_TOLERANCE_SEC, segment, segment, segment);
-    // Les lignes écrites avant la colonne `segment_file` n'ont pas de clé.
-    // On les efface quand leur heure de détection tombe dans la fenêtre
-    // analysée : c'est le segment qu'on vient de repasser.
+    ).run(job.camera_id, job.start_sec, SEGMENT_START_TOLERANCE_SEC, segment, segment, segment);
+    // Lignes écrites avant la colonne `segment_file` : pas de clé, donc on
+    // efface celles dont l'heure tombe dans la fenêtre analysée.
     const startMs = new Date(job.start).getTime();
-    const windowEnd = startMs + (Number(job.duration) || 0) * 1000;
-    if (Number.isFinite(startMs)) {
-      const legacy = db
-        .prepare(
-          `SELECT id, detected_at FROM video_detections
-           WHERE camera_id = ? AND segment_file IS NULL`,
-        )
-        .all(job.camera_id);
-      const stale = legacy
-        .filter((row) => {
-          const at = new Date(row.detected_at).getTime();
-          return Number.isFinite(at) && at >= startMs && at < windowEnd;
-        })
-        .map((row) => row.id);
-      if (stale.length) {
-        db.prepare(
-          `DELETE FROM video_detections WHERE id IN (${stale.map(() => '?').join(', ')})`,
-        ).run(...stale);
-      }
+    const stale = db
+      .prepare(
+        `SELECT id, detected_at FROM video_detections
+         WHERE camera_id = ? AND segment_file IS NULL`,
+      )
+      .all(job.camera_id)
+      .filter((row) => {
+        const at = new Date(row.detected_at).getTime();
+        return at >= startMs && at < startMs + job.duration * 1000;
+      })
+      .map((row) => row.id);
+    if (stale.length) {
+      db.prepare(
+        `DELETE FROM video_detections WHERE id IN (${stale.map(() => '?').join(', ')})`,
+      ).run(...stale);
     }
     const insert = db.prepare(`INSERT INTO video_detections
       (camera_id, label, track_id, detected_at, segment_start, segment_file, segment_sec,
@@ -1658,7 +1646,7 @@ export function setupVideoRoutes(
         event.detectedAt,
         job.start,
         segment,
-        segmentSec,
+        job.start_sec,
         event.score,
         JSON.stringify(event.bbox),
         thumbnail,

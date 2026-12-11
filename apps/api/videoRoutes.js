@@ -251,7 +251,12 @@ export function resolveCameraUpdate(existing, input = {}) {
   };
 }
 
-export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
+export function setupVideoRoutes(
+  app,
+  authenticateToken,
+  requireAdmin,
+  { analyze = analyzeSegment } = {},
+) {
   // Les colonnes de position sur le plan doivent exister, meme sur une base
   // creee sans migration (tests). L appel est idempotent.
   ensureCameraPlanColumns(db);
@@ -1620,7 +1625,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   const runAnalysis = async (job) => {
     const updateFrames = db.prepare('UPDATE video_ai_jobs SET frames = ? WHERE id = ?');
     try {
-      const result = await analyzeSegment({
+      const result = await analyze({
         cameraId: job.camera_id,
         filePath: job.file_path,
         segmentStart: job.start,

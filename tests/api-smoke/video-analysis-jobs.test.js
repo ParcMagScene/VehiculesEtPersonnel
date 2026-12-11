@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+/**
+ * Tests API — analyses IA en tâche de fond (routes `/analyze`).
+ *
+ * Vérifie le contrat utilisé par le panneau vidéo :
+ * - lancement en 202 avec une tâche « en_cours » ;
+ * - refus en 409 quand une analyse tourne déjà sur la même caméra ;
+ * - avancement lu en base, puis fin en « termine » avec le nombre d'images ;
+ * - analyse coupée par un redémarrage : la tâche passe en « echec ».
+ *
+ * Le moteur réel (ffmpeg + modèle YOLOX) est remplacé par un bouchon : pas de
+ * modèle, pas de vidéo, pas de vignette. Le test reste rapide et hors réseau.
+ */
+
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+
+import express from 'express';
+
+process.env.NODE_ENV = 'test';
+// Évite de toucher au MediaMTX de développement lors de la purge des paths.
+process.env.MEDIAMTX_API_URL = 'http://127.0.0.1:1';
+process.env.MEDIAMTX_WEBRTC_URL = 'http://127.0.0.1:1';
+
+const CAMERA_ID = 901;
+// Date locale sans fuseau : l'heure du segment se calcule pareil partout.
+const START = '2026-12-11T10:00:20';
+
+// Dossiers jetables : la purge ne doit jamais toucher la vraie archive.
+const root = await mkdtemp(join(tmpdir(), 'emag-ia-jobs-'));
+const archiveDir = join(root, 'archive');
+const detectionsDir = join(root, 'detections');
+await mkdir(join(archiveDir, `cam-${CAMERA_ID}-sub`), { recursive: true });
+await mkdir(detectionsDir, { recursive: true });
+// Seul le nom du segment compte pour la route : le contenu n'est pas lu.
+await writeFile(
+  join(archiveDir, `cam-${CAMERA_ID}-sub`, '2026-12-11_10-00-00-000001.mp4'),
+  'segment factice',
+);
+process.env.VIDEO_ARCHIVE_DIR = archiveDir;
+process.env.VIDEO_AI_DIR = detectionsDir;
+
+const { default: db } = await import('../../apps/api/database.js');
+const { setupVideoRoutes } = await import('../../apps/api/videoRoutes.js');
+
+function authenticateToken(req, _res, next) {
+  req.user = { id: 501, name: 'video-ia', isAdmin: true, permissions: {} };
+  next();
+}
+
+function requireAdmin(_req, _res, next) {
+  next();
+}
+
+async function startServer(options = {}) {
+  const app = express();
+  app.use(express.json());
+  setupVideoRoutes(app, authenticateToken, requireAdmin, options);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
+}
+
+async function send(baseUrl, method, path, body) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+const jobUrl = (jobId) => `/api/video/cameras/${CAMERA_ID}/analyze/${jobId}`;
+
+async function waitForJob(baseUrl, jobId, wanted) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const { status, body } = await send(baseUrl, 'GET', jobUrl(jobId));
+    assert.equal(status, 200);
+    if (body.job.status === wanted) return body.job;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return assert.fail(`analyse ${jobId} : état « ${wanted} » non atteint`);
+}
+
+after(async () => {
+  db.close();
+  await rm(root, { recursive: true, force: true });
+});
+
+describe('analyse IA en tâche de fond', () => {
+  let server;
+  let baseUrl;
+  let jobId;
+  // Résolution du bouchon : garde la tâche « en_cours » tant qu'on ne l'appelle pas.
+  let pending = null;
+  const calls = [];
+  const analyzeStub = (options) => {
+    calls.push(options);
+    return new Promise((resolve) => {
+      pending = resolve;
+    });
+  };
+
+  before(async () => {
+    ({ server, baseUrl } = await startServer({ analyze: analyzeStub }));
+  });
+
+  after(async () => {
+    if (server) await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('lance l’analyse en 202 et rend la tâche en cours', async () => {
+    const { status, body } = await send(
+      baseUrl,
+      'POST',
+      `/api/video/cameras/${CAMERA_ID}/analyze`,
+      {
+        start: START,
+        duration: 60,
+      },
+    );
+    assert.equal(status, 202);
+    assert.equal(body.success, true);
+    assert.equal(body.job.cameraId, CAMERA_ID);
+    assert.equal(body.job.start, START);
+    assert.equal(body.job.status, 'en_cours');
+    assert.equal(body.job.frames, 0);
+    assert.ok(body.job.id);
+    jobId = body.job.id;
+
+    // Le moteur reçoit le segment archivé et le décalage de départ.
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].maxFrames, 60);
+    assert.equal(calls[0].startSec, 20);
+    assert.ok(calls[0].filePath.endsWith('2026-12-11_10-00-00-000001.mp4'));
+  });
+
+  it('refuse une deuxième analyse en 409 avec la tâche en cours', async () => {
+    const { status, body } = await send(
+      baseUrl,
+      'POST',
+      `/api/video/cameras/${CAMERA_ID}/analyze`,
+      {
+        start: START,
+        duration: 60,
+      },
+    );
+    assert.equal(status, 409);
+    assert.equal(body.success, false);
+    assert.match(body.error, /déjà en cours/);
+    assert.equal(body.job.id, jobId);
+    assert.equal(body.job.status, 'en_cours');
+    assert.equal(calls.length, 1, 'le moteur ne relance pas une analyse');
+  });
+
+  it('rend l’avancement écrit en base', async () => {
+    calls[0].onProgress(10);
+    const { status, body } = await send(baseUrl, 'GET', jobUrl(jobId));
+    assert.equal(status, 200);
+    assert.equal(body.job.status, 'en_cours');
+    assert.equal(body.job.frames, 10);
+  });
+
+  it('passe en terminé avec le nombre d’images', async () => {
+    pending({ frames: 42, events: [] });
+    const job = await waitForJob(baseUrl, jobId, 'termine');
+    assert.equal(job.frames, 42);
+    assert.equal(job.persons, 0);
+    assert.equal(job.error, null);
+    assert.ok(job.finishedAt);
+  });
+
+  it('rend 404 pour une tâche inconnue', async () => {
+    const { status, body } = await send(baseUrl, 'GET', jobUrl('inconnue'));
+    assert.equal(status, 404);
+    assert.equal(body.success, false);
+  });
+
+  it('rend 400 pour des paramètres invalides', async () => {
+    const { status } = await send(baseUrl, 'POST', `/api/video/cameras/${CAMERA_ID}/analyze`, {
+      start: 'pas-une-date',
+    });
+    assert.equal(status, 400);
+  });
+});
+
+describe('analyse coupée par un redémarrage', () => {
+  let server;
+  let baseUrl;
+
+  after(async () => {
+    if (server) await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('passe la tâche restée en cours en échec au démarrage', async () => {
+    // Une tâche « en_cours » que le redémarrage a laissée sans travailleur.
+    db.prepare(
+      `INSERT INTO video_ai_jobs
+        (id, camera_id, start, duration, start_sec, file_path, status, started_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'en_cours', ?)`,
+    ).run('901-redemarrage', CAMERA_ID, START, 60, 20, 'segment.mp4', new Date().toISOString());
+
+    // Nouveau montage des routes : c'est le démarrage de l'API.
+    ({ server, baseUrl } = await startServer({
+      analyze: async () => ({ frames: 7, events: [] }),
+    }));
+
+    const { status, body } = await send(baseUrl, 'GET', jobUrl('901-redemarrage'));
+    assert.equal(status, 200);
+    assert.equal(body.job.status, 'echec');
+    assert.match(body.job.error, /redémarrage/);
+    assert.ok(body.job.finishedAt);
+  });
+
+  it('accepte une nouvelle analyse après ce nettoyage', async () => {
+    const { status, body } = await send(
+      baseUrl,
+      'POST',
+      `/api/video/cameras/${CAMERA_ID}/analyze`,
+      {
+        start: START,
+        duration: 5,
+      },
+    );
+    assert.equal(status, 202);
+    assert.equal(body.job.status, 'en_cours');
+
+    const job = await waitForJob(baseUrl, body.job.id, 'termine');
+    assert.equal(job.frames, 7);
+  });
+});

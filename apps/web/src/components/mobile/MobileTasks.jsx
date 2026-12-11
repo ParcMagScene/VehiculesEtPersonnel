@@ -89,6 +89,7 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [personId, setPersonId] = useState(null);
+  const [personChecked, setPersonChecked] = useState(false);
   const [updating, setUpdating] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState(new Set());
   // QR scanné → accès partagé : montrer TOUTES les tâches du jour par défaut.
@@ -101,7 +102,10 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
 
   // Résoudre le person_id lié au user courant
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser) {
+      setPersonChecked(true);
+      return;
+    }
     const resolve = async () => {
       try {
         const persons = await api.getPersons();
@@ -109,23 +113,31 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
         if (me) setPersonId(me.id);
       } catch (e) {
         console.error('Erreur résolution personne:', e);
+      } finally {
+        setPersonChecked(true);
       }
     };
     resolve();
   }, [currentUser]);
 
   const loadTasks = useCallback(async () => {
+    // Sans fiche personnel, on n'affiche pas les tâches des autres.
+    if (!showAllTasks && !personId) {
+      setTasks([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const params = { date: today };
       const data = await api.getTasks(params);
       const all = Array.isArray(data) ? data : [];
       // En mode "mes tâches" : assignées à moi + non assignées
-      if (personId && !showAllTasks) {
-        setTasks(all.filter((t) => !t.person_id || t.person_id === personId));
-      } else {
-        setTasks(all);
-      }
+      // `toCamelCase` renomme `person_id` en `personId` : on lit les deux.
+      const assignedTo = (t) => t.personId ?? t.person_id ?? null;
+      setTasks(
+        showAllTasks ? all : all.filter((t) => !assignedTo(t) || assignedTo(t) === personId),
+      );
     } catch (e) {
       console.error('Erreur chargement tâches:', e);
     }
@@ -145,10 +157,27 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
 
   const handleValidate = async (task) => {
     const newStatus = task.status === STATUS.DONE ? 'pending' : 'done';
+    // Alerte : la tache est attribuee a quelqu'un d'autre.
+    const assignedTo = task.personId ?? task.person_id ?? null;
+    const autrePersonne = assignedTo && personId && assignedTo !== personId;
+    if (newStatus === 'done' && autrePersonne) {
+      const ok = window.confirm('Cette tâche ne vous est pas attribuée, valider quand même ?');
+      if (!ok) return;
+    }
     setUpdating(task.id);
     try {
       await api.updateTask(task.id, { status: newStatus });
-      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: newStatus } : t)));
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                status: newStatus,
+                completedByName: newStatus === 'done' ? currentUser?.name || '' : null,
+              }
+            : t,
+        ),
+      );
       refreshBus.publish('planning');
     } catch (e) {
       console.error('Erreur mise à jour statut:', e);
@@ -238,7 +267,13 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
   });
   const doneCount = tasks.filter((t) => t.status === STATUS.DONE).length;
   const totalCount = tasks.length;
-  const isAdmin = currentUser?.role === ROLES.ADMIN || currentUser?.role === ROLES.MANAGER;
+  // Le compte connecte porte `isAdmin` (pas `role`) : on accepte les deux.
+  const isAdmin =
+    currentUser?.isAdmin === true ||
+    currentUser?.role === ROLES.ADMIN ||
+    currentUser?.role === ROLES.MANAGER;
+  // Compte sans fiche personnel : on ne montre pas les tâches des autres.
+  const sansFiche = personChecked && !personId && !showAllTasks;
 
   // Titre : "T\u00e2ches du jour" par d\u00e9faut, "T\u00e2ches du JJ/MM/AAAA" si date depuis QR.
   const headerTitle = initialDate
@@ -278,7 +313,7 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
       </div>
 
       {/* Toggle mes tâches / toutes (admin seulement) */}
-      {isAdmin && personId && (
+      {isAdmin && (
         <div className="mobile-tasks-toggle">
           <Button
             variant="ghost"
@@ -305,11 +340,16 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
             <RefreshCw size={32} className="spin" />
             <p>Chargement…</p>
           </div>
+        ) : sansFiche ? (
+          <div className="mobile-tasks-empty">
+            <User size={40} />
+            <p>Aucune fiche personnel liée à votre compte</p>
+            <span>Demandez à un administrateur de rattacher votre compte à une fiche.</span>
+          </div>
         ) : orderedGroups.length === 0 ? (
           <div className="mobile-tasks-empty">
             <CheckCircle size={40} />
             <p>Aucune tâche pour aujourd'hui</p>
-            {!personId && <span>Votre compte n'est pas lié à une fiche personnel</span>}
           </div>
         ) : (
           orderedGroups.map((group) => {
@@ -394,6 +434,12 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
                                 {vehicule && (
                                   <span className="mobile-task-vehicle">
                                     <Truck size={11} /> {vehicule}
+                                  </span>
+                                )}
+                                {isDone && (task.completedByName || task.completed_by_name) && (
+                                  <span className="mobile-task-validator">
+                                    <User size={11} /> Validée par{' '}
+                                    {task.completedByName || task.completed_by_name}
                                   </span>
                                 )}
                                 {task.locationAddress && (

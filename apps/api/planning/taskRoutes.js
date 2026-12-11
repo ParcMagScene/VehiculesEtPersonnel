@@ -150,6 +150,7 @@ export function setupTaskRoutes(app, authenticateToken) {
              dde.location AS event_location,
              p.first_name AS person_first_name,
              p.last_name AS person_last_name,
+             cu.name AS completed_by_name,
              r.vehicle_id AS reservation_vehicle_id,
              COALESCE(
                v.name,
@@ -229,6 +230,7 @@ export function setupTaskRoutes(app, authenticateToken) {
       FROM task_assignments ta
       LEFT JOIN dynamic_display_events dde ON ta.display_event_id = dde.id
       LEFT JOIN persons p ON ta.person_id = p.id
+      LEFT JOIN users cu ON cu.id = ta.completed_by
       LEFT JOIN reservations r ON ta.reservation_id = r.id
       LEFT JOIN vehicles v ON r.vehicle_id = v.id
       WHERE ta.deleted_at IS NULL
@@ -1628,10 +1630,12 @@ export function setupTaskRoutes(app, authenticateToken) {
              dde.type AS event_type,
              dde.category AS event_category,
              p.first_name AS person_first_name,
-             p.last_name AS person_last_name
+             p.last_name AS person_last_name,
+             cu.name AS completed_by_name
       FROM task_assignments ta
       LEFT JOIN dynamic_display_events dde ON ta.display_event_id = dde.id
       LEFT JOIN persons p ON ta.person_id = p.id
+      LEFT JOIN users cu ON cu.id = ta.completed_by
       WHERE ta.id = ? AND ta.deleted_at IS NULL
     `,
         )
@@ -2083,9 +2087,20 @@ export function setupTaskRoutes(app, authenticateToken) {
             ? location_lng
             : existing.location_lng;
 
+        // Trace de validation : qui a coche la tache, et quand.
+        const nextStatus = status || existing.status;
+        const becomingDone = nextStatus === 'done' && existing.status !== 'done';
+        const leavingDone = nextStatus !== 'done';
+        const completedBy = becomingDone ? req.user.id : leavingDone ? null : existing.completed_by;
+        const completedAt = becomingDone
+          ? db.prepare("SELECT datetime('now') AS now").get().now
+          : leavingDone
+            ? null
+            : existing.completed_at;
+
         const stmt = db.prepare(`
       UPDATE task_assignments
-      SET display_event_id = ?, person_id = ?, date = ?, period = ?, time = ?, end_time = ?, section = ?, title = ?, notes = ?, source_type = ?, source_id = ?, google_event_title = ?, affaire_num = ?, operation_id = ?, status = ?, reservation_id = ?, location_address = ?, location_lat = ?, location_lng = ?, all_day = ?, client_name = ?, modified_by = ?, modified_at = datetime('now')
+      SET display_event_id = ?, person_id = ?, date = ?, period = ?, time = ?, end_time = ?, section = ?, title = ?, notes = ?, source_type = ?, source_id = ?, google_event_title = ?, affaire_num = ?, operation_id = ?, status = ?, reservation_id = ?, location_address = ?, location_lat = ?, location_lng = ?, all_day = ?, client_name = ?, modified_by = ?, modified_at = datetime('now'), completed_by = ?, completed_at = ?
       WHERE id = ?
     `);
 
@@ -2113,6 +2128,8 @@ export function setupTaskRoutes(app, authenticateToken) {
             effectiveAllDay !== undefined ? (effectiveAllDay ? 1 : 0) : existing.all_day,
             client_name !== undefined ? client_name : existing.client_name,
             req.user.id,
+            completedBy,
+            completedAt,
             targetId,
           );
 

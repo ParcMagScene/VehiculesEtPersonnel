@@ -305,6 +305,14 @@ export const PlanningTaskRow = React.memo(
                   <span className="google-mini-badge google-mini-badge-end">G</span>
                 </Tooltip>
               )}
+              {isDone && (task.completedByName || task.completed_by_name) && (
+                <span
+                  className="task-notes-inline"
+                  title={`Validée par ${task.completedByName || task.completed_by_name}`}
+                >
+                  Validée par {task.completedByName || task.completed_by_name}
+                </span>
+              )}
             </span>
             {taskLocation && (
               <a

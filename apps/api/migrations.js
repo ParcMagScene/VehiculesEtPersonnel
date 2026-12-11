@@ -29,6 +29,7 @@ import { runPlanningV2SchemaMigration } from './migrations/planning-v2-schema-v1
 import { runPvImportsMigrations } from './migrations/pv-imports-v1.js';
 import { runSavPartsMigration } from './migrations/sav-parts-v1.js';
 import { runTaskAlertRulesMigration } from './migrations/task-alert-rules-v1.js';
+import { runTaskCompletedByMigration } from './migrations/task-completed-by-v1.js';
 import { runBrandsMigrations } from './migrations/taxonomy-brands-v1.js';
 import { runTaxonomyMaintenanceMigrations } from './migrations/taxonomy-maintenance-v1.js';
 import { runTaxonomyMigrations } from './migrations/taxonomy-v1.js';
@@ -1394,6 +1395,9 @@ export function runPostInitMigrations(db) {
   // cursor-based sur task_assignments. Aucune altération v1.
   // Placé avant ANALYZE pour bénéficier de la refresh des stats.
   runPlanningV2SchemaMigration(db);
+
+  // Trace de validation des taches (qui a coche, quand).
+  runTaskCompletedByMigration(db);
 
   // ANALYZE après ajout d'index pour rafraîchir les stats du planner.
   try {

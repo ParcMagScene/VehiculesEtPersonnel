@@ -1,3 +1,4 @@
+import { publicUrl } from './publicUrl';
 /**
  * Système audio & feedback via Web Audio API
  * Sons synthétiques, vibration, volume global
@@ -241,8 +242,8 @@ export const showBrowserNotification = (title, options = {}) => {
 
   try {
     const notif = new Notification(title, {
-      icon: '/Logos/logo-emag-192.png',
-      badge: '/Logos/logo-emag-192.png',
+      icon: publicUrl('Logos/logo-emag-192.png'),
+      badge: publicUrl('Logos/logo-emag-192.png'),
       tag: 'emag-message', // Regroupe les notifications
       renotify: true,
       ...options,

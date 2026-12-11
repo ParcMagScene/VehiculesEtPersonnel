@@ -1,3 +1,4 @@
+import { publicUrl } from './publicUrl';
 /**
  * Favicon dynamique avec badge numérique.
  *
@@ -10,7 +11,7 @@
  *   setFaviconBadge(0);  // restaure le favicon d'origine
  */
 
-const ORIGINAL_HREF = '/Logos/logo-emag-192.png';
+const ORIGINAL_HREF = publicUrl('Logos/logo-emag-192.png');
 const SIZE = 64;
 
 let cachedBaseImage = null;

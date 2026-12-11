@@ -16,6 +16,7 @@ import {
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
+import { publicUrl } from '../../utils/publicUrl';
 import { APP_BASE_URL, cleanName } from './equipmentConstants';
 import { matchPhotoToEquipment, toThumbUrl } from './equipmentUtils';
 
@@ -349,9 +350,9 @@ const EquipmentMediaManager = ({ photosList, logosList, equipment, onRefresh }) 
                   className="eq-media-card-img"
                   role="button"
                   tabIndex={0}
-                  onClick={() => setPreviewPhoto({ src: `/Logos/${l}`, name: l })}
+                  onClick={() => setPreviewPhoto({ src: publicUrl(`Logos/${l}`), name: l })}
                 >
-                  <img src={`/Logos/${l}`} alt={l} loading="lazy" />
+                  <img src={publicUrl(`Logos/${l}`)} alt={l} loading="lazy" />
                   <div className="eq-media-card-zoom">
                     <ZoomIn size={16} />
                   </div>

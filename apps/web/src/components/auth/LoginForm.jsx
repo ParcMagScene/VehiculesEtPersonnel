@@ -16,6 +16,7 @@ import {
 } from '@/design-system';
 
 import api from '../../utils/api';
+import { publicUrl } from '../../utils/publicUrl';
 import AccessRequestModal from '../management/AccessRequestModal';
 
 const LoginForm = ({ onLogin, onLoginPin }) => {
@@ -192,7 +193,7 @@ const LoginForm = ({ onLogin, onLoginPin }) => {
       <div className="login-container">
         <div className="login-header">
           <img
-            src="/Logos/LogoEmag.png"
+            src={publicUrl('Logos/LogoEmag.png')}
             alt="eM@g Scene"
             className="login-logo"
             width="2500"

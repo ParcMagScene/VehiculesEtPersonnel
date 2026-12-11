@@ -14,6 +14,7 @@ import { DESKTOP_MODULES, isModuleAllowed } from '../router/routes.config';
 import api from '../utils/api';
 import { isApiCoolingDown } from '../utils/api/base';
 import { getPeriodTimestamp } from '../utils/dateUtils';
+import { publicUrl } from '../utils/publicUrl';
 import { refreshBus } from '../utils/refresh-bus';
 import { startVisibilityInterval } from '../utils/visibilityInterval';
 import HeaderActions from './header/HeaderActions';
@@ -235,7 +236,11 @@ const Header = ({
         <div className="header-content">
           <div className="header-title-container">
             <div className="header-logo-area">
-              <img src="/Logos/LogoEmagTransp.png" alt="eM@g Scene" className="header-logo" />
+              <img
+                src={publicUrl('Logos/LogoEmagTransp.png')}
+                alt="eM@g Scene"
+                className="header-logo"
+              />
               <Tooltip content="Aide — Guide d'utilisation" position="bottom">
                 <Button variant="ghost" className="help-trigger-btn" onClick={onOpenHelp}>
                   <HelpCircle size={18} />

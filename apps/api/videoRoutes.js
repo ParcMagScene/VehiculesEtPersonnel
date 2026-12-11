@@ -1595,29 +1595,33 @@ export function setupVideoRoutes(
   }
 
   /** Range les détections d'une analyse terminée. */
-  const saveAnalysis = async (cameraId, start, filePath, events) => {
+  const saveAnalysis = async (job, events) => {
     // Une ré-analyse du même segment remplace ses détections au lieu de les
-    // ajouter encore : sans cela le panneau montre des lignes en double.
-    db.prepare('DELETE FROM video_detections WHERE camera_id = ? AND segment_start = ?').run(
-      cameraId,
-      start,
-    );
+    // ajouter encore. La clé est le fichier et le décalage de départ : elle ne
+    // dépend pas du format d'heure envoyé par le client.
+    db.prepare(
+      `DELETE FROM video_detections
+       WHERE camera_id = ? AND segment_file = ? AND segment_sec = ?`,
+    ).run(job.camera_id, job.file_path, job.start_sec);
     const insert = db.prepare(`INSERT INTO video_detections
-      (camera_id, label, track_id, detected_at, segment_start, score, bbox, thumbnail)
-      VALUES (?, 'person', ?, ?, ?, ?, ?, ?)`);
+      (camera_id, label, track_id, detected_at, segment_start, segment_file, segment_sec,
+       score, bbox, thumbnail)
+      VALUES (?, 'person', ?, ?, ?, ?, ?, ?, ?, ?)`);
     let saved = 0;
     for (const event of events) {
       let thumbnail = null;
       try {
-        thumbnail = await writeThumbnail(event, filePath);
+        thumbnail = await writeThumbnail(event, job.file_path);
       } catch (error) {
-        logger.warn(`Vignette IA ${cameraId}: ${error.message}`);
+        logger.warn(`Vignette IA ${job.camera_id}: ${error.message}`);
       }
       insert.run(
-        cameraId,
+        job.camera_id,
         event.trackId,
         event.detectedAt,
-        start,
+        job.start,
+        job.file_path,
+        job.start_sec,
         event.score,
         JSON.stringify(event.bbox),
         thumbnail,
@@ -1643,7 +1647,7 @@ export function setupVideoRoutes(
           if (frames % 10 === 0) updateFrames.run(frames, job.id);
         },
       });
-      const persons = await saveAnalysis(job.camera_id, job.start, job.file_path, result.events);
+      const persons = await saveAnalysis(job, result.events);
       db.prepare(
         `UPDATE video_ai_jobs SET status = 'termine', frames = ?, persons = ?, finished_at = ?
          WHERE id = ?`,

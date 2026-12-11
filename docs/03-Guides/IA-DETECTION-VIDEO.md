@@ -137,6 +137,12 @@ Les vignettes et leurs détections sont purgées après **14 jours**
 toutes les 6 heures. Elle supprime aussi les lignes `video_detections` de la
 même période, pour éviter des vignettes sans image.
 
+## Ré-analyse d'un segment
+
+Relancer l'analyse du même segment remplace ses détections : la clé est le
+fichier du segment (`segment_file`) et le décalage de départ (`segment_sec`).
+Le format d'heure envoyé par le client n'entre pas dans la comparaison.
+
 ## Limites connues
 
 - Seules les personnes sont détectées (classe `person` du modèle).

@@ -259,18 +259,29 @@ describe('ré-analyse du même segment', () => {
   });
 
   it('remplace les détections au lieu de les ajouter', async () => {
-    for (let pass = 1; pass <= 2; pass += 1) {
+    // Deux écritures du même instant, dans deux formats : la seconde analyse
+    // ne doit pas dupliquer, même si la chaîne d'heure diffère.
+    const formats = ['2026-12-11T10:00:20', '2026-12-11 10:00:20'];
+    for (const [pass, start] of formats.entries()) {
       const { status, body } = await send(
         baseUrl,
         'POST',
         `/api/video/cameras/${CAMERA_ID}/analyze`,
-        { start: START, duration: 60 },
+        { start, duration: 60 },
       );
       assert.equal(status, 202);
       const job = await waitForJob(baseUrl, body.job.id, 'termine');
       assert.equal(job.persons, 1);
-      assert.equal(countDetections(), 1, `passage ${pass} : une seule ligne attendue`);
+      assert.equal(countDetections(), 1, `passage ${pass + 1} : une seule ligne attendue`);
     }
+  });
+
+  it('garde le fichier et le décalage du segment sur la ligne', () => {
+    const row = db
+      .prepare('SELECT * FROM video_detections WHERE camera_id = ? ORDER BY id DESC LIMIT 1')
+      .get(CAMERA_ID);
+    assert.ok(row.segment_file.endsWith('2026-12-11_10-00-00-000001.mp4'));
+    assert.equal(row.segment_sec, 20);
   });
 
   it('garde les détections des autres segments', async () => {

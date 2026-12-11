@@ -207,6 +207,24 @@ export function runVideoMigrations(db) {
     logger.warn('Migration video_detections:', e.message);
   }
 
+  // ─── 5quater-bis. Fichier et décalage de départ d'une détection ───
+  //     Clé stable d'une ré-analyse : le format d'heure envoyé par le client
+  //     n'entre pas dans la comparaison.
+  try {
+    const cols = db.pragma('table_info(video_detections)');
+    for (const [name, type] of [
+      ['segment_file', 'TEXT'],
+      ['segment_sec', 'REAL'],
+    ]) {
+      if (!cols.some((c) => c.name === name)) {
+        db.exec(`ALTER TABLE video_detections ADD COLUMN ${name} ${type}`);
+        logger.info(`  ✅ Migration video: colonne video_detections.${name} ajoutée`);
+      }
+    }
+  } catch (e) {
+    logger.warn('Migration video_detections.segment_file:', e.message);
+  }
+
   // ─── 5quinquies. Tâches d'analyse (IA) ───
   //     L'état vit en base : un redémarrage ne perd pas la tâche.
   try {

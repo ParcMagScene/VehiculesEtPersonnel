@@ -367,3 +367,37 @@
   width: 1%;
   white-space: nowrap;
 }
+
+/* Vue Plan en lecture seule : plan à gauche, caméra sélectionnée à droite */
+.camera-plan--viewer .camera-plan__side--viewer {
+  width: 380px;
+}
+
+.camera-plan__cam--clickable {
+  cursor: pointer;
+}
+
+.camera-plan__cam--clickable:focus-visible {
+  outline: 2px solid var(--theme-accent, #7c5cff);
+  outline-offset: 4px;
+}
+
+.camera-plan__player {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-md, 6px);
+  background: #000;
+}
+
+.camera-plan__player > * {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .camera-plan--viewer .camera-plan__side--viewer {
+    width: 100%;
+  }
+}

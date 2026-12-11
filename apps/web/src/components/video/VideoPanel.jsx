@@ -391,7 +391,7 @@ const VideoPanel = () => {
         </div>
       )}
 
-      {viewMode === 'plan' && <CameraPlanView cameras={cameras} onSaved={refresh} />}
+      {viewMode === 'plan' && <CameraPlanView cameras={cameras} proxyAvailable={proxyAvailable} />}
 
       {viewMode === 'list' && (
         <div className="video-panel__list">

@@ -5,7 +5,7 @@
 
 import './VideoCamerasAdmin.css';
 
-import { Activity, Plus, RefreshCw, Search, Settings, Video } from 'lucide-react';
+import { Activity, Map, Plus, RefreshCw, Search, Settings, Video } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 
 import { Button, InlineAlert, Spinner, Tooltip } from '@/design-system';
@@ -16,6 +16,7 @@ import { useToast } from '../../hooks/useToast';
 import CameraThumb from './CameraThumb';
 
 const CameraSettingsModal = lazy(() => import('./CameraSettingsModal'));
+const CameraPlanEditor = lazy(() => import('./CameraPlanEditor'));
 
 const STATUS_LABELS = {
   online: 'En ligne',
@@ -41,6 +42,7 @@ const VideoCamerasAdmin = () => {
   const [editingCamera, setEditingCamera] = useState(null);
   const [testingAll, setTestingAll] = useState(false);
   const [query, setQuery] = useState('');
+  const [showPlan, setShowPlan] = useState(false);
 
   const stats = useMemo(
     () => ({
@@ -135,25 +137,45 @@ const VideoCamerasAdmin = () => {
             <Activity size={16} />
             {testingAll ? 'Test en cours...' : 'Tester tout'}
           </Button>
+          <Button
+            variant={showPlan ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => setShowPlan((value) => !value)}
+            aria-pressed={showPlan}
+          >
+            <Map size={16} /> {showPlan ? 'Liste des caméras' : 'Plan des caméras'}
+          </Button>
           <Button variant="primary" size="sm" onClick={() => openCamera({})}>
             <Plus size={16} /> Ajouter une caméra
           </Button>
         </div>
       </header>
 
-      <label className="cam-admin__search">
-        <Search size={16} />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher par nom, IP, marque ou emplacement…"
-        />
-      </label>
+      {!showPlan && (
+        <label className="cam-admin__search">
+          <Search size={16} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Rechercher par nom, IP, marque ou emplacement…"
+          />
+        </label>
+      )}
 
       {error && <InlineAlert>{error}</InlineAlert>}
 
-      {loading && !cameras.length ? (
+      {showPlan ? (
+        <Suspense
+          fallback={
+            <div className="cam-admin__loading">
+              <Spinner size="lg" />
+            </div>
+          }
+        >
+          <CameraPlanEditor cameras={cameras} onSaved={refresh} />
+        </Suspense>
+      ) : loading && !cameras.length ? (
         <div className="cam-admin__loading">
           <Spinner size="lg" />
         </div>

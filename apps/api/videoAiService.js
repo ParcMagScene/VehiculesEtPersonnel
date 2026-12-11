@@ -410,8 +410,5 @@ export async function purgeDetectionFiles(maxAgeDays = DETECTION_RETENTION_DAYS)
     }
   }
 
-  if (removed) {
-    logger.info(`🧹 IA: ${removed} vignette(s) de plus de ${maxAgeDays} jours purgée(s)`);
-  }
   return { removed };
 }

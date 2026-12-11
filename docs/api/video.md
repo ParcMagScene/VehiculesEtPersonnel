@@ -17,7 +17,7 @@ Les routes 📺 utilisent le jeton du client TV (`verifyTvToken`).
 | GET | `/api/video/cameras/:id` | ✅🔑 | Fiche de configuration d’une caméra (admin), avec les mêmes drapeaux que la liste. |
 | POST | `/api/video/cameras` | ✅🔑 | Crée une caméra. Le mot de passe RTSP est chiffré en AES-256-GCM. |
 | PUT | `/api/video/cameras/:id` | ✅🔑 | Met à jour une caméra. Un mot de passe fourni remplace aussi celui d’une URL RTSP personnalisée. |
-| DELETE | `/api/video/cameras/:id` | ✅🔑 | Supprime la caméra et retire ses paths `cam-<id>` / `playback-<id>` de MediaMTX. |
+| DELETE | `/api/video/cameras/:id` | ✅🔑 | Supprime la caméra et retire ses paths `<prefix>cam-<id>` / `<prefix>playback-<id>` de MediaMTX (`<prefix>` = `VIDEO_STREAM_PREFIX`). |
 
 Champs utiles : `name`, `ip`, `brand`, `model`, `rtsp_port`, `http_port`, `channel`,
 `username`, `password`, `rtsp_url`, `stream_profile` (`main`/`sub`), `enabled`,

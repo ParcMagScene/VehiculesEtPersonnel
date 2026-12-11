@@ -23,7 +23,8 @@
 1. Copier `mediamtx.yml` en `mediamtx.yml.bak-<date>` dans `/tmp`.
 2. Relever l'état de départ : `lsof -nP -iTCP -sTCP:LISTEN | grep mediamtx`,
    `sqlite3 -readonly apps/api/vehicules.db "select status,count(*) from video_sessions group by status"`.
-3. Décider du sort de `can_manage_video` : la brancher, ou la retirer de la liste blanche.
+3. `can_manage_video` est retirée de la liste blanche des permissions : le module est
+   réservé aux administrateurs, dans l'interface comme dans l'API.
 4. Écrire le lot 0 dans le ticket, avec l'état de départ.
 
 ### Lot 1 — Fermer les accès (critique, 0,5 j)
@@ -64,20 +65,20 @@ Reste à faire pour ce lot : les règles `pf` (droits administrateur), et l'adre
 
 ### Lot 2 — Droits cohérents (0,5 j)
 
-1. Ajouter `requireVideoAccess` dans `apps/api/middleware/authorize.js`. Il accepte admin, ou `can_manage_video` si la permission est conservée.
-2. L'appliquer aux 12 routes de `apps/api/videoRoutes.js`, dont WHEP `:455`, fermeture `:542`, snapshot `:610`, proxy-status `:701`, enregistrements `:804`, presets `:1040`.
-3. Garder `verifyTvToken` sur les routes TV, avec la même règle.
-4. Test : compléter `tests/api-smoke/messaging-display-video-write-guard.test.js` avec un compte non-admin sur WHEP et snapshot.
+1. `can_manage_video` est retirée de la liste blanche : aucune route ne l'utilisait et aucun écran ne l'affichait.
+2. Toutes les routes utilisateur de `apps/api/videoRoutes.js` portent `requireAdmin` : écritures, WHEP, fermeture de session, snapshot, proxy-status, enregistrements et presets.
+3. `verifyTvToken` reste seul sur les routes TV : un écran n'a pas de compte utilisateur.
+4. Test : `tests/api-smoke/video-access-guard.test.js` monte les vraies routes avec le vrai `requireAdmin` et vérifie le 403 pour un compte non administrateur.
 
 Vérification : `npm test --workspace=apps/web` et la suite `tests/api-smoke/`.
 
 ### Lot 3 — Clé et séparation DEV/PROD (0,5 j)
 
-1. Ajouter `VIDEO_CIPHER_KEY` dans `apps/api/.env` (PROD), même valeur que DEV tant qu'aucun mot de passe n'est stocké.
-2. Retirer le repli `.env.development` dans `videoProxyService.js:119`.
-3. Lancer le backend PROD avec `NODE_ENV=production`, pour activer le garde-fou `:130-137`.
-4. Préfixer les noms de flux : `VIDEO_STREAM_PREFIX` (`dev` / `prod`) dans `registerStreamInProxy`, `registerPlaybackInProxy`, `removeStreamFromProxy`, `purgeOrphanStreamPaths`, `whepExchange`, `whepPlaybackExchange`.
-5. Purger une fois les anciens paths `cam-*` / `playback-*` sans préfixe.
+1. `VIDEO_CIPHER_KEY` ajoutée dans `apps/api/.env` (PROD), même valeur que DEV tant qu'aucun mot de passe n'est stocké. **Fait.**
+2. Repli `.env.development` retiré : `videoProxyService.js` ne lit plus que `.env`. **Fait.**
+3. Lancer le backend PROD avec `NODE_ENV=production`, pour activer le garde-fou `:130-137`. **Reste à faire** (change le comportement d'autres modules, à planifier séparément).
+4. Noms de flux préfixés : `VIDEO_STREAM_PREFIX` (`dev` / `prod`), via `streamNameFor` et `parseStreamName` dans `videoProxyService.js`. Tous les appels passent par ces deux fonctions. **Fait.**
+5. Purger une fois les anciens paths `cam-*` / `playback-*` sans préfixe. **Fait** (nettoyage manuel après redémarrage).
 
 Vérification : une caméra du DEV ne coupe plus une caméra PROD. Les deux écrans fonctionnent en même temps.
 
@@ -85,8 +86,8 @@ Vérification : une caméra du DEV ne coupe plus une caméra PROD. Les deux écr
 
 1. Fermer les sessions inactives depuis plus de 24 h. Au démarrage, puis toutes les 30 min. Même forme que `apps/api/server.js:694`.
 2. Purger `video_access_logs` au-delà de 90 jours, une fois par jour. Ajouter un index sur `created_at`.
-3. Contrôler MediaMTX en fin de déploiement : `/api/health` ne suffit pas, ajouter le test de `127.0.0.1:9997` dans `scripts/safe-deploy.sh`.
-4. Signaler une boucle de reconnexion : compter les `start_stream` par minute par utilisateur.
+3. Contrôle MediaMTX en fin de déploiement : `scripts/safe-deploy.sh` interroge `127.0.0.1:9997/v3/config/paths/list` avec le compte du backend, et prévient si le proxy est arrêté ou refuse l'identifiant. **Fait.**
+4. Signal de boucle de reconnexion : `trackStreamStart` compte les ouvertures du même flux par utilisateur et par minute, et écrit un avertissement au-delà de 8. **Fait.**
 
 Vérification : les 135 sessions actives tombent à un nombre réel. Le journal cesse de grossir sans limite.
 

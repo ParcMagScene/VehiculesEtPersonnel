@@ -29,8 +29,8 @@ Navigateur
        └─ backend eM@g
             ├─ vérifie la caméra, déchiffre le mot de passe
             ├─ construit l’URL RTSP
-            ├─ enregistre/met à jour le path cam-<id> dans MediaMTX
-            └─ POST MediaMTX /cam-<id>/whep
+            ├─ enregistre/met à jour le path <prefix>cam-<id> dans MediaMTX
+            └─ POST MediaMTX /<prefix>cam-<id>/whep
                  └─ MediaMTX tire le flux RTSP de la caméra/NVR
                       └─ réponse SDP → navigateur (WebRTC)
 ```
@@ -38,6 +38,11 @@ Navigateur
 MediaMTX est un processus local (`mediamtx`, port API `9997`, WHEP `8889`,
 RTSP `8554`). Les paths sont créés dynamiquement par le backend ; ils ne sont
 pas maintenus à la main dans `mediamtx.yml`.
+
+Le préfixe `<prefix>` vient de `VIDEO_STREAM_PREFIX` (`dev` en DEV, `prod` en
+PROD). DEV et PROD partagent un seul MediaMTX : le préfixe empêche qu’un
+nettoyage lancé depuis DEV supprime les paths de PROD. Vide, le préfixe
+conserve les anciens noms `cam-<id>` et `playback-<id>`.
 
 ---
 
@@ -63,13 +68,13 @@ Tables associées : `video_sessions`, `video_access_logs`, `camera_presets`
 1. Le front ouvre une `RTCPeerConnection` et crée une offre SDP.
 2. `POST /api/video/cameras/:id/whep` vérifie la caméra et son état.
 3. Une sonde TCP courte distingue « caméra injoignable » d’un proxy arrêté.
-4. Le backend publie le path `cam-<id>` dans MediaMTX avec `sourceOnDemand`.
+4. Le backend publie le path `<prefix>cam-<id>` dans MediaMTX avec `sourceOnDemand`.
 5. MediaMTX renvoie la réponse WHEP ; le front l’applique à la connexion.
 
 ### Relecture NVR
 
 1. `GET /api/video/cameras/:id/recordings?date=…` cherche les segments.
-2. `POST /api/video/cameras/:id/playback` publie un path `playback-<id>` avec
+2. `POST /api/video/cameras/:id/playback` publie un path `<prefix>playback-<id>` avec
    l’URL RTSP de replay Dahua.
 3. Le backend négocie WHEP, avec un retry unique si le NVR est lent.
 

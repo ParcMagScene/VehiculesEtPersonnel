@@ -49,10 +49,18 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   configuration, puis démarre MediaMTX. Il résout `node` en chemin absolu
   (`MEDIAMTX_NODE`, Homebrew, nvm, puis PATH en dernier recours). Il ne dépend
   donc pas du PATH de pm2 ni du PATH de démarrage du serveur.
-- **Paths** : `cam-<id>` et `playback-<id>` sont créés à la demande par le
-  backend via l’API MediaMTX, avec `sourceOnDemand`.
+- **Paths** : `<prefix>cam-<id>` et `<prefix>playback-<id>` sont créés à la demande
+  par le backend via l’API MediaMTX, avec `sourceOnDemand`. Le préfixe vient de
+  `VIDEO_STREAM_PREFIX` (`dev` en DEV, `prod` en PROD) : DEV et PROD partagent un
+  seul MediaMTX, et un nettoyage lancé depuis DEV ne peut plus supprimer les
+  paths de PROD.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
+- **Supervision** : `npm run deploy` interroge l’API du proxy
+  (`127.0.0.1:9997/v3/config/paths/list`) avec le compte du backend, et
+  prévient si le proxy est arrêté ou refuse l’identifiant. Le backend écrit en
+  outre une alerte « Boucle de reconnexion vidéo » quand un utilisateur ouvre le
+  même flux plus de 8 fois en une minute.
 
 > ⚠️ La restriction au réseau local vient de la liaison réseau, pas d’un
 > pare-feu. Les règles `pf` restent à appliquer pour filtrer au niveau paquet.

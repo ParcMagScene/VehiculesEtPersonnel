@@ -52,6 +52,10 @@ const AffaireImportModal = ({
     dateDebut: '',
     devis: '',
     adresseLivraison: '',
+    // Adresse lue sur le BL : c'est l'adresse du client, pas forcément le lieu
+    // de livraison. Elle sert seulement à répondre à la question ci-dessous.
+    adresseClient: '',
+    livraisonIdentiqueClient: true,
     titre: '',
     description: '',
   });
@@ -138,6 +142,8 @@ const AffaireImportModal = ({
         dateDebut: getDateString(event.start),
         devis: '',
         adresseLivraison: '',
+        adresseClient: '',
+        livraisonIdentiqueClient: false,
         titre: cleanTitle(event.summary, event.affaire || event.extendedProps?.numeroAffaire),
         description: event.extendedProps?.description || event.description || '',
       };
@@ -199,6 +205,8 @@ const AffaireImportModal = ({
               dateDebut: affaire.dateDebut || initialFormData.dateDebut,
               devis: affaire.devis || '',
               adresseLivraison: affaire.adresseLivraison || '',
+              adresseClient: '',
+              livraisonIdentiqueClient: false,
               titre: event.summary || '',
               description: affaire.description || initialFormData.description,
             });
@@ -253,6 +261,8 @@ const AffaireImportModal = ({
           dateDebut: affaire.dateDebut || prev.dateDebut,
           devis: affaire.devis || '',
           adresseLivraison: affaire.adresseLivraison || '',
+          adresseClient: '',
+          livraisonIdentiqueClient: false,
           titre: event.summary || '',
           description: affaire.description || prev.description,
         }));
@@ -416,7 +426,12 @@ const AffaireImportModal = ({
         fax: info.fax || prev.fax,
         dateDebut: dateValue || prev.dateDebut,
         devis: info.devis || prev.devis,
-        adresseLivraison: info.adresseLivraison || prev.adresseLivraison,
+        // L'adresse du BL est celle du client : elle ne remplit le lieu de
+        // livraison que si l'utilisateur a répondu « identique ».
+        adresseLivraison: prev.livraisonIdentiqueClient
+          ? info.adresseLivraison || prev.adresseLivraison
+          : prev.adresseLivraison,
+        adresseClient: info.adresseLivraison || prev.adresseClient,
         titre: prev.titre || info.nomAffaire || '',
         description: prev.description || `${info.client || ''} - ${info.nomAffaire || ''}`,
       }));
@@ -662,7 +677,10 @@ const AffaireImportModal = ({
       fax: info.fax || prev.fax,
       dateDebut: dateValue || prev.dateDebut,
       devis: info.devis || prev.devis,
-      adresseLivraison: info.adresseLivraison || prev.adresseLivraison,
+      adresseLivraison: prev.livraisonIdentiqueClient
+        ? info.adresseLivraison || prev.adresseLivraison
+        : prev.adresseLivraison,
+      adresseClient: info.adresseLivraison || prev.adresseClient,
       titre: prev.titre || info.nomAffaire || '',
       description: prev.description || `${info.client || ''} - ${info.nomAffaire || ''}`,
     }));
@@ -698,6 +716,8 @@ const AffaireImportModal = ({
       dateDebut: '',
       devis: '',
       adresseLivraison: '',
+      adresseClient: '',
+      livraisonIdentiqueClient: true,
       titre: '',
       description: '',
     });
@@ -1182,13 +1202,42 @@ const AffaireImportModal = ({
               </FormField>
             </div>
 
-            <FormField className="form-group" label="Adresse de livraison">
+            <FormField className="form-group" label="Lieu de livraison">
+              {formData.adresseClient ? (
+                <div className="aim-lieu-livraison">
+                  <label className="aim-meme-client">
+                    <input
+                      type="checkbox"
+                      checked={formData.livraisonIdentiqueClient}
+                      onChange={(event) => {
+                        const identique = event.target.checked;
+                        setFormData((prev) => ({
+                          ...prev,
+                          livraisonIdentiqueClient: identique,
+                          adresseLivraison: identique
+                            ? prev.adresseClient || prev.adresseLivraison
+                            : '',
+                        }));
+                      }}
+                    />
+                    <span>Le lieu de livraison est le même que celui du client</span>
+                  </label>
+                  <p className="aim-aide">
+                    {formData.livraisonIdentiqueClient
+                      ? "L'adresse du client lue sur le BL est reprise comme lieu de livraison."
+                      : "Indiquez le lieu où la marchandise doit être livrée. L'adresse du client n'est pas reprise."}
+                  </p>
+                </div>
+              ) : (
+                <p className="aim-aide">Indiquez le lieu où la marchandise doit être livrée.</p>
+              )}
               <AddressAutocomplete
                 as="textarea"
                 value={formData.adresseLivraison}
                 onChange={(val) => setFormData((prev) => ({ ...prev, adresseLivraison: val }))}
-                placeholder="Adresse complète de livraison"
+                placeholder="Adresse du lieu de livraison"
                 rows={3}
+                disabled={Boolean(formData.adresseClient) && formData.livraisonIdentiqueClient}
               />
             </FormField>
 

@@ -10,6 +10,11 @@
   gap: var(--space-1);
 }
 
+/* Une section vide passe en bas de la fiche. */
+.affaire-detail-content > .detail-section.is-empty {
+  order: 1;
+}
+
 .detail-section {
   border: var(--space-px) solid var(--theme-border);
   border-radius: var(--radius-md-lg);

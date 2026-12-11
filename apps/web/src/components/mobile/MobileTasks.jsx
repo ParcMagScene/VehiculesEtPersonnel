@@ -2,13 +2,12 @@ import './MobileModuleWrapper.css';
 import './MobileTasks.css';
 
 import {
-  ArrowLeft,
   Briefcase,
   CheckCircle,
   Circle,
   Clock,
-  MapPin,
   RefreshCw,
+  RotateCcw,
   Truck,
   User,
   XCircle,
@@ -24,7 +23,9 @@ import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import useSwipeAction from '../../hooks/useSwipeAction';
 import api from '../../utils/api';
 import { getTodayLocal } from '../../utils/dateUtils';
+import { formatRolledBadgeDate } from '../../utils/formatUtils';
 import { refreshBus } from '../../utils/refresh-bus';
+import MobileLocationButton from './MobileLocationButton';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 import SwipeableRow from './SwipeableRow';
 
@@ -85,7 +86,7 @@ const STATUS_INFO = {
   cancelled: { label: 'Annulée', icon: XCircle, color: STATUS_COLORS.danger },
 };
 
-function MobileTasks({ currentUser, onBack, initialDate = null }) {
+function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [personId, setPersonId] = useState(null);
@@ -275,32 +276,8 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
   // Compte sans fiche personnel : on ne montre pas les tâches des autres.
   const sansFiche = personChecked && !personId && !showAllTasks;
 
-  // Titre : "T\u00e2ches du jour" par d\u00e9faut, "T\u00e2ches du JJ/MM/AAAA" si date depuis QR.
-  const headerTitle = initialDate
-    ? (() => {
-        const [yy, mm, dd] = targetDate.split('-');
-        return `T\u00e2ches du ${dd}/${mm}/${yy}`;
-      })()
-    : 'T\u00e2ches du jour';
-
   return (
     <div className="mobile-tasks">
-      <div className="mobile-tasks-header">
-        <Button variant="ghost" className="mobile-back-btn" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2>{headerTitle}</h2>
-        <Button
-          variant="ghost"
-          className="mobile-tasks-refresh"
-          onClick={loadTasks}
-          disabled={loading}
-          aria-label="Actualiser"
-        >
-          <RefreshCw size={18} className={loading ? 'spin' : ''} />
-        </Button>
-      </div>
-
       {/* Barre de progression */}
       <div className="mobile-tasks-progress">
         <ProgressBar
@@ -362,7 +339,23 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
                   title={
                     <>
                       <span className="mobile-tasks-section-emoji">{group.emoji}</span>{' '}
-                      <span className="mobile-tasks-section-label">{group.label}</span>{' '}
+                      {group.kind === 'affaire' ? (
+                        <button
+                          type="button"
+                          className="mobile-tasks-section-label mobile-tasks-section-link"
+                          title="Ouvrir la fiche de l'affaire"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            const numero =
+                              group.tasks[0]?.affaireNum || group.tasks[0]?.affaire_num;
+                            if (numero) onOpenAffaire?.(numero);
+                          }}
+                        >
+                          {group.label}
+                        </button>
+                      ) : (
+                        <span className="mobile-tasks-section-label">{group.label}</span>
+                      )}{' '}
                       <span className="mobile-tasks-section-count" style={{ color: group.color }}>
                         {sectionDone}/{group.tasks.length}
                       </span>
@@ -377,9 +370,34 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
                       const st = STATUS_INFO[task.status] || STATUS_INFO.pending;
                       const isDone = task.status === STATUS.DONE;
                       const isUpdating = updating === task.id;
-                      const dansGroupeAffaire = group.kind === 'affaire';
+                      // À plusieurs tâches, l'en-tête du groupe porte l'affaire.
+                      // Seule, la tâche garde sa pastille cliquable.
+                      const dansGroupeAffaire = group.kind === 'affaire' && group.tasks.length > 1;
+                      // Tâche reportée : date initiale + nettoyage de la note.
+                      const rolledFromMatch = String(task.notes || '').match(
+                        /\[report(?:e|ée)\s+depuis\s+(\d{4}-\d{2}-\d{2})\]/i,
+                      );
+                      const rolledFrom =
+                        task.rolledFromDate || task.rolled_from_date || rolledFromMatch?.[1] || '';
+                      const isRolled =
+                        task.isRolled === 1 ||
+                        task.isRolled === true ||
+                        task.is_rolled === 1 ||
+                        task.is_rolled === true ||
+                        !!rolledFrom;
+                      const cleanNotes = String(task.notes || '')
+                        .replace(/\s*\[report(?:e|ée)(?:\s+depuis\s+\d{4}-\d{2}-\d{2})?\]/gi, '')
+                        .trim();
                       // L'API renvoie du snake_case, converti en camelCase cote client.
                       const affaireNom = task.affaireNom || task.affaire_nom || '';
+                      const affaireNumero = task.affaireNum || task.affaire_num || '';
+                      // « le kft af 33864 » + « AF33864 » : le numéro est déjà dans le nom.
+                      const affaireLabel =
+                        affaireNom &&
+                        affaireNumero &&
+                        affaireNom.toUpperCase().includes(affaireNumero.toUpperCase())
+                          ? affaireNom
+                          : [affaireNom, affaireNumero].filter(Boolean).join(' · ');
                       const vehiculeNom =
                         task.reservationVehicleName || task.reservation_vehicle_name || '';
                       const vehiculeImmat =
@@ -425,15 +443,28 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
                                     {task.endTime ? ` → ${task.endTime}` : ''}
                                   </span>
                                 )}
-                                {!dansGroupeAffaire && (affaireNom || task.affaireNum) && (
-                                  <span className="mobile-task-affaire">
-                                    <Briefcase size={11} /> {affaireNom || task.affaireNum}
-                                    {affaireNom && task.affaireNum ? ` · ${task.affaireNum}` : ''}
-                                  </span>
+                                {!dansGroupeAffaire && affaireLabel && (
+                                  <button
+                                    type="button"
+                                    className="mobile-task-affaire"
+                                    title="Ouvrir la fiche de l'affaire"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      if (affaireNumero) onOpenAffaire?.(affaireNumero);
+                                    }}
+                                  >
+                                    <Briefcase size={11} /> {affaireLabel}
+                                  </button>
                                 )}
                                 {vehicule && (
                                   <span className="mobile-task-vehicle">
                                     <Truck size={11} /> {vehicule}
+                                  </span>
+                                )}
+                                {isRolled && (
+                                  <span className="mobile-task-rolled">
+                                    <RotateCcw size={11} /> Reportée
+                                    {rolledFrom ? ` du ${formatRolledBadgeDate(rolledFrom)}` : ''}
                                   </span>
                                 )}
                                 {isDone && (task.completedByName || task.completed_by_name) && (
@@ -443,10 +474,12 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
                                   </span>
                                 )}
                                 {task.locationAddress && (
-                                  <span className="mobile-task-location">
-                                    <MapPin size={11} />{' '}
-                                    {task.locationAddress.split('\n')[0].slice(0, 30)}
-                                  </span>
+                                  <MobileLocationButton
+                                    className="mobile-task-location"
+                                    address={task.locationAddress}
+                                    lat={task.locationLat}
+                                    lng={task.locationLng}
+                                  />
                                 )}
                                 {showAllTasks &&
                                   (task.personFirstName || task.person_first_name) && (
@@ -456,7 +489,7 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
                                     </span>
                                   )}
                               </div>
-                              {task.notes && <p className="mobile-task-notes">{task.notes}</p>}
+                              {cleanNotes && <p className="mobile-task-notes">{cleanNotes}</p>}
                             </div>
                           </div>
                         </SwipeableRow>

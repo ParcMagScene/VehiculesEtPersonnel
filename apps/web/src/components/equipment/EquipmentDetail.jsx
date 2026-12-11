@@ -91,7 +91,7 @@ function EquipmentControlsSection({ equipmentId }) {
   if (items === null) return null; // loading silencieux (pas de spinner intrusif)
 
   return (
-    <div className="eq-detail-section">
+    <div className={`eq-detail-section${items.length === 0 ? ' is-empty' : ''}`}>
       <h3>
         <ShieldCheck size={16} /> Contrôles périodiques ({items.length})
       </h3>
@@ -189,7 +189,7 @@ function EquipmentUsageSection({ equipmentId }) {
   };
 
   return (
-    <div className="eq-detail-section">
+    <div className={`eq-detail-section${items?.length ? '' : ' is-empty'}`}>
       <h3>
         <Timer size={16} /> Temps d'utilisation ({items?.length || 0})
       </h3>
@@ -537,7 +537,7 @@ const EquipmentDetailContent = ({
 
           if (tickets.length === 0)
             return (
-              <div className="eq-detail-section">
+              <div className="eq-detail-section is-empty">
                 <h3>
                   <Wrench size={16} /> Interventions SAV
                 </h3>
@@ -591,7 +591,7 @@ const EquipmentDetailContent = ({
                   <div className="eq-detail-list">{activeTickets.map(renderTicket)}</div>
                 </div>
               )}
-              <div className="eq-detail-section">
+              <div className={`eq-detail-section${historyTickets.length === 0 ? ' is-empty' : ''}`}>
                 <h3>
                   <Wrench size={16} /> Historique interventions ({historyTickets.length})
                 </h3>

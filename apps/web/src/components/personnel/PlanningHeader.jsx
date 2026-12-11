@@ -1,6 +1,6 @@
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { Button, ToolbarGroup } from '@/design-system';
+import { Button, SegmentedControl, ToolbarGroup } from '@/design-system';
 
 import MonthSelector from '../MonthSelector';
 import WeekSelector from '../WeekSelector';
@@ -28,7 +28,11 @@ export const PlanningHeader = ({
   showYearSelector,
   setShowYearSelector,
 }) => {
-  const viewOptions = ['week', 'month', 'year'];
+  const viewOptions = [
+    { value: 'week', label: 'Semaine' },
+    { value: 'month', label: 'Mois' },
+    { value: 'year', label: 'Année' },
+  ];
 
   const openPeriodSelector = () => {
     if (view === 'week') setShowWeekSelector(!showWeekSelector);
@@ -39,34 +43,29 @@ export const PlanningHeader = ({
   return (
     <>
       <ToolbarGroup>
-        {viewOptions.map((v) => (
-          <Button
-            key={v}
-            variant={view === v ? 'primary' : 'ghost'}
-            size="sm"
-            onClick={() => setView(v)}
-          >
-            {v === 'week' ? 'Semaine' : v === 'month' ? 'Mois' : 'Année'}
-          </Button>
-        ))}
+        <SegmentedControl
+          label="Vue du planning du personnel"
+          value={view}
+          onChange={setView}
+          options={viewOptions}
+        />
       </ToolbarGroup>
 
       <ToolbarGroup align="center">
-        <Button variant="ghost" size="sm" onClick={goToPrevious} aria-label="Période précédente">
+        <Button variant="ghost" onClick={goToPrevious} aria-label="Période précédente">
           <ChevronLeft size={16} />
         </Button>
         <Button
           variant="ghost"
-          size="sm"
           className={`pp-today-btn ${ppShowTodayHighlight ? 'highlight' : ''}`}
           onClick={goToToday}
         >
           Aujourd'hui
         </Button>
-        <Button variant="ghost" size="sm" onClick={goToNext} aria-label="Période suivante">
+        <Button variant="ghost" onClick={goToNext} aria-label="Période suivante">
           <ChevronRight size={16} />
         </Button>
-        <Button variant="ghost" size="sm" className="pp-period-button" onClick={openPeriodSelector}>
+        <Button variant="ghost" className="pp-period-button" onClick={openPeriodSelector}>
           <Calendar size={16} />
           <span className="pp-period-label">{getDateLabel()}</span>
         </Button>

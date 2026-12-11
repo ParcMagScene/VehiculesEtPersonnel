@@ -25,13 +25,14 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { Avatar, Button, Skeleton } from '@/design-system';
+import { Avatar, Button, SegmentedControl, Skeleton } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import api from '../../utils/api';
 import { formatPhoneDisplay } from '../PhoneInput';
+import MobileLocationButton from './MobileLocationButton';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
 const skillIcon = (skillName) => {
@@ -308,22 +309,15 @@ function MobilePersonnel({ onBack, currentUser }) {
           <ArrowLeft size={20} />
         </Button>
         <h2>{isSimpleUser ? 'Mon planning' : 'Personnel'}</h2>
-        <div className="mpers-view-toggle">
-          <Button
-            variant="ghost"
-            className={viewMode === 'day' ? 'active' : ''}
-            onClick={() => setViewMode('day')}
-          >
-            Jour
-          </Button>
-          <Button
-            variant="ghost"
-            className={viewMode === 'week' ? 'active' : ''}
-            onClick={() => setViewMode('week')}
-          >
-            Semaine
-          </Button>
-        </div>
+        <SegmentedControl
+          label="Vue du planning"
+          value={viewMode}
+          onChange={setViewMode}
+          options={[
+            { value: 'day', label: 'Jour' },
+            { value: 'week', label: 'Semaine' },
+          ]}
+        />
       </div>
 
       {/* Navigation date */}
@@ -443,7 +437,10 @@ function MobilePersonnel({ onBack, currentUser }) {
                           </div>
                         )}
                         {(m.location || m.address) && (
-                          <div className="mpers-my-mission-location">{m.location || m.address}</div>
+                          <MobileLocationButton
+                            className="mpers-my-mission-location"
+                            address={m.location || m.address}
+                          />
                         )}
                       </div>
                     ))}

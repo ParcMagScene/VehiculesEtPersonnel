@@ -373,3 +373,8 @@
   color: var(--theme-text-secondary);
   font-size: 0.95rem;
 }
+
+/* Barre de section sans titre : actions alignées à droite */
+.mobile-module-header-end {
+  justify-content: flex-end;
+}

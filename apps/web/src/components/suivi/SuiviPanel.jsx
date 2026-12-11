@@ -8,7 +8,6 @@ import '../../styles/person-sidebar.css';
 
 import {
   AlertTriangle,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -40,16 +39,6 @@ function formatDateISO(d) {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-}
-
-function formatDateFR(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
 }
 
 const TYPE_LABELS = {
@@ -681,7 +670,6 @@ function SuiviPanel({
               value={searchQuery}
               onChange={setSearchQuery}
               placeholder="Rechercher un personnel…"
-              size="sm"
             />
             <label className="suivi-toolbar-filter" title="Afficher uniquement les favoris">
               <Input
@@ -702,7 +690,6 @@ function SuiviPanel({
                 </span>
                 <Button
                   variant="secondary"
-                  size="sm"
                   className="suivi-btn suivi-btn-batch-pdf"
                   onClick={handleBatchExportPdf}
                   disabled={batchExporting}
@@ -717,7 +704,6 @@ function SuiviPanel({
                 </Button>
                 <Button
                   variant="secondary"
-                  size="sm"
                   className="suivi-btn suivi-btn-batch-print"
                   onClick={handleBatchPrint}
                   disabled={batchPrinting}
@@ -866,44 +852,34 @@ function SuiviPanel({
                 <Button
                   variant="ghost"
                   iconOnly
-                  className="suivi-nav-btn"
                   onClick={() => handleNavigateDay(-1)}
                   title="Jour précédent"
                   aria-label="Jour précédent"
                 >
-                  <ChevronLeft size={18} />
+                  <ChevronLeft size={16} />
                 </Button>
-
-                <div className="suivi-date-display">
-                  <Calendar size={16} />
-                  <DateField
-                    value={selectedDate}
-                    onChange={(v) => setSelectedDate(v)}
-                    ariaLabel="Choisir une date"
-                  />
-                  <span className="suivi-date-label">{formatDateFR(selectedDate)}</span>
-                </div>
-
                 <Button
                   variant="ghost"
-                  iconOnly
-                  className="suivi-nav-btn"
-                  onClick={() => handleNavigateDay(1)}
-                  title="Jour suivant"
-                  aria-label="Jour suivant"
-                >
-                  <ChevronRight size={18} />
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  size="sm"
                   className="suivi-btn-today"
                   onClick={handleGoToday}
                   title="Revenir à aujourd'hui"
                 >
                   Aujourd'hui
                 </Button>
+                <Button
+                  variant="ghost"
+                  iconOnly
+                  onClick={() => handleNavigateDay(1)}
+                  title="Jour suivant"
+                  aria-label="Jour suivant"
+                >
+                  <ChevronRight size={16} />
+                </Button>
+                <DateField
+                  value={selectedDate}
+                  onChange={(v) => setSelectedDate(v)}
+                  ariaLabel="Choisir une date"
+                />
               </div>
             </div>
 

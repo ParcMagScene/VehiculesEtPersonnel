@@ -25,14 +25,15 @@ import './Avatar.css';
 import './Tooltip.css';
 import './ProgressBar.css';
 import './Loader.css';
+import './SegmentedControl.css';
 
 export { default as Avatar } from './Avatar';
 export { default as Button } from './Button';
 export { Checkbox, Toggle } from './Checkbox';
+export { default as DateField } from './DateField';
 export { default as Input } from './Input';
 export { default as ProgressBar } from './ProgressBar';
 export { default as Select } from './Select';
-export { default as DateField } from './DateField';
 export { default as StatusBadge } from './StatusBadge';
 export { Badge, Tag } from './Tag';
 export { default as Textarea } from './Textarea';
@@ -63,6 +64,7 @@ export { default as EntityCombobox } from './EntityCombobox';
 export { default as FilterBar } from './FilterBar';
 export { default as ListItem } from './ListItem';
 export { default as SearchBar } from './SearchBar';
+export { default as SegmentedControl } from './SegmentedControl';
 export { Tab, TabList, TabPanel, Tabs } from './Tabs';
 
 /* ─── [DS] Organismes Étape 5 ─── */

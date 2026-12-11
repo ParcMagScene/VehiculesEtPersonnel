@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { authCache } from '../cache.js';
 import db from '../database.js';
 import logger from '../logger.js';
+import { pickCookieValue } from '../utils/cookies.js';
 
 // Nom du cookie JWT — paramétrable via COOKIE_NAME (défaut: auth_token).
 const COOKIE_NAME = process.env.COOKIE_NAME || 'auth_token';
@@ -13,10 +14,29 @@ const COOKIE_NAME = process.env.COOKIE_NAME || 'auth_token';
  * [PERF] Cache LRU/TTL sur la vérification session (30s)
  */
 export function createAuthenticateToken(JWT_SECRET) {
+  // Un cookie valide et une session ouverte ? Sert à choisir entre plusieurs
+  // cookies du même nom (posés sur deux chemins).
+  const hasOpenSession = (candidate) => {
+    try {
+      jwt.verify(candidate, JWT_SECRET, { algorithms: ['HS256'] });
+    } catch {
+      return false;
+    }
+    const hash = crypto.createHash('sha256').update(candidate).digest('hex').substring(0, 64);
+    if (authCache.get(hash) !== null) return true;
+    return !!db
+      .prepare(
+        "SELECT 1 FROM active_sessions WHERE token_hash = ? AND expires_at > datetime('now')",
+      )
+      .get(hash);
+  };
+
   return function authenticateToken(req, res, next) {
     // [AUDIT Phase 3] Lire le token depuis le header Authorization OU le cookie httpOnly
     const authHeader = req.headers['authorization'];
-    const token = (authHeader && authHeader.split(' ')[1]) || req.cookies?.[COOKIE_NAME];
+    const headerToken = authHeader && authHeader.split(' ')[1];
+    // Plusieurs cookies du même nom : garder celui qui a une session ouverte.
+    const token = headerToken || pickCookieValue(req.headers.cookie, COOKIE_NAME, hasOpenSession);
 
     if (!token) {
       logger.warn(`🔒 Token manquant sur ${req.method} ${req.path}`);

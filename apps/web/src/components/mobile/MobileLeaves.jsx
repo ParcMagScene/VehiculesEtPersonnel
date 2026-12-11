@@ -225,13 +225,10 @@ function MobileLeaves({ currentUser, onBack }) {
   return (
     <div className="mobile-leaves" {...ptrProps}>
       <PullToRefreshIndicator indicator={ptrIndicator} />
-      <div className="mobile-module-header">
-        <Button variant="ghost" className="mobile-back-btn" onClick={onBack} aria-label="Retour">
-          <ChevronLeft size={20} />
-        </Button>
-        <h2>🏖️ Congés</h2>
-        <div className="ml-header-actions">
-          {isAdmin && pendingCount > 0 && (
+      {/* Barre d'actions seulement pour les validations en attente */}
+      {isAdmin && pendingCount > 0 && (
+        <div className="mobile-module-header mobile-module-header-end">
+          <div className="ml-header-actions">
             <Button
               variant="ghost"
               className="ml-admin-btn"
@@ -241,17 +238,9 @@ function MobileLeaves({ currentUser, onBack }) {
               <Clock size={16} />
               <span className="ml-admin-badge">{pendingCount}</span>
             </Button>
-          )}
-          <Button
-            variant="ghost"
-            className="ml-refresh-btn"
-            onClick={loadData}
-            aria-label="Actualiser"
-          >
-            <RefreshCw size={16} />
-          </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="ml-content">
         {/* Soldes */}

@@ -14,8 +14,8 @@ import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncAffaireTasks } from '../services/planning/affaireTaskSync.js';
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
-import { checkTaskPhaseOrder } from '../services/planning/taskPhaseOrder.js';
 import { getTaskLocation, resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
+import { checkTaskPhaseOrder } from '../services/planning/taskPhaseOrder.js';
 import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
 import { normalizeTaskPeriodPatch } from '../services/planning/tasks.js';
 import { safeContentDispositionName } from '../utils/safeFilename.js';
@@ -746,41 +746,50 @@ export function setupTaskRoutes(app, authenticateToken) {
       });
 
       // ── Regrouper les tâches d'une même affaire ──
-      // Une affaire qui a plusieurs tâches le même jour est présentée d'un
-      // bloc : les lignes se suivent et une accolade les relie à gauche.
+      // Une affaire qui a plusieurs tâches le jour même est présentée d'un seul
+      // bloc, même quand ses tâches changent de section (préparation,
+      // chargement, courses...). Le bloc prend la place de sa première tâche.
       const affaireKeyOf = (item) => {
         if (!item || item.type !== 'task') return '';
         return String(item.data.affaire_num || '')
           .trim()
           .toUpperCase();
       };
-      Object.keys(grouped).forEach((sec) => {
-        const items = grouped[sec];
-        const countByAffaire = new Map();
-        items.forEach((item) => {
+      // Ordre des sections, puis celles que SECTIONS ne connaît pas encore.
+      const sectionOrder = [
+        ...Object.keys(SECTIONS),
+        ...Object.keys(grouped).filter((sec) => !(sec in SECTIONS)),
+      ];
+      const affaireEntries = new Map();
+      sectionOrder.forEach((sec) => {
+        (grouped[sec] || []).forEach((item) => {
           const num = affaireKeyOf(item);
           if (!num) return;
-          countByAffaire.set(num, (countByAffaire.get(num) || 0) + 1);
+          if (!affaireEntries.has(num)) affaireEntries.set(num, []);
+          affaireEntries.get(num).push(item);
         });
-        const multi = new Set(
-          [...countByAffaire.entries()].filter(([, count]) => count >= 2).map(([num]) => num),
-        );
-        if (multi.size === 0) return;
+      });
 
+      const blockByAffaire = new Map();
+      affaireEntries.forEach((items, num) => {
+        if (items.length >= 2) blockByAffaire.set(num, items);
+      });
+
+      // Le bloc remplace la première de ses tâches ; ses autres tâches, où
+      // qu'elles soient, sont retirées de leur section.
+      sectionOrder.forEach((sec) => {
         const out = [];
-        const done = new Set();
-        items.forEach((item) => {
+        (grouped[sec] || []).forEach((item) => {
           const num = affaireKeyOf(item);
-          if (!num || !multi.has(num)) {
+          const block = num ? blockByAffaire.get(num) : null;
+          if (!block) {
             out.push(item);
             return;
           }
-          if (done.has(num)) return;
-          done.add(num);
-          const block = items.filter((it) => affaireKeyOf(it) === num);
-          block.forEach((it, index) => {
+          if (block[0] !== item) return;
+          block.forEach((blockItem, index) => {
             out.push({
-              ...it,
+              ...blockItem,
               groupAffaire: num,
               groupFirst: index === 0,
               groupLast: index === block.length - 1,
@@ -2074,7 +2083,7 @@ export function setupTaskRoutes(app, authenticateToken) {
       try {
         const result = db
           .prepare(
-            "UPDATE task_assignments SET deleted_at = datetime('now') WHERE source_type = 'google_event' AND source_id = ? AND deleted_at IS NULL",
+            "UPDATE task_assignments SET deleted_at = datetime('now') WHERE source_type IN ('google_event', 'ical_event', 'affaire') AND source_id = ? AND deleted_at IS NULL",
           )
           .run(req.params.sourceId);
         res.json({ success: true, deleted: result.changes });
@@ -2345,7 +2354,8 @@ export function setupTaskRoutes(app, authenticateToken) {
         // Synchroniser le statut vers le suivi du personnel
         const newStatus = status || existing.status;
         if (newStatus === 'done' || newStatus === 'pending') {
-          const completedValue = newStatus === 'done' ? 1 : null;
+          // `completed` est NOT NULL dans le schéma : 0 = non terminée.
+          const completedValue = newStatus === 'done' ? 1 : 0;
           db.prepare('UPDATE tracking_entries SET completed = ? WHERE task_assignment_id = ?').run(
             completedValue,
             targetId,

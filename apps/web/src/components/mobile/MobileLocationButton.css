@@ -1,0 +1,129 @@
+/* ═══ MobileLocationButton — adresse cliquable et feuille de navigation ═══ */
+
+.mloc {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Déclencheur : ressemble au texte de la ligne, avec un soulignement pointillé */
+.mloc-btn {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1, 4px);
+  padding: 0;
+  min-height: 18px;
+  min-width: 0;
+  max-width: 100%;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mloc-btn:active {
+  opacity: 0.7;
+}
+
+.mloc-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.mloc-chevron {
+  flex: 0 0 auto;
+  opacity: 0.6;
+}
+
+/* Feuille */
+.mloc-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  padding-bottom: var(--space-4, 16px);
+}
+
+.mloc-sheet-address {
+  display: flex;
+  gap: var(--space-2, 8px);
+  margin: 0;
+  font-size: var(--font-sm, 14px);
+  color: var(--theme-text-secondary, #666);
+  overflow-wrap: anywhere;
+}
+
+.mloc-sheet-address svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.mloc-locate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 8px);
+  min-height: 44px;
+  border: 1px solid var(--theme-border, #ddd);
+  border-radius: var(--radius-md, 8px);
+  background: var(--theme-bg-secondary, var(--theme-bg-card, #f5f5f5));
+  color: var(--theme-text-primary, inherit);
+  font-size: var(--font-sm, 14px);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mloc-locate:disabled {
+  opacity: 0.6;
+}
+
+.mloc-locate .spin {
+  animation: mloc-spin 0.8s linear infinite;
+}
+
+@keyframes mloc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mloc-geo {
+  margin: 0;
+  font-size: var(--font-xs, 12px);
+  color: var(--theme-text-secondary, #666);
+}
+
+.mloc-geo.is-warn {
+  color: var(--theme-warning-text, var(--theme-danger, #b45309));
+}
+
+/* Applications de navigation */
+.mloc-apps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+
+.mloc-app {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 var(--space-4, 16px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--theme-bg-secondary, var(--theme-bg-card, #f5f5f5));
+  border: 1px solid var(--theme-border, #ddd);
+  color: var(--theme-text-primary, inherit);
+  font-size: var(--font-md, 16px);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mloc-app:active {
+  background: var(--theme-bg-hover, var(--theme-border-light, #e5e5e5));
+}

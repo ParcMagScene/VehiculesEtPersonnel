@@ -8,6 +8,15 @@ vi.mock('@/design-system', () => ({
     </button>
   ),
   Modal: ({ children }) => <div>{children}</div>,
+  SegmentedControl: ({ options = [], onChange }) => (
+    <div>
+      {options.map((option) => (
+        <button key={option.value} onClick={() => onChange?.(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  ),
   ModalBody: ({ children }) => <div>{children}</div>,
   ModalHeader: ({ children }) => <div>{children}</div>,
   ToolbarGroup: ({ children }) => <div>{children}</div>,

@@ -20,6 +20,7 @@ import {
 } from './schemas/auth.js';
 import { validate } from './schemas/imports.js';
 import { verifyPersonalCredentials } from './services/personalAuth.js';
+import { pickCookieValue } from './utils/cookies.js';
 
 // [AUTH] Nom du cookie JWT — paramétrable via COOKIE_NAME (défaut: auth_token).
 // Permet d'éviter les collisions cross-port sur localhost (les cookies sont partagés
@@ -419,6 +420,9 @@ export function setupAuthRoutes(app, authenticateToken, { JWT_SECRET, JWT_EXPIRY
       });
 
       // [AUDIT Phase 3] Token envoyé en cookie httpOnly (plus sûr que localStorage)
+      // Un ancien cookie du même nom peut rester sur un autre chemin (/dev) :
+      // on l'efface pour ne pas envoyer deux valeurs.
+      res.clearCookie(COOKIE_NAME, { path: '/dev' });
       res.cookie(COOKIE_NAME, token, cookieOptions);
       res.json({
         user: {
@@ -501,6 +505,9 @@ export function setupAuthRoutes(app, authenticateToken, { JWT_SECRET, JWT_EXPIRY
       });
 
       // [AUDIT Phase 3] Token envoyé en cookie httpOnly
+      // Un ancien cookie du même nom peut rester sur un autre chemin (/dev) :
+      // on l'efface pour ne pas envoyer deux valeurs.
+      res.clearCookie(COOKIE_NAME, { path: '/dev' });
       res.cookie(COOKIE_NAME, token, cookieOptions);
       res.json({
         user: {
@@ -593,7 +600,17 @@ export function setupAuthRoutes(app, authenticateToken, { JWT_SECRET, JWT_EXPIRY
 
       // Récupérer le hash du token actuel pour mettre à jour la session
       const authHeader = req.headers['authorization'];
-      const currentToken = (authHeader && authHeader.split(' ')[1]) || req.cookies?.[COOKIE_NAME];
+      // Plusieurs cookies du même nom : garder celui qui a une session ouverte.
+      const currentToken =
+        (authHeader && authHeader.split(' ')[1]) ||
+        pickCookieValue(
+          req.headers.cookie,
+          COOKIE_NAME,
+          (candidate) =>
+            !!db
+              .prepare('SELECT 1 FROM active_sessions WHERE token_hash = ?')
+              .get(crypto.createHash('sha256').update(candidate).digest('hex').substring(0, 64)),
+        );
       const oldTokenHash = crypto
         .createHash('sha256')
         .update(currentToken)
@@ -734,6 +751,9 @@ export function setupAuthRoutes(app, authenticateToken, { JWT_SECRET, JWT_EXPIRY
         req,
       });
 
+      // Un ancien cookie du même nom peut rester sur un autre chemin (/dev) :
+      // on l'efface pour ne pas envoyer deux valeurs.
+      res.clearCookie(COOKIE_NAME, { path: '/dev' });
       res.cookie(COOKIE_NAME, token, cookieOptions);
       res.json({
         user: {

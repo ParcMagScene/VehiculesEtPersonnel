@@ -1,0 +1,60 @@
+/* ═══════════════════════════════════════
+   SegmentedControl — Organisme (Design System)
+   Sélecteur de vue unique de l'application.
+   Style de référence : sélecteur Jour / Semaine de l'onglet « Tâches ».
+   ═══════════════════════════════════════ */
+
+.ui-segmented {
+  display: inline-flex;
+  flex-shrink: 0;
+  border: var(--space-px) solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.ui-segmented__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: var(--space-1-5) var(--space-3);
+  border: 0;
+  background: var(--surface-primary);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.ui-segmented__item--icon {
+  padding: var(--space-1-5) var(--space-2-5);
+}
+
+.ui-segmented__item + .ui-segmented__item {
+  border-left: var(--space-px) solid var(--border-default);
+}
+
+.ui-segmented__item:hover:not(.is-active, :disabled) {
+  background: var(--surface-tertiary);
+}
+
+.ui-segmented__item.is-active {
+  background: var(--interactive-primary);
+  color: var(--text-inverse);
+}
+
+.ui-segmented__item:focus-visible {
+  outline: 2px solid var(--interactive-primary);
+  outline-offset: -2px;
+}
+
+.ui-segmented__item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

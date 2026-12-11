@@ -64,6 +64,29 @@ export const formatDateFr = (dateStr, fallback = '—') => {
 };
 
 /**
+ * Date d'une tâche reportée : « Mardi 6 Janvier 2025 ».
+ * Accepte une date ISO (YYYY-MM-DD) ou un objet Date.
+ * @param {string|Date} rawDate
+ * @returns {string}
+ */
+export const formatRolledBadgeDate = (rawDate) => {
+  if (!rawDate) return '';
+  const d = rawDate instanceof Date ? rawDate : safeParse(rawDate);
+  if (!d || Number.isNaN(d.getTime())) return String(rawDate);
+  const text = d.toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  // « mardi 6 janvier 2025 » → « Mardi 6 Janvier 2025 »
+  return text
+    .split(' ')
+    .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .join(' ');
+};
+
+/**
  * Formate une date en dd/MM/yyyy HH:mm
  * @param {string} dateStr - Date ISO
  * @param {string} fallback - Valeur par défaut si invalide

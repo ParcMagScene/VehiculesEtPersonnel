@@ -34,32 +34,6 @@
 }
 
 /* Boutons de layout grille (remontés de CameraGrid) */
-.video-panel__layout-btns {
-  display: flex;
-  gap: 3px;
-}
-.video-panel__layout-btn {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-color, var(--theme-border));
-  border-radius: var(--radius-sm, 4px);
-  background: var(--bg-secondary, var(--theme-bg-card));
-  cursor: pointer;
-  font-size: var(--font-sm);
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-  color: var(--text-secondary, var(--theme-text-secondary));
-}
-.video-panel__layout-btn.active {
-  background: var(--color-primary, var(--theme-primary));
-  color: var(--theme-text-on-accent);
-  border-color: var(--color-primary, var(--theme-primary));
-}
-
 /* Pagination */
 .video-panel__page-controls {
   display: flex;
@@ -100,40 +74,6 @@
 .video-panel__ptz-moving {
   color: var(--theme-success);
   animation: pulse 0.8s ease-in-out infinite alternate;
-}
-
-.video-panel__view-toggle {
-  display: flex;
-  border: 1px solid var(--border-color, var(--theme-border));
-  border-radius: var(--radius-md, 6px);
-}
-.video-panel__view-toggle > :first-child,
-.video-panel__view-toggle > :first-child button {
-  border-radius: var(--radius-md, 6px) 0 0 var(--radius-md, 6px);
-}
-.video-panel__view-toggle > :last-child,
-.video-panel__view-toggle > :last-child button {
-  border-radius: 0 var(--radius-md, 6px) var(--radius-md, 6px) 0;
-}
-.video-panel__view-toggle button {
-  padding: 6px 10px;
-  border: none;
-  background: var(--bg-secondary, var(--theme-bg-card));
-  color: var(--text-secondary, var(--theme-text-secondary));
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-.video-panel__view-toggle > .ui-tooltip-trigger:not(:last-child) button {
-  border-right: 1px solid var(--border-color, var(--theme-border));
-}
-.video-panel__view-toggle button.active,
-.video-panel__view-toggle button:hover {
-  background: var(--color-primary, var(--theme-primary));
-  color: var(--theme-text-on-accent);
 }
 
 .video-panel__error {

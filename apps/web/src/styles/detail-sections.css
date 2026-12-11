@@ -1,0 +1,11 @@
+/* ═══════════════════════════════════════
+   Fiches détaillées — sections vides
+   Une section sans contenu passe en bas de la fiche.
+   Fonctionne quand le conteneur est en flex ou en grid.
+   ═══════════════════════════════════════ */
+
+.detail-section.is-empty,
+.eq-detail-section.is-empty,
+.maff-detail-section.is-empty {
+  order: 1;
+}

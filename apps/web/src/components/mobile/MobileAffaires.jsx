@@ -28,6 +28,7 @@ import { STATUS } from '../../constants';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import { AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
 import api from '../../utils/api';
+import MobileLocationButton from './MobileLocationButton';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
 // Statut temporel
@@ -40,7 +41,7 @@ const getAffaireStatus = (a, todayStr) => {
   return 'upcoming';
 };
 
-function MobileAffaires({ onBack }) {
+function MobileAffaires({ onBack, initialAffaireNum = null }) {
   const [affaires, setAffaires] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedAffaire, setSelectedAffaire] = useState(null);
@@ -124,19 +125,39 @@ function MobileAffaires({ onBack }) {
   // Charger les détails quand on sélectionne une affaire
   const openDetail = useCallback(async (affaire) => {
     setSelectedAffaire(affaire);
-    if (!affaire.id) {
+    if (!affaire?.numeroAffaire) {
       setDetailData(null);
       return;
     }
     setDetailLoading(true);
     try {
-      const detail = await api.getAffaireMobileDetail(affaire.numeroAffaire);
+      const [detail, bp] = await Promise.all([
+        api.getAffaireMobileDetail(affaire.numeroAffaire),
+        // Équipements du BL lié (même source que la fiche desktop).
+        api.getBPItems({ affaire_id: affaire.numeroAffaire }).catch(() => null),
+      ]);
+      // Ouverture par numéro seul : on complète la fiche avec l'affaire renvoyée.
+      if (!affaire.id && detail?.affaire) setSelectedAffaire(detail.affaire);
       setDetailData({
         links: detail?.links || { children: [], parents: [], total: 0 },
         personnelCount: detail?.personnelCount || 0,
         reservations: Array.isArray(detail?.reservations) ? detail.reservations : [],
         tasks: Array.isArray(detail?.tasks) ? detail.tasks : [],
         personnel: Array.isArray(detail?.personnel) ? detail.personnel : [],
+        // L'API renvoie du snake_case, converti en camelCase côté client.
+        blEquipment: Array.isArray(bp?.items)
+          ? bp.items
+              .filter((item) => (item.itemType ?? item.item_type) !== 'article')
+              .map((item) => ({
+                id: item.id,
+                description: item.description,
+                reference: item.reference,
+                quantity: item.quantity,
+                equipmentName: item.catalogName ?? item.catalog_name,
+                equipmentRef: item.catalogReference ?? item.catalog_reference,
+                matchStatus: item.matchStatus ?? item.match_status,
+              }))
+          : [],
       });
     } catch {
       setDetailData(null);
@@ -145,9 +166,34 @@ function MobileAffaires({ onBack }) {
     }
   }, []);
 
+  // Ouverture directe depuis une pastille affaire des tâches.
+  const openedFromTasks = useRef(null);
+  useEffect(() => {
+    if (!initialAffaireNum) return;
+    const numero = String(initialAffaireNum).toUpperCase();
+    if (openedFromTasks.current === numero) return;
+    const found = affaires.find((a) => String(a.numeroAffaire || '').toUpperCase() === numero);
+    if (found) {
+      openedFromTasks.current = numero;
+      openDetail(found);
+      return;
+    }
+    if (loading) return;
+    // Affaire absente de la liste (filtre ou date) : on charge son détail.
+    openedFromTasks.current = numero;
+    openDetail({ numeroAffaire: numero });
+  }, [initialAffaireNum, affaires, loading, openDetail]);
+
   // ═══ Vue Détail ═══
   if (selectedAffaire) {
     const a = selectedAffaire;
+    // Aucun compteur à afficher : la section « Ressources » part en bas.
+    const noResources =
+      !a.reservationCount &&
+      !a.vehicleCount &&
+      !a.blImportCount &&
+      !a.orderCount &&
+      !(detailData?.personnelCount > 0 || a.personnelCount > 0);
     const typeInfo = getTypeInfo(a.type);
     const status = getAffaireStatus(a, todayStr);
     const statusLabel =
@@ -228,7 +274,7 @@ function MobileAffaires({ onBack }) {
               <h4>
                 <MapPin size={16} /> Lieu
               </h4>
-              <div className="maff-detail-row">{a.adresseLivraison}</div>
+              <MobileLocationButton className="maff-detail-row" address={a.adresseLivraison} />
             </div>
           )}
 
@@ -253,7 +299,7 @@ function MobileAffaires({ onBack }) {
           )}
 
           {/* Compteurs */}
-          <div className="maff-detail-section">
+          <div className={`maff-detail-section${noResources ? ' is-empty' : ''}`}>
             <h4>
               <Package size={16} /> Ressources
             </h4>
@@ -356,6 +402,39 @@ function MobileAffaires({ onBack }) {
                       {t.section && <div className="maff-task-section">{t.section}</div>}
                     </div>
                     {t.assignee && <span className="maff-task-assignee">{t.assignee}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Équipements du BL lié */}
+          {detailData?.blEquipment?.length > 0 && (
+            <div className="maff-detail-section">
+              <h4>
+                <Package size={16} /> Équipements du BL
+              </h4>
+              <div className="maff-bl-list">
+                {detailData.blEquipment.map((item, i) => (
+                  <div key={item.id || i} className="maff-bl-item">
+                    <div className="maff-bl-main">
+                      <span className="maff-bl-desc">
+                        {item.description || item.reference || 'Matériel'}
+                      </span>
+                      {item.quantity != null && (
+                        <span className="maff-bl-qty">×{item.quantity}</span>
+                      )}
+                    </div>
+                    <div className="maff-bl-match">
+                      {item.equipmentName || item.equipmentRef ? (
+                        <span className="maff-bl-linked">
+                          {item.equipmentName || item.equipmentRef}
+                          {item.equipmentRef && item.equipmentName ? ` · ${item.equipmentRef}` : ''}
+                        </span>
+                      ) : (
+                        <span className="maff-bl-unlinked">Non lié au matériel</span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -581,10 +660,7 @@ function MobileAffaires({ onBack }) {
                     )}
                   </span>
                   {a.adresseLivraison && (
-                    <span className="maff-card-lieu">
-                      <MapPin size={13} />
-                      <span>{a.adresseLivraison}</span>
-                    </span>
+                    <MobileLocationButton className="maff-card-lieu" address={a.adresseLivraison} />
                   )}
                 </div>
 

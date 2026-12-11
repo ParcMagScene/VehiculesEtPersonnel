@@ -1,9 +1,9 @@
 import './MobileLocation.css';
 
-import { ChevronLeft, Layers, MapPin, Package, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Layers, MapPin, Package, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Button, SearchBar } from '@/design-system';
+import { Button, SearchBar, SegmentedControl } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { STATUS_COLORS } from '../../constants/colors';
@@ -12,7 +12,7 @@ import api from '../../utils/api';
 import { computeZonesBounds, getZonePoints, hasSkew } from '../vehicles/DepotMapEditor';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
-function MobileLocation({ onBack }) {
+function MobileLocation() {
   const [zones, setZones] = useState(null);
   const [stats, setStats] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -157,12 +157,6 @@ function MobileLocation({ onBack }) {
   if (loading) {
     return (
       <div className="mobile-location">
-        <div className="mobile-module-header">
-          <Button variant="ghost" className="mobile-back-btn" onClick={onBack} aria-label="Retour">
-            <ChevronLeft size={20} />
-          </Button>
-          <h2>📍 Localisation</h2>
-        </div>
         <div className="mobile-module-loading">Chargement du plan...</div>
       </div>
     );
@@ -171,29 +165,16 @@ function MobileLocation({ onBack }) {
   return (
     <div className="mobile-location" {...ptrProps}>
       <PullToRefreshIndicator indicator={ptrIndicator} />
-      <div className="mobile-module-header">
-        <Button variant="ghost" className="mobile-back-btn" onClick={onBack} aria-label="Retour">
-          <ChevronLeft size={20} />
-        </Button>
-        <h2>📍 Localisation</h2>
-        <div className="mloc-view-toggle">
-          <Button
-            variant="ghost"
-            className={viewMode === 'map' ? 'active' : ''}
-            onClick={() => setViewMode('map')}
-            aria-label="Vue carte"
-          >
-            <MapPin size={16} />
-          </Button>
-          <Button
-            variant="ghost"
-            className={viewMode === 'list' ? 'active' : ''}
-            onClick={() => setViewMode('list')}
-            aria-label="Vue liste"
-          >
-            <Layers size={16} />
-          </Button>
-        </div>
+      <div className="mobile-module-header mobile-module-header-end">
+        <SegmentedControl
+          label="Vue de la localisation"
+          value={viewMode}
+          onChange={setViewMode}
+          options={[
+            { value: 'map', icon: MapPin, title: 'Vue carte', 'aria-label': 'Vue carte' },
+            { value: 'list', icon: Layers, title: 'Vue liste', 'aria-label': 'Vue liste' },
+          ]}
+        />
       </div>
 
       {/* Barre de recherche */}

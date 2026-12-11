@@ -5,6 +5,7 @@ import React from 'react';
 import { Button, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
+import { formatRolledBadgeDate } from '../../utils/formatUtils';
 import { normalizeTaskTitle } from '../../utils/normalizeTaskTitle';
 import AffaireBadge from '../AffaireBadge';
 import { EVENT_TYPES, extractAffaireNum, normalizeSection, SECTIONS } from './planningConstants';
@@ -17,6 +18,9 @@ export const PlanningTaskRow = React.memo(
   ({
     task,
     affaireByNum,
+    // Dans un groupe d'affaire : la pastille affaire, le lieu et les
+    // véhicules sont dans l'en-tête du groupe. La ligne les masque.
+    inAffaireGroup = false,
     onNavigateToEntity,
     onCycleStatus,
     onEdit,
@@ -28,8 +32,13 @@ export const PlanningTaskRow = React.memo(
     const taskEventType = task.eventType || task.event_type || '';
     const isDone = task.status === STATUS.DONE;
     const isProgress = task.status === 'in_progress';
+    // Badge « G » : seulement pour un événement de calendrier.
+    const isCalendarTask = sourceType === 'google_event' || sourceType === 'ical_event';
     const isGoogle =
-      sourceType === 'google_event' || (!!googleEventTitle && (task.sourceId || task.source_id));
+      isCalendarTask || (!sourceType && !!googleEventTitle && !!(task.sourceId || task.source_id));
+    // Liseré gauche : indépendant du badge. Toute ligne qui porte le nom d'un
+    // événement le garde, y compris une tâche liée à une affaire.
+    const hasEventLink = isCalendarTask || !!googleEventTitle;
     const isHidden = task.visible === 0;
     const reportMarker = /\[report(?:e|ée)(?:\s+depuis\s+\d{4}-\d{2}-\d{2})?\]/i;
     const hasReportMarker = reportMarker.test(task.notes || '');
@@ -45,12 +54,7 @@ export const PlanningTaskRow = React.memo(
       /\[report(?:e|ée)\s+depuis\s+(\d{4}-\d{2}-\d{2})\]/i,
     );
     const rolledFrom = task.rolledFromDate || task.rolled_from_date || rolledFromMatch?.[1] || '';
-    const rolledFromDisplay = /^\d{4}-\d{2}-\d{2}$/.test(rolledFrom)
-      ? (() => {
-          const [y, m, d] = rolledFrom.split('-');
-          return `${d}-${m}-${y}`;
-        })()
-      : rolledFrom;
+    const rolledFromDisplay = formatRolledBadgeDate(rolledFrom);
     const affaireNum =
       task.affaireNum || extractAffaireNum(task.title) || extractAffaireNum(googleEventTitle);
     const taskSection = normalizeSection(task.section || 'manual');
@@ -249,7 +253,7 @@ export const PlanningTaskRow = React.memo(
       <>
         <div
           key={task.id}
-          className={`task-row event-row-cols task-row-clickable ${isGoogle ? 'google-task-row' : ''} ${isDone ? 'task-done-row' : ''} ${isHidden ? 'hidden-display' : ''} ${rolledTask ? 'is-rolled' : ''}`}
+          className={`task-row event-row-cols task-row-clickable ${hasEventLink ? 'google-task-row' : ''} ${isDone ? 'task-done-row' : ''} ${isHidden ? 'hidden-display' : ''} ${rolledTask ? 'is-rolled' : ''}`}
           role="button"
           tabIndex={0}
           onClick={() => onEdit(task)}
@@ -274,7 +278,7 @@ export const PlanningTaskRow = React.memo(
           </Button>
 
           <span className="ev-col ev-col-affaire">
-            {affaireNum ? (
+            {!inAffaireGroup && affaireNum ? (
               <AffaireBadge
                 numero={affaireNum}
                 type={linkedAffaire?.type}
@@ -335,7 +339,7 @@ export const PlanningTaskRow = React.memo(
                 </span>
               )}
             </span>
-            {taskLocation && (
+            {!inAffaireGroup && taskLocation && (
               <a
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(taskLocation)}`}
                 target="_blank"
@@ -356,7 +360,7 @@ export const PlanningTaskRow = React.memo(
             {displayClient}
           </span>
           <span className="ev-col ev-col-vehicle" title={vehicleTooltip || undefined}>
-            {vehicleReg && (
+            {!inAffaireGroup && vehicleReg && (
               <span
                 className="vehicle-registration-badge"
                 title={
@@ -369,7 +373,7 @@ export const PlanningTaskRow = React.memo(
                 {vehicleReg}
               </span>
             )}
-            {vehicleName && (
+            {!inAffaireGroup && vehicleName && (
               <span
                 className="vehicle-badge"
                 title={

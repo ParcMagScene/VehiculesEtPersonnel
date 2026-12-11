@@ -13,6 +13,8 @@ import './DisplayDashboardPanel.css';
 import { ExternalLink } from 'lucide-react';
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
+import { Toolbar, ToolbarGroup } from '@/design-system';
+
 const TVPreviewPanel = lazy(() => import('./TVPreviewPanel'));
 const DashboardTasksSidebar = lazy(() => import('./DashboardTasksSidebar'));
 
@@ -102,18 +104,22 @@ function DisplayDashboardPanel() {
 
   return (
     <div className="display-dashboard">
-      <div className="display-dashboard-bar">
-        <a
-          href={getTvUrl()}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="display-tv-link"
-          title="Ouvrir le Dashboard TV dans un nouvel onglet"
-        >
-          <ExternalLink size={14} />
-          <span>{getTvUrl()}</span>
-        </a>
-      </div>
+      <Toolbar variant="three-zone" label="Navigation du dashboard écrans">
+        <ToolbarGroup />
+        <ToolbarGroup />
+        <ToolbarGroup align="end">
+          <a
+            href={getTvUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="display-tv-link"
+            title="Ouvrir le Dashboard TV dans un nouvel onglet"
+          >
+            <ExternalLink size={14} />
+            <span>{getTvUrl()}</span>
+          </a>
+        </ToolbarGroup>
+      </Toolbar>
 
       {/* Corps : tâches du jour | divider | aperçu TV */}
       <div className={`display-body split${resizing ? ' is-resizing' : ''}`} ref={bodyRef}>

@@ -703,10 +703,10 @@ export function setupBLImportRoutes(app, authenticateToken) {
                       updates.push('devis = ?');
                       params.push(pd.devis);
                     }
-                    if (!aff.adresse_livraison && pd?.adresse) {
-                      updates.push('adresse_livraison = ?');
-                      params.push(pd.adresse);
-                    }
+                    // L'adresse du BL est celle du client. On ne la copie plus
+                    // dans le lieu de livraison : les deux sont distincts tant
+                    // que l'utilisateur ne l'a pas confirmé dans le formulaire.
+
                     if (!aff.titre && (pd?.nomAffaire || pd?.objet)) {
                       updates.push('titre = ?');
                       params.push(pd.nomAffaire || pd.objet);

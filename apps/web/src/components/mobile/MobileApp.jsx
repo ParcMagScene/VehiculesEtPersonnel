@@ -1,15 +1,33 @@
 import './MobileApp.css';
 
-import { LayoutGrid, LogOut, MessageSquare, Monitor, Moon, Sun } from 'lucide-react';
+import {
+  Bell,
+  ClipboardList,
+  LayoutGrid,
+  LogOut,
+  MessageSquare,
+  Monitor,
+  Moon,
+  Sun,
+  Volume2,
+} from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import { BottomSheet, Button, Skeleton, Spinner } from '@/design-system';
 
+import { useAuth } from '../../contexts/AuthContext';
 import { useMessagingStream } from '../../hooks/useMessagingStream';
 import useMobileRouter from '../../hooks/useMobileRouter';
 import useSwipeBack from '../../hooks/useSwipeBack';
+import { useTaskNotifications } from '../../hooks/useTaskNotifications';
 import { PALETTES, useTheme } from '../../hooks/useTheme';
 import api from '../../utils/api';
+import {
+  playNotificationVariant,
+  requestNotificationPermission,
+  showBrowserNotification,
+  vibrate,
+} from '../../utils/notificationSound';
 import MobileHeader from './MobileHeader';
 import MobileHome from './MobileHome';
 import MobileLogin from './MobileLogin';
@@ -34,6 +52,8 @@ const MobileLocation = lazy(() => import('./MobileLocation'));
 const MobileSonos = lazy(() => import('./MobileSonos'));
 const MobileSuivi = lazy(() => import('./MobileSuivi'));
 
+const supportsBrowserNotif = typeof window !== 'undefined' && 'Notification' in window;
+
 function MobileScreenFallback() {
   return (
     <div className="mobile-loading">
@@ -54,6 +74,7 @@ function MobileApp({ onSwitchToDesktop }) {
     goBack,
   } = useMobileRouter();
   const setCurrentScreen = navigate; // Bridge — migration progressive
+  const [affaireToOpen, setAffaireToOpen] = useState(null);
   const [qrEquipmentUid, setQrEquipmentUid] = useState(null);
   const [qrEquipmentRef, setQrEquipmentRef] = useState(null);
   const [vehicles, setVehicles] = useState([]);
@@ -74,6 +95,14 @@ function MobileApp({ onSwitchToDesktop }) {
   const [isLoading, setIsLoading] = useState(true);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [msgToast, setMsgToast] = useState(null);
+  // Réglages de notification : mêmes préférences de compte que le bureau.
+  const { userPrefsRef, updatePreferences } = useAuth();
+  const [notifPrefs, setNotifPrefs] = useState({ sound: true, vibration: true, browser: true });
+  // Préférences complètes du compte : évite une lecture réseau à chaque case cochée.
+  const prefsSourceRef = useRef({});
+  const [taskToast, setTaskToast] = useState(null);
+  const taskToastTimerRef = useRef(null);
+  const [notifHint, setNotifHint] = useState('');
 
   // Swipe-back : retour à l'écran précédent (goBack fourni par useMobileRouter)
   const { swipeBackProps, swipeProgress } = useSwipeBack(goBack, {
@@ -88,23 +117,59 @@ function MobileApp({ onSwitchToDesktop }) {
   const coreLoadPromiseRef = useRef(null);
 
   // SSE messagerie temps réel (flux partagé, repli polling auto)
-  const handleNewMessage = useCallback((msg) => {
-    if (currentScreenRef.current !== 'messaging') {
-      if (msgToastTimerRef.current) clearTimeout(msgToastTimerRef.current);
+  const handleNewMessage = useCallback(
+    (msg) => {
+      if (currentScreenRef.current !== 'messaging') {
+        if (userPrefsRef.current.vibrationEnabled !== false) vibrate('notification');
+        if (msgToastTimerRef.current) clearTimeout(msgToastTimerRef.current);
+        const label =
+          msg.type === 'text'
+            ? `💬 ${msg.sender_name}: ${msg.content?.substring(0, 50) || ''}`
+            : `📎 ${msg.sender_name} a envoyé un fichier`;
+        setMsgToast(label);
+        msgToastTimerRef.current = setTimeout(() => setMsgToast(null), 6000);
+      }
+    },
+    [userPrefsRef],
+  );
+
+  // Alerte pour une nouvelle tâche assignée : son, vibration, bandeau, navigateur.
+  const handleNewTasks = useCallback(
+    (nouvelles) => {
+      const prefs = userPrefsRef.current;
       const label =
-        msg.type === 'text'
-          ? `💬 ${msg.sender_name}: ${msg.content?.substring(0, 50) || ''}`
-          : `📎 ${msg.sender_name} a envoyé un fichier`;
-      setMsgToast(label);
-      msgToastTimerRef.current = setTimeout(() => setMsgToast(null), 6000);
-    }
-  }, []);
+        nouvelles.length > 1
+          ? `${nouvelles.length} nouvelles tâches assignées`
+          : `Nouvelle tâche : ${nouvelles[0].title || 'sans titre'}`;
+
+      if (prefs.soundEnabled !== false) playNotificationVariant(prefs.notificationSoundVariant);
+      if (prefs.vibrationEnabled !== false) vibrate('notification');
+
+      if (taskToastTimerRef.current) clearTimeout(taskToastTimerRef.current);
+      setTaskToast(label);
+      taskToastTimerRef.current = setTimeout(() => setTaskToast(null), 6000);
+
+      if (prefs.notificationsEnabled) {
+        showBrowserNotification(label, {
+          body: 'Ouvrez l’application pour la voir',
+          tag: 'emag-task',
+        });
+      }
+    },
+    [userPrefsRef],
+  );
+
+  useTaskNotifications({
+    currentUser: isAuthenticated ? currentUser : null,
+    onNewTasks: handleNewTasks,
+  });
 
   const { unreadMsgCount } = useMessagingStream({
     currentUser: isAuthenticated ? currentUser : null,
     onNewMessage: handleNewMessage,
     // eslint-disable-next-line react-hooks/refs
     isMessagingOpen: currentScreenRef.current === 'messaging',
+    userPrefsRef,
   });
 
   // Vérifier l'authentification
@@ -289,6 +354,69 @@ function MobileApp({ onSwitchToDesktop }) {
     setCurrentUser(user);
   };
 
+  // Charge les réglages du compte à la connexion.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const prefs = await api.getPreferences();
+        if (cancelled) return;
+        prefsSourceRef.current = prefs || {};
+        setNotifPrefs({
+          sound: prefs.soundEnabled !== false,
+          vibration: prefs.vibrationEnabled !== false,
+          browser: prefs.notificationsEnabled !== false,
+        });
+      } catch {
+        // Sans réponse, on garde les valeurs par défaut.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
+  // Écrit les réglages dans les préférences du compte (bureau et mobile).
+  const updateNotifPrefs = async (patch) => {
+    const next = { ...notifPrefs, ...patch };
+    setNotifPrefs(next);
+    const merged = {
+      ...prefsSourceRef.current,
+      soundEnabled: next.sound,
+      vibrationEnabled: next.vibration,
+      notificationsEnabled: next.browser,
+    };
+    prefsSourceRef.current = merged;
+    updatePreferences(merged);
+    try {
+      await api.savePreferences(merged);
+    } catch (error) {
+      console.error('Enregistrement des préférences impossible:', error);
+    }
+  };
+
+  // La permission navigateur exige un geste de l'utilisateur (iOS notamment).
+  const handleToggleBrowserNotif = async (enabled) => {
+    if (!enabled) {
+      updateNotifPrefs({ browser: false });
+      setNotifHint('');
+      return;
+    }
+    const granted = await requestNotificationPermission();
+    updateNotifPrefs({ browser: granted });
+    setNotifHint(
+      granted
+        ? 'Notifications du navigateur activées.'
+        : 'Autorisation refusée. Changez-la dans les réglages du navigateur.',
+    );
+  };
+
+  const handleTestNotification = () => {
+    playNotificationVariant(userPrefsRef.current.notificationSoundVariant);
+    vibrate('notification');
+  };
+
   const handleReservationCreated = (newReservation) => {
     setReservations([...reservations, newReservation]);
     setCurrentScreen('home');
@@ -362,7 +490,6 @@ function MobileApp({ onSwitchToDesktop }) {
       {/* Header unifié */}
       <MobileHeader
         currentScreen={currentScreen}
-        onBack={goBack}
         onHome={() => navigate('home')}
         onMessaging={() => {
           setCurrentScreen('messaging');
@@ -410,6 +537,44 @@ function MobileApp({ onSwitchToDesktop }) {
                 );
               })}
             </div>
+          </div>
+          {/* Notifications : son, vibration, navigateur */}
+          <div className="mobile-sheet-notifs">
+            <div className="mobile-sheet-notif-title">
+              <Bell size={16} /> Notifications
+            </div>
+            <label className="mobile-sheet-notif-row">
+              <input
+                type="checkbox"
+                checked={notifPrefs.sound}
+                onChange={(event) => updateNotifPrefs({ sound: event.target.checked })}
+              />
+              <span>Son des notifications</span>
+            </label>
+            <label className="mobile-sheet-notif-row">
+              <input
+                type="checkbox"
+                checked={notifPrefs.vibration}
+                onChange={(event) => updateNotifPrefs({ vibration: event.target.checked })}
+              />
+              <span>Vibration</span>
+            </label>
+            <label className="mobile-sheet-notif-row">
+              <input
+                type="checkbox"
+                checked={notifPrefs.browser}
+                disabled={!supportsBrowserNotif}
+                onChange={(event) => handleToggleBrowserNotif(event.target.checked)}
+              />
+              <span>
+                Notification du navigateur
+                {!supportsBrowserNotif ? ' (non disponible ici)' : ''}
+              </span>
+            </label>
+            {notifHint && <p className="mobile-sheet-notif-hint">{notifHint}</p>}
+            <Button variant="ghost" onClick={handleTestNotification}>
+              <Volume2 size={18} /> Tester le son et la vibration
+            </Button>
           </div>
           <Button
             variant="ghost"
@@ -559,7 +724,10 @@ function MobileApp({ onSwitchToDesktop }) {
 
         {currentScreen === 'affaires' && (
           <Suspense fallback={<MobileScreenFallback />}>
-            <MobileAffaires onBack={() => setCurrentScreen('home')} />
+            <MobileAffaires
+              onBack={() => setCurrentScreen('home')}
+              initialAffaireNum={affaireToOpen}
+            />
           </Suspense>
         )}
 
@@ -569,6 +737,10 @@ function MobileApp({ onSwitchToDesktop }) {
               currentUser={currentUser}
               onBack={() => setCurrentScreen('home')}
               initialDate={routerParams?.date || null}
+              onOpenAffaire={(numero) => {
+                setAffaireToOpen(numero);
+                setCurrentScreen('affaires');
+              }}
             />
           </Suspense>
         )}
@@ -665,6 +837,28 @@ function MobileApp({ onSwitchToDesktop }) {
       </main>
 
       {/* Toast notification messages */}
+      {taskToast && (
+        <div
+          className="mobile-msg-toast mobile-task-toast"
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            setTaskToast(null);
+            setCurrentScreen('tasks');
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setTaskToast(null);
+              setCurrentScreen('tasks');
+            }
+          }}
+        >
+          <ClipboardList size={16} />
+          <span>{taskToast}</span>
+        </div>
+      )}
+
       {msgToast && (
         <div
           className="mobile-msg-toast"

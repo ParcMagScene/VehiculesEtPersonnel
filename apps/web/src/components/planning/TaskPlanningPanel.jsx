@@ -14,7 +14,14 @@ import {
 } from 'lucide-react';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, DateField, Toolbar, ToolbarGroup, Tooltip } from '@/design-system';
+import {
+  Button,
+  DateField,
+  SegmentedControl,
+  Toolbar,
+  ToolbarGroup,
+  Tooltip,
+} from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -622,10 +629,30 @@ function TaskPlanningPanel({
     byAffaire.forEach((list, num) => {
       if (list.length < 2) return;
       const affaire = affaireByNum.get(num);
+      // Lieu et véhicules : affichés une seule fois, dans l'en-tête du groupe.
+      const locationOf = (t) =>
+        t.locationAddress || t.location_address || t.eventLocation || t.event_location || '';
+      const vehicleMap = new Map();
+      list.forEach((t) => {
+        const reg = t.reservationVehicleReg || t.reservation_vehicle_reg || '';
+        const name = t.reservationVehicleName || t.reservation_vehicle_name || '';
+        const id = t.reservationVehicleId || t.reservation_vehicle_id || null;
+        if (!reg && !name) return;
+        const key = `${reg}|${name}`;
+        if (!vehicleMap.has(key)) vehicleMap.set(key, { reg, name, id });
+      });
+      const location =
+        [...new Set(list.map(locationOf).filter(Boolean))][0] ||
+        affaire?.adresseLivraison ||
+        affaire?.adresse_livraison ||
+        affaire?.location ||
+        '';
       groups.push({
         num,
         name: affaire?.nom || affaire?.titre || '',
         type: affaire?.type,
+        location,
+        vehicles: [...vehicleMap.values()],
         tasks: [...list].sort((a, b) => rank(a) - rank(b)),
       });
     });
@@ -991,6 +1018,9 @@ function TaskPlanningPanel({
           end: { date: af.dateFin || af.date_fin || '' },
           location: af.adresseLivraison || '',
           description: af.titre || af.description || '',
+          // Tâche liée à l'affaire : ce n'est pas un événement de calendrier.
+          _affaire: String(af.id || ''),
+          clientName: af.client || '',
         },
         affaireTasks,
       );
@@ -1110,8 +1140,10 @@ function TaskPlanningPanel({
           reservation = created;
           try {
             await api.updateTask(task.id, { reservation_id: created.id });
-          } catch {
-            // Le trajet reste utilisable même si le lien de la tâche échoue.
+          } catch (linkError) {
+            // Le trajet reste utilisable, mais la tâche n'est pas liée : le dire.
+            console.error('Lien tâche ↔ réservation impossible:', linkError);
+            toast.error('Réservation créée, mais le lien avec la tâche a échoué.');
           }
           setReservations((prev) => [...prev, created]);
           toast.success('Réservation créée et liée à la tâche.');
@@ -1146,11 +1178,12 @@ function TaskPlanningPanel({
   );
 
   const renderTaskRow = useCallback(
-    (task) => (
+    (task, options) => (
       <PlanningTaskRow
         key={task.id}
         task={task}
         affaireByNum={affaireByNum}
+        inAffaireGroup={!!options?.inAffaireGroup}
         onNavigateToEntity={onNavigateToEntity}
         onCycleStatus={cycleStatus}
         onEdit={openTaskEditModal}
@@ -1260,26 +1293,15 @@ function TaskPlanningPanel({
       {/* ── Toolbar ── */}
       <Toolbar variant="three-zone" label="Navigation du planning des tâches">
         <ToolbarGroup className="tp-toolbar-left">
-          <div className="tp-view-toggle">
-            <Tooltip content="Vue jour" position="bottom">
-              <Button
-                variant="ghost"
-                className={viewMode === 'day' ? 'active' : ''}
-                onClick={() => setViewMode('day')}
-              >
-                <LayoutList size={15} /> Jour
-              </Button>
-            </Tooltip>
-            <Tooltip content="Vue semaine" position="bottom">
-              <Button
-                variant="ghost"
-                className={viewMode === 'week' ? 'active' : ''}
-                onClick={() => setViewMode('week')}
-              >
-                <CalendarDays size={15} /> Semaine
-              </Button>
-            </Tooltip>
-          </div>
+          <SegmentedControl
+            label="Vue du planning des tâches"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'day', label: 'Jour', icon: LayoutList, title: 'Vue jour' },
+              { value: 'week', label: 'Semaine', icon: CalendarDays, title: 'Vue semaine' },
+            ]}
+          />
           {totalTasks > 0 && (
             <span className="u-text-secondary tp-progress-mini">
               {doneTasks}/{totalTasks} terminée{doneTasks > 1 ? 's' : ''}
@@ -1425,6 +1447,7 @@ function TaskPlanningPanel({
         <PlanningDayView
           grouped={grouped}
           affaireGroups={affaireGroups}
+          onNavigateToEntity={onNavigateToEntity}
           groupedTaskIds={groupedTaskIds}
           onOpenAffaireTasks={openAffaireTasksFromGroup}
           affairesBySection={affairesBySection}
@@ -1518,6 +1541,7 @@ function TaskPlanningPanel({
           persons={persons}
           googleEvents={googleEvents}
           vehicles={vehicles}
+          reservations={reservations}
           onDelete={handleDelete}
           onToggleVisible={handleToggleTaskVisible}
           onOpenTrip={handleOpenTaskTrip}

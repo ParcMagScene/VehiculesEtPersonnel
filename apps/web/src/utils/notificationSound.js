@@ -13,27 +13,37 @@ let masterVolume = 0.7; // 0..1
 const AudioContextCtor =
   typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
 
-const getAudioContext = () => {
-  if (!audioCtx) return null;
-  if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
-  return audioCtx;
+const UNLOCK_EVENTS = ['pointerdown', 'keydown'];
+
+const detachUnlockListeners = () => {
+  if (typeof window === 'undefined') return;
+  for (const eventName of UNLOCK_EVENTS) {
+    window.removeEventListener(eventName, unlockAudio, true);
+  }
 };
 
+/**
+ * Crée ou réveille le contexte audio, puis le renvoie.
+ * Renvoie null si le navigateur n'a pas encore autorisé le son.
+ */
 const unlockAudio = () => {
-  if (!AudioContextCtor) return;
+  if (!AudioContextCtor) return null;
   if (!audioCtx) {
     try {
       audioCtx = new AudioContextCtor();
     } catch {
-      return;
+      return null;
     }
   }
-  getAudioContext();
+  if (audioCtx.state === 'running') detachUnlockListeners();
+  else audioCtx.resume().catch(() => {});
+  return audioCtx;
 };
 
 if (typeof window !== 'undefined') {
-  for (const eventName of ['pointerdown', 'keydown']) {
-    window.addEventListener(eventName, unlockAudio, { once: true, capture: true });
+  // Le contexte n'existe qu'après un vrai geste : on écoute jusqu'à ce qu'il tourne.
+  for (const eventName of UNLOCK_EVENTS) {
+    window.addEventListener(eventName, unlockAudio, { passive: true, capture: true });
   }
 }
 
@@ -41,7 +51,6 @@ if (typeof window !== 'undefined') {
 export const setVolume = (v) => {
   masterVolume = Math.max(0, Math.min(1, v));
 };
-export const getVolume = () => masterVolume;
 
 // ── Helpers internes ──────────────────────────────────────────
 const note = (ctx, freq, start, dur, vol, type = 'sine') => {
@@ -165,11 +174,9 @@ const NOTIFICATION_SOUND_IDS = new Set(NOTIFICATION_SOUND_VARIANTS.map((v) => v.
  */
 export const playSound = (type = 'notification') => {
   try {
-    const ctx = getAudioContext();
+    const ctx = unlockAudio();
     if (!ctx) return;
-
-    const fn = SOUNDS[type] || SOUNDS.notification;
-    fn(ctx, ctx.currentTime);
+    (SOUNDS[type] || SOUNDS.notification)(ctx, ctx.currentTime);
   } catch (e) {
     console.warn('Son indisponible:', e.message);
   }
@@ -204,20 +211,9 @@ const VIBRATION_PATTERNS = {
  * @param {'notification'|'success'|'error'|'warning'|'click'|'delete'} type
  */
 export const vibrate = (type = 'notification') => {
-  if (navigator.vibrate) {
+  if (typeof navigator !== 'undefined' && navigator.vibrate) {
     navigator.vibrate(VIBRATION_PATTERNS[type] || VIBRATION_PATTERNS.notification);
   }
-};
-
-/**
- * Feedback combiné : son + vibration
- * @param {'notification'|'success'|'error'|'warning'|'click'|'delete'} type
- * @param {{ sound?: boolean, haptic?: boolean }} opts
- */
-export const feedback = (type = 'notification', opts = {}) => {
-  const { sound = true, haptic = true } = opts;
-  if (sound) playSound(type);
-  if (haptic) vibrate(type);
 };
 
 /**

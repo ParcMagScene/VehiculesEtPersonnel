@@ -160,12 +160,7 @@ export const PlanningToolbar = ({
 
       {onPersonCreate && (
         <Tooltip content="Ajouter une personne" position="bottom">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onPersonCreate}
-            aria-label="Ajouter une personne"
-          >
+          <Button variant="primary" onClick={onPersonCreate} aria-label="Ajouter une personne">
             <Plus size={14} />
           </Button>
         </Tooltip>

@@ -4,6 +4,7 @@ import './TaskEditModal.css';
 import {
   Briefcase,
   Calendar,
+  Check,
   Clock,
   ExternalLink,
   Eye,
@@ -40,7 +41,13 @@ import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
+import { toThumbUrl } from '../../utils/photoThumb';
 import { refreshBus } from '../../utils/refresh-bus';
+import {
+  dayReservationsWithConflict,
+  taskRange as computeTaskRange,
+} from '../../utils/reservationConflict';
+import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 import AddressAutocomplete from '../AddressAutocomplete';
 import AffaireBadge from '../AffaireBadge';
 
@@ -145,11 +152,62 @@ const initTitle = (task) => {
   return t || raw;
 };
 
+// Période d'une réservation : dates si elle dure plusieurs jours.
+const reservationPeriodLabel = (r) => {
+  const start = r.startDate || r.date || '';
+  const end = r.endDate || start;
+  const frDate = (d) => String(d).split('-').reverse().join('/');
+  if (start && end && start !== end) return `du ${frDate(start)} au ${frDate(end)}`;
+  return `${r.startPeriod || 'AM'} → ${r.endPeriod || 'PM'}`;
+};
+
+// Miniature du véhicule : photo si elle existe, sinon l'avatar du type.
+function VehicleThumb({ photo, type, name }) {
+  const [broken, setBroken] = useState(false);
+  const src = photo && !broken ? toThumbUrl(`/Photos/${photo}`, 80) : getVehicleAvatar(type);
+  return (
+    <img
+      className="tem-vh-thumb"
+      src={src}
+      alt={name ? `Véhicule ${name}` : ''}
+      loading="lazy"
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
+// Ligne cliquable d'une liste de véhicules.
+function VehicleOption({ photo, type, name, registration, meta, warn, selected, onSelect }) {
+  return (
+    // Ligne de liste (role=option) : un <Button> du design system n'en porte pas la sémantique.
+    // eslint-disable-next-line react/forbid-elements
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      className={`tem-vh-item${selected ? ' is-selected' : ''}${warn ? ' is-warn' : ''}`}
+      onClick={onSelect}
+    >
+      <VehicleThumb photo={photo} type={type} name={name} />
+      <span className="tem-vh-body">
+        <span className="tem-vh-title">
+          {name || 'Véhicule'}
+          {registration && <span className="tem-vh-reg">{registration}</span>}
+        </span>
+        {meta && <span className="tem-vh-meta">{meta}</span>}
+        {warn && <span className="tem-vh-warn">⚠ déjà prise sur cette période</span>}
+      </span>
+      {selected && <Check size={14} className="tem-vh-check" />}
+    </button>
+  );
+}
+
 function TaskEditModal({
   task,
   persons = [],
   googleEvents = [],
   vehicles = [],
+  reservations = [],
   onSave,
   onClose,
   onDelete,
@@ -163,6 +221,9 @@ function TaskEditModal({
   const titleAutoSelectDoneRef = useRef(false);
   const [tab, setTab] = useState('details');
   const [tripVehicleId, setTripVehicleId] = useState('');
+  const [linkedReservationId, setLinkedReservationId] = useState('');
+  // Les réservations en conflit sont masquées par défaut.
+  const [showConflicts, setShowConflicts] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [selectedGoogleEventId, setSelectedGoogleEventId] = useState(
     String(sourceType === 'google_event' ? task.sourceId || task.source_id || '' : ''),
@@ -443,7 +504,10 @@ function TaskEditModal({
   const isHidden = task.visible === 0;
   const vehicleName = task.reservationVehicleName || task.reservation_vehicle_name || '';
   const vehicleReg = task.reservationVehicleReg || task.reservation_vehicle_reg || '';
-  const hasVehicleLink = !!(task.reservation_id || task.reservationId || vehicleName || vehicleReg);
+  // Lien direct de la tâche vers une réservation (distinct du véhicule déduit
+  // de l'affaire) : seul ce lien peut être retiré.
+  const directReservationId = task.reservation_id || task.reservationId || '';
+  const hasVehicleLink = !!(directReservationId || vehicleName || vehicleReg);
 
   // Évènements Google qui chevauchent la journée de la tâche.
   const googleEventsForLink = useMemo(() => {
@@ -477,6 +541,83 @@ function TaskEditModal({
     onDelete?.(task.id);
     onClose();
   };
+
+  // Période demandée par la tâche : heures si elles existent, sinon demi-journée.
+  const taskRange = useMemo(
+    () =>
+      computeTaskRange({
+        date: form.date || task.date,
+        time: form.time,
+        endTime: form.endTime,
+        period: form.period,
+      }),
+    [form.date, form.time, form.endTime, form.period, task.date],
+  );
+
+  // Réservations qui couvrent la date de la tâche : on peut en lier une
+  // (même véhicule pour plusieurs tâches) au lieu d'en créer une nouvelle.
+  // `conflict` : le véhicule est déjà pris sur la période de la tâche.
+  const dayReservations = useMemo(
+    () => dayReservationsWithConflict(reservations, form.date || task.date, taskRange),
+    [reservations, form.date, task.date, taskRange],
+  );
+
+  // Photo du véhicule d'une réservation, trouvée dans la liste des véhicules.
+  const vehiclePhotos = useMemo(
+    () => new Map((vehicles || []).map((v) => [String(v.id), v.photo || ''])),
+    [vehicles],
+  );
+  const vehiclePhoto = (vehicleId) => (vehicleId ? vehiclePhotos.get(String(vehicleId)) || '' : '');
+
+  const conflictCount = dayReservations.filter((r) => r.conflict).length;
+  const visibleReservations = showConflicts
+    ? dayReservations
+    : dayReservations.filter((r) => !r.conflict);
+
+  const selectedReservation =
+    dayReservations.find((r) => String(r.id) === String(linkedReservationId)) || null;
+  const linkBlockedByConflict = !!selectedReservation?.conflict;
+
+  const handleToggleConflicts = (event) => {
+    const checked = event.target.checked;
+    setShowConflicts(checked);
+    // Un choix masqué ne peut pas rester sélectionné.
+    if (!checked && selectedReservation?.conflict) setLinkedReservationId('');
+  };
+
+  // Change le lien de la tâche vers une réservation (`null` pour le retirer).
+  // La réservation elle-même n'est jamais modifiée.
+  const changeReservation = async (reservationId, successMessage, errorMessage) => {
+    setActionBusy(true);
+    try {
+      await api.updateTask(task.id, { reservation_id: reservationId });
+      refreshBus.publish('planning');
+      toast.success(successMessage);
+      onSave?.();
+      onClose();
+    } catch (err) {
+      console.error('Changement de réservation impossible:', err);
+      toast.error(err?.message || errorMessage);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleLinkReservation = () => {
+    if (!linkedReservationId || linkBlockedByConflict) return;
+    return changeReservation(
+      linkedReservationId,
+      'Réservation liée à la tâche',
+      'Impossible de lier la réservation.',
+    );
+  };
+
+  const handleUnlinkReservation = () =>
+    changeReservation(
+      null,
+      'Réservation retirée de la tâche',
+      'Impossible de retirer la réservation.',
+    );
 
   const handleOpenTrip = () => {
     onOpenTrip?.(task, hasVehicleLink ? undefined : tripVehicleId || undefined);
@@ -960,24 +1101,106 @@ function TaskEditModal({
                   <Button variant="secondary" className="tem-action-btn" onClick={handleOpenTrip}>
                     <MapPin size={14} /> Ouvrir le trajet
                   </Button>
+                  {directReservationId && (
+                    <Button
+                      variant="secondary"
+                      className="tem-action-btn"
+                      disabled={actionBusy}
+                      onClick={handleUnlinkReservation}
+                    >
+                      <Unlink size={14} /> Retirer la réservation
+                    </Button>
+                  )}
                 </>
               ) : (
                 <>
                   <p className="tem-action-hint">
-                    Aucun véhicule réservé. Choisissez un véhicule pour créer la réservation.
+                    {visibleReservations.length > 0
+                      ? 'Liez une réservation existante du jour, ou créez-en une.'
+                      : conflictCount > 0
+                        ? 'Aucune réservation libre ce jour. Cochez la case pour voir les réservations déjà prises.'
+                        : 'Aucun véhicule réservé. Choisissez un véhicule pour créer la réservation.'}
                   </p>
-                  <Select
-                    fullWidth
-                    value={tripVehicleId}
-                    onChange={(event) => setTripVehicleId(event.target.value)}
-                    options={[
-                      { value: '', label: 'Choisir un véhicule' },
-                      ...(vehicles || []).map((vehicle) => ({
-                        value: String(vehicle.id),
-                        label: `${vehicle.name}${vehicle.registration ? ` (${vehicle.registration})` : ''}`,
-                      })),
-                    ]}
-                  />
+                  {dayReservations.length > 0 && (
+                    <>
+                      {visibleReservations.length > 0 && (
+                        <div
+                          className="tem-vh-list"
+                          role="listbox"
+                          aria-label="Réservations du jour"
+                        >
+                          {visibleReservations.map((r) => (
+                            <VehicleOption
+                              key={r.id}
+                              photo={vehiclePhoto(r.vehicleId)}
+                              type={r.vehicleType}
+                              name={r.vehicleName}
+                              registration={r.immatriculation}
+                              meta={
+                                reservationPeriodLabel(r) + (r.affaire ? ` · ${r.affaire}` : '')
+                              }
+                              warn={r.conflict}
+                              selected={String(r.id) === String(linkedReservationId)}
+                              onSelect={() =>
+                                setLinkedReservationId((prev) =>
+                                  prev === String(r.id) ? '' : String(r.id),
+                                )
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {linkBlockedByConflict && (
+                        <p className="tem-action-hint tem-action-warn">
+                          ⚠ Ce véhicule est déjà réservé sur la période de la tâche. Choisissez une
+                          autre réservation.
+                        </p>
+                      )}
+                      {visibleReservations.length > 0 && (
+                        <Button
+                          variant="secondary"
+                          className="tem-action-btn"
+                          disabled={!linkedReservationId || actionBusy || linkBlockedByConflict}
+                          onClick={handleLinkReservation}
+                        >
+                          <Truck size={14} /> Lier cette réservation
+                        </Button>
+                      )}
+                      {conflictCount > 0 && (
+                        <label className="tem-conflict-toggle">
+                          <input
+                            type="checkbox"
+                            checked={showConflicts}
+                            onChange={handleToggleConflicts}
+                          />
+                          <span>
+                            Afficher les {conflictCount} réservation
+                            {conflictCount > 1 ? 's' : ''} déjà prise
+                            {conflictCount > 1 ? 's' : ''}
+                          </span>
+                        </label>
+                      )}
+                      <p className="tem-action-hint">Ou créer une nouvelle réservation :</p>
+                    </>
+                  )}
+                  <div className="tem-vh-list" role="listbox" aria-label="Véhicules disponibles">
+                    {(vehicles || []).map((vehicle) => (
+                      <VehicleOption
+                        key={vehicle.id}
+                        photo={vehicle.photo}
+                        type={vehicle.type}
+                        name={vehicle.name}
+                        registration={vehicle.registration}
+                        meta={vehicle.brand || ''}
+                        selected={String(vehicle.id) === String(tripVehicleId)}
+                        onSelect={() =>
+                          setTripVehicleId((prev) =>
+                            prev === String(vehicle.id) ? '' : String(vehicle.id),
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
                   <Button
                     variant="secondary"
                     className="tem-action-btn"

@@ -1630,7 +1630,9 @@ function DetailView({
         )}
 
         {/* Contacts */}
-        <div className="detail-section full-width">
+        <div
+          className={`detail-section full-width${detail.contacts?.length > 0 ? '' : ' is-empty'}`}
+        >
           <SectionHeader
             as="h4"
             title={`Contacts (${detail.contacts?.length || 0})`}

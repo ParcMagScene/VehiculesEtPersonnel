@@ -49,8 +49,8 @@ export {
   /* Layout / Structure */
   Card,
   Checkbox,
-  DetailRow,
   DateField,
+  DetailRow,
   Dialog,
   Divider,
   Drawer,
@@ -86,6 +86,7 @@ export {
   ScrollArea,
   SearchBar,
   SectionHeader,
+  SegmentedControl,
   Select,
   Skeleton,
   Spinner,

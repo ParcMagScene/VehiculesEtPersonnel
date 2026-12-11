@@ -45,6 +45,7 @@ export function AuthProvider({ children }) {
     notificationsEnabled: true,
     soundEnabled: true,
     notificationSoundVariant: 'notification',
+    vibrationEnabled: true,
   });
 
   // Vérifier l'authentification au démarrage — attend la récupération async (IDB / refresh)
@@ -74,6 +75,22 @@ export function AuthProvider({ children }) {
     setTabPrefs({ tabOrder, hiddenTabs });
   }, []);
 
+  // Préférences de notification : une seule copie, lue par le mobile et le bureau.
+  const applyUserPrefs = useCallback(
+    (prefs = {}) => {
+      userPrefsRef.current = {
+        notificationsEnabled: prefs.notificationsEnabled !== false,
+        soundEnabled: prefs.soundEnabled !== false,
+        notificationSoundVariant: prefs.notificationSoundVariant || 'notification',
+        vibrationEnabled: prefs.vibrationEnabled !== false,
+      };
+      setVolume((prefs.soundVolume ?? 70) / 100);
+      applyTabPrefs(prefs);
+      if (prefs.notificationsEnabled !== false) requestNotificationPermission();
+    },
+    [applyTabPrefs],
+  );
+
   // Login : retourne { user, prefs } pour que App.jsx puisse appliquer les prefs UI
   const login = useCallback(
     async (email, password) => {
@@ -84,23 +101,14 @@ export function AuthProvider({ children }) {
       let prefs = {};
       try {
         prefs = await api.getPreferences();
-        userPrefsRef.current = {
-          notificationsEnabled: prefs.notificationsEnabled !== false,
-          soundEnabled: prefs.soundEnabled !== false,
-          notificationSoundVariant: prefs.notificationSoundVariant || 'notification',
-        };
-        setVolume((prefs.soundVolume ?? 70) / 100);
-        applyTabPrefs(prefs);
-        if (prefs.notificationsEnabled !== false) {
-          requestNotificationPermission();
-        }
+        applyUserPrefs(prefs);
       } catch (e) {
         /* silencieux */
       }
 
       return { ...result, prefs };
     },
-    [applyTabPrefs],
+    [applyUserPrefs],
   );
 
   const logout = useCallback(async () => {
@@ -118,23 +126,14 @@ export function AuthProvider({ children }) {
       let prefs = {};
       try {
         prefs = await api.getPreferences();
-        userPrefsRef.current = {
-          notificationsEnabled: prefs.notificationsEnabled !== false,
-          soundEnabled: prefs.soundEnabled !== false,
-          notificationSoundVariant: prefs.notificationSoundVariant || 'notification',
-        };
-        setVolume((prefs.soundVolume ?? 70) / 100);
-        applyTabPrefs(prefs);
-        if (prefs.notificationsEnabled !== false) {
-          requestNotificationPermission();
-        }
+        applyUserPrefs(prefs);
       } catch (e) {
         /* silencieux */
       }
 
       return { ...result, prefs };
     },
-    [applyTabPrefs],
+    [applyUserPrefs],
   );
 
   const updateUser = useCallback((updatedUser) => {
@@ -157,21 +156,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Mise à jour des préférences depuis UserPreferencesModal
-  const updatePreferences = useCallback(
-    (prefs) => {
-      userPrefsRef.current = {
-        notificationsEnabled: prefs.notificationsEnabled !== false,
-        soundEnabled: prefs.soundEnabled !== false,
-        notificationSoundVariant: prefs.notificationSoundVariant || 'notification',
-      };
-      setVolume((prefs.soundVolume ?? 70) / 100);
-      applyTabPrefs(prefs);
-      if (prefs.notificationsEnabled !== false) {
-        requestNotificationPermission();
-      }
-    },
-    [applyTabPrefs],
-  );
+  const updatePreferences = useCallback((prefs) => applyUserPrefs(prefs), [applyUserPrefs]);
 
   const value = useMemo(
     () => ({

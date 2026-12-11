@@ -5,7 +5,14 @@ import { fr } from 'date-fns/locale';
 import { Briefcase, ChevronLeft, ChevronRight, Link } from 'lucide-react';
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, EntityCombobox, Toolbar, ToolbarGroup, Tooltip } from '@/design-system';
+import {
+  Button,
+  EntityCombobox,
+  SegmentedControl,
+  Toolbar,
+  ToolbarGroup,
+  Tooltip,
+} from '@/design-system';
 
 import { TIMING } from '../../constants';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -454,35 +461,22 @@ const Calendar = ({
       {/* Toolbar */}
       <Toolbar label="Navigation du calendrier des véhicules">
         <ToolbarGroup className="cal-nav-views">
-          <Button
-            variant="ghost"
-            className={`cal-nav-view-btn ${view === 'day' ? 'active' : ''}`}
-            onClick={() => setView('day')}
-          >
-            Jour
-          </Button>
-          <Button
-            variant="ghost"
-            className={`cal-nav-view-btn ${view === 'week' ? 'active' : ''}`}
-            onClick={() => setView('week')}
-          >
-            Semaine
-          </Button>
-          <Button
-            variant="ghost"
-            className={`cal-nav-view-btn ${view === 'month' ? 'active' : ''}`}
-            onClick={() => setView('month')}
-          >
-            Mois
-          </Button>
-          <Button
-            variant="ghost"
-            className={`cal-nav-view-btn ${view === 'affaire' ? 'active' : ''}`}
-            onClick={() => setView('affaire')}
-            title="Filtrer les véhicules par affaire (semaine)"
-          >
-            <Briefcase size={14} /> Affaire
-          </Button>
+          <SegmentedControl
+            label="Vue du calendrier"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'day', label: 'Jour' },
+              { value: 'week', label: 'Semaine' },
+              { value: 'month', label: 'Mois' },
+              {
+                value: 'affaire',
+                label: 'Affaire',
+                icon: Briefcase,
+                title: 'Filtrer les véhicules par affaire (semaine)',
+              },
+            ]}
+          />
 
           {view === 'affaire' && (
             <div className="cal-affaire-inline">

@@ -1522,7 +1522,7 @@ const AffaireDetailContent = ({
             </FormField>
             <div className="detail-field full-width">
               <div className="detail-label">
-                <MapPin size={12} /> Lieu / Adresse
+                <MapPin size={12} /> Lieu de livraison
               </div>
               <AddressAutocomplete
                 aria-label="Lieu ou adresse"
@@ -1823,7 +1823,7 @@ const AffaireDetailContent = ({
       )}
 
       {/* ═══ Section 2 : Réservations liées ═══ */}
-      <section className="detail-section">
+      <section className={`detail-section${linkedReservations.length === 0 ? ' is-empty' : ''}`}>
         <SectionHeader
           className="detail-section-title"
           icon={<Truck size={15} />}
@@ -1924,7 +1924,7 @@ const AffaireDetailContent = ({
 
       {/* ═══ Section 2a : Affaires liées (Tournée) ═══ */}
       {(affaire.type === 'Tournée' || allLinkedAffaires.length > 0) && (
-        <section className="detail-section">
+        <section className={`detail-section${allLinkedAffaires.length === 0 ? ' is-empty' : ''}`}>
           <SectionHeader
             className="detail-section-title"
             icon={<LinkIcon size={15} />}
@@ -2027,7 +2027,7 @@ const AffaireDetailContent = ({
       )}
 
       {/* ═══ Section 2b : Planification opérationnelle (rétractable) ═══ */}
-      <section className="detail-section">
+      <section className={`detail-section${enabledStepCount === 0 ? ' is-empty' : ''}`}>
         <div
           className="detail-section-title collapsible u-cursor-pointer u-select-none"
           onClick={() => setPlanningOpen((v) => !v)}
@@ -2253,7 +2253,7 @@ const AffaireDetailContent = ({
       </section>
 
       {/* ═══ Section 3 : Personnel affecté ═══ */}
-      <section className="detail-section">
+      <section className={`detail-section${assignedPersonnel.length === 0 ? ' is-empty' : ''}`}>
         <SectionHeader
           className="detail-section-title"
           icon={<Users size={15} />}
@@ -2422,7 +2422,11 @@ const AffaireDetailContent = ({
       </section>
 
       {/* ═══ Section : Pièces et liens joints ═══ */}
-      <section className="detail-section">
+      <section
+        className={`detail-section${
+          attachmentFiles.length === 0 && descriptionLinks.length === 0 ? ' is-empty' : ''
+        }`}
+      >
         <SectionHeader
           className="detail-section-title"
           icon={<Paperclip size={15} />}
@@ -2592,7 +2596,7 @@ const AffaireDetailContent = ({
 
       {/* ═══ Section 5 : Articles ═══ */}
       {showArticles && (
-        <section className="detail-section">
+        <section className={`detail-section${blArticles.length === 0 ? ' is-empty' : ''}`}>
           <SectionHeader
             className="detail-section-title"
             icon={<Package size={15} />}

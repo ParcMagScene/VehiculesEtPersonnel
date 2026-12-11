@@ -261,8 +261,34 @@
 .mobile-task-affaire {
   color: var(--theme-primary-light) !important;
 }
+
+/* Pastille affaire cliquable : ouvre la fiche de l'affaire */
+button.mobile-task-affaire {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+button.mobile-tasks-section-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
 .mobile-task-location {
   color: var(--theme-success-text) !important;
+}
+.mobile-task-rolled {
+  color: var(--theme-warning-text, var(--theme-text-secondary)) !important;
 }
 .mobile-task-person {
   color: var(--theme-danger) !important;

@@ -31,10 +31,6 @@
 }
 
 /* ─── Toolbar : filtres, recherche, actions sur la sélection ─── */
-.suivi-toolbar {
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border-color);
-}
 .suivi-toolbar-search {
   min-width: 200px;
   max-width: 320px;
@@ -71,22 +67,25 @@
   gap: 6px;
   padding: var(--space-2) var(--space-4);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--font-base);
+  font-weight: 500;
+  font-family: inherit;
+  white-space: nowrap;
   transition:
     background-color 0.15s,
     color 0.15s;
 }
 .suivi-tab:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
+  background: var(--surface-tertiary);
+  color: var(--text-body);
 }
 .suivi-tab.active {
-  background: var(--accent-bg);
-  color: var(--accent-color);
+  background: var(--interactive-primary);
+  color: var(--text-inverse);
   font-weight: 600;
 }
 
@@ -494,6 +493,11 @@
   gap: var(--space-2);
 }
 
+.suivi-date-nav-group .ui-datefield {
+  width: auto;
+  max-width: 220px;
+}
+
 .suivi-date-nav-group {
   display: flex;
   align-items: center;
@@ -516,12 +520,6 @@
 .suivi-nav-btn:hover {
   background: var(--bg-hover);
 }
-.suivi-date-display {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-1);
-}
 .suivi-date-input {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
@@ -529,12 +527,6 @@
   color: var(--text-primary);
   padding: 6px 10px;
   font-size: 13px;
-}
-.suivi-date-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-  text-transform: capitalize;
-  white-space: nowrap;
 }
 .suivi-actions {
   display: flex;
@@ -1898,15 +1890,6 @@
   }
   .suivi-date-nav-group {
     width: 100%;
-  }
-  .suivi-date-display {
-    order: 2;
-    width: 100%;
-    padding: 0;
-  }
-  .suivi-date-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .syntheses-summary {
     flex-direction: column;

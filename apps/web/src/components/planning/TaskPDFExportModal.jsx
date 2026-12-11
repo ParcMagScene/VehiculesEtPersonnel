@@ -39,7 +39,7 @@ import {
 import { AFFAIRE_TYPE_INFO } from '../../utils/affaireConstants';
 import api from '../../utils/api';
 import { safeParseDate } from '../../utils/dateUtils';
-import { formatDateFr } from '../../utils/formatUtils';
+import { formatDateFr, formatRolledBadgeDate } from '../../utils/formatUtils';
 
 // ═══ Sections (depuis colorConstants) ═══
 const SECTIONS = {
@@ -445,15 +445,6 @@ function TaskPDFExportModal({
     // Auto-majuscule
     if (title) title = title.charAt(0).toUpperCase() + title.slice(1);
     return title || '-';
-  };
-
-  const formatRolledBadgeDate = (rawDate) => {
-    if (!rawDate) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
-      const [y, m, d] = rawDate.split('-');
-      return `${d}-${m}-${y}`;
-    }
-    return rawDate;
   };
 
   // ── Rendu d'un item dans la liste de sélection ──

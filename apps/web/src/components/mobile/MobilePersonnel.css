@@ -36,33 +36,6 @@
 }
 
 /* View toggle Jour / Semaine */
-.mpers-view-toggle {
-  display: flex;
-  background: var(--theme-bg-tertiary);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.mpers-view-toggle button {
-  padding: 5px 14px;
-  border: none;
-  background: none;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--theme-text-secondary);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.mpers-view-toggle button.active {
-  background: var(--theme-primary);
-  color: var(--theme-text-on-accent);
-  border-radius: var(--radius-sm);
-}
-
 /* Date navigation */
 .mpers-date-nav {
   display: flex;

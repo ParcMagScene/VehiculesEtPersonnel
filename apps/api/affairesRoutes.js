@@ -623,7 +623,7 @@ export function setupAffairesRoutes(app, authenticateToken, requireAdmin) {
           `
       SELECT DISTINCT p.id,
              TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')) as name,
-             COALESCE(ma.role, p.type, '') as role
+             COALESCE(ma.position, p.type, '') as role
       FROM missions m
       JOIN mission_assignments ma ON ma.mission_id = m.id
       JOIN persons p ON p.id = ma.person_id

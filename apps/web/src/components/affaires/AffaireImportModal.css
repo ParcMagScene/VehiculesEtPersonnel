@@ -633,3 +633,31 @@
     height: 250px;
   }
 }
+
+/* Lieu de livraison : distinguer l'adresse du client (BL) et la livraison. */
+.aim-lieu-livraison {
+  margin-bottom: var(--space-2);
+}
+
+.aim-meme-client {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--theme-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.aim-meme-client input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--theme-primary);
+  cursor: pointer;
+}
+
+.aim-aide {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--theme-text-muted);
+}

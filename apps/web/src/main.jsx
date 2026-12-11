@@ -2,6 +2,7 @@ import './theme.css';
 import './design/tokens.css';
 import './design/utilities.css';
 import './index.css';
+import './styles/detail-sections.css';
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';

@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { Button, Toolbar, ToolbarGroup } from '@/design-system';
+import { Button, SegmentedControl, Toolbar, ToolbarGroup } from '@/design-system';
 
 export const PersonnelAgendaToolbar = ({
   selectedPerson,
@@ -32,29 +32,16 @@ export const PersonnelAgendaToolbar = ({
         </Button>
       </ToolbarGroup>
       <ToolbarGroup align="end">
-        <div className="agenda-view-toggle">
-          <Button
-            variant="ghost"
-            className={agendaView === 'day' ? 'active' : ''}
-            onClick={() => onViewChange('day')}
-          >
-            Jour
-          </Button>
-          <Button
-            variant="ghost"
-            className={agendaView === 'week' ? 'active' : ''}
-            onClick={() => onViewChange('week')}
-          >
-            Semaine
-          </Button>
-          <Button
-            variant="ghost"
-            className={agendaView === 'month' ? 'active' : ''}
-            onClick={() => onViewChange('month')}
-          >
-            Mois
-          </Button>
-        </div>
+        <SegmentedControl
+          label="Vue de l'agenda"
+          value={agendaView}
+          onChange={onViewChange}
+          options={[
+            { value: 'day', label: 'Jour' },
+            { value: 'week', label: 'Semaine' },
+            { value: 'month', label: 'Mois' },
+          ]}
+        />
       </ToolbarGroup>
     </Toolbar>
   );

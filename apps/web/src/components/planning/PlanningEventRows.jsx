@@ -507,7 +507,7 @@ export const RdvRow = React.memo(function RdvRow({
           <DetailRow className="rdv-detail-row" label="Tél :" value={affaire.tel || '—'} />
           <DetailRow
             className="rdv-detail-row"
-            label="Adresse :"
+            label="Lieu de livraison :"
             value={affaire.adresseLivraison?.split('\n').join(', ') || '—'}
           />
           {affaire.titre && (

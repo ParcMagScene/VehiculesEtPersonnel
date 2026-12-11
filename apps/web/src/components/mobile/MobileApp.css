@@ -145,6 +145,56 @@
   animation: toast-slide-up 0.3s ease-out;
 }
 
+/* Notifications dans la feuille utilisateur */
+.mobile-sheet-notifs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--theme-border-light, var(--theme-border));
+}
+
+.mobile-sheet-notif-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--theme-text-muted);
+}
+
+.mobile-sheet-notif-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font-size: var(--font-base);
+  color: var(--theme-text-primary);
+  cursor: pointer;
+}
+
+.mobile-sheet-notif-row input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--theme-primary);
+  cursor: pointer;
+}
+
+.mobile-sheet-notif-row input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mobile-sheet-notif-hint {
+  margin: 0;
+  font-size: var(--font-xs);
+  color: var(--theme-warning-text, var(--theme-text-muted));
+}
+
 @keyframes toast-slide-up {
   from {
     transform: translateY(100%);

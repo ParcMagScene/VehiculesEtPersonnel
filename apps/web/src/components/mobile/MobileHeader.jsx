@@ -1,6 +1,6 @@
 import './MobileHeader.css';
 
-import { ArrowLeft, Home, MessageSquare } from 'lucide-react';
+import { Home, MessageSquare } from 'lucide-react';
 
 import { Button } from '@/design-system';
 
@@ -8,7 +8,7 @@ import TaskAlertPill from '../alerts/TaskAlertPill';
 
 const SCREEN_TITLES = {
   home: 'Accueil',
-  'parc-dashboard': 'Parc',
+  'parc-dashboard': 'Véhicules',
   planning: 'Planning',
   reservations: 'Réservations',
   maintenances: 'Interventions',
@@ -17,7 +17,7 @@ const SCREEN_TITLES = {
   tasks: 'Tâches du jour',
   personnel: 'Personnel',
   messaging: 'Messagerie',
-  equipment: 'Matériel & SAV',
+  equipment: 'Équipements',
   sav: 'SAV',
   'equipment-qr': 'Fiche équipement',
   orders: 'Commandes',
@@ -26,13 +26,14 @@ const SCREEN_TITLES = {
   location: 'Plan',
   sonos: 'Sonos',
   suivi: 'Suivi',
+  'qr-landing': 'Matériel',
+  'qr-ref-landing': 'Matériel',
   'suivi-detail': 'Détail suivi',
   'suivi-add': 'Nouvelle entrée',
 };
 
 function MobileHeader({
   currentScreen,
-  onBack,
   onHome,
   onMessaging,
   unreadMsgCount = 0,
@@ -44,13 +45,7 @@ function MobileHeader({
 
   return (
     <header className="mobile-header">
-      <div className="mh-left">
-        {!isHome && (
-          <Button variant="ghost" className="mh-btn mh-back" onClick={onBack} aria-label="Retour">
-            <ArrowLeft size={22} />
-          </Button>
-        )}
-      </div>
+      <div className="mh-left"></div>
 
       <span className="mh-title">{title}</span>
 

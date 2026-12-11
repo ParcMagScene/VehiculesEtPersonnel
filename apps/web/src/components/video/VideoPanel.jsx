@@ -24,6 +24,7 @@ import {
   Divider,
   InlineAlert,
   LoadingOverlay,
+  SegmentedControl,
   Table,
   Toolbar,
   ToolbarGroup,
@@ -211,70 +212,46 @@ const VideoPanel = () => {
         </ToolbarGroup>
         <ToolbarGroup align="end" wrap>
           {/* Vues */}
-          <div className="video-panel__view-toggle">
-            <Tooltip content="Vue grille" position="bottom">
-              <Button
-                variant="ghost"
-                className={viewMode === 'grid' ? 'active' : ''}
-                onClick={() => setViewMode('grid')}
-                aria-label="Vue grille"
-              >
-                <Grid size={18} />
-              </Button>
-            </Tooltip>
-            <Tooltip content="Vue liste" position="bottom">
-              <Button
-                variant="ghost"
-                className={viewMode === 'list' ? 'active' : ''}
-                onClick={() => setViewMode('list')}
-                aria-label="Vue liste"
-              >
-                <List size={18} />
-              </Button>
-            </Tooltip>
-            <Tooltip content="Enregistrements" position="bottom">
-              <Button
-                variant="ghost"
-                className={viewMode === 'playback' ? 'active' : ''}
-                onClick={() => setViewMode('playback')}
-                aria-label="Enregistrements"
-              >
-                <Film size={18} />
-              </Button>
-            </Tooltip>
-            <Tooltip content="Presets multi-caméras" position="bottom">
-              <Button
-                variant="ghost"
-                className={viewMode === 'preset' ? 'active' : ''}
-                onClick={() => setViewMode('preset')}
-                aria-label="Presets multi-caméras"
-              >
-                <Monitor size={18} />
-              </Button>
-            </Tooltip>
-          </div>
+          <SegmentedControl
+            label="Vue de la vidéosurveillance"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'grid', icon: Grid, title: 'Vue grille', 'aria-label': 'Vue grille' },
+              { value: 'list', icon: List, title: 'Vue liste', 'aria-label': 'Vue liste' },
+              {
+                value: 'playback',
+                icon: Film,
+                title: 'Enregistrements',
+                'aria-label': 'Enregistrements',
+              },
+              {
+                value: 'preset',
+                icon: Monitor,
+                title: 'Presets multi-caméras',
+                'aria-label': 'Presets multi-caméras',
+              },
+            ]}
+          />
 
           {/* Layout grille (visible en mode grille) */}
           {viewMode === 'grid' && enabledCameras.length > 0 && (
             <>
               <Divider orientation="vertical" />
-              <div className="video-panel__layout-btns">
-                {GRID_LAYOUTS.map((l) => (
-                  <Tooltip key={l.id} content={`Grille ${l.label} caméras`} position="bottom">
-                    <Button
-                      variant="ghost"
-                      className={`video-panel__layout-btn ${gridSize === l.id ? 'active' : ''}`}
-                      onClick={() => {
-                        setGridSize(l.id);
-                        setGridPage(0);
-                      }}
-                    >
-                      {l.label === '1' ? <Maximize2 size={14} /> : <LayoutGrid size={14} />}
-                      <span>{l.label}</span>
-                    </Button>
-                  </Tooltip>
-                ))}
-              </div>
+              <SegmentedControl
+                label="Grille d'affichage des caméras"
+                value={gridSize}
+                onChange={(size) => {
+                  setGridSize(size);
+                  setGridPage(0);
+                }}
+                options={GRID_LAYOUTS.map((l) => ({
+                  value: l.id,
+                  label: l.label,
+                  icon: l.label === '1' ? Maximize2 : LayoutGrid,
+                  title: `Grille ${l.label} caméras`,
+                }))}
+              />
 
               {/* Pagination */}
               {totalPages > 1 && (

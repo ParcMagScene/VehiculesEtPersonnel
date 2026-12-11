@@ -194,8 +194,10 @@ function EventTaskModal({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Déterminer le source_type (iCal vs Google)
-  const sourceType = event?._ical ? 'ical_event' : 'google_event';
+  // Une tâche créée depuis un groupe d'affaire est liée à l'affaire, comme les
+  // autres tâches du groupe : elle ne vient pas d'un événement de calendrier.
+  const affaireId = event?._affaire || '';
+  const sourceType = event?._ical ? 'ical_event' : affaireId ? 'affaire' : 'google_event';
   const [affaires, setAffaires] = useState([]);
   const [affairesError, setAffairesError] = useState('');
   const [operationId, setOperationId] = useState(() => {
@@ -261,6 +263,8 @@ function EventTaskModal({
     };
   }, [event]);
 
+  // Libellé de l'événement : le client pour une affaire, le titre sinon.
+  const eventLabel = (affaireId && event?.clientName) || eventInfo.summary || '';
   const selectedAffaire = useMemo(
     () => affaires.find((affaire) => affaire.numeroAffaire === eventInfo.affaireNum) || null,
     [affaires, eventInfo.affaireNum],
@@ -469,8 +473,8 @@ function EventTaskModal({
           date: s.date,
           period: s.period || null,
           time: s.time || null,
-          comment: `${step.emoji} ${step.label} — ${eventInfo.summary}${s.notes ? '\n' + s.notes : ''}`,
-          client: eventInfo.summary || '',
+          comment: `${step.emoji} ${step.label} — ${eventLabel}${s.notes ? '\n' + s.notes : ''}`,
+          client: eventLabel,
           location: eventInfo.location || '',
         };
       });
@@ -491,6 +495,7 @@ function EventTaskModal({
       const tasksToCreate = enabledSteps.map((step) => {
         const s = steps[step.key];
         const displayEventId = displayEventIds.get(step.key) || null;
+        const stepTitle = `${step.emoji} ${step.label}`;
         return {
           display_event_id: displayEventId,
           date: s.date,
@@ -498,11 +503,17 @@ function EventTaskModal({
           time: s.time || null,
           end_time: s.endTime || null,
           section: s.section || getSectionForStep(step.key),
-          title: `${step.emoji} ${step.label}${eventInfo.cleanSummary ? ` — ${eventInfo.cleanSummary}` : ''}`,
+          // Liée à l'affaire : le titre reste l'étape seule.
+          title:
+            affaireId || !eventInfo.cleanSummary
+              ? stepTitle
+              : `${stepTitle} — ${eventInfo.cleanSummary}`,
           notes: s.notes || '',
           source_type: sourceType,
+          // Identifiant du modal (« affaire-849 ») : unique, donc la
+          // suppression ne touche pas les autres tâches de l'affaire.
           source_id: event.id,
-          google_event_title: eventInfo.cleanSummary || eventInfo.summary,
+          google_event_title: affaireId ? eventLabel : eventInfo.cleanSummary || eventInfo.summary,
           affaire_num: eventInfo.affaireNum || null,
           operation_id: operationId ? Number(operationId) : null,
           status: STATUS.PENDING,

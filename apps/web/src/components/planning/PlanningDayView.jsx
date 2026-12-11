@@ -5,6 +5,7 @@ import {
   Edit2,
   Link,
   ListChecks,
+  MapPin,
   Plus,
   RefreshCw,
   Repeat,
@@ -507,6 +508,7 @@ const PlanningDayView = React.memo(function PlanningDayView({
   affaireGroups = [],
   groupedTaskIds,
   onOpenAffaireTasks,
+  onNavigateToEntity,
   affairesBySection,
   googleRdvEvents,
   mergedOtherEvents,
@@ -605,6 +607,50 @@ const PlanningDayView = React.memo(function PlanningDayView({
                 <span className="affaire-group-count">
                   {group.tasks.length} tâches · ordre du workflow
                 </span>
+                {group.location && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      group.location,
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="task-location-badge"
+                    title={`📍 ${group.location}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <MapPin size={11} />
+                    <span className="task-location-label">
+                      {group.location.length > 30
+                        ? `${group.location.slice(0, 30)}…`
+                        : group.location}
+                    </span>
+                  </a>
+                )}
+                {(group.vehicles || []).map((vehicle) => {
+                  const canOpenVehicle = !!(vehicle.id || vehicle.reg) && !!onNavigateToEntity;
+                  const openVehicle = (event) => {
+                    event.stopPropagation();
+                    onNavigateToEntity('vehicle', { id: vehicle.id, registration: vehicle.reg });
+                  };
+                  const onVehicleKeyDown = (event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    openVehicle(event);
+                  };
+                  return (
+                    <span
+                      key={`${vehicle.reg}|${vehicle.name}`}
+                      className={vehicle.reg ? 'vehicle-registration-badge' : 'vehicle-badge'}
+                      title={[vehicle.name, vehicle.reg].filter(Boolean).join(' · ')}
+                      role={canOpenVehicle ? 'button' : undefined}
+                      tabIndex={canOpenVehicle ? 0 : undefined}
+                      onClick={canOpenVehicle ? openVehicle : undefined}
+                      onKeyDown={canOpenVehicle ? onVehicleKeyDown : undefined}
+                    >
+                      {vehicle.reg || vehicle.name}
+                    </span>
+                  );
+                })}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -616,7 +662,7 @@ const PlanningDayView = React.memo(function PlanningDayView({
                 </Button>
               </div>
               <div className="affaire-group-tasks">
-                {group.tasks.map((task) => renderTaskRow(task))}
+                {group.tasks.map((task) => renderTaskRow(task, { inAffaireGroup: true }))}
               </div>
             </div>
           ))}

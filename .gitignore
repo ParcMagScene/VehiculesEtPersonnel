@@ -150,3 +150,6 @@ apps/api/apps/
 
 # Secret temporaire de dépannage NVR (jamais versionné)
 apps/api/.nvr-password.tmp
+
+# Comptes de test locaux (identifiants)
+.emag-test-accounts.md

@@ -34,6 +34,14 @@ export function registerVideoMethods(ApiClient) {
     return this.request(`/video/cameras/${id}`, { method: 'DELETE' });
   };
 
+  // Mot de passe commun à toutes les caméras (compte unique du NVR).
+  ApiClient.prototype.setVideoCamerasPassword = async function (password) {
+    return this.request('/video/cameras/password', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+  };
+
   // ── WebRTC ──
 
   ApiClient.prototype.whepNegotiate = async function (cameraId, offerSdp) {

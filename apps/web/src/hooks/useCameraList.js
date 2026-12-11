@@ -37,6 +37,17 @@ export function useCameraList() {
     return updated;
   }, []);
 
+  // Applique le même mot de passe à toutes les caméras, puis recharge la
+  // liste pour mettre à jour les drapeaux « mot de passe défini ».
+  const applyCommonPassword = useCallback(
+    async (password) => {
+      const result = await api.setVideoCamerasPassword(password);
+      await refresh();
+      return result;
+    },
+    [refresh],
+  );
+
   const deleteCamera = useCallback(async (id) => {
     await api.deleteVideoCamera(id);
     setCameras((prev) => prev.filter((c) => c.id !== id));
@@ -71,6 +82,7 @@ export function useCameraList() {
     createCamera,
     updateCamera,
     deleteCamera,
+    applyCommonPassword,
     testCamera,
     testAll,
   };

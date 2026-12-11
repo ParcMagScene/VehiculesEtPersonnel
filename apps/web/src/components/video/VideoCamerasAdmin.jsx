@@ -5,7 +5,7 @@
 
 import './VideoCamerasAdmin.css';
 
-import { Activity, Map, Plus, RefreshCw, Search, Settings, Video } from 'lucide-react';
+import { Activity, KeyRound, Map, Plus, RefreshCw, Search, Settings, Video } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 
 import { Button, InlineAlert, Spinner, Tooltip } from '@/design-system';
@@ -34,6 +34,7 @@ const VideoCamerasAdmin = () => {
     createCamera,
     updateCamera,
     deleteCamera,
+    applyCommonPassword,
     testCamera,
     testAll,
   } = useCameraList();
@@ -43,6 +44,8 @@ const VideoCamerasAdmin = () => {
   const [testingAll, setTestingAll] = useState(false);
   const [query, setQuery] = useState('');
   const [showPlan, setShowPlan] = useState(false);
+  const [commonPassword, setCommonPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const stats = useMemo(
     () => ({
@@ -63,6 +66,30 @@ const VideoCamerasAdmin = () => {
         .some((value) => String(value).toLowerCase().includes(q)),
     );
   }, [cameras, query]);
+
+  const withPassword = cameras.filter((cam) => cam.hasPassword).length;
+
+  const handleCommonPassword = useCallback(
+    async (event) => {
+      event.preventDefault();
+      if (!commonPassword) return;
+      setSavingPassword(true);
+      try {
+        const result = await applyCommonPassword(commonPassword);
+        setCommonPassword('');
+        toast.success(`Mot de passe appliqué à ${result?.updated ?? cameras.length} caméra(s).`);
+      } catch (err) {
+        toast.error(
+          err?.message
+            ? `Enregistrement impossible : ${err.message}`
+            : 'Enregistrement impossible.',
+        );
+      } finally {
+        setSavingPassword(false);
+      }
+    },
+    [commonPassword, applyCommonPassword, toast, cameras.length],
+  );
 
   const handleTestAll = useCallback(async () => {
     setTestingAll(true);
@@ -150,6 +177,36 @@ const VideoCamerasAdmin = () => {
           </Button>
         </div>
       </header>
+
+      <form className="cam-admin__password" onSubmit={handleCommonPassword}>
+        <div className="cam-admin__password-text">
+          <strong>Mot de passe commun</strong>
+          <span className="cam-admin__muted">
+            Le compte du NVR est le même pour toutes les caméras. Ce mot de passe ouvre les accès
+            HTTP : captures, PTZ et relecture.
+            {withPassword
+              ? ` Déjà défini sur ${withPassword} caméra(s).`
+              : ' Aucun mot de passe enregistré.'}
+          </span>
+        </div>
+        <input
+          type="password"
+          value={commonPassword}
+          onChange={(e) => setCommonPassword(e.target.value)}
+          placeholder="Nouveau mot de passe"
+          autoComplete="new-password"
+          aria-label="Mot de passe commun des caméras"
+        />
+        <Button
+          type="submit"
+          variant="secondary"
+          size="sm"
+          disabled={!commonPassword || savingPassword}
+        >
+          <KeyRound size={16} />
+          {savingPassword ? 'Application...' : 'Appliquer à toutes les caméras'}
+        </Button>
+      </form>
 
       {!showPlan && (
         <label className="cam-admin__search">

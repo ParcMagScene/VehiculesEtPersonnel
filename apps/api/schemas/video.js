@@ -64,6 +64,13 @@ export const cameraUpdateSchema = z
   })
   .passthrough();
 
+// ── Mot de passe commun aux caméras ──
+// Le compte du NVR est le même pour toutes les caméras : une seule saisie
+// suffit. Vide n'est pas accepté, sinon le NVR refuse les accès HTTP.
+export const cameraPasswordSchema = z.object({
+  password: z.string().min(1, 'password requis').max(255),
+});
+
 // ── Test caméra (valeurs du formulaire, sans enregistrement) ──
 // Toutes les clés sont optionnelles : sans valeur, le backend teste la fiche
 // enregistrée. Avec des valeurs, il teste celles du formulaire.

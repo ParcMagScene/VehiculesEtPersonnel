@@ -7,9 +7,11 @@ import db from './database.js';
 import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
 import { verifyTvToken } from './middleware/tvAuth.js';
+import { ensureCameraPlanColumns } from './migrations/video-v1.js';
 import { validate } from './schemas/imports.js';
 import {
   cameraCreateSchema,
+  cameraPasswordSchema,
   cameraTestSchema,
   cameraUpdateSchema,
   playbackSchema,
@@ -45,7 +47,6 @@ import {
   whepExchange,
   whepPlaybackExchange,
 } from './videoProxyService.js';
-import { ensureCameraPlanColumns } from './migrations/video-v1.js';
 
 // ── Purge des paths orphelins au démarrage du module ──
 // Une caméra supprimée avant le correctif de nettoyage, ou une base restaurée,
@@ -389,6 +390,43 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         res.status(201).json(toClientCamera(camera));
       } catch (error) {
         logger.error('POST /api/video/cameras:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
+
+  // POST /api/video/cameras/password — Mot de passe commun à toutes les caméras
+  // Le compte du NVR est le même pour toutes les caméras. Sans ce mot de passe,
+  // le NVR refuse les accès HTTP (captures, PTZ, relecture) et le compte finit
+  // par se verrouiller.
+  app.post(
+    '/api/video/cameras/password',
+    authenticateToken,
+    requireAdmin,
+    validate(cameraPasswordSchema),
+    (req, res) => {
+      try {
+        const { password } = req.body;
+        const passwordEncrypted = encryptPassword(password);
+        const result = db
+          .prepare(`UPDATE cameras SET password_encrypted = ?, updated_at = datetime('now')`)
+          .run(passwordEncrypted);
+
+        // Les flux RTSP portent le mot de passe : on les réenregistre.
+        const cameras = db.prepare('SELECT * FROM cameras WHERE enabled = 1').all();
+        for (const camera of cameras) {
+          try {
+            const rtsp = buildRtspUrl(camera, password);
+            registerStreamInProxy(camera.id, rtsp).catch(() => {});
+          } catch (e) {
+            logger.warn(`Mot de passe commun: flux ${camera.name} non mis à jour (${e.message})`);
+          }
+        }
+
+        logger.info(`📹 Mot de passe commun appliqué à ${result.changes} caméra(s)`);
+        res.json({ success: true, updated: result.changes });
+      } catch (error) {
+        logger.error('POST /api/video/cameras/password:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
     },
@@ -884,8 +922,17 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
               ? req.body.password
               : decryptPassword(camera.password_encrypted) || '';
 
+          // Beaucoup de NVR interdisent la capture HTTP au compte de la caméra
+          // tout en servant le RTSP : le statut se base sur le flux, pas sur
+          // la capture. Insister sur la capture verrouille le compte.
           const snapshot = await fetchSnapshot(target, pwd);
-          const newStatus = snapshot ? 'online' : 'error';
+          let reachable = !!snapshot;
+          if (!reachable) {
+            const rtspTarget = getRtspTarget(target);
+            const probe = await probeRtspEndpoint(rtspTarget.host, rtspTarget.port);
+            reachable = probe.reachable;
+          }
+          const newStatus = reachable ? 'online' : 'error';
 
           // On n'écrit le statut que si l'on teste la fiche enregistrée : un test
           // depuis le formulaire ne doit pas changer l'état en base.
@@ -895,7 +942,7 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
             ).run(newStatus, id);
           }
 
-          res.json({ reachable: !!snapshot, status: newStatus, usedFormValues: hasOverrides });
+          res.json({ reachable, status: newStatus, usedFormValues: hasOverrides });
         } catch (error) {
           logger.error('POST test:', error);
           res.status(500).json({ success: false, error: 'Erreur serveur' });
@@ -913,7 +960,13 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
         for (const camera of cameras) {
           const pwd = decryptPassword(camera.password_encrypted) || '';
           const snapshot = await fetchSnapshot(camera, pwd);
-          const status = snapshot ? 'online' : 'error';
+          let reachable = !!snapshot;
+          if (!reachable) {
+            const rtspTarget = getRtspTarget(camera);
+            const probe = await probeRtspEndpoint(rtspTarget.host, rtspTarget.port);
+            reachable = probe.reachable;
+          }
+          const status = reachable ? 'online' : 'error';
           db.prepare(`UPDATE cameras SET status = ?, last_seen = datetime('now') WHERE id = ?`).run(
             status,
             camera.id,
@@ -1303,4 +1356,53 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       res.status(500).json({ success: false, error: 'Erreur serveur' });
     }
   });
+  // ════════════════════════════════════════
+  // ÉTAT RÉEL DES CAMÉRAS
+  // ════════════════════════════════════════
+  // Le statut en base n'était écrit qu'au démarrage d'un flux ou sur « Tester ».
+  // Une caméra débranchée restait donc « en ligne ». Une sonde RTSP périodique
+  // remet le statut à jour, pour que les compteurs des Paramètres soient justes.
+  const healthIntervalMs = Number(process.env.VIDEO_HEALTH_INTERVAL_MS ?? 60000);
+
+  const refreshCameraStatuses = async () => {
+    let cameras;
+    try {
+      cameras = db.prepare('SELECT * FROM cameras WHERE enabled = 1').all();
+    } catch (error) {
+      logger.warn(`Contrôle des caméras impossible : ${error.message}`);
+      return;
+    }
+
+    const results = await Promise.all(
+      cameras.map(async (camera) => {
+        const target = getRtspTarget(camera);
+        const probe = await probeRtspEndpoint(target.host, target.port);
+        return { id: camera.id, name: camera.name, online: probe.reachable };
+      }),
+    );
+
+    const update = db.prepare(
+      `UPDATE cameras SET status = ?, last_seen = datetime('now') WHERE id = ?`,
+    );
+    for (const result of results) {
+      if (!result.online) update.run('offline', result.id);
+      else update.run('online', result.id);
+    }
+  };
+
+  if (healthIntervalMs > 0 && process.env.NODE_ENV !== 'test') {
+    const start = () => {
+      refreshCameraStatuses().catch((error) =>
+        logger.warn(`Contrôle des caméras : ${error.message}`),
+      );
+      const timer = setInterval(() => {
+        refreshCameraStatuses().catch((error) =>
+          logger.warn(`Contrôle des caméras : ${error.message}`),
+        );
+      }, healthIntervalMs);
+      if (typeof timer.unref === 'function') timer.unref();
+    };
+    const bootTimer = setTimeout(start, 5000);
+    if (typeof bootTimer.unref === 'function') bootTimer.unref();
+  }
 }

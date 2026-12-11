@@ -89,6 +89,48 @@
 }
 
 /* ── Recherche ── */
+/* ── Mot de passe commun ── */
+.cam-admin__password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--theme-bg-secondary, var(--theme-bg-soft));
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-lg);
+}
+
+.cam-admin__password-text {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--font-xs);
+}
+
+.cam-admin__password-text strong {
+  font-size: var(--font-sm);
+  color: var(--theme-text);
+}
+
+.cam-admin__password input {
+  flex: 0 1 220px;
+  min-width: 160px;
+  padding: 8px 12px;
+  font-size: var(--font-sm);
+  color: var(--theme-text);
+  background: var(--theme-bg);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  outline: none;
+}
+
+.cam-admin__password input:focus {
+  border-color: var(--theme-primary, var(--accent-violet));
+}
+
 .cam-admin__search {
   display: flex;
   align-items: center;

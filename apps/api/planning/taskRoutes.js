@@ -14,6 +14,7 @@ import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncAffaireTasks } from '../services/planning/affaireTaskSync.js';
 import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
+import { checkTaskPhaseOrder } from '../services/planning/taskPhaseOrder.js';
 import { getTaskLocation, resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
 import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
 import { normalizeTaskPeriodPatch } from '../services/planning/tasks.js';
@@ -744,6 +745,51 @@ export function setupTaskRoutes(app, authenticateToken) {
         });
       });
 
+      // ── Regrouper les tâches d'une même affaire ──
+      // Une affaire qui a plusieurs tâches le même jour est présentée d'un
+      // bloc : les lignes se suivent et une accolade les relie à gauche.
+      const affaireKeyOf = (item) => {
+        if (!item || item.type !== 'task') return '';
+        return String(item.data.affaire_num || '')
+          .trim()
+          .toUpperCase();
+      };
+      Object.keys(grouped).forEach((sec) => {
+        const items = grouped[sec];
+        const countByAffaire = new Map();
+        items.forEach((item) => {
+          const num = affaireKeyOf(item);
+          if (!num) return;
+          countByAffaire.set(num, (countByAffaire.get(num) || 0) + 1);
+        });
+        const multi = new Set(
+          [...countByAffaire.entries()].filter(([, count]) => count >= 2).map(([num]) => num),
+        );
+        if (multi.size === 0) return;
+
+        const out = [];
+        const done = new Set();
+        items.forEach((item) => {
+          const num = affaireKeyOf(item);
+          if (!num || !multi.has(num)) {
+            out.push(item);
+            return;
+          }
+          if (done.has(num)) return;
+          done.add(num);
+          const block = items.filter((it) => affaireKeyOf(it) === num);
+          block.forEach((it, index) => {
+            out.push({
+              ...it,
+              groupAffaire: num,
+              groupFirst: index === 0,
+              groupLast: index === block.length - 1,
+            });
+          });
+        });
+        grouped[sec] = out;
+      });
+
       // Compter le total
       let totalItems = 0;
       Object.values(grouped).forEach((arr) => {
@@ -859,8 +905,50 @@ export function setupTaskRoutes(app, authenticateToken) {
               isTask,
               done: isTask && data.status === 'done',
               sectionColor: SECTION_COLORS[sectionKey] || [100, 116, 139],
+              // Sert au regroupement des taches d'une meme affaire dans le jour.
+              affaireNumber: isTask
+                ? String(data.affaire_num || data.affaireNum || '')
+                    .trim()
+                    .toUpperCase()
+                : '',
             });
           });
+        });
+
+        // Regrouper les tâches d'une même affaire dans chaque jour : les lignes
+        // du bloc se suivent et une accolade les relie a gauche.
+        columns.forEach((column) => {
+          const countByAffaire = new Map();
+          column.rows.forEach((row) => {
+            if (!row.affaireNumber) return;
+            countByAffaire.set(row.affaireNumber, (countByAffaire.get(row.affaireNumber) || 0) + 1);
+          });
+          const multi = new Set(
+            [...countByAffaire.entries()].filter(([, count]) => count >= 2).map(([num]) => num),
+          );
+          if (multi.size === 0) return;
+
+          const out = [];
+          const done = new Set();
+          column.rows.forEach((row) => {
+            const num = row.affaireNumber;
+            if (!num || !multi.has(num)) {
+              out.push(row);
+              return;
+            }
+            if (done.has(num)) return;
+            done.add(num);
+            const block = column.rows.filter((it) => it.affaireNumber === num);
+            block.forEach((it, index) => {
+              out.push({
+                ...it,
+                groupAffaire: num,
+                groupFirst: index === 0,
+                groupLast: index === block.length - 1,
+              });
+            });
+          });
+          column.rows = out;
         });
 
         const getRowLayouts = (scale, innerWidth) =>
@@ -978,10 +1066,25 @@ export function setupTaskRoutes(app, authenticateToken) {
 
           let rowY = bodyTop + 2;
           column.rows.forEach((row, rowIndex) => {
-            const contentX = x + cellPaddingX;
             const sectionHex = `#${row.sectionColor
               .map((component) => component.toString(16).padStart(2, '0'))
               .join('')}`;
+            const groupIndent = row.groupAffaire ? 4 * scale : 0;
+            const contentX = x + cellPaddingX + groupIndent;
+            // Accolade : plusieurs taches de la meme affaire ce jour-la.
+            if (row.groupAffaire) {
+              const barX = x + 1.5;
+              const barTop = rowY + (row.groupFirst ? row.height / 2 : 0);
+              const barBottom = rowY + (row.groupLast ? row.height / 2 : row.height);
+              // Un seul gris : le bloc peut melanger deux sections.
+              doc
+                .moveTo(barX, barTop)
+                .lineTo(barX, barBottom)
+                .lineWidth(1)
+                .strokeColor('#7c8794')
+                .stroke();
+              doc.strokeColor('#000000');
+            }
             if (rowIndex % 2 === 0) {
               doc
                 .rect(x + 1, rowY, columnWidth - 2, row.height)
@@ -1277,12 +1380,27 @@ export function setupTaskRoutes(app, authenticateToken) {
             if (i % 2 === 0) {
               doc.rect(leftX, rowY, pageW, rowH).fillColor('#f8f9fa').fill();
             }
+            // Accolade : plusieurs tâches de la même affaire le même jour.
+            const groupIndent = item.groupAffaire ? 6 : 0;
+            if (item.groupAffaire) {
+              const barX = leftX + 1.5;
+              // Segments jointifs : l'accolade reste continue sur le bloc.
+              const barTop = rowY + (item.groupFirst ? rowH / 2 : 0);
+              const barBottom = rowY + (item.groupLast ? rowH / 2 : rowH);
+              doc
+                .moveTo(barX, barTop)
+                .lineTo(barX, barBottom)
+                .lineWidth(1.2)
+                .strokeColor(badgeColor)
+                .stroke();
+              doc.strokeColor('#000000');
+            }
             // Case à cocher
-            const cbX = leftX + 3;
+            const cbX = leftX + 3 + groupIndent;
             const cbY = rowY + Math.max(1, (rowH - cbSize) / 2);
             drawCheckbox(cbX, cbY, t.status === 'done', cbSize);
             // Badge N° affaire (directement après la checkbox)
-            let titleX = leftX + cbSize + 8;
+            let titleX = leftX + cbSize + 8 + groupIndent;
             if (isDateRange) {
               const taskDay = new Date(`${t.date}T00:00:00`)
                 .toLocaleDateString('fr-FR', {
@@ -1731,6 +1849,22 @@ export function setupTaskRoutes(app, authenticateToken) {
         const EVENT_SECTIONS = ['rdv', 'evenements'];
         const defaultVisible = EVENT_SECTIONS.includes(effectiveSection) ? 0 : 1;
 
+        // Ordre des phases : une livraison ne part pas avant sa preparation.
+        const phaseOrderError = checkTaskPhaseOrder(db, {
+          affaireNum: affaire_num,
+          section: effectiveSection,
+          title,
+          date,
+          time: normalizedPeriod.time,
+          period: normalizedPeriod.period,
+          status,
+        });
+        if (phaseOrderError) {
+          return res
+            .status(400)
+            .json({ success: false, error: phaseOrderError, code: 'PHASE_ORDER' });
+        }
+
         const stmt = db.prepare(`
       INSERT INTO task_assignments (id, display_event_id, person_id, date, period, time, end_time, section, title, notes, source_type, source_id, google_event_title, affaire_num, operation_id, status, visible, reservation_id, location_address, location_lat, location_lng, all_day, client_name, created_by, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
@@ -1840,6 +1974,20 @@ export function setupTaskRoutes(app, authenticateToken) {
             const sect = t.section || 'manual';
             const vis = EVENT_SECTIONS_BATCH.includes(sect) ? 0 : 1;
             const normalizedPeriod = normalizeTaskPeriodPatch(t);
+            const phaseOrderError = checkTaskPhaseOrder(db, {
+              affaireNum: t.affaire_num,
+              section: sect,
+              title: t.title,
+              date: t.date,
+              time: normalizedPeriod.time,
+              period: normalizedPeriod.period,
+              status: t.status,
+            });
+            if (phaseOrderError) {
+              const phaseError = new Error(phaseOrderError);
+              phaseError.code = 'PHASE_ORDER';
+              throw phaseError;
+            }
             const locationAddress =
               typeof t.location_address === 'string' && t.location_address.trim()
                 ? t.location_address
@@ -1904,6 +2052,11 @@ export function setupTaskRoutes(app, authenticateToken) {
       } catch (error) {
         if (error?.code === 'PLANNING_V2_VALIDATION') {
           return res.status(400).json({ success: false, error: error.message });
+        }
+        if (error?.code === 'PHASE_ORDER') {
+          return res
+            .status(400)
+            .json({ success: false, error: error.message, code: 'PHASE_ORDER' });
         }
         logger.error('POST /api/planning/tasks/batch error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });
@@ -2097,6 +2250,23 @@ export function setupTaskRoutes(app, authenticateToken) {
           : leavingDone
             ? null
             : existing.completed_at;
+
+        // Ordre des phases : on controle les valeurs que la tache va prendre.
+        const phaseOrderError = checkTaskPhaseOrder(db, {
+          taskId: targetId,
+          affaireNum: nextAffaireNum,
+          section: section || existing.section,
+          title: title !== undefined ? title : existing.title,
+          date: date || existing.date,
+          time: effectiveTime !== undefined ? effectiveTime : existing.time,
+          period: effectivePeriod !== undefined ? effectivePeriod : existing.period,
+          status: nextStatus,
+        });
+        if (phaseOrderError) {
+          return res
+            .status(400)
+            .json({ success: false, error: phaseOrderError, code: 'PHASE_ORDER' });
+        }
 
         const stmt = db.prepare(`
       UPDATE task_assignments

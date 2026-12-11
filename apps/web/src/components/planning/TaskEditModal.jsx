@@ -429,7 +429,8 @@ function TaskEditModal({
       onClose();
     } catch (err) {
       console.error('Erreur mise à jour tâche:', err);
-      toast.error('Impossible de mettre à jour la tâche.');
+      // Le serveur explique le refus (ordre des phases) : on l'affiche tel quel.
+      toast.error(err?.message || 'Impossible de mettre à jour la tâche.');
     } finally {
       setSaving(false);
     }

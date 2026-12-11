@@ -360,8 +360,9 @@ export default function AddTaskModal({
       resetDirty();
       onTaskCreated();
       onClose();
-    } catch {
-      toast.error('Impossible de créer la tâche.');
+    } catch (err) {
+      // Le serveur explique le refus (ordre des phases) : on l'affiche tel quel.
+      toast.error(err?.message || 'Impossible de créer la tâche.');
     } finally {
       setSubmitting(false);
     }

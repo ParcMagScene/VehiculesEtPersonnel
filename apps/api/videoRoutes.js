@@ -102,6 +102,21 @@ function checkStreamRate(userId) {
   return entry.count <= STREAM_RATE_MAX;
 }
 
+// Nom affiché pour le journal vidéo. Le jeton JWT peut ne pas porter `name`
+// (ancien jeton, compte migré) : on le relit alors en base, puis on retombe
+// sur l'adresse email. Sans cela, `user_name` restait vide dans
+// `video_access_logs` alors que `user_id` était bien connu.
+function resolveUserName(userId, userName) {
+  if (userName) return userName;
+  if (!userId) return null;
+  try {
+    const row = db.prepare('SELECT name, email FROM users WHERE id = ?').get(userId);
+    return row?.name || row?.email || null;
+  } catch {
+    return null;
+  }
+}
+
 // Helper log d'accès vidéo
 function logVideoAccess(
   userId,
@@ -127,7 +142,7 @@ function logVideoAccess(
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       userId,
-      userName,
+      resolveUserName(userId, userName),
       cameraId,
       cameraName,
       action,

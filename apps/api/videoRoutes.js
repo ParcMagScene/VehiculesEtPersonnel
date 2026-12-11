@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import db from './database.js';
@@ -1597,12 +1597,16 @@ export function setupVideoRoutes(
   /** Range les détections d'une analyse terminée. */
   const saveAnalysis = async (job, events) => {
     // Une ré-analyse du même segment remplace ses détections au lieu de les
-    // ajouter encore. La clé est le fichier et le décalage de départ : elle ne
-    // dépend pas du format d'heure envoyé par le client.
+    // ajouter encore. La clé est le nom du fichier et le décalage de départ :
+    // elle ne dépend ni du format d'heure envoyé par le client, ni du dossier
+    // de l'archive. Les lignes écrites avant ce changement gardent le chemin
+    // complet : la comparaison porte sur la fin de la chaîne, donc le nom.
+    const segment = basename(String(job.file_path || ''));
     db.prepare(
       `DELETE FROM video_detections
-       WHERE camera_id = ? AND segment_file = ? AND segment_sec = ?`,
-    ).run(job.camera_id, job.file_path, job.start_sec);
+       WHERE camera_id = ? AND segment_sec = ?
+         AND (segment_file = ? OR substr(segment_file, -length(?)) = ?)`,
+    ).run(job.camera_id, job.start_sec, segment, segment, segment);
     const insert = db.prepare(`INSERT INTO video_detections
       (camera_id, label, track_id, detected_at, segment_start, segment_file, segment_sec,
        score, bbox, thumbnail)
@@ -1620,7 +1624,7 @@ export function setupVideoRoutes(
         event.trackId,
         event.detectedAt,
         job.start,
-        job.file_path,
+        segment,
         job.start_sec,
         event.score,
         JSON.stringify(event.bbox),

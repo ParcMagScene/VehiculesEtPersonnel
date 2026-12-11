@@ -276,12 +276,34 @@ describe('ré-analyse du même segment', () => {
     }
   });
 
-  it('garde le fichier et le décalage du segment sur la ligne', () => {
+  it('garde le nom du fichier et le décalage du segment sur la ligne', () => {
     const row = db
       .prepare('SELECT * FROM video_detections WHERE camera_id = ? ORDER BY id DESC LIMIT 1')
       .get(CAMERA_ID);
-    assert.ok(row.segment_file.endsWith('2026-12-11_10-00-00-000001.mp4'));
+    assert.equal(row.segment_file, '2026-12-11_10-00-00-000001.mp4', 'sans dossier');
     assert.equal(row.segment_sec, 20);
+  });
+
+  it('remplace la ligne même si le dossier de l’archive a changé', async () => {
+    // Ancienne archive : la ligne garde le chemin complet. Le nom du fichier
+    // reste le même, donc la ré-analyse doit effacer cette ligne.
+    db.prepare('UPDATE video_detections SET segment_file = ? WHERE camera_id = ?').run(
+      '/ancienne/archive/cam-901-sub/2026-12-11_10-00-00-000001.mp4',
+      CAMERA_ID,
+    );
+    const { status, body } = await send(
+      baseUrl,
+      'POST',
+      `/api/video/cameras/${CAMERA_ID}/analyze`,
+      { start: '2026-12-11 10:00:20', duration: 60 },
+    );
+    assert.equal(status, 202);
+    await waitForJob(baseUrl, body.job.id, 'termine');
+    assert.equal(countDetections(), 1, 'une seule ligne pour le même nom de fichier');
+    const row = db
+      .prepare('SELECT * FROM video_detections WHERE camera_id = ? ORDER BY id DESC LIMIT 1')
+      .get(CAMERA_ID);
+    assert.equal(row.segment_file, '2026-12-11_10-00-00-000001.mp4');
   });
 
   it('garde les détections des autres segments', async () => {

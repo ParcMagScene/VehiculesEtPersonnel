@@ -140,8 +140,11 @@ même période, pour éviter des vignettes sans image.
 ## Ré-analyse d'un segment
 
 Relancer l'analyse du même segment remplace ses détections : la clé est le
-fichier du segment (`segment_file`) et le décalage de départ (`segment_sec`).
-Le format d'heure envoyé par le client n'entre pas dans la comparaison.
+**nom** du fichier du segment (`segment_file`, sans dossier) et le décalage de
+départ (`segment_sec`). Ni le format d'heure envoyé par le client, ni le
+dossier de l'archive n'entrent dans la comparaison. Un déplacement de
+l'archive ne crée donc pas de doublon. Les lignes écrites avec l'ancien format
+(chemin complet) sont aussi effacées.
 
 ## Limites connues
 

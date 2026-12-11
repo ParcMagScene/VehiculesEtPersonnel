@@ -14,6 +14,7 @@ import { before, describe, it } from 'node:test';
 import express from 'express';
 
 import { setupAdminRoutes } from '../../apps/api/adminRoutes.js';
+import { requireNotReadOnly } from '../../apps/api/middleware/authorize.js';
 import db from '../../apps/api/database.js';
 
 const JWT = 'Bearer admin-token';
@@ -110,5 +111,31 @@ describe('création d’utilisateur — permissions', () => {
 
     assert.equal(status, 201);
     assert.deepEqual(permsOf('inconnue@test.local'), {});
+  });
+
+});
+
+describe('permissions — can_manage_video retirée', () => {
+  it('ignore la clé can_manage_video lue en base et garde les clés valides', () => {
+    db.prepare(
+      'INSERT OR REPLACE INTO users (id, email, name, password_hash, is_admin, permissions) VALUES (?, ?, ?, ?, 0, ?)',
+    ).run(
+      401,
+      'video-perm@test.local',
+      'Permission vidéo',
+      'not-a-real-hash',
+      JSON.stringify({ can_manage_video: true, canManageVideo: true, can_manage_catalog: true }),
+    );
+
+    const req = { user: { id: 401 } };
+    const res = { status: () => ({ json: () => {} }) };
+    let nextCalled = false;
+
+    requireNotReadOnly(req, res, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, true, 'le compte de test ne doit pas être refusé');
+    assert.deepEqual(req.user.permissions, { can_manage_catalog: true });
   });
 });

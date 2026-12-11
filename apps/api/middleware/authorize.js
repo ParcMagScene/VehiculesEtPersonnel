@@ -18,7 +18,6 @@ const VALID_PERMISSION_KEYS = new Set([
   'can_manage_display',
   'can_manage_mailing',
   'can_manage_annuaire',
-  'can_manage_video',
   'can_manage_messaging',
   'read_only',
   // Legacy camelCase keys still present on some historical accounts

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'url';
 import { invalidateEntity, listCache } from '../cache.js';
 import db from '../database.js';
 import logger from '../logger.js';
+import { syncAffaireTasksAfterUpdate } from '../services/planning/affaireTaskSync.js';
 import { requireNotReadOnly } from '../middleware/authorize.js';
 import { uploadBL } from '../middleware/upload.js';
 import { validate } from '../schemas/imports.js';
@@ -739,6 +740,16 @@ export function setupBLImportRoutes(app, authenticateToken) {
                       db.prepare(
                         `UPDATE affaires SET ${updates.join(', ')} WHERE numero_affaire = ?`,
                       ).run(...params);
+                      // Le lieu rempli par l'import doit aussi arriver sur les
+                      // taches deja planifiees pour cette affaire.
+                      const after = db
+                        .prepare('SELECT * FROM affaires WHERE numero_affaire = ?')
+                        .get(linkedAffaireId);
+                      syncAffaireTasksAfterUpdate(db, {
+                        before: aff,
+                        after,
+                        userId: req.user.id,
+                      });
                       affaireUpdated = true;
                     }
                   } catch (updErr) {

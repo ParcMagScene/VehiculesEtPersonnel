@@ -193,6 +193,17 @@
   justify-content: center;
 }
 
+.playback-panel__frame {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  /* Repli avant la mesure : meme forme que l image. */
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
 .playback-panel__video {
   display: block;
   width: 100%;

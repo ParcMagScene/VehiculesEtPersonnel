@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, DateField, Select, Tooltip } from '@/design-system';
 
+import { useVideoGridFit } from '../../hooks/useVideoGridFit';
 import { useWhepSession } from '../../hooks/useWhepSession';
 import api from '../../utils/api';
 
@@ -28,6 +29,15 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
   // Commandes du lecteur : pause et position dans le segment.
   const [paused, setPaused] = useState(false);
   const [positionSec, setPositionSec] = useState(0);
+
+  // Le lecteur suit la forme de l image, comme la grille : plus grande zone
+  // 16/9 qui tient dans la place disponible.
+  const { wrapRef: playerRef, gridStyle: frameStyle } = useVideoGridFit({
+    cols: 1,
+    rows: 1,
+    gap: 0,
+    measureHeader: false,
+  });
 
   const connectingRef = useRef(false);
   const retryCountRef = useRef(0);
@@ -294,83 +304,86 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
       )}
 
       {/* Lecteur vidéo */}
-      <div className="playback-panel__player">
-        {!playing && !connecting && !currentSegment && (
-          <div className="playback-panel__placeholder">
-            <Film size={48} style={{ opacity: 0.2 }} />
-            <p>Sélectionnez une date, puis cliquez sur un segment pour lancer la relecture</p>
-          </div>
-        )}
-        {connecting && (
-          <div className="playback-panel__overlay">
-            <Loader size={32} className="spin" />
-            <span>Connexion au flux de relecture…</span>
-          </div>
-        )}
-        {playbackError && (
-          <div className="playback-panel__overlay playback-panel__overlay--error">
-            <AlertCircle size={32} />
-            <span>{playbackError}</span>
-          </div>
-        )}
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted={false}
-          className="playback-panel__video"
-        />
-        {(playing || connecting || currentSegment) && (
-          <div className="playback-panel__player-controls">
-            <Tooltip content="Arrêter" position="bottom">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={stopPlayback}
-                aria-label="Arrêter la relecture"
-              >
-                <Square size={16} /> Arrêter
-              </Button>
-            </Tooltip>
-            <Tooltip content={paused ? 'Reprendre' : 'Mettre en pause'} position="bottom">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={togglePause}
-                disabled={!playing}
-                aria-label={paused ? 'Reprendre la relecture' : 'Mettre la relecture en pause'}
-              >
-                {paused ? <Pause size={16} /> : <Play size={16} />}
-              </Button>
-            </Tooltip>
-            <div
-              className="playback-panel__seek"
-              role="progressbar"
-              aria-label="Position dans le segment"
-              aria-valuemin={0}
-              aria-valuemax={segmentSeconds || 0}
-              aria-valuenow={Math.min(positionSec, segmentSeconds || positionSec)}
-              aria-valuetext={`${formatClock(positionSec)} sur ${formatClock(segmentSeconds)}`}
-            >
-              <div
-                className="playback-panel__seek-fill"
-                style={{
-                  width: `${
-                    segmentSeconds ? Math.min(100, (positionSec / segmentSeconds) * 100) : 0
-                  }%`,
-                }}
-              />
+      <div className="playback-panel__player" ref={playerRef}>
+        <div className="playback-panel__frame" style={frameStyle || undefined}>
+          {!playing && !connecting && !currentSegment && (
+            <div className="playback-panel__placeholder">
+              <Film size={48} style={{ opacity: 0.2 }} />
+              <p>Sélectionnez une date, puis cliquez sur un segment pour lancer la relecture</p>
             </div>
-            <span className="playback-panel__time">
-              {formatClock(positionSec)} / {formatClock(segmentSeconds)}
-            </span>
-            {currentSegment && (
-              <span className="playback-panel__now-playing">
-                🎬 {currentSegment.startTime.slice(11, 16)} → {currentSegment.endTime.slice(11, 16)}
+          )}
+          {connecting && (
+            <div className="playback-panel__overlay">
+              <Loader size={32} className="spin" />
+              <span>Connexion au flux de relecture…</span>
+            </div>
+          )}
+          {playbackError && (
+            <div className="playback-panel__overlay playback-panel__overlay--error">
+              <AlertCircle size={32} />
+              <span>{playbackError}</span>
+            </div>
+          )}
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted={false}
+            className="playback-panel__video"
+          />
+          {(playing || connecting || currentSegment) && (
+            <div className="playback-panel__player-controls">
+              <Tooltip content="Arrêter" position="bottom">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={stopPlayback}
+                  aria-label="Arrêter la relecture"
+                >
+                  <Square size={16} /> Arrêter
+                </Button>
+              </Tooltip>
+              <Tooltip content={paused ? 'Reprendre' : 'Mettre en pause'} position="bottom">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={togglePause}
+                  disabled={!playing}
+                  aria-label={paused ? 'Reprendre la relecture' : 'Mettre la relecture en pause'}
+                >
+                  {paused ? <Pause size={16} /> : <Play size={16} />}
+                </Button>
+              </Tooltip>
+              <div
+                className="playback-panel__seek"
+                role="progressbar"
+                aria-label="Position dans le segment"
+                aria-valuemin={0}
+                aria-valuemax={segmentSeconds || 0}
+                aria-valuenow={Math.min(positionSec, segmentSeconds || positionSec)}
+                aria-valuetext={`${formatClock(positionSec)} sur ${formatClock(segmentSeconds)}`}
+              >
+                <div
+                  className="playback-panel__seek-fill"
+                  style={{
+                    width: `${
+                      segmentSeconds ? Math.min(100, (positionSec / segmentSeconds) * 100) : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <span className="playback-panel__time">
+                {formatClock(positionSec)} / {formatClock(segmentSeconds)}
               </span>
-            )}
-          </div>
-        )}
+              {currentSegment && (
+                <span className="playback-panel__now-playing">
+                  🎬 {currentSegment.startTime.slice(11, 16)} →{' '}
+                  {currentSegment.endTime.slice(11, 16)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {nvrCameras.length === 0 && (

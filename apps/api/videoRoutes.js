@@ -1540,6 +1540,11 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     try {
       const files = await purgeDetectionFiles();
       const rows = db.prepare('DELETE FROM video_detections WHERE detected_at < ?').run(cutoff);
+      // Une tâche terminée reste lisible une journée, puis part.
+      const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      db.prepare('DELETE FROM video_ai_jobs WHERE finished_at IS NOT NULL AND finished_at < ?').run(
+        dayAgo,
+      );
       if (files.removed || rows.changes) {
         logger.info(
           `🧹 IA: purge de plus de ${DETECTION_RETENTION_DAYS} jours — ` +
@@ -1554,25 +1559,38 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   // unref() : ne pas retenir le processus en fin de test.
   setInterval(purgeOldDetections, 6 * 60 * 60 * 1000).unref();
 
-  // Analyses en cours, en mémoire. Une analyse dure environ deux minutes sur
-  // un segment entier : la requête rend la main tout de suite, le web lit l'état.
-  const aiJobs = new Map();
-  const AI_JOB_KEEP_MS = 30 * 60 * 1000;
+  // Analyses en fond. L'état vit dans `video_ai_jobs` : un redémarrage ne
+  // perd pas la tâche et le web retrouve son état.
+  const jobById = (id) => db.prepare('SELECT * FROM video_ai_jobs WHERE id = ?').get(id) || null;
 
-  const jobView = (job) => ({
-    id: job.id,
-    cameraId: job.cameraId,
-    start: job.start,
-    status: job.status,
-    frames: job.frames,
-    persons: job.persons,
-    error: job.error,
-    startedAt: job.startedAt,
-    finishedAt: job.finishedAt,
+  const jobView = (row) => ({
+    id: row.id,
+    cameraId: row.camera_id,
+    start: row.start,
+    status: row.status,
+    frames: row.frames,
+    persons: row.persons,
+    error: row.error,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
   });
 
+  // Une analyse interrompue par un redémarrage ne reprend pas son travail :
+  // elle passe en échec, sinon le web attendrait sans fin.
+  const interrupted = db
+    .prepare(
+      `UPDATE video_ai_jobs SET status = 'echec',
+         error = 'Analyse interrompue par un redémarrage du serveur',
+         finished_at = ?
+       WHERE status = 'en_cours'`,
+    )
+    .run(new Date().toISOString());
+  if (interrupted.changes) {
+    logger.info(`🧹 IA: ${interrupted.changes} analyse(s) interrompue(s) par le redémarrage`);
+  }
+
   /** Range les détections d'une analyse terminée. */
-  const saveAnalysis = async (job, filePath, events) => {
+  const saveAnalysis = async (cameraId, start, filePath, events) => {
     const insert = db.prepare(`INSERT INTO video_detections
       (camera_id, label, track_id, detected_at, segment_start, score, bbox, thumbnail)
       VALUES (?, 'person', ?, ?, ?, ?, ?, ?)`);
@@ -1582,13 +1600,13 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       try {
         thumbnail = await writeThumbnail(event, filePath);
       } catch (error) {
-        logger.warn(`Vignette IA ${job.cameraId}: ${error.message}`);
+        logger.warn(`Vignette IA ${cameraId}: ${error.message}`);
       }
       insert.run(
-        job.cameraId,
+        cameraId,
         event.trackId,
         event.detectedAt,
-        job.start,
+        start,
         event.score,
         JSON.stringify(event.bbox),
         thumbnail,
@@ -1598,33 +1616,33 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     return saved;
   };
 
-  /** Travail de fond : l'état de la tâche suit l'avancement. */
-  const runAnalysis = async (job, found, duration) => {
+  /** Travail de fond : l'état en base suit l'avancement. */
+  const runAnalysis = async (job) => {
+    const updateFrames = db.prepare('UPDATE video_ai_jobs SET frames = ? WHERE id = ?');
     try {
-      const startSec = Math.max(0, (new Date(job.start).getTime() - found.start) / 1000);
       const result = await analyzeSegment({
-        cameraId: job.cameraId,
-        filePath: found.path,
+        cameraId: job.camera_id,
+        filePath: job.file_path,
         segmentStart: job.start,
-        startSec,
+        startSec: job.start_sec,
         fps: 1,
-        maxFrames: duration,
+        maxFrames: job.duration,
         onProgress: (frames) => {
-          job.frames = frames;
+          // Écriture régulière plutôt qu'à chaque image.
+          if (frames % 10 === 0) updateFrames.run(frames, job.id);
         },
       });
-      job.persons = await saveAnalysis(job, found.path, result.events);
-      job.frames = result.frames;
-      job.status = 'termine';
-      logger.info(`IA ${job.cameraId}: analyse terminée, ${job.persons} personne(s)`);
+      const persons = await saveAnalysis(job.camera_id, job.start, job.file_path, result.events);
+      db.prepare(
+        `UPDATE video_ai_jobs SET status = 'termine', frames = ?, persons = ?, finished_at = ?
+         WHERE id = ?`,
+      ).run(result.frames, persons, new Date().toISOString(), job.id);
+      logger.info(`IA ${job.camera_id}: analyse terminée, ${persons} personne(s)`);
     } catch (error) {
-      job.status = 'echec';
-      job.error = error.message;
-      logger.error(`Analyse IA ${job.cameraId}: ${error.message}`);
-    } finally {
-      job.finishedAt = new Date().toISOString();
-      // L'état reste lisible une demi-heure, puis la tâche sort de la mémoire.
-      setTimeout(() => aiJobs.delete(job.id), AI_JOB_KEEP_MS).unref();
+      db.prepare(
+        `UPDATE video_ai_jobs SET status = 'echec', error = ?, finished_at = ? WHERE id = ?`,
+      ).run(error.message, new Date().toISOString(), job.id);
+      logger.error(`Analyse IA ${job.camera_id}: ${error.message}`);
     }
   };
 
@@ -1636,9 +1654,9 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     if (isNaN(id) || !start || Number.isNaN(new Date(start).getTime())) {
       return res.status(400).json({ success: false, error: 'Paramètres invalides' });
     }
-    const running = [...aiJobs.values()].find(
-      (job) => job.cameraId === id && job.status === 'en_cours',
-    );
+    const running = db
+      .prepare(`SELECT * FROM video_ai_jobs WHERE camera_id = ? AND status = 'en_cours'`)
+      .get(id);
     if (running) {
       return res.status(409).json({
         success: false,
@@ -1655,18 +1673,28 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
       }
       const job = {
         id: `${id}-${Date.now()}`,
-        cameraId: id,
+        camera_id: id,
         start,
-        status: 'en_cours',
-        frames: 0,
-        persons: 0,
-        error: null,
-        startedAt: new Date().toISOString(),
-        finishedAt: null,
+        duration,
+        start_sec: Math.max(0, (new Date(start).getTime() - found.start) / 1000),
+        file_path: found.path,
+        started_at: new Date().toISOString(),
       };
-      aiJobs.set(job.id, job);
-      runAnalysis(job, found, duration);
-      res.status(202).json({ success: true, job: jobView(job) });
+      db.prepare(
+        `INSERT INTO video_ai_jobs
+        (id, camera_id, start, duration, start_sec, file_path, started_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        job.id,
+        job.camera_id,
+        job.start,
+        job.duration,
+        job.start_sec,
+        job.file_path,
+        job.started_at,
+      );
+      runAnalysis(job);
+      res.status(202).json({ success: true, job: jobView(jobById(job.id)) });
     } catch (error) {
       logger.error('POST /api/video/cameras/:id/analyze:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -1675,8 +1703,8 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
 
   // État d'une analyse : le web interroge cette route jusqu'à la fin.
   app.get('/api/video/cameras/:id/analyze/:jobId', authenticateToken, requireAdmin, (req, res) => {
-    const job = aiJobs.get(req.params.jobId);
-    if (!job || job.cameraId !== parseInt(req.params.id, 10)) {
+    const job = jobById(req.params.jobId);
+    if (!job || job.camera_id !== parseInt(req.params.id, 10)) {
       return res.status(404).json({ success: false, error: 'Analyse inconnue' });
     }
     res.set('Cache-Control', 'no-store');

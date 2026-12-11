@@ -166,10 +166,15 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
       try {
         const duration = Math.max(10, Math.min(120, Math.round(segment.duration)));
         let job = await api.analyzeRecording(selectedCameraId, segment.start, duration);
-        while (job.status === 'en_cours') {
+        // 450 tours de 2 s : on arrête au bout de 15 minutes.
+        for (let tour = 0; job.status === 'en_cours' && tour < 450; tour += 1) {
           await new Promise((done) => setTimeout(done, 2000));
           job = await api.getAnalysisJob(selectedCameraId, job.id);
           setAnalyzeFrames(job.frames);
+        }
+        if (job.status === 'en_cours') {
+          setDetectionError('Analyse trop longue : relancez-la plus tard');
+          return;
         }
         if (job.status === 'echec') {
           setDetectionError(job.error || 'Analyse impossible');

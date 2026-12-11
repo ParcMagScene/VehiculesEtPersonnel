@@ -19,7 +19,7 @@ Fichiers :
 | `apps/api/models/yolox_s.onnx` | poids du modèle (34 Mo, non versionné) |
 | `scripts/fetch-video-ai-model.mjs` | téléchargement du modèle |
 | `apps/api/videoRoutes.js` | routes REST |
-| `apps/api/migrations/video-v1.js` | table `video_detections` |
+| `apps/api/migrations/video-v1.js` | tables `video_detections` et `video_ai_jobs` |
 
 Réglages par variables d'environnement :
 
@@ -82,9 +82,16 @@ GET /api/video/cameras/15/analyze/15-1765470000000
 Réponse : `{ "success": true, "job": { "status": "termine", "frames": 640,
 "persons": 1 } }`.
 
-Les états sont `en_cours`, `termine` et `echec`. Un état reste lisible une
-demi-heure après la fin. Une deuxième analyse sur la même caméra est refusée
-(409) tant que la première tourne.
+Les états sont `en_cours`, `termine` et `echec`. L'état est rangé dans la
+table `video_ai_jobs` : un redémarrage de l'API ne le perd pas.
+
+Une analyse en cours au moment d'un redémarrage passe en `echec` avec le
+message « Analyse interrompue par un redémarrage du serveur ». Elle ne reprend
+pas seule : le web s'arrête proprement, il ne tourne pas en boucle. Une tâche
+terminée reste lisible une journée.
+
+Une deuxième analyse sur la même caméra est refusée (409) tant que la première
+tourne.
 
 L'analyse prend environ 0,2 s par image : deux minutes pour un segment de dix
 minutes.

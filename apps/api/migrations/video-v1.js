@@ -207,6 +207,31 @@ export function runVideoMigrations(db) {
     logger.warn('Migration video_detections:', e.message);
   }
 
+  // ─── 5quinquies. Tâches d'analyse (IA) ───
+  //     L'état vit en base : un redémarrage ne perd pas la tâche.
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS video_ai_jobs (
+      id TEXT PRIMARY KEY,
+      camera_id INTEGER NOT NULL,
+      start TEXT NOT NULL,
+      duration INTEGER NOT NULL,
+      start_sec REAL NOT NULL,
+      file_path TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'en_cours',
+      frames INTEGER NOT NULL DEFAULT 0,
+      persons INTEGER NOT NULL DEFAULT 0,
+      error TEXT,
+      started_at TEXT NOT NULL,
+      finished_at TEXT
+    )`);
+    db.exec(
+      'CREATE INDEX IF NOT EXISTS idx_video_ai_jobs_status ON video_ai_jobs(status, started_at)',
+    );
+    logger.info('  ✅ Migration video: table video_ai_jobs OK');
+  } catch (e) {
+    logger.warn('Migration video_ai_jobs:', e.message);
+  }
+
   // ─── 6. Table camera_presets (vues multi-caméras) ───
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS camera_presets (

@@ -2034,8 +2034,18 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
   // [PERF Sprint 2] Cache-Control: no-cache → le navigateur revalide systématiquement
   // mais peut servir le body en cache si l'ETag correspond (Express envoie 304 sans body
   // si req.fresh, économisant CPU sérialisation + bande passante quand l'état n'a pas bougé).
+  // Cache court de l'état TV : le kiosque interroge cette route en boucle et
+  // l'appel Sonos provoque des pics au-delà d'une seconde. 3 s suffisent pour
+  // absorber ces pics sans retarder l'affichage.
+  const TV_STATE_TTL_MS = 3000;
+  let tvStateCache = { at: 0, body: null };
+
   app.get('/api/display/tv-public-state', optionalTvToken, async (_req, res) => {
     res.set('Cache-Control', 'no-cache');
+    // Réponse récente : on la renvoie telle quelle.
+    if (tvStateCache.body && Date.now() - tvStateCache.at < TV_STATE_TTL_MS) {
+      return res.json(tvStateCache.body);
+    }
     try {
       // Config apparence
       const configRows = db.prepare('SELECT key, value FROM display_config').all();
@@ -2337,7 +2347,7 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         logger.error('activeAlerts in tv-public-state:', e.message);
       }
 
-      res.json({
+      const payload = {
         config: {
           primaryColor: config.primaryColor || '#00e1ff',
           secondaryColor: config.secondaryColor || '#000000',
@@ -2357,7 +2367,9 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
         sonos,
         activeAlerts,
         alarmTest: alarmTestTimestamp,
-      });
+      };
+      tvStateCache = { at: Date.now(), body: payload };
+      res.json(payload);
     } catch (error) {
       logger.error('Display tv-public-state:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur' });
@@ -2367,6 +2379,8 @@ export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
   // POST /api/display/tv/test-alarm — Déclencher l'alarme sonore sur l'écran TV distant
   app.post('/api/display/tv/test-alarm', authenticateToken, requireNotReadOnly, (_req, res) => {
     alarmTestTimestamp = Date.now();
+    // Ne pas laisser le cache court retarder l'alarme de test.
+    tvStateCache = { at: 0, body: null };
     logger.info("🔔 Alarme test déclenchée depuis l'admin");
     res.json({ success: true, timestamp: alarmTestTimestamp });
   });

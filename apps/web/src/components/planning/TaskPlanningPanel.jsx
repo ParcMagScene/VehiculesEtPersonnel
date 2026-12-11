@@ -157,8 +157,8 @@ function TaskPlanningPanel({
   // Patch : ferme tous les autres modaux avant d’ouvrir EventTaskModal
   // Ouvre un modal de façon centralisée
   const openEventTaskModal = useCallback(
-    (event) => {
-      openModal('event-task', { event });
+    (event, affaireTasks) => {
+      openModal('event-task', { event, affaireTasks });
     },
     [openModal],
   );
@@ -978,19 +978,22 @@ function TaskPlanningPanel({
     [loadTasks, toast],
   );
   const openAffaireTaskModal = useCallback(
-    (af) => {
+    (af, affaireTasks) => {
       if (af._linkedGoogleEvent) {
-        openEventTaskModal(af._linkedGoogleEvent);
+        openEventTaskModal(af._linkedGoogleEvent, affaireTasks);
         return;
       }
-      openEventTaskModal({
-        id: `affaire-${af.id || af.numeroAffaire}`,
-        summary: `${af.type || ''} ${af.numeroAffaire}${af.client ? ' — ' + af.client : ''}`,
-        start: { date: af.dateDebut || af.date_debut || '' },
-        end: { date: af.dateFin || af.date_fin || '' },
-        location: af.adresseLivraison || '',
-        description: af.titre || af.description || '',
-      });
+      openEventTaskModal(
+        {
+          id: `affaire-${af.id || af.numeroAffaire}`,
+          summary: `${af.type || ''} ${af.numeroAffaire}${af.client ? ' — ' + af.client : ''}`,
+          start: { date: af.dateDebut || af.date_debut || '' },
+          end: { date: af.dateFin || af.date_fin || '' },
+          location: af.adresseLivraison || '',
+          description: af.titre || af.description || '',
+        },
+        affaireTasks,
+      );
     },
     [openEventTaskModal],
   );
@@ -999,14 +1002,17 @@ function TaskPlanningPanel({
   // planification des étapes de l'affaire, ancre sur le jour ouvert.
   const openAffaireTasksFromGroup = useCallback(
     (group) => {
-      const affaire = affaireByNum.get(group.num);
-      openAffaireTaskModal({
-        ...(affaire || {}),
-        numeroAffaire: group.num,
-        type: affaire?.type || group.type,
-        client: affaire?.client || group.name,
-        dateDebut: selectedDate,
-      });
+      const affaire = affaireByNum.get(group.num) || {};
+      openAffaireTaskModal(
+        {
+          ...affaire,
+          numeroAffaire: group.num,
+          type: affaire.type || group.type,
+          client: affaire.client || group.name,
+          dateDebut: selectedDate,
+        },
+        group.tasks,
+      );
     },
     [affaireByNum, openAffaireTaskModal, selectedDate],
   );
@@ -1488,6 +1494,7 @@ function TaskPlanningPanel({
       {modal?.type === 'event-task' && (
         <EventTaskModal
           event={modal.props.event}
+          affaireTasks={modal.props.affaireTasks || []}
           existingTasks={tasks.filter(
             (t) =>
               (t.sourceType === 'google_event' || t.sourceType === 'ical_event') &&

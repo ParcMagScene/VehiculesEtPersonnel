@@ -180,7 +180,14 @@ const SECTION_OPTIONS = Object.entries(PLANNING_SECTIONS).filter(
 // Toutes les étapes sont disponibles pour tous les types d'événement
 const getVisibleSteps = () => TASK_STEPS;
 
-function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }) {
+function EventTaskModal({
+  event,
+  existingTasks = [],
+  affaireTasks = [],
+  onSave,
+  onDelete,
+  onClose,
+}) {
   // Suppression du scroll lock manuel : géré par l'isolation des portails
   const toast = useToast();
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
@@ -351,7 +358,28 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
 
   const hasExistingTasks = existingTasks.filter((t) => t.sourceId === event?.id).length > 0;
 
+  // Étapes déjà planifiées pour l'affaire : on les grise pour éviter les doublons.
+  const plannedByStep = useMemo(() => {
+    const map = new Map();
+    const norm = (value) => String(value || '').toLowerCase();
+    (affaireTasks || []).forEach((task) => {
+      const section = norm(task.section);
+      const title = norm(task.title);
+      const byTitle = (list) =>
+        title ? list.find((candidate) => title.includes(norm(candidate.label))) : undefined;
+      const candidates = TASK_STEPS.filter(
+        (step) =>
+          step.defaultSection === section ||
+          (step.key === 'preparation' && section.startsWith('prep')),
+      );
+      const step = byTitle(candidates) || candidates[0] || byTitle(TASK_STEPS);
+      if (step && !map.has(step.key)) map.set(step.key, task);
+    });
+    return map;
+  }, [affaireTasks]);
+
   const toggleStep = (key) => {
+    if (plannedByStep.has(key)) return;
     setSteps((prev) => ({
       ...prev,
       [key]: { ...prev[key], enabled: !prev[key].enabled },
@@ -573,13 +601,17 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
             {visibleSteps.map((step) => {
               const s = steps[step.key];
               const Icon = step.icon;
+              const planned = plannedByStep.get(step.key);
               return (
-                <div key={step.key} className={`etm-step ${s.enabled ? 'enabled' : ''}`}>
+                <div
+                  key={step.key}
+                  className={`etm-step ${s.enabled ? 'enabled' : ''} ${planned ? 'planned' : ''}`}
+                >
                   <div
                     className="etm-step-header"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => toggleStep(step.key)}
+                    role={planned ? undefined : 'button'}
+                    tabIndex={planned ? -1 : 0}
+                    onClick={planned ? undefined : () => toggleStep(step.key)}
                   >
                     <div
                       className={`etm-step-check ${s.enabled ? 'checked' : ''}`}
@@ -589,6 +621,14 @@ function EventTaskModal({ event, existingTasks = [], onSave, onDelete, onClose }
                     </div>
                     <Icon size={16} style={{ color: step.color }} />
                     <span className="etm-step-label">{step.label}</span>
+                    {planned && (
+                      <span
+                        className="etm-step-planned"
+                        title="Une tâche existe déjà pour cette étape"
+                      >
+                        Déjà planifiée{planned.time ? ` · ${planned.time}` : ''}
+                      </span>
+                    )}
                   </div>
 
                   {s.enabled && (

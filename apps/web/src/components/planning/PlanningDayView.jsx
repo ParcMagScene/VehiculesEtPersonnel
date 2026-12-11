@@ -608,10 +608,9 @@ const PlanningDayView = React.memo(function PlanningDayView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="affaire-group-tasks-btn"
                   style={{ marginLeft: 'auto' }}
                   title="Planifier les autres tâches de cette affaire"
-                  onClick={() => onOpenAffaireTasks?.(group)}
+                  onClick={() => onOpenAffaireTasks(group)}
                 >
                   <ListChecks size={14} /> Tâches
                 </Button>

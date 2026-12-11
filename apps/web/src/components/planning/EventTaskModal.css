@@ -169,6 +169,31 @@
   color: var(--text-body);
 }
 
+/* Étape déjà planifiée : grisée, non cliquable. */
+.etm-step.planned {
+  opacity: 0.55;
+  background: var(--surface-hover);
+}
+
+.etm-step.planned .etm-step-header {
+  cursor: default;
+}
+
+.etm-step.planned .etm-step-header:hover {
+  background: transparent;
+}
+
+.etm-step-planned {
+  margin-left: auto;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-body);
+  white-space: nowrap;
+}
+
 .etm-step-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

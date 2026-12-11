@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import logger from './logger.js';
+import { DETECTION_FRAME_SIZE as INPUT_SIZE } from './videoDetections.js';
 
 const require = createRequire(import.meta.url);
 const ffmpegPath = require('ffmpeg-static');
@@ -26,7 +27,6 @@ export const DETECTIONS_DIR = process.env.VIDEO_AI_DIR
   ? resolve(process.env.VIDEO_AI_DIR)
   : resolve(__dirname, '../../archive/detections');
 
-const INPUT_SIZE = 640;
 const FRAME_BYTES = INPUT_SIZE * INPUT_SIZE * 3;
 const PLANE = INPUT_SIZE * INPUT_SIZE;
 const PERSON_CLASS = 0;

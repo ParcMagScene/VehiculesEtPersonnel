@@ -123,3 +123,21 @@ export const presetUpdateSchema = z.object({
   camera_ids: z.array(z.coerce.number().int().positive()).min(2).max(8).optional(),
   size: z.coerce.number().int().min(2).max(8).optional(),
 });
+
+// ── Zones de détection ──
+const zoneSchema = z
+  .object({
+    name: z.string().max(100).trim().optional(),
+    x: z.coerce.number().min(0).max(1),
+    y: z.coerce.number().min(0).max(1),
+    w: z.coerce.number().gt(0).max(1),
+    h: z.coerce.number().gt(0).max(1),
+    enabled: z.union([z.boolean(), z.literal(0), z.literal(1)]).optional(),
+  })
+  .refine((zone) => zone.x + zone.w <= 1 && zone.y + zone.h <= 1, {
+    message: 'Zone hors cadre',
+  });
+
+export const zonesUpdateSchema = z.object({
+  zones: z.array(zoneSchema).max(8),
+});

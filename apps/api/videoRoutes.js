@@ -23,6 +23,7 @@ import {
   presetUpdateSchema,
   ptzSchema,
   whepSchema,
+  zonesUpdateSchema,
 } from './schemas/video.js';
 import {
   analyzeSegment,
@@ -41,7 +42,7 @@ import {
   listArchiveSegments,
   openArchiveSegment,
 } from './videoArchiveService.js';
-import { detectionBox, detectionTime, segmentName } from './videoDetections.js';
+import { detectionBox, detectionTime, isInZones, segmentName } from './videoDetections.js';
 import {
   buildPlaybackRtspUrl,
   buildRtspUrl,
@@ -1581,6 +1582,15 @@ export function setupVideoRoutes(
     finishedAt: row.finished_at,
   });
 
+  /** Zones de détection d'une caméra. */
+  const zonesOfCamera = (cameraId) =>
+    db
+      .prepare(
+        `SELECT id, camera_id, name, x, y, w, h, enabled
+         FROM video_zones WHERE camera_id = ? ORDER BY id`,
+      )
+      .all(cameraId);
+
   /** Range les détections d'une analyse terminée. */
   const saveAnalysis = async (job, events) => {
     // Une détection est une personne, à un instant, dans un fichier. La clé
@@ -1589,6 +1599,7 @@ export function setupVideoRoutes(
     // leur départ diffère, et deux personnes ou deux instants restent deux
     // lignes. L'index unique de la table tranche.
     const segment = segmentName(job.file_path);
+    const zones = zonesOfCamera(job.camera_id);
     // Lignes écrites avant la colonne `segment_file` : pas de clé, donc on
     // efface celles dont l'heure tombe dans la fenêtre analysée.
     const startMs = new Date(job.start).getTime();
@@ -1614,6 +1625,8 @@ export function setupVideoRoutes(
       VALUES (?, 'person', ?, ?, ?, ?, ?, ?, ?, ?)`);
     let saved = 0;
     for (const event of events) {
+      // Une zone active limite ce qu'on garde ; sans zone, tout passe.
+      if (!isInZones(zones, event.bbox)) continue;
       let thumbnail = null;
       try {
         thumbnail = await writeThumbnail(event, job.file_path);
@@ -1773,6 +1786,62 @@ export function setupVideoRoutes(
       res.status(500).json({ success: false, error: 'Erreur serveur' });
     }
   });
+
+  // GET /api/video/cameras/:id/zones — zones de détection
+  app.get('/api/video/cameras/:id/zones', authenticateToken, requireAdmin, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+    try {
+      if (!db.prepare('SELECT id FROM cameras WHERE id = ?').get(id)) {
+        return res.status(404).json({ success: false, error: 'Caméra introuvable' });
+      }
+      res.set('Cache-Control', 'no-store');
+      res.json({ success: true, zones: zonesOfCamera(id) });
+    } catch (error) {
+      logger.error('GET /api/video/cameras/:id/zones:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+
+  // PUT /api/video/cameras/:id/zones — remplace la liste des zones
+  app.put(
+    '/api/video/cameras/:id/zones',
+    authenticateToken,
+    requireAdmin,
+    validate(zonesUpdateSchema),
+    (req, res) => {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+      try {
+        if (!db.prepare('SELECT id FROM cameras WHERE id = ?').get(id)) {
+          return res.status(404).json({ success: false, error: 'Caméra introuvable' });
+        }
+        const zones = req.body.zones;
+        db.transaction(() => {
+          db.prepare('DELETE FROM video_zones WHERE camera_id = ?').run(id);
+          const insert = db.prepare(
+            `INSERT INTO video_zones (camera_id, name, x, y, w, h, enabled)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          );
+          for (const zone of zones) {
+            insert.run(
+              id,
+              zone.name || null,
+              zone.x,
+              zone.y,
+              zone.w,
+              zone.h,
+              zone.enabled === false || zone.enabled === 0 ? 0 : 1,
+            );
+          }
+        })();
+        res.json({ success: true, zones: zonesOfCamera(id) });
+      } catch (error) {
+        logger.error('PUT /api/video/cameras/:id/zones:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
 
   // Vignette d'une détection.
   app.get('/api/video/detections/:id/thumbnail', authenticateToken, requireAdmin, (req, res) => {

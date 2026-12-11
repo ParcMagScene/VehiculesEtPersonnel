@@ -160,6 +160,25 @@ Les lignes écrites avant la colonne `segment_file` n'ont pas de clé propre.
 Une ré-analyse les efface quand leur heure de détection tombe dans la fenêtre
 analysée (départ + durée).
 
+## Zones de détection
+
+Une caméra peut limiter l'analyse à une ou plusieurs zones. Une détection
+n'est gardée que si le centre de sa boîte tombe dans une zone active.
+
+- Table `video_zones` : `camera_id`, `name`, `x`, `y`, `w`, `h`, `enabled`.
+- Coordonnées en **0..1** sur le carré 640 × 640 envoyé au modèle. La boîte
+  d'une détection est dans cet espace : la comparaison est directe, sans
+  conversion.
+- Huit zones au plus par caméra.
+- Sans zone active, tout est gardé : le comportement d'origine ne change pas.
+- Le filtre s'applique à l'écriture. Les détections déjà en base ne bougent
+  pas.
+- `GET /api/video/cameras/:id/zones` lit la liste.
+- `PUT /api/video/cameras/:id/zones` remplace la liste (`{ "zones": [] }`
+  l'efface).
+
+L'interface de dessin sur l'image de la caméra n'est pas encore livrée.
+
 ## Limites connues
 
 - Seules les personnes sont détectées (classe `person` du modèle).

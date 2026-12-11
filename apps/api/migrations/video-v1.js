@@ -260,6 +260,27 @@ export function runVideoMigrations(db) {
     logger.warn('Migration video cle naturelle:', e.message);
   }
 
+  // ─── 5quater-quater. Zones de détection d'une caméra ───
+  //     Coordonnées en 0..1 sur le carré 640 du modèle : la boîte d'une
+  //     détection est dans cet espace, la comparaison est directe.
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS video_zones (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      camera_id INTEGER NOT NULL,
+      name TEXT,
+      x REAL NOT NULL,
+      y REAL NOT NULL,
+      w REAL NOT NULL,
+      h REAL NOT NULL,
+      enabled BOOLEAN NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT (datetime('now'))
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_video_zones_camera ON video_zones(camera_id)');
+    logger.info('  ✅ Migration video: table video_zones OK');
+  } catch (e) {
+    logger.warn('Migration video_zones:', e.message);
+  }
+
   // ─── 5quinquies. Tâches d'analyse (IA) ───
   //     L'état vit en base : un redémarrage ne perd pas la tâche.
   try {

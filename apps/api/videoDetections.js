@@ -31,3 +31,23 @@ export function detectionBox(value) {
 export function segmentName(filePath) {
   return filePath ? basename(String(filePath)) : null;
 }
+
+// Taille du carré envoyé au modèle. Les boîtes stockées sont dans cet espace.
+// Une seule définition : `videoAiService.js` l'importe comme taille d'entrée.
+export const DETECTION_FRAME_SIZE = 640;
+
+/**
+ * Une boîte `[x, y, w, h]` tombe-t-elle dans une zone active ?
+ * Les zones sont en 0..1 sur le carré du modèle ; on compare le centre.
+ * Sans zone active, tout est gardé.
+ */
+export function isInZones(zones, bbox) {
+  const active = (zones || []).filter((zone) => zone.enabled !== 0 && zone.enabled !== false);
+  if (active.length === 0) return true;
+  if (!Array.isArray(bbox) || bbox.length < 4) return false;
+  const cx = (bbox[0] + bbox[2] / 2) / DETECTION_FRAME_SIZE;
+  const cy = (bbox[1] + bbox[3] / 2) / DETECTION_FRAME_SIZE;
+  return active.some(
+    (zone) => cx >= zone.x && cx <= zone.x + zone.w && cy >= zone.y && cy <= zone.y + zone.h,
+  );
+}

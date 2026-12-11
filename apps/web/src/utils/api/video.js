@@ -42,6 +42,22 @@ export function registerVideoMethods(ApiClient) {
     });
   };
 
+  // ── Archive du serveur ──
+
+  // Segments archivés sur le disque du serveur pour une date.
+  ApiClient.prototype.getArchiveSegments = async function (cameraId, date) {
+    const data = await this.request(
+      `/video/cameras/${cameraId}/archive?date=${encodeURIComponent(date)}`,
+    );
+    return toCamelCase(data);
+  };
+
+  // URL du flux d'un segment archivé (fMP4, lisible par un <video>).
+  ApiClient.prototype.getArchiveSegmentUrl = function (cameraId, start, duration) {
+    const params = new URLSearchParams({ start, duration: String(duration) });
+    return `${API_URL}/video/cameras/${cameraId}/archive/segment?${params.toString()}`;
+  };
+
   // ── WebRTC ──
 
   ApiClient.prototype.whepNegotiate = async function (cameraId, offerSdp) {

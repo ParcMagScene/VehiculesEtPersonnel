@@ -17,6 +17,11 @@ rtmp: no
 hls: no
 srt: no
 
+# Relecture des enregistrements archivés sur le disque du serveur.
+# Le backend interroge /list et /get, puis sert le flux aux navigateurs.
+playback: yes
+playbackAddress: 127.0.0.1:9996
+
 authMethod: internal
 authInternalUsers:
   - user: emag-backend
@@ -24,5 +29,6 @@ authInternalUsers:
     permissions:
       - action: api
       - action: read
+      - action: playback
 
 paths:

@@ -4,7 +4,17 @@
 
 import './PlaybackPanel.css';
 
-import { AlertCircle, Calendar, Clock, Film, Loader, Pause, Play, Square } from 'lucide-react';
+import {
+  AlertCircle,
+  Archive,
+  Calendar,
+  Clock,
+  Film,
+  Loader,
+  Pause,
+  Play,
+  Square,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, DateField, Tooltip } from '@/design-system';
@@ -26,6 +36,10 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
   const [connecting, setConnecting] = useState(false);
   const [playbackError, setPlaybackError] = useState(null);
   const [currentSegment, setCurrentSegment] = useState(null);
+
+  // Archive du serveur : utilisée quand le NVR ne garde plus la date demandée.
+  const [archiveSegments, setArchiveSegments] = useState([]);
+  const [archiveUrl, setArchiveUrl] = useState(null);
 
   // Commandes du lecteur : pause et position dans le segment.
   const [paused, setPaused] = useState(false);
@@ -73,9 +87,18 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
       try {
         const result = await api.getRecordings(cameraId, day);
         if (!isMountedRef.current) return;
-        setRecordings(result.recordings || []);
-        if ((result.recordings || []).length === 0) {
-          setSearchError('Aucun enregistrement trouvé pour cette date');
+        const list = result.recordings || [];
+        setRecordings(list);
+        setArchiveSegments([]);
+        if (list.length === 0) {
+          // Le NVR ne garde que quelques jours : on regarde l'archive du serveur.
+          const archive = await api.getArchiveSegments(cameraId, day).catch(() => null);
+          if (!isMountedRef.current) return;
+          const archived = archive?.segments || [];
+          setArchiveSegments(archived);
+          if (archived.length === 0) {
+            setSearchError('Aucun enregistrement trouvé pour cette date');
+          }
         }
       } catch (e) {
         if (!isMountedRef.current) return;
@@ -91,6 +114,7 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
   // Arrêter le playback en cours
   const stopPlayback = useCallback(async () => {
     stopWhep();
+    setArchiveUrl(null);
     setPlaying(false);
     setConnecting(false);
     setCurrentSegment(null);
@@ -107,6 +131,19 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
       handleSearch(cameraId, date);
     },
     [selectedCameraId, stopPlayback, handleSearch, date],
+  );
+
+  // Relecture d'un segment archivé sur le serveur (fMP4, lecteur natif).
+  const startArchivePlayback = useCallback(
+    (segment) => {
+      stopWhep();
+      setPlaying(false);
+      setConnecting(false);
+      setCurrentSegment(null);
+      setPlaybackError(null);
+      setArchiveUrl(api.getArchiveSegmentUrl(selectedCameraId, segment.start, segment.duration));
+    },
+    [stopWhep, selectedCameraId],
   );
 
   // Démarrer le playback d'un segment
@@ -321,10 +358,42 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
         </div>
       )}
 
+      {/* Archive du serveur */}
+      {archiveSegments.length > 0 && (
+        <div className="playback-panel__timeline-wrap">
+          <div className="playback-panel__timeline-header">
+            <Archive size={14} />
+            <span>
+              {archiveSegments.length} segment{archiveSegments.length > 1 ? 's' : ''} dans l'archive
+              du serveur
+            </span>
+          </div>
+          <div className="playback-panel__segments">
+            {archiveSegments.map((segment, i) => (
+              <Button
+                variant="ghost"
+                key={i}
+                className="playback-panel__segment-btn"
+                onClick={() => startArchivePlayback(segment)}
+              >
+                <Play size={12} />
+                <span>
+                  {formatArchiveTime(segment.start)} →{' '}
+                  {formatArchiveTime(segment.start, segment.duration)}
+                </span>
+                <span className="playback-panel__segment-size">
+                  {Math.max(1, Math.round(segment.duration / 60))} min
+                </span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Lecteur vidéo */}
       <div className="playback-panel__player" ref={playerRef}>
         <div className="playback-panel__frame" style={frameStyle || undefined}>
-          {!playing && !connecting && !currentSegment && (
+          {!playing && !connecting && !currentSegment && !archiveUrl && (
             <div className="playback-panel__placeholder">
               <Film size={48} style={{ opacity: 0.2 }} />
               <p>Sélectionnez une date, puis cliquez sur un segment pour lancer la relecture</p>
@@ -342,14 +411,25 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
               <span>{playbackError}</span>
             </div>
           )}
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted={false}
-            className="playback-panel__video"
-          />
-          {(playing || connecting || currentSegment) && (
+          {archiveUrl ? (
+            <video
+              key={archiveUrl}
+              src={archiveUrl}
+              controls
+              autoPlay
+              playsInline
+              className="playback-panel__video"
+            />
+          ) : (
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted={false}
+              className="playback-panel__video"
+            />
+          )}
+          {(playing || connecting || currentSegment) && !archiveUrl && (
             <div className="playback-panel__player-controls">
               <Tooltip content="Arrêter" position="bottom">
                 <Button
@@ -421,6 +501,13 @@ function parseTime(dateStr) {
   const match = dateStr.match(/(\d{2}):(\d{2}):(\d{2})$/);
   if (!match) return 0;
   return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+}
+
+// Heure locale d'un segment archivé (RFC3339). Avec `offsetSeconds`, on
+// affiche la fin du segment.
+function formatArchiveTime(isoStart, offsetSeconds = 0) {
+  const date = new Date(new Date(isoStart).getTime() + offsetSeconds * 1000);
+  return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatClock(totalSeconds) {

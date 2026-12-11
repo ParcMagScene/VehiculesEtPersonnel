@@ -7,14 +7,15 @@ import './PlaybackPanel.css';
 import { AlertCircle, Calendar, Clock, Film, Loader, Pause, Play, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, DateField, Select, Tooltip } from '@/design-system';
+import { Button, DateField, Tooltip } from '@/design-system';
 
 import { useVideoGridFit } from '../../hooks/useVideoGridFit';
 import { useWhepSession } from '../../hooks/useWhepSession';
 import api from '../../utils/api';
+import PlaybackCameraPicker from './PlaybackCameraPicker';
 
 const PlaybackPanel = ({ cameras, initialCameraId }) => {
-  const [selectedCameraId, setSelectedCameraId] = useState(() => initialCameraId || '');
+  const [selectedCameraId, setSelectedCameraId] = useState(() => Number(initialCameraId) || null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [recordings, setRecordings] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -60,27 +61,32 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
     [cameras],
   );
 
+  const selectedCamera = nvrCameras.find((c) => c.id === selectedCameraId) || null;
+
   // Rechercher les enregistrements
-  const handleSearch = useCallback(async () => {
-    if (!selectedCameraId || !date) return;
-    setSearching(true);
-    setSearchError(null);
-    setRecordings([]);
-    try {
-      const result = await api.getRecordings(selectedCameraId, date);
-      if (!isMountedRef.current) return;
-      setRecordings(result.recordings || []);
-      if ((result.recordings || []).length === 0) {
-        setSearchError('Aucun enregistrement trouvé pour cette date');
+  const handleSearch = useCallback(
+    async (cameraId = selectedCameraId, day = date) => {
+      if (!cameraId || !day) return;
+      setSearching(true);
+      setSearchError(null);
+      setRecordings([]);
+      try {
+        const result = await api.getRecordings(cameraId, day);
+        if (!isMountedRef.current) return;
+        setRecordings(result.recordings || []);
+        if ((result.recordings || []).length === 0) {
+          setSearchError('Aucun enregistrement trouvé pour cette date');
+        }
+      } catch (e) {
+        if (!isMountedRef.current) return;
+        const detail = e.response?.data?.detail;
+        setSearchError(detail ? `${e.message} : ${detail}` : e.message || 'Erreur de recherche');
+      } finally {
+        if (isMountedRef.current) setSearching(false);
       }
-    } catch (e) {
-      if (!isMountedRef.current) return;
-      const detail = e.response?.data?.detail;
-      setSearchError(detail ? `${e.message} : ${detail}` : e.message || 'Erreur de recherche');
-    } finally {
-      if (isMountedRef.current) setSearching(false);
-    }
-  }, [selectedCameraId, date]);
+    },
+    [selectedCameraId, date],
+  );
 
   // Arrêter le playback en cours
   const stopPlayback = useCallback(async () => {
@@ -91,6 +97,17 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
     setPaused(false);
     setPositionSec(0);
   }, [stopWhep]);
+
+  const handleSelectCamera = useCallback(
+    (cameraId) => {
+      if (!cameraId || cameraId === selectedCameraId) return;
+      stopPlayback();
+      setSelectedCameraId(cameraId);
+      setSearchError(null);
+      handleSearch(cameraId, date);
+    },
+    [selectedCameraId, stopPlayback, handleSearch, date],
+  );
 
   // Démarrer le playback d'un segment
   const startPlayback = useCallback(
@@ -201,14 +218,9 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
           <label>
             <Film size={14} /> Caméra
           </label>
-          <Select value={selectedCameraId} onChange={(e) => setSelectedCameraId(e.target.value)}>
-            <option value="">Sélectionner une caméra…</option>
-            {nvrCameras.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
+          <span className="playback-panel__camera">
+            {selectedCamera ? selectedCamera.name : 'Aucune caméra sélectionnée'}
+          </span>
         </div>
         <div className="playback-panel__field">
           <label>
@@ -225,6 +237,12 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
           <Loader size={16} className="spin" style={{ color: 'var(--accent)', marginLeft: 8 }} />
         )}
       </div>
+
+      <PlaybackCameraPicker
+        cameras={nvrCameras}
+        selectedId={selectedCameraId}
+        onSelect={handleSelectCamera}
+      />
 
       {searchError && (
         <div className="playback-panel__info">

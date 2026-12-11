@@ -139,18 +139,25 @@ même période, pour éviter des vignettes sans image.
 
 ## Ré-analyse d'un segment
 
-Relancer l'analyse du même segment remplace ses détections : la clé est le
-**nom** du fichier du segment (`segment_file`, sans dossier) et le décalage de
-départ (`segment_sec`, comparé avec une tolérance de ±0,5 s). Ni le format
-d'heure envoyé par le client, ni le dossier de l'archive n'entrent dans la
-comparaison. Deux départs à quelques millisecondes d'écart donnent donc une
-seule ligne, même s'ils encadrent le passage d'une seconde à l'autre.
+Une détection est une personne, à un instant, dans un fichier. Sa clé est la
+caméra, le **nom** du fichier (`segment_file`, sans dossier), l'heure de
+détection arrondie à la seconde et la boîte (arrondie au millième). Un index
+unique en base refuse un doublon.
 
-Les lignes écrites avant la colonne `segment_file` n'ont pas de clé. Une
-ré-analyse les efface quand leur heure de détection tombe dans la fenêtre
-analysée (départ + durée). Un déplacement de
-l'archive ne crée donc pas de doublon. Les lignes écrites avec l'ancien format
-(chemin complet) sont aussi effacées.
+Conséquences :
+
+- deux analyses du même fichier écrivent la même ligne, même si leur décalage
+  de départ diffère, et même si l'archive a changé de dossier ;
+- deux personnes dans la même image restent deux lignes : leurs boîtes sont
+  différentes ;
+- deux passages à des heures différentes restent deux lignes ;
+- les détections du fichier situées hors de la fenêtre analysée ne sont pas
+  effacées : une analyse qui rate une personne ne supprime plus l'ancienne
+  ligne, et la purge de 14 jours fait le ménage.
+
+Les lignes écrites avant la colonne `segment_file` n'ont pas de clé propre.
+Une ré-analyse les efface quand leur heure de détection tombe dans la fenêtre
+analysée (départ + durée).
 
 ## Limites connues
 

@@ -4,6 +4,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import logger from '../logger.js';
+import { detectionBox, detectionTime, segmentName } from '../videoDetections.js';
 
 export function runVideoMigrations(db) {
   // ─── 0. Position des caméras sur le plan du dépôt ───
@@ -223,6 +224,40 @@ export function runVideoMigrations(db) {
     }
   } catch (e) {
     logger.warn('Migration video_detections.segment_file:', e.message);
+  }
+
+  // ─── 5quater-ter. Clé naturelle d'une détection ───
+  //     Une détection = une personne, à un instant, dans un fichier. Les
+  //     lignes antérieures sont normalisées (nom seul, seconde ronde, boîte
+  //     arrondie), puis un index unique refuse un doublon.
+  try {
+    const rows = db
+      .prepare('SELECT id, detected_at, segment_file, bbox FROM video_detections')
+      .all();
+    const update = db.prepare(
+      `UPDATE video_detections SET detected_at = ?, segment_file = ?, bbox = ? WHERE id = ?`,
+    );
+    let fixed = 0;
+    for (const row of rows) {
+      const detectedAt = detectionTime(row.detected_at);
+      const segmentFile = segmentName(row.segment_file);
+      const box = detectionBox(row.bbox);
+      if (detectedAt !== row.detected_at || segmentFile !== row.segment_file || box !== row.bbox) {
+        update.run(detectedAt, segmentFile, box, row.id);
+        fixed += 1;
+      }
+    }
+    db.exec(`DELETE FROM video_detections
+      WHERE segment_file IS NOT NULL AND id NOT IN (
+        SELECT MIN(id) FROM video_detections
+        WHERE segment_file IS NOT NULL
+        GROUP BY camera_id, segment_file, detected_at, bbox)`);
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_video_detections_naturel
+      ON video_detections(camera_id, segment_file, detected_at, bbox)`);
+    if (fixed) logger.info(`  ✅ Migration video: ${fixed} detection(s) normalisee(s)`);
+    logger.info('  ✅ Migration video: cle naturelle des detections OK');
+  } catch (e) {
+    logger.warn('Migration video cle naturelle:', e.message);
   }
 
   // ─── 5quinquies. Tâches d'analyse (IA) ───

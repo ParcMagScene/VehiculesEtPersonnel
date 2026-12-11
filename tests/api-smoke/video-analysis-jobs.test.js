@@ -248,9 +248,12 @@ describe('ré-analyse du même segment', () => {
     db.prepare('SELECT COUNT(*) AS total FROM video_detections WHERE camera_id = ?').get(CAMERA_ID)
       .total;
 
+  // Heure de la personne renvoyée par le bouchon : certains tests la changent.
+  let personTime = person.detectedAt;
+
   before(async () => {
     ({ server, baseUrl } = await startServer({
-      analyze: async () => ({ frames: 30, events: [person] }),
+      analyze: async () => ({ frames: 30, events: [{ ...person, detectedAt: personTime }] }),
     }));
   });
 
@@ -284,30 +287,29 @@ describe('ré-analyse du même segment', () => {
     assert.equal(row.segment_sec, 20);
   });
 
-  it('remplace la ligne même si le dossier de l’archive a changé', async () => {
-    // Ancienne archive : la ligne garde le chemin complet. Le nom du fichier
-    // reste le même, donc la ré-analyse doit effacer cette ligne.
-    db.prepare('UPDATE video_detections SET segment_file = ? WHERE camera_id = ?').run(
-      '/ancienne/archive/cam-901-sub/2026-12-11_10-00-00-000001.mp4',
-      CAMERA_ID,
-    );
-    const { status, body } = await send(
-      baseUrl,
-      'POST',
-      `/api/video/cameras/${CAMERA_ID}/analyze`,
-      { start: '2026-12-11 10:00:20', duration: 60 },
-    );
-    assert.equal(status, 202);
-    await waitForJob(baseUrl, body.job.id, 'termine');
-    assert.equal(countDetections(), 1, 'une seule ligne pour le même nom de fichier');
-    const row = db
-      .prepare('SELECT * FROM video_detections WHERE camera_id = ? ORDER BY id DESC LIMIT 1')
-      .get(CAMERA_ID);
-    assert.equal(row.segment_file, '2026-12-11_10-00-00-000001.mp4');
+  it('écrit une seule ligne pour la même personne vue de deux départs', async () => {
+    // Deux analyses du même fichier, avec des départs différents : la même
+    // personne au même instant donne la même clé, donc une seule ligne.
+    for (const start of ['2026-12-11T10:00:10.5', '2026-12-11T10:00:50.5']) {
+      const { status, body } = await send(
+        baseUrl,
+        'POST',
+        `/api/video/cameras/${CAMERA_ID}/analyze`,
+        { start, duration: 60 },
+      );
+      assert.equal(status, 202);
+      await waitForJob(baseUrl, body.job.id, 'termine');
+      assert.equal(countDetections(), 1, `départ ${start} : une seule ligne attendue`);
+    }
   });
 
   it('garde les détections des autres segments', async () => {
-    const other = '2026-12-11T10:30:00';
+    // Un autre fichier est un autre segment : sa détection ne remplace rien.
+    await writeFile(
+      join(archiveDir, `cam-${CAMERA_ID}-sub`, '2026-12-11_10-30-00-000001.mp4'),
+      'segment factice',
+    );
+    const other = '2026-12-11T10:30:05';
     const { status, body } = await send(
       baseUrl,
       'POST',
@@ -356,33 +358,39 @@ describe('ré-analyse du même segment', () => {
     );
   });
 
-  it('garde deux lignes pour deux départs éloignés du même segment', async () => {
-    // Deux départs de plus d'une seconde visent des images différentes :
-    // la tolérance de 0,5 s ne doit pas les fusionner.
+  it('garde deux passages à des heures différentes', async () => {
+    // Deux passages réels dans le même fichier : deux heures, deux lignes.
     await writeFile(
       join(archiveDir, `cam-${CAMERA_ID}-sub`, '2026-12-11_12-00-00-000001.mp4'),
       'segment factice',
     );
-    for (const start of ['2026-12-11T12:00:10.5', '2026-12-11T12:00:12.5']) {
+    const rowsOf = () =>
+      db
+        .prepare(
+          `SELECT detected_at FROM video_detections
+           WHERE camera_id = ? AND segment_file = ?
+           ORDER BY detected_at`,
+        )
+        .all(CAMERA_ID, '2026-12-11_12-00-00-000001.mp4');
+    const passages = ['2026-12-11T12:00:20.000Z', '2026-12-11T12:01:40.000Z'];
+    for (const [pass, at] of passages.entries()) {
+      personTime = at;
       const { status, body } = await send(
         baseUrl,
         'POST',
         `/api/video/cameras/${CAMERA_ID}/analyze`,
-        { start, duration: 60 },
+        { start: '2026-12-11T12:00:10', duration: 120 },
       );
       assert.equal(status, 202);
       await waitForJob(baseUrl, body.job.id, 'termine');
+      assert.equal(rowsOf().length, pass + 1, `passage ${pass + 1} : une ligne de plus`);
     }
-    const rows = db
-      .prepare(
-        `SELECT segment_sec FROM video_detections
-         WHERE camera_id = ? AND segment_file = ?
-         ORDER BY segment_sec`,
-      )
-      .all(CAMERA_ID, '2026-12-11_12-00-00-000001.mp4');
-    assert.equal(rows.length, 2, 'deux lignes attendues');
-    assert.ok(Math.abs(rows[0].segment_sec - 10.5) < 1e-6, 'premier départ gardé');
-    assert.ok(Math.abs(rows[1].segment_sec - 12.5) < 1e-6, 'second départ gardé');
+    assert.deepEqual(
+      rowsOf().map((row) => row.detected_at),
+      passages,
+      'les deux heures sont gardées',
+    );
+    personTime = person.detectedAt;
   });
 
   it('efface une ligne sans nom de fichier tombée dans la fenêtre analysée', async () => {
@@ -430,5 +438,77 @@ describe('ré-analyse du même segment', () => {
       .prepare('SELECT * FROM video_detections WHERE camera_id = ? AND segment_file = ?')
       .all(CAMERA_ID, '2026-12-11_13-00-00-000001.mp4');
     assert.equal(rows.length, 1, 'la nouvelle ligne est écrite');
+  });
+});
+
+describe('migration de la clé naturelle', () => {
+  const legacyFile = '2026-12-11_09-14-00-000001.mp4';
+  const legacyKey = '2026-12-11T09:14:23.000Z';
+
+  const insertRow = () =>
+    db.prepare(
+      `INSERT INTO video_detections
+        (camera_id, label, track_id, detected_at, segment_start, segment_file, segment_sec,
+         score, bbox)
+       VALUES (?, 'person', ?, ?, '2026-12-11T09:14:00', ?, ?, ?, ?)`,
+    );
+
+  it('normalise une ligne ancienne et retire un doublon avant l’index', async () => {
+    const { runVideoMigrations } = await import('../../apps/api/migrations/video-v1.js');
+    // La table du test porte déjà l'index : on le retire pour poser un doublon
+    // écrit avant la clé naturelle (chemin complet, millisecondes, boîte brute).
+    db.exec('DROP INDEX IF EXISTS idx_video_detections_naturel');
+    const insert = insertRow();
+    const first = insert.run(
+      CAMERA_ID,
+      71,
+      '2026-12-11T09:14:22.687Z',
+      `/Users/ladmin/eM@g/archive/cam-${CAMERA_ID}-sub/${legacyFile}`,
+      22.687,
+      0.8,
+      '[190.1234,314.5678,117.9012,111.005]',
+    ).lastInsertRowid;
+    const second = insert.run(
+      CAMERA_ID,
+      72,
+      '2026-12-11T09:14:22.700Z',
+      `/autre/archive/cam-${CAMERA_ID}-sub/${legacyFile}`,
+      22.7,
+      0.9,
+      '[190.1232,314.5682,117.9012,111.0049]',
+    ).lastInsertRowid;
+
+    // C'est le démarrage de l'API.
+    runVideoMigrations(db);
+
+    const rows = db
+      .prepare('SELECT * FROM video_detections WHERE camera_id = ? AND detected_at = ?')
+      .all(CAMERA_ID, legacyKey);
+    assert.equal(rows.length, 1, 'un seul passage après normalisation');
+    assert.ok([first, second].includes(rows[0].id), 'une des deux lignes d’origine est gardée');
+    assert.equal(rows[0].segment_file, legacyFile, 'nom du fichier sans dossier');
+    assert.equal(rows[0].bbox, '[190.123,314.568,117.901,111.005]', 'boîte arrondie au millième');
+
+    const index = db
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_video_detections_naturel'`,
+      )
+      .get();
+    assert.ok(index, 'index unique recréé');
+
+    // La clé naturelle refuse maintenant un second passage identique.
+    assert.throws(
+      () =>
+        insert.run(
+          CAMERA_ID,
+          73,
+          legacyKey,
+          legacyFile,
+          23,
+          0.8,
+          '[190.123,314.568,117.901,111.005]',
+        ),
+      /UNIQUE/,
+    );
   });
 });

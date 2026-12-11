@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { readdir } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import db from './database.js';
@@ -41,6 +41,7 @@ import {
   listArchiveSegments,
   openArchiveSegment,
 } from './videoArchiveService.js';
+import { detectionBox, detectionTime, segmentName } from './videoDetections.js';
 import {
   buildPlaybackRtspUrl,
   buildRtspUrl,
@@ -1594,21 +1595,14 @@ export function setupVideoRoutes(
     logger.info(`🧹 IA: ${interrupted.changes} analyse(s) interrompue(s) par le redémarrage`);
   }
 
-  // Une ré-analyse du même segment remplace ses détections au lieu de les
-  // ajouter. Clé : nom du fichier (le dossier de l'archive est ignoré) et
-  // décalage de départ, avec 0,5 s de tolérance car deux départs à quelques
-  // millisecondes d'écart visent le même segment. Un arrondi laisserait un
-  // trou entre 0,499 et 0,501.
-  const SEGMENT_START_TOLERANCE_SEC = 0.5;
-
   /** Range les détections d'une analyse terminée. */
   const saveAnalysis = async (job, events) => {
-    const segment = basename(job.file_path);
-    db.prepare(
-      `DELETE FROM video_detections
-       WHERE camera_id = ? AND ABS(segment_sec - ?) <= ?
-         AND (segment_file = ? OR substr(segment_file, -length(?)) = ?)`,
-    ).run(job.camera_id, job.start_sec, SEGMENT_START_TOLERANCE_SEC, segment, segment, segment);
+    // Une détection est une personne, à un instant, dans un fichier. La clé
+    // est la caméra, le nom du fichier, l'heure arrondie à la seconde et la
+    // boîte : deux analyses du même fichier écrivent la même ligne, même si
+    // leur départ diffère, et deux personnes ou deux instants restent deux
+    // lignes. L'index unique de la table tranche.
+    const segment = segmentName(job.file_path);
     // Lignes écrites avant la colonne `segment_file` : pas de clé, donc on
     // efface celles dont l'heure tombe dans la fenêtre analysée.
     const startMs = new Date(job.start).getTime();
@@ -1628,7 +1622,7 @@ export function setupVideoRoutes(
         `DELETE FROM video_detections WHERE id IN (${stale.map(() => '?').join(', ')})`,
       ).run(...stale);
     }
-    const insert = db.prepare(`INSERT INTO video_detections
+    const insert = db.prepare(`INSERT OR REPLACE INTO video_detections
       (camera_id, label, track_id, detected_at, segment_start, segment_file, segment_sec,
        score, bbox, thumbnail)
       VALUES (?, 'person', ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -1643,12 +1637,12 @@ export function setupVideoRoutes(
       insert.run(
         job.camera_id,
         event.trackId,
-        event.detectedAt,
+        detectionTime(event.detectedAt),
         job.start,
         segment,
         job.start_sec,
         event.score,
-        JSON.stringify(event.bbox),
+        detectionBox(event.bbox),
         thumbnail,
       );
       saved += 1;

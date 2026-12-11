@@ -321,4 +321,38 @@ describe('ré-analyse du même segment', () => {
     await waitForJob(baseUrl, body.job.id, 'termine');
     assert.equal(countDetections(), 2, 'les deux segments restent enregistrés');
   });
+
+  it('regroupe deux départs séparés de quelques millisecondes', async () => {
+    // Le client peut envoyer 11:00:10 ou 11:00:10.013 pour le même segment.
+    // Les deux départs encadrent aussi le passage d'une seconde à l'autre :
+    // un arrondi laisserait deux lignes, une tolérance non.
+    await writeFile(
+      join(archiveDir, `cam-${CAMERA_ID}-sub`, '2026-12-11_11-00-00-000001.mp4'),
+      'segment factice',
+    );
+    const rowsOf = () =>
+      db
+        .prepare('SELECT * FROM video_detections WHERE camera_id = ? AND segment_file = ?')
+        .all(CAMERA_ID, '2026-12-11_11-00-00-000001.mp4');
+    const starts = [
+      '2026-12-11T11:00:10.013',
+      '2026-12-11T11:00:10.499',
+      '2026-12-11T11:00:10.501',
+    ];
+    for (const [pass, start] of starts.entries()) {
+      const { status, body } = await send(
+        baseUrl,
+        'POST',
+        `/api/video/cameras/${CAMERA_ID}/analyze`,
+        { start, duration: 60 },
+      );
+      assert.equal(status, 202);
+      await waitForJob(baseUrl, body.job.id, 'termine');
+      assert.equal(rowsOf().length, 1, `passage ${pass + 1} : une seule ligne attendue`);
+    }
+    assert.ok(
+      Math.abs(rowsOf()[0].segment_sec - 10.501) < 1e-6,
+      'la ligne garde le décalage réel du dernier passage',
+    );
+  });
 });

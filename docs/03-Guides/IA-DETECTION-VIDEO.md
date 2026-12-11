@@ -141,8 +141,10 @@ même période, pour éviter des vignettes sans image.
 
 Relancer l'analyse du même segment remplace ses détections : la clé est le
 **nom** du fichier du segment (`segment_file`, sans dossier) et le décalage de
-départ (`segment_sec`). Ni le format d'heure envoyé par le client, ni le
-dossier de l'archive n'entrent dans la comparaison. Un déplacement de
+départ (`segment_sec`, comparé avec une tolérance de ±0,5 s). Ni le format
+d'heure envoyé par le client, ni le dossier de l'archive n'entrent dans la
+comparaison. Deux départs à quelques millisecondes d'écart donnent donc une
+seule ligne, même s'ils encadrent le passage d'une seconde à l'autre. Un déplacement de
 l'archive ne crée donc pas de doublon. Les lignes écrites avec l'ancien format
 (chemin complet) sont aussi effacées.
 

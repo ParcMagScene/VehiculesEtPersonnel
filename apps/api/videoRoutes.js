@@ -1594,6 +1594,10 @@ export function setupVideoRoutes(
     logger.info(`🧹 IA: ${interrupted.changes} analyse(s) interrompue(s) par le redémarrage`);
   }
 
+  // Deux départs du même segment peuvent différer de quelques millisecondes :
+  // le décalage se compare donc avec cette tolérance.
+  const SEGMENT_START_TOLERANCE_SEC = 0.5;
+
   /** Range les détections d'une analyse terminée. */
   const saveAnalysis = async (job, events) => {
     // Une ré-analyse du même segment remplace ses détections au lieu de les
@@ -1601,12 +1605,17 @@ export function setupVideoRoutes(
     // elle ne dépend ni du format d'heure envoyé par le client, ni du dossier
     // de l'archive. Les lignes écrites avant ce changement gardent le chemin
     // complet : la comparaison porte sur la fin de la chaîne, donc le nom.
+    // Le décalage vient d'une heure client : deux départs à quelques
+    // millisecondes d'écart visent le même segment. Un arrondi laisserait un
+    // trou au passage d'une seconde à l'autre (0,499 et 0,501), donc la
+    // comparaison se fait avec une tolérance d'une demi-seconde.
     const segment = basename(String(job.file_path || ''));
+    const segmentSec = Number(job.start_sec) || 0;
     db.prepare(
       `DELETE FROM video_detections
-       WHERE camera_id = ? AND segment_sec = ?
+       WHERE camera_id = ? AND ABS(segment_sec - ?) <= ?
          AND (segment_file = ? OR substr(segment_file, -length(?)) = ?)`,
-    ).run(job.camera_id, job.start_sec, segment, segment, segment);
+    ).run(job.camera_id, segmentSec, SEGMENT_START_TOLERANCE_SEC, segment, segment, segment);
     const insert = db.prepare(`INSERT INTO video_detections
       (camera_id, label, track_id, detected_at, segment_start, segment_file, segment_sec,
        score, bbox, thumbnail)
@@ -1625,7 +1634,7 @@ export function setupVideoRoutes(
         event.detectedAt,
         job.start,
         segment,
-        job.start_sec,
+        segmentSec,
         event.score,
         JSON.stringify(event.bbox),
         thumbnail,

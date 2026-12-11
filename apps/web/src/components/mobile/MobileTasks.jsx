@@ -23,6 +23,7 @@ import usePullToRefresh from '../../hooks/usePullToRefresh';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import useSwipeAction from '../../hooks/useSwipeAction';
 import api from '../../utils/api';
+import { getTodayLocal } from '../../utils/dateUtils';
 import { refreshBus } from '../../utils/refresh-bus';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 import SwipeableRow from './SwipeableRow';
@@ -95,9 +96,7 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
 
   // Date cible : depuis le QR (initialDate) ou aujourd'hui sinon.
   const targetDate =
-    initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)
-      ? initialDate
-      : new Date().toISOString().slice(0, 10);
+    initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : getTodayLocal();
   const today = targetDate;
 
   // Résoudre le person_id lié au user courant
@@ -189,6 +188,7 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
         groups.set(key, {
           key,
           kind: 'section',
+          section: sec,
           label: info.label,
           emoji: info.emoji,
           color: info.color,
@@ -199,17 +199,42 @@ function MobileTasks({ currentUser, onBack, initialDate = null }) {
     groups.get(key).tasks.push(t);
   });
 
+  // Heure "HH:MM" d'une tâche, ou null si elle est absente.
+  const timeOf = (task) => {
+    const v = String(task.time || '')
+      .trim()
+      .slice(0, 5);
+    return /^\d{1,2}:\d{2}$/.test(v) ? v.padStart(5, '0') : null;
+  };
+
+  // Heure de la première tâche d'un groupe : sert à trier la journée.
+  const firstTimeOf = (g) => g.tasks.map(timeOf).filter(Boolean).sort()[0] || null;
+
   const orderedGroups = [...groups.values()];
   orderedGroups.forEach((g) => {
-    g.tasks.sort(
-      (a, b) => rankOf(a) - rankOf(b) || String(a.time || '').localeCompare(String(b.time || '')),
-    );
+    g.tasks.sort((a, b) => {
+      const ta = timeOf(a) || '99:99';
+      const tb = timeOf(b) || '99:99';
+      // Dans une affaire : ordre du workflow, puis heure.
+      if (g.kind === 'affaire') return rankOf(a) - rankOf(b) || ta.localeCompare(tb);
+      // Sans affaire : ordre chronologique, puis workflow.
+      return ta.localeCompare(tb) || rankOf(a) - rankOf(b);
+    });
   });
+  const isPriorityGroup = (g) => g.section === 'taches_prioritaires';
   orderedGroups.sort((a, b) => {
+    // "Prioritaires" reste en tête.
+    if (isPriorityGroup(a) !== isPriorityGroup(b)) return isPriorityGroup(a) ? -1 : 1;
+    // Puis par heure de première tâche ; sans heure, le groupe passe après.
+    const ta = firstTimeOf(a);
+    const tb = firstTimeOf(b);
+    if (ta !== tb) {
+      if (!ta) return 1;
+      if (!tb) return -1;
+      return ta.localeCompare(tb);
+    }
     if (a.kind !== b.kind) return a.kind === 'affaire' ? -1 : 1;
-    const ra = Math.min(...a.tasks.map(rankOf));
-    const rb = Math.min(...b.tasks.map(rankOf));
-    return ra - rb || a.label.localeCompare(b.label);
+    return a.label.localeCompare(b.label);
   });
   const doneCount = tasks.filter((t) => t.status === STATUS.DONE).length;
   const totalCount = tasks.length;

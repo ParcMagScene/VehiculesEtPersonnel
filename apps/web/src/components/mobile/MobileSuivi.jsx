@@ -7,6 +7,7 @@ import { Button, Input, Select, Spinner, Textarea } from '@/design-system';
 
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import api from '../../utils/api';
+import { getTodayLocal } from '../../utils/dateUtils';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
 const STATUS_MAP = {
@@ -38,9 +39,7 @@ function MobileSuivi({ currentUser, initialDate = null, initialPersonId = null }
 
   // Date à charger : QR > aujourd'hui (validée YYYY-MM-DD)
   const targetDate =
-    initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)
-      ? initialDate
-      : new Date().toISOString().slice(0, 10);
+    initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : getTodayLocal();
 
   // Résoudre le person_id lié au user courant si pas fourni explicitement
   useEffect(() => {

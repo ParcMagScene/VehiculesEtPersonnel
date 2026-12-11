@@ -26,6 +26,14 @@ export const formatLocalDate = (date) => {
 };
 
 /**
+ * Date du jour au format YYYY-MM-DD, en heure locale.
+ * `toISOString()` renvoie l'heure UTC : entre 00:00 et 02:00 en France,
+ * il donne la veille. Ce helper evite ce decalage.
+ * @returns {string} Date locale du jour, YYYY-MM-DD
+ */
+export const getTodayLocal = () => formatLocalDate(new Date());
+
+/**
  * Capitalise intelligemment un texte en détectant les noms propres
  * @param {string} text - Le texte à capitaliser
  * @returns {string} Texte avec première lettre en majuscule et noms propres capitalisés

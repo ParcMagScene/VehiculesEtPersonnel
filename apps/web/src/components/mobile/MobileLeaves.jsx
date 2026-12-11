@@ -37,14 +37,29 @@ function MobileLeaves({ currentUser, onBack }) {
   const [selectedLeave, setSelectedLeave] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // all | pending | accepted | refused
+  const [personId, setPersonId] = useState(null);
   const isAdmin = currentUser?.role === ROLES.ADMIN || currentUser?.role === ROLES.MANAGER;
+
+  // Fiche personnel du compte, et non l'id utilisateur (sinon la demande part sur un collègue).
+  useEffect(() => {
+    if (!currentUser) return;
+    (async () => {
+      try {
+        const persons = await api.getPersons();
+        const me = persons.find((p) => p.userId === currentUser.id || p.user_id === currentUser.id);
+        if (me) setPersonId(me.id);
+      } catch (e) {
+        console.error('Erreur résolution personne:', e);
+      }
+    })();
+  }, [currentUser]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [myLeaves, bal] = await Promise.all([
         api.getMyLeaves().catch(() => []),
-        api.getLeaveBalances({ personId: currentUser?.id }).catch(() => []),
+        personId ? api.getLeaveBalances({ personId }).catch(() => []) : [],
       ]);
       setLeaves(Array.isArray(myLeaves) ? myLeaves : []);
       setBalances(Array.isArray(bal) ? bal : []);
@@ -61,7 +76,7 @@ function MobileLeaves({ currentUser, onBack }) {
       console.error('Erreur chargement congés:', e);
     }
     setLoading(false);
-  }, [currentUser, isAdmin]);
+  }, [personId, isAdmin]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
@@ -170,7 +185,7 @@ function MobileLeaves({ currentUser, onBack }) {
           <h2>Nouvelle demande</h2>
         </div>
         <LeaveForm
-          currentUser={currentUser}
+          personId={personId}
           onCreated={handleLeaveCreated}
           onCancel={() => setView('list')}
         />
@@ -397,7 +412,7 @@ function LeaveCard({ leave, onClick }) {
 }
 
 // ─── Formulaire de demande ────────────────────────────────
-function LeaveForm({ currentUser, onCreated, onCancel }) {
+function LeaveForm({ personId, onCreated, onCancel }) {
   const [leaveType, setLeaveType] = useState('conge_paye');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -439,6 +454,10 @@ function LeaveForm({ currentUser, onCreated, onCancel }) {
   }, [startDate, endDate, startHalf, endHalf]);
 
   const handleSubmit = async () => {
+    if (!personId) {
+      setError('Aucune fiche personnel liée à votre compte. Contactez un administrateur.');
+      return;
+    }
     if (!startDate || !endDate) {
       setError('Dates obligatoires');
       return;
@@ -452,7 +471,7 @@ function LeaveForm({ currentUser, onCreated, onCancel }) {
     setError('');
     try {
       await api.createLeaveRequest({
-        personId: currentUser?.id,
+        personId,
         leaveType,
         startDate,
         endDate,

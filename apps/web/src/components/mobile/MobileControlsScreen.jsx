@@ -9,6 +9,7 @@ import { Button, DateField, InlineAlert, Spinner, Textarea } from '@/design-syst
 
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
+import { getTodayLocal } from '../../utils/dateUtils';
 
 const STATUS_LABELS = {
   A_FAIRE: 'À faire',
@@ -27,7 +28,7 @@ const STATUS_FG = {
 };
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return getTodayLocal();
 }
 
 export default function MobileControlsScreen({ entityType, entityId, entityLabel, onBack }) {

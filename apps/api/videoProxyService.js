@@ -249,22 +249,43 @@ export function removeSession(token) {
   activeSessions.delete(token);
 }
 
+/**
+ * Passe une URL RTSP sur le sous-flux de la caméra.
+ * Dahua : subtype=1. Hikvision : canal 02 au lieu de 01.
+ * Le sous-flux est en H.264 sans B-frames : MediaMTX peut le publier en WebRTC,
+ * alors qu'il refuse le flux principal quand celui-ci contient des B-frames.
+ */
+export function toSubStreamUrl(rawUrl) {
+  if (!rawUrl) return rawUrl;
+  let url = rawUrl;
+  if (/[?&]subtype=\d/.test(url)) {
+    url = url.replace(/([?&]subtype=)\d/, '$11');
+  } else if (/\/Streaming\/Channels\/(\d+)01(\b|\/|\?|$)/.test(url)) {
+    url = url.replace(/(\/Streaming\/Channels\/\d+)01(\b|\/|\?|$)/, '$102$2');
+  }
+  return url;
+}
+
 // ── Construire l'URL RTSP ──
 export function buildRtspUrl(camera, password) {
   if (camera.rtsp_url) {
     if (!/^rtsp[s]?:\/\//.test(camera.rtsp_url))
       throw new Error('rtsp_url doit commencer par rtsp:// ou rtsps://');
+    // Le profil choisi dans la fiche s'applique aussi à une URL personnalisée :
+    // sinon le sous-flux ne change rien et le direct garde ses B-frames.
+    const baseUrl =
+      camera.stream_profile === 'sub' ? toSubStreamUrl(camera.rtsp_url) : camera.rtsp_url;
     // Une URL personnalisée peut contenir d'anciens identifiants. Dès qu'un
     // mot de passe est fourni (saisie UI ou mot de passe chiffré en base), il
     // doit remplacer celui de l'URL, sinon une rotation de mot de passe reste
     // sans effet et MediaMTX continue de renvoyer 401.
     if (password) {
-      const url = new URL(camera.rtsp_url);
+      const url = new URL(baseUrl);
       url.username = camera.username || url.username;
       url.password = password;
       return url.toString();
     }
-    return camera.rtsp_url;
+    return baseUrl;
   }
   if (isBlockedIP(camera.ip)) throw new Error('Adresse IP bloquée (SSRF)');
   const port = camera.rtsp_port || 554;
@@ -341,6 +362,30 @@ export function parseStreamName(name, prefix = currentPrefix()) {
 export async function registerStreamInProxy(cameraId, rtspUrl) {
   const streamName = streamNameFor(cameraId);
   try {
+    // Lire le path existant avant toute écriture : chaque PATCH recharge la
+    // configuration MediaMTX, redémarre la source et coupe les sessions WebRTC
+    // en cours (image figée puis retour). Une source identique ne doit donc
+    // provoquer aucune écriture.
+    const current = await fetch(`${MEDIAMTX_API}/v3/config/paths/get/${streamName}`, {
+      headers: mtxHeaders(),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (current.ok) {
+      const config = await current.json().catch(() => null);
+      if (config && config.source === rtspUrl) return true;
+      const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${streamName}`, {
+        method: 'PATCH',
+        headers: mtxHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ source: rtspUrl }),
+      });
+      if (!res.ok) {
+        logger.warn(`MediaMTX: impossible de mettre à jour ${streamName}: ${res.status}`);
+        return false;
+      }
+      logger.info(`📹 Stream ${streamName} mis à jour dans MediaMTX`);
+      return true;
+    }
+
     // Ajouter le path dans MediaMTX via son API
     const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/add/${streamName}`, {
       method: 'POST',
@@ -355,16 +400,8 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
       }),
     });
     if (!res.ok) {
-      // Path déjà existant : MediaMTX expose `patch` (et non `edit`, qui répond 404).
-      const res2 = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${streamName}`, {
-        method: 'PATCH',
-        headers: mtxHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ source: rtspUrl }),
-      });
-      if (!res2.ok) {
-        logger.warn(`MediaMTX: impossible d'enregistrer ${streamName}: ${res2.status}`);
-        return false;
-      }
+      logger.warn(`MediaMTX: impossible d'enregistrer ${streamName}: ${res.status}`);
+      return false;
     }
     logger.info(`📹 Stream ${streamName} enregistré dans MediaMTX`);
     return true;
@@ -539,15 +576,246 @@ export async function whepDelete(sessionLocation) {
 }
 
 // ── Snapshot via HTTP ──
+// ── Captures instantanées ──
+// Dahua (et d'autres NVR) refusent l'accès HTTP au compte de la caméra.
+// Chaque refus compte comme un échec de connexion et, au bout de quelques
+// essais, le NVR verrouille le compte : le RTSP renvoie alors 401 et le
+// direct échoue (« Source RTSP injoignable »). On négocie donc Digest, puis
+// on met la caméra en pause après un refus pour arrêter d'insister.
+const HTTP_AUTH_COOLDOWN_MS =
+  Number(process.env.VIDEO_SNAPSHOT_AUTH_COOLDOWN_MS || process.env.VIDEO_HTTP_AUTH_COOLDOWN_MS) ||
+  10 * 60 * 1000;
+// Un 401 isolé est courant (nonce expiré). La pause n'arrive qu'après
+// plusieurs refus consécutifs, pour ne pas priver l'aperçu sans raison.
+const HTTP_AUTH_MAX_FAILURES = 3;
+const httpAuthState = new Map();
+
+/** Vrai si la caméra est en pause après trop de refus d'authentification. */
+function isHttpAuthPaused(key) {
+  const state = httpAuthState.get(key);
+  return !!state && Date.now() < state.until;
+}
+
+/** Compte un refus ; au troisième d'affilée, met la caméra en pause. */
+function noteHttpAuthRefusal(key, label) {
+  const state = httpAuthState.get(key) || { failures: 0, until: 0 };
+  state.failures += 1;
+  if (state.failures >= HTTP_AUTH_MAX_FAILURES) {
+    state.until = Date.now() + HTTP_AUTH_COOLDOWN_MS;
+    state.failures = 0;
+    const minutes = Math.round(HTTP_AUTH_COOLDOWN_MS / 60000);
+    logger.warn(
+      `${label}: accès HTTP refusé — pause ${minutes} min pour ne pas verrouiller le compte`,
+    );
+  }
+  httpAuthState.set(key, state);
+}
+
+/** Efface les refus après une requête acceptée. */
+function clearHttpAuthFailure(key) {
+  httpAuthState.delete(key);
+}
+
+/**
+ * Requête HTTP avec négociation Digest (repli Basic).
+ * Dahua refuse le Basic seul : sans Digest, chaque appel compte comme un
+ * échec de connexion et finit par verrouiller le compte du NVR.
+ */
+async function requestWithDigest(
+  url,
+  {
+    method = 'GET',
+    headers = {},
+    body = null,
+    user,
+    password,
+    timeoutMs = 5000,
+    preferBasic = false,
+  } = {},
+) {
+  const basic = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+  const send = async (extraHeaders) => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        method,
+        headers: { ...headers, ...extraHeaders },
+        body,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+
+  // Certaines routes du NVR (ptz.cgi) acceptent Basic et refusent Digest :
+  // on envoie donc Basic d'abord quand l'appelant le demande, pour éviter un
+  // aller-retour 401 inutile. Les captures font l'inverse (Digest seul).
+  let res = await send(preferBasic ? { Authorization: basic } : {});
+  if (res.status !== 401) return res;
+
+  const challenge = res.headers.get('www-authenticate') || '';
+  const target = new URL(url);
+  const authHeaders = /^digest/i.test(challenge)
+    ? {
+        Authorization: buildDigestAuthorization({
+          method,
+          uri: target.pathname + target.search,
+          user,
+          password,
+          challenge: parseDigestChallenge(challenge),
+        }),
+      }
+    : { Authorization: basic };
+  res = await send(authHeaders);
+  return res;
+}
+
+// Le NVR n'accepte que quelques connexions HTTP à la fois : au-delà, les
+// requêtes échouent (« fetch failed ») et les miniatures restent vides.
+const SNAPSHOT_MAX_CONCURRENT = 1;
+const SNAPSHOT_GAP_MS = 150;
+const SNAPSHOT_CACHE_MS = 5000;
+let snapshotActive = 0;
+const snapshotQueue = [];
+const snapshotCache = new Map();
+
+/** Exécute une capture en limitant le nombre de requêtes simultanées. */
+function withSnapshotSlot(task) {
+  return new Promise((resolve, reject) => {
+    const run = () => {
+      snapshotActive += 1;
+      const release = () => {
+        snapshotActive -= 1;
+        const next = snapshotQueue.shift();
+        if (next) next();
+      };
+      task().then(
+        (value) => {
+          release();
+          resolve(value);
+        },
+        (error) => {
+          release();
+          reject(error);
+        },
+      );
+    };
+    if (snapshotActive < SNAPSHOT_MAX_CONCURRENT) run();
+    else snapshotQueue.push(run);
+  });
+}
+
+/** Décode un en-tête WWW-Authenticate: Digest en objet. */
+export function parseDigestChallenge(header) {
+  const params = {};
+  const body = String(header || '').replace(/^Digest\s+/i, '');
+  const re = /(\w+)=(?:"([^"]*)"|([^,]*))/g;
+  let match;
+  while ((match = re.exec(body))) {
+    params[match[1].toLowerCase()] = match[2] !== undefined ? match[2] : match[3].trim();
+  }
+  return params;
+}
+
+/** Construit l'en-tête Authorization: Digest (MD5, qop=auth si proposé). */
+export function buildDigestAuthorization({ method, uri, user, password, challenge }) {
+  const md5 = (value) => crypto.createHash('md5').update(value).digest('hex');
+  const realm = challenge.realm || '';
+  const nonce = challenge.nonce || '';
+  const qop = String(challenge.qop || '')
+    .split(',')
+    .map((value) => value.trim())
+    .find((value) => value === 'auth');
+  const nc = '00000001';
+  const cnonce = crypto.randomBytes(8).toString('hex');
+  const ha1 = md5(`${user}:${realm}:${password}`);
+  const ha2 = md5(`${method}:${uri}`);
+  const response = qop
+    ? md5(`${ha1}:${nonce}:${nc}:${cnonce}:${qop}:${ha2}`)
+    : md5(`${ha1}:${nonce}:${ha2}`);
+
+  const parts = [
+    `username="${user}"`,
+    `realm="${realm}"`,
+    `nonce="${nonce}"`,
+    `uri="${uri}"`,
+    `response="${response}"`,
+    'algorithm=MD5',
+  ];
+  if (challenge.opaque) parts.push(`opaque="${challenge.opaque}"`);
+  if (qop) parts.push(`qop=${qop}`, `nc=${nc}`, `cnonce="${cnonce}"`);
+  return `Digest ${parts.join(', ')}`;
+}
+
+/**
+ * Une requête de capture avec négociation Digest (repli Basic).
+ * Retourne { buffer, contentType }, { authRefused: true } ou null.
+ */
+async function requestSnapshotImage(url, user, password) {
+  const basic = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+  const send = async (headers) => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      return await fetch(url, { headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+
+  let res = await send({});
+  if (res.status === 401) {
+    const challenge = res.headers.get('www-authenticate') || '';
+    const target = new URL(url);
+    const headers = /^digest/i.test(challenge)
+      ? {
+          Authorization: buildDigestAuthorization({
+            method: 'GET',
+            uri: target.pathname + target.search,
+            user,
+            password,
+            challenge: parseDigestChallenge(challenge),
+          }),
+        }
+      : { Authorization: basic };
+    res = await send(headers);
+  }
+
+  if (res.status === 401 || res.status === 403) return { authRefused: true };
+  if (!res.ok) return null;
+
+  const contentType = res.headers.get('content-type') || 'image/jpeg';
+  if (!contentType.startsWith('image/')) {
+    const text = await res.text().catch(() => '');
+    return { authRefused: /invalid authority|not authori[sz]ed/i.test(text) };
+  }
+  const buffer = Buffer.from(await res.arrayBuffer());
+  return { buffer, contentType };
+}
+
 export async function fetchSnapshot(camera, password) {
   const brand = (camera.brand || '').toLowerCase();
   const user = camera.username || 'admin';
   const pass = password || '';
   const ip = camera.ip;
   const httpPort = camera.http_port || 80;
-  const ch = camera.channel || 1;
+  // Le canal réel est celui de l'URL RTSP : la colonne `channel` vaut souvent 1
+  // pour toutes les caméras d'un NVR, ce qui renvoyait l'image du canal 1.
+  const ch = extractDahuaChannel(camera) ?? camera.channel ?? 1;
 
-  // Chemin par defaut selon la marque.
+  const cooldownKey = camera.id ?? `${ip}:${httpPort}:${ch}`;
+  if (isHttpAuthPaused(cooldownKey)) return null;
+
+  // Une même miniature est demandée plusieurs fois par écran : un cache très
+  // court évite d'inonder le NVR, qui coupe les connexions en rafale.
+  const cached = snapshotCache.get(cooldownKey);
+  if (cached && Date.now() - cached.at < SNAPSHOT_CACHE_MS) {
+    return { buffer: cached.buffer, contentType: cached.contentType };
+  }
+
+  // Chemin par défaut selon la marque.
   let defaultPath;
   if (brand.includes('hikvision') || brand.includes('ezviz')) {
     defaultPath = `/ISAPI/Streaming/channels/${ch}01/picture`;
@@ -559,36 +827,30 @@ export async function fetchSnapshot(camera, password) {
     defaultPath = '/snapshot.jpg';
   }
 
-  // Un chemin personnalise peut etre faux (marque changee, chemin recopie).
-  // On l essaie d abord, puis le chemin par defaut de la marque.
+  // Un chemin personnalisé peut être faux (marque changée, chemin recopié).
+  // On l'essaie d'abord, puis le chemin par défaut de la marque.
   const paths = camera.snapshot_path
     ? [camera.snapshot_path, defaultPath].filter(
         (path, index, list) => list.indexOf(path) === index,
       )
     : [defaultPath];
 
-  const authHeader = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
-
   for (const path of paths) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const url = `http://${ip}:${httpPort}${path}`;
     try {
-      const res = await fetch(`http://${ip}:${httpPort}${path}`, {
-        headers: { Authorization: authHeader },
-        signal: controller.signal,
+      const result = await withSnapshotSlot(async () => {
+        await new Promise((resolve) => setTimeout(resolve, SNAPSHOT_GAP_MS));
+        return requestSnapshotImage(url, user, pass);
       });
-      clearTimeout(timeout);
-      if (!res.ok) continue;
-      const contentType = res.headers.get('content-type') || 'image/jpeg';
-      // Certains NVR repondent 200 avec un message texte au lieu d une image.
-      if (!contentType.startsWith('image/')) {
-        logger.warn(`Snapshot refuse par ${camera.name} (${path}): ${contentType}`);
-        continue;
+      if (!result) continue;
+      if (result.authRefused) {
+        noteHttpAuthRefusal(cooldownKey, `Snapshot ${camera.name}`);
+        return null;
       }
-      const buffer = Buffer.from(await res.arrayBuffer());
-      return { buffer, contentType };
+      clearHttpAuthFailure(cooldownKey);
+      snapshotCache.set(cooldownKey, { ...result, at: Date.now() });
+      return result;
     } catch (e) {
-      clearTimeout(timeout);
       logger.warn(`Snapshot failed for ${camera.name} (${path}): ${e.message}`);
     }
   }
@@ -602,16 +864,20 @@ export async function sendPTZCommand(camera, password, command, speed = 1) {
   const pass = password || '';
   const ip = camera.ip;
   const httpPort = camera.http_port || 80;
-  const authHeader = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
+  const authKey = `ptz:${camera.id ?? `${ip}:${httpPort}`}`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  // Même règle que les captures : un refus répété verrouille le compte du NVR,
+  // donc on n'insiste pas et le direct reste disponible.
+  if (isHttpAuthPaused(authKey)) {
+    logger.warn(`PTZ ${command} ignoré pour ${camera.name}: accès HTTP en pause`);
+    return false;
+  }
 
   try {
     let url,
       method = 'GET',
       body = null,
-      headers = { Authorization: authHeader };
+      headers = {};
 
     if (brand.includes('dahua') || brand.includes('amcrest')) {
       // Dahua CGI PTZ
@@ -651,11 +917,23 @@ export async function sendPTZCommand(camera, password, command, speed = 1) {
       url = `http://${ip}:${httpPort}/ptz/${codeMap[command] || 'stop'}?speed=${speed}`;
     }
 
-    const res = await fetch(url, { method, headers, body, signal: controller.signal });
-    clearTimeout(timeout);
+    const res = await requestWithDigest(url, {
+      method,
+      headers,
+      body,
+      user,
+      password: pass,
+      timeoutMs: 5000,
+      preferBasic: true,
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      noteHttpAuthRefusal(authKey, `PTZ ${camera.name}`);
+      return false;
+    }
+    clearHttpAuthFailure(authKey);
     return res.ok;
   } catch (e) {
-    clearTimeout(timeout);
     logger.warn(`PTZ command ${command} failed for ${camera.name}: ${e.message}`);
     return false;
   }

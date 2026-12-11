@@ -355,4 +355,33 @@ describe('ré-analyse du même segment', () => {
       'la ligne garde le décalage réel du dernier passage',
     );
   });
+
+  it('garde deux lignes pour deux départs éloignés du même segment', async () => {
+    // Deux départs de plus d'une seconde visent des images différentes :
+    // la tolérance de 0,5 s ne doit pas les fusionner.
+    await writeFile(
+      join(archiveDir, `cam-${CAMERA_ID}-sub`, '2026-12-11_12-00-00-000001.mp4'),
+      'segment factice',
+    );
+    for (const start of ['2026-12-11T12:00:10.5', '2026-12-11T12:00:12.5']) {
+      const { status, body } = await send(
+        baseUrl,
+        'POST',
+        `/api/video/cameras/${CAMERA_ID}/analyze`,
+        { start, duration: 60 },
+      );
+      assert.equal(status, 202);
+      await waitForJob(baseUrl, body.job.id, 'termine');
+    }
+    const rows = db
+      .prepare(
+        `SELECT segment_sec FROM video_detections
+         WHERE camera_id = ? AND segment_file = ?
+         ORDER BY segment_sec`,
+      )
+      .all(CAMERA_ID, '2026-12-11_12-00-00-000001.mp4');
+    assert.equal(rows.length, 2, 'deux lignes attendues');
+    assert.ok(Math.abs(rows[0].segment_sec - 10.5) < 1e-6, 'premier départ gardé');
+    assert.ok(Math.abs(rows[1].segment_sec - 12.5) < 1e-6, 'second départ gardé');
+  });
 });

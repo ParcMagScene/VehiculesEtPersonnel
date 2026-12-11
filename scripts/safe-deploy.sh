@@ -108,6 +108,22 @@ else
   echo "   ⚠️  L'API ne répond pas correctement (HTTP ${HEALTH_STATUS:-inconnu}) — vérifiez pm2 logs vehicules-backend"
 fi
 
+# 6ter. Proxy vidéo (MediaMTX) : l'API peut répondre alors que le proxy est
+# arrêté. Le module vidéo serait alors mort sans aucune alerte. On interroge
+# l'API du proxy avec le compte du backend.
+echo ""
+echo "🎥 Contrôle du proxy vidéo (MediaMTX)..."
+MTX_USER=$(grep -E '^MEDIAMTX_USER=' "$PROJ_DIR/apps/api/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+MTX_PASS=$(grep -E '^MEDIAMTX_PASSWORD=' "$PROJ_DIR/apps/api/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+MTX_STATUS=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -u "$MTX_USER:$MTX_PASS" \
+  http://127.0.0.1:9997/v3/config/paths/list 2>/dev/null || echo "000")
+if [ "$MTX_STATUS" = "200" ]; then
+  echo "   ✅ Proxy vidéo opérationnel (API 127.0.0.1:9997, HTTP 200)"
+else
+  echo "   ⚠️  Proxy vidéo injoignable ou refusé (HTTP ${MTX_STATUS}) — pm2 restart mediamtx ; pm2 logs mediamtx"
+  echo "       Sans proxy, les caméras ne s'affichent plus (le reste de l'application fonctionne)."
+fi
+
 # 6bis. Client TV : le scheduler servi doit rester autonome
 # La route `/tv-client/pollScheduler.js` renvoie un fichier tel quel au
 # navigateur du kiosque, qui n'a ni bundler ni résolution de modules hors de

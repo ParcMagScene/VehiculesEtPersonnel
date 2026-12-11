@@ -12,6 +12,7 @@ import {
   contactsImportSchema,
   supplierSchema,
   validate,
+  validateParams,
 } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
 
@@ -345,7 +346,7 @@ export function setupAnnuaireClientsRoutes(app, authenticateToken, requireAdmin)
     '/api/annuaire/clients/:id',
     authenticateToken,
     requireAnnuaireWrite,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     validate(clientSchema),
     (req, res) => {
       try {
@@ -426,7 +427,7 @@ export function setupAnnuaireClientsRoutes(app, authenticateToken, requireAdmin)
     '/api/annuaire/clients/:id',
     authenticateToken,
     requireAdmin,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     (req, res) => {
       try {
         // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
@@ -604,7 +605,7 @@ export function setupAnnuaireSuppliersRoutes(app, authenticateToken, requireAdmi
     '/api/annuaire/suppliers/:id',
     authenticateToken,
     requireAnnuaireWrite,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     validate(supplierSchema),
     (req, res) => {
       try {
@@ -687,7 +688,7 @@ export function setupAnnuaireSuppliersRoutes(app, authenticateToken, requireAdmi
     '/api/annuaire/suppliers/:id',
     authenticateToken,
     requireAdmin,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     (req, res) => {
       try {
         // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)
@@ -1153,7 +1154,7 @@ export function setupAnnuaireContactsRoutes(app, authenticateToken, requireAdmin
     '/api/annuaire/contacts/:id',
     authenticateToken,
     requireAdmin,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     (req, res) => {
       try {
         // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)

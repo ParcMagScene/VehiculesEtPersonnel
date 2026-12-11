@@ -10,6 +10,7 @@ import { verifyTvToken } from './middleware/tvAuth.js';
 import { validate } from './schemas/imports.js';
 import {
   cameraCreateSchema,
+  cameraTestSchema,
   cameraUpdateSchema,
   playbackSchema,
   presetCreateSchema,
@@ -813,25 +814,71 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   );
 
   // POST /api/video/cameras/:id/test — Tester la connexion
+  // Les valeurs du formulaire passent dans le corps : on teste ce que
+  // l'utilisateur voit à l'écran, sans devoir enregistrer la caméra d'abord.
   app.post('/api/video/cameras/:id/test', authenticateToken, requireAdmin, (req, res) => {
     (async () => {
       try {
         const id = parseInt(req.params.id, 10);
         if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
 
+        // Validation directe : `validate()` ne reconnaît pas les schémas zod au
+        // runtime (il teste `_type`, absent depuis zod 4).
+        const parsed = cameraTestSchema.safeParse(req.body || {});
+        if (!parsed.success) {
+          return res.status(400).json({
+            success: false,
+            error: 'Données invalides',
+            details: parsed.error.issues.map((issue) => ({
+              path: issue.path.join('.'),
+              message: issue.message,
+            })),
+          });
+        }
+        const body = parsed.data;
+
         const camera = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
         if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
 
-        const pwd = decryptPassword(camera.password_encrypted) || '';
-        const snapshot = await fetchSnapshot(camera, pwd);
+        // Surcharges : seulement les champs remplis dans le formulaire.
+        const overrides = {};
+        for (const key of [
+          'ip',
+          'brand',
+          'model',
+          'rtsp_url',
+          'rtsp_port',
+          'http_port',
+          'channel',
+          'username',
+          'snapshot_path',
+          'stream_profile',
+        ]) {
+          const value = body[key];
+          if (value !== undefined && value !== '') overrides[key] = value;
+        }
+        const hasOverrides = Object.keys(overrides).length > 0;
+        const target = hasOverrides ? { ...camera, ...overrides } : camera;
 
+        // Mot de passe : celui du formulaire s'il est rempli, sinon celui en base.
+        const pwd =
+          typeof body.password === 'string' && body.password
+            ? body.password
+            : decryptPassword(camera.password_encrypted) || '';
+
+        const snapshot = await fetchSnapshot(target, pwd);
         const newStatus = snapshot ? 'online' : 'error';
-        db.prepare(`UPDATE cameras SET status = ?, last_seen = datetime('now') WHERE id = ?`).run(
-          newStatus,
-          id,
-        );
 
-        res.json({ reachable: !!snapshot, status: newStatus });
+        // On n'écrit le statut que si l'on teste la fiche enregistrée : un test
+        // depuis le formulaire ne doit pas changer l'état en base.
+        if (!hasOverrides) {
+          db.prepare(`UPDATE cameras SET status = ?, last_seen = datetime('now') WHERE id = ?`).run(
+            newStatus,
+            id,
+          );
+        }
+
+        res.json({ reachable: !!snapshot, status: newStatus, usedFormValues: hasOverrides });
       } catch (error) {
         logger.error('POST test:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur' });

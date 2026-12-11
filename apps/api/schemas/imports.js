@@ -344,7 +344,17 @@ export const contactSchema = z
 // ── Middleware factory de validation Zod ──
 export function validate(schemaOrConfig) {
   // Support both: validate(schema) and validate({ params: schema, body: schema })
-  const isConfig = schemaOrConfig && typeof schemaOrConfig === 'object' && !schemaOrConfig._type;
+  //
+  // Un schéma zod se reconnaît à sa méthode `safeParse`. On ne peut pas tester
+  // `_type` : cette propriété n'existe qu'au typage et zod 4 ne la produit plus
+  // à l'exécution. Le test précédent prenait donc tout schéma pour un objet de
+  // configuration, et le corps passait sans validation.
+  const isSchema = typeof schemaOrConfig?.safeParse === 'function';
+  const isConfig =
+    !isSchema &&
+    schemaOrConfig &&
+    typeof schemaOrConfig === 'object' &&
+    Boolean(schemaOrConfig.params || schemaOrConfig.body);
 
   if (!isConfig) {
     // Legacy: single schema for body validation

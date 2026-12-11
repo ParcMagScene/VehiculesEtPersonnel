@@ -56,6 +56,23 @@ export const cameraUpdateSchema = z
   })
   .passthrough();
 
+// ── Test caméra (valeurs du formulaire, sans enregistrement) ──
+// Toutes les clés sont optionnelles : sans valeur, le backend teste la fiche
+// enregistrée. Avec des valeurs, il teste celles du formulaire.
+export const cameraTestSchema = z.object({
+  ip: z.string().trim().min(1).max(64).optional(),
+  brand: z.string().trim().max(64).optional(),
+  model: z.string().trim().max(128).optional(),
+  rtsp_url: z.string().trim().max(512).optional(),
+  rtsp_port: z.coerce.number().int().min(1).max(65535).optional(),
+  http_port: z.coerce.number().int().min(1).max(65535).optional(),
+  channel: z.coerce.number().int().min(1).max(64).optional(),
+  username: z.string().trim().max(128).optional(),
+  password: z.string().max(256).optional(),
+  snapshot_path: z.string().trim().max(255).optional(),
+  stream_profile: z.enum(['main', 'sub']).optional(),
+});
+
 // ── WHEP (WebRTC SDP exchange) ──
 export const whepSchema = z.object({
   sdp: z.string().min(1, 'SDP offer requis'),

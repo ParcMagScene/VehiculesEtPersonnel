@@ -4,7 +4,7 @@ import { browserRevalidate, cacheMiddleware, listCache } from './cache.js';
 import db, { addToHistory } from './database.js';
 import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
-import { locationSchema, validate } from './schemas/imports.js';
+import { locationSchema, validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
 
 function normalizeLocationText(value) {
@@ -142,7 +142,7 @@ export function setupLocationsRoutes(app, authenticateToken, requireAdmin) {
     '/api/locations/:id',
     authenticateToken,
     requireNotReadOnly,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     validate(locationSchema),
     (req, res) => {
       try {
@@ -199,7 +199,7 @@ export function setupLocationsRoutes(app, authenticateToken, requireAdmin) {
     '/api/locations/:id',
     authenticateToken,
     requireAdmin,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     (req, res) => {
       try {
         // Vérification existence (cf. AUDIT-MUTATIONS-BACKEND-2026-05-18 §4.1)

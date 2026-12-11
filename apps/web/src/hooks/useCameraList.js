@@ -42,9 +42,13 @@ export function useCameraList() {
     setCameras((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
-  const testCamera = useCallback(async (id) => {
-    const result = await api.testVideoCamera(id);
-    setCameras((prev) => prev.map((c) => (c.id === id ? { ...c, status: result.status } : c)));
+  // `values` : valeurs du formulaire. Un test de formulaire ne doit pas
+  // changer le statut affiché, qui décrit la fiche enregistrée.
+  const testCamera = useCallback(async (id, values) => {
+    const result = await api.testVideoCamera(id, values);
+    if (!values) {
+      setCameras((prev) => prev.map((c) => (c.id === id ? { ...c, status: result.status } : c)));
+    }
     return result;
   }, []);
 

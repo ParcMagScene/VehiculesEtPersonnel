@@ -84,8 +84,13 @@ export function registerVideoMethods(ApiClient) {
     return this.request('/video/proxy-status');
   };
 
-  ApiClient.prototype.testVideoCamera = async function (id) {
-    return this.request(`/video/cameras/${id}/test`, { method: 'POST' });
+  // `values` : valeurs du formulaire (non enregistrées). Sans elles, le
+  // backend teste la fiche en base.
+  ApiClient.prototype.testVideoCamera = async function (id, values) {
+    return this.request(`/video/cameras/${id}/test`, {
+      method: 'POST',
+      body: JSON.stringify(values ? toSnakeCase(values) : {}),
+    });
   };
 
   ApiClient.prototype.testAllVideoCameras = async function () {

@@ -74,8 +74,22 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
     if (!camera?.id) return;
     setTesting(true);
     setTestResult(null);
+    // On teste les valeurs saisies : la caméra n'a pas besoin d'être
+    // enregistrée pour essayer une nouvelle adresse.
+    const values = {
+      ip: form.ip.trim(),
+      brand: form.brand,
+      rtspUrl: form.rtspUrl.trim(),
+      rtspPort: Number(form.rtspPort) || 554,
+      httpPort: Number(form.httpPort) || 80,
+      channel: Number(form.channel) || 1,
+      username: form.username.trim(),
+      snapshotPath: form.snapshotPath.trim(),
+      streamProfile: form.streamProfile,
+    };
+    if (form.password) values.password = form.password;
     try {
-      const result = await onTest(camera.id);
+      const result = await onTest(camera.id, values);
       setTestResult(result);
     } catch {
       setTestResult({ reachable: false, status: 'error' });

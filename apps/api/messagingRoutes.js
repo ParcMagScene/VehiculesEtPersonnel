@@ -6,7 +6,7 @@ import db from './database.js';
 import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
 import { messageSchema } from './schemas/crud.js';
-import { validate } from './schemas/imports.js';
+import { validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
 
 // ═══════════════════════════════════════
@@ -818,7 +818,7 @@ export function setupMessagingRoutes(app, authenticateToken) {
     '/api/messaging/messages/:id',
     authenticateToken,
     requireNotReadOnly,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     validate(messageSchema),
     (req, res) => {
       try {
@@ -857,7 +857,7 @@ export function setupMessagingRoutes(app, authenticateToken) {
     '/api/messaging/messages/:id',
     authenticateToken,
     requireNotReadOnly,
-    validate(numericIdSchema),
+    validateParams(numericIdSchema),
     (req, res) => {
       try {
         const message = db.prepare('SELECT * FROM messages WHERE id = ?').get(req.params.id);

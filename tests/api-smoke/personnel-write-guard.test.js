@@ -172,7 +172,11 @@ describe('personnel — écritures autorisées aux autres profils', () => {
 
 describe('personnel — lectures et calculs toujours ouverts en lecture seule', () => {
   it('autorise le calcul de congé v1 (lecture)', async () => {
-    const { status } = await send('readOnly', 'POST', '/api/leaves/calculate', {});
+    // Le corps est validé : dates obligatoires, sinon 400 avant la garde.
+    const { status } = await send('readOnly', 'POST', '/api/leaves/calculate', {
+      startDate: '2026-01-05',
+      endDate: '2026-01-09',
+    });
 
     assert.equal(status, 200, `statut inattendu: ${status}`);
   });

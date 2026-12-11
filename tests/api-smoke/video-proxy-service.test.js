@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 
 import db from '../../apps/api/database.js';
-import { cameraUpdateSchema } from '../../apps/api/schemas/video.js';
+import { cameraTestSchema, cameraUpdateSchema } from '../../apps/api/schemas/video.js';
 import { maskRtspUri, resolveCameraUpdate, toClientCamera } from '../../apps/api/videoRoutes.js';
 import {
   buildRtspUrl,
@@ -278,5 +278,31 @@ describe('videoProxyService — préfixe des flux (séparation DEV / PROD)', () 
     assert.equal(parseStreamName('cam-12', ''), '12');
     assert.equal(parseStreamName('playback-12', ''), '12');
     assert.equal(parseStreamName('dev-cam-12', ''), null);
+  });
+});
+
+describe('cameraTestSchema — test avec les valeurs du formulaire', () => {
+  it('accepte un corps vide (test de la fiche enregistrée)', () => {
+    assert.deepEqual(cameraTestSchema.parse({}), {});
+  });
+
+  it('accepte et convertit les valeurs du formulaire', () => {
+    const values = cameraTestSchema.parse({
+      ip: '192.168.205.10',
+      rtsp_port: '554',
+      http_port: '80',
+      channel: '2',
+      stream_profile: 'sub',
+      password: '',
+    });
+
+    assert.equal(values.rtsp_port, 554);
+    assert.equal(values.http_port, 80);
+    assert.equal(values.channel, 2);
+    assert.equal(values.stream_profile, 'sub');
+  });
+
+  it('refuse un profil de flux inconnu', () => {
+    assert.throws(() => cameraTestSchema.parse({ stream_profile: 'ultra' }));
   });
 });

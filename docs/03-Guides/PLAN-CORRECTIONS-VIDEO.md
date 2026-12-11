@@ -120,16 +120,29 @@ Vérification : les 135 sessions actives tombent à un nombre réel. Le journal 
 
 ### Lot 5 — Fiabilité de l'écran (2 j)
 
-1. Une seule fonction de négociation WHEP : nouveau `apps/web/src/hooks/useWhepSession.js`, utilisée par `useWebRTCStream.js` et `PlaybackPanel.jsx`. Fermer `RTCPeerConnection` et la session dans tous les cas d'erreur et au démontage.
-2. Relecture : ajouter `controls`, la pause et la barre de temps.
-3. État proxy rafraîchi : recharger `proxy-status` toutes les 30 s, et après une erreur de flux.
-4. « Tester » une caméra avec les valeurs du formulaire, pas avec celles de la base (`CameraSettingsModal.jsx:73`).
+1. Négociation WHEP unique : `apps/web/src/hooks/useWhepSession.js`, utilisé par `useWebRTCStream.js` (direct) et `PlaybackPanel.jsx` (relecture). Une seule négociation à la fois ; `RTCPeerConnection` et la session serveur sont fermés au stop, en cas d'erreur et au démontage. **Fait.**
+2. Relecture : ajouter `controls`, la pause et la barre de temps. **Reste à faire.**
+3. État proxy rafraîchi : `apps/web/src/hooks/useProxyStatus.js` relit `proxy-status` au montage, toutes les 30 s, et `CameraPlayerWebRTC` prévient le parent (`onStreamError`) pour recharger après une erreur de flux. Les demandes rapprochées sont regroupées (fenêtre de 300 ms, une requête à la fois) : une grille de 16 caméras en erreur ne déclenche qu'un appel, au lieu de 16. **Fait.**
+4. « Tester » une caméra avec les valeurs du formulaire : `cameraTestSchema` côté API, `POST /api/video/cameras/:id/test` accepte les surcharges et n'écrit pas le statut dans ce cas, `CameraSettingsModal` envoie le formulaire. **Fait.**
 5. PTZ : pas d'arrêt automatique à 5 s. Envoyer `stop` sur `keyup`, `blur` et `visibilitychange`.
 6. Son : bouton muet / actif au lieu de `muted` en dur.
 7. Mémoire : `URL.revokeObjectURL` après chaque miniature, et versionner l'URL des vignettes.
 8. Presets : état `saving`, écran de chargement, garde sur `cameraIds`.
 9. Accessibilité : `aria-label` sur les boutons icônes, timeline utilisable au clavier.
 10. Tests : ajouter des tests sur la négociation WHEP et sur `PresetPanel`.
+
+> **Constat annexe (11/12/2026)** : `validate()` (`apps/api/schemas/imports.js`)
+> ne reconnaissait pas les schémas zod au runtime. Il testait `_type`, une
+> propriété de typage absente depuis zod 4 : le corps passait donc sans
+> validation sur toutes les routes qui appellent `validate(xSchema)`.
+> **Corrigé** : un schéma zod est maintenant reconnu à sa méthode `safeParse`.
+> Vérifié par les tests de `tests/schemas.test.js` et par des appels réels sur
+> DEV (corps invalide → 400 avec le détail du champ). Suite complète : 993/993.
+> Le test `personnel-write-guard` envoyait un corps vide à
+> `/api/leaves/calculate` : il envoie désormais des dates valides.
+> Neuf routes validaient `req.body` avec `numericIdSchema` alors qu'elles
+> visaient `req.params.id` : elles passent à `validateParams` (`:id` invalide
+> → 400 « Paramètres invalides », `:id` absent → 404).
 
 Vérification : à l'écran en DEV, sur une vraie caméra. Deux onglets ouverts puis fermés ne laissent aucune session `active` en base.
 

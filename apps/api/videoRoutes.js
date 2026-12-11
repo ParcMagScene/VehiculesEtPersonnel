@@ -1554,6 +1554,80 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
   // unref() : ne pas retenir le processus en fin de test.
   setInterval(purgeOldDetections, 6 * 60 * 60 * 1000).unref();
 
+  // Analyses en cours, en mémoire. Une analyse dure environ deux minutes sur
+  // un segment entier : la requête rend la main tout de suite, le web lit l'état.
+  const aiJobs = new Map();
+  const AI_JOB_KEEP_MS = 30 * 60 * 1000;
+
+  const jobView = (job) => ({
+    id: job.id,
+    cameraId: job.cameraId,
+    start: job.start,
+    status: job.status,
+    frames: job.frames,
+    persons: job.persons,
+    error: job.error,
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+  });
+
+  /** Range les détections d'une analyse terminée. */
+  const saveAnalysis = async (job, filePath, events) => {
+    const insert = db.prepare(`INSERT INTO video_detections
+      (camera_id, label, track_id, detected_at, segment_start, score, bbox, thumbnail)
+      VALUES (?, 'person', ?, ?, ?, ?, ?, ?)`);
+    let saved = 0;
+    for (const event of events) {
+      let thumbnail = null;
+      try {
+        thumbnail = await writeThumbnail(event, filePath);
+      } catch (error) {
+        logger.warn(`Vignette IA ${job.cameraId}: ${error.message}`);
+      }
+      insert.run(
+        job.cameraId,
+        event.trackId,
+        event.detectedAt,
+        job.start,
+        event.score,
+        JSON.stringify(event.bbox),
+        thumbnail,
+      );
+      saved += 1;
+    }
+    return saved;
+  };
+
+  /** Travail de fond : l'état de la tâche suit l'avancement. */
+  const runAnalysis = async (job, found, duration) => {
+    try {
+      const startSec = Math.max(0, (new Date(job.start).getTime() - found.start) / 1000);
+      const result = await analyzeSegment({
+        cameraId: job.cameraId,
+        filePath: found.path,
+        segmentStart: job.start,
+        startSec,
+        fps: 1,
+        maxFrames: duration,
+        onProgress: (frames) => {
+          job.frames = frames;
+        },
+      });
+      job.persons = await saveAnalysis(job, found.path, result.events);
+      job.frames = result.frames;
+      job.status = 'termine';
+      logger.info(`IA ${job.cameraId}: analyse terminée, ${job.persons} personne(s)`);
+    } catch (error) {
+      job.status = 'echec';
+      job.error = error.message;
+      logger.error(`Analyse IA ${job.cameraId}: ${error.message}`);
+    } finally {
+      job.finishedAt = new Date().toISOString();
+      // L'état reste lisible une demi-heure, puis la tâche sort de la mémoire.
+      setTimeout(() => aiJobs.delete(job.id), AI_JOB_KEEP_MS).unref();
+    }
+  };
+
   // Analyse d'une fenêtre d'enregistrement : personnes + suivi.
   app.post('/api/video/cameras/:id/analyze', authenticateToken, requireAdmin, async (req, res) => {
     const id = parseInt(req.params.id, 10);
@@ -1562,6 +1636,16 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
     if (isNaN(id) || !start || Number.isNaN(new Date(start).getTime())) {
       return res.status(400).json({ success: false, error: 'Paramètres invalides' });
     }
+    const running = [...aiJobs.values()].find(
+      (job) => job.cameraId === id && job.status === 'en_cours',
+    );
+    if (running) {
+      return res.status(409).json({
+        success: false,
+        error: 'Analyse déjà en cours pour cette caméra',
+        job: jobView(running),
+      });
+    }
     try {
       const found = await findArchiveFile(id, start);
       if (!found) {
@@ -1569,53 +1653,34 @@ export function setupVideoRoutes(app, authenticateToken, requireAdmin) {
           .status(404)
           .json({ success: false, error: 'Aucun segment archivé pour cet instant' });
       }
-      const startSec = Math.max(0, (new Date(start).getTime() - found.start) / 1000);
-      const result = await analyzeSegment({
+      const job = {
+        id: `${id}-${Date.now()}`,
         cameraId: id,
-        filePath: found.path,
-        segmentStart: start,
-        startSec,
-        fps: 1,
-        maxFrames: duration,
-      });
-
-      const insert = db.prepare(`INSERT INTO video_detections
-        (camera_id, label, track_id, detected_at, segment_start, score, bbox, thumbnail)
-        VALUES (?, 'person', ?, ?, ?, ?, ?, ?)`);
-      let saved = 0;
-      for (const event of result.events) {
-        let thumbnail = null;
-        try {
-          thumbnail = await writeThumbnail(event, found.path);
-        } catch (error) {
-          logger.warn(`Vignette IA ${id}: ${error.message}`);
-        }
-        insert.run(
-          id,
-          event.trackId,
-          event.detectedAt,
-          start,
-          event.score,
-          JSON.stringify(event.bbox),
-          thumbnail,
-        );
-        saved += 1;
-      }
-      res.json({
-        success: true,
-        cameraId: id,
-        frames: result.frames,
-        persons: saved,
-        detections: result.events.map((event) => ({
-          detectedAt: event.detectedAt,
-          score: event.score,
-          trackId: event.trackId,
-        })),
-      });
+        start,
+        status: 'en_cours',
+        frames: 0,
+        persons: 0,
+        error: null,
+        startedAt: new Date().toISOString(),
+        finishedAt: null,
+      };
+      aiJobs.set(job.id, job);
+      runAnalysis(job, found, duration);
+      res.status(202).json({ success: true, job: jobView(job) });
     } catch (error) {
       logger.error('POST /api/video/cameras/:id/analyze:', error);
       res.status(500).json({ success: false, error: error.message });
     }
+  });
+
+  // État d'une analyse : le web interroge cette route jusqu'à la fin.
+  app.get('/api/video/cameras/:id/analyze/:jobId', authenticateToken, requireAdmin, (req, res) => {
+    const job = aiJobs.get(req.params.jobId);
+    if (!job || job.cameraId !== parseInt(req.params.id, 10)) {
+      return res.status(404).json({ success: false, error: 'Analyse inconnue' });
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, job: jobView(job) });
   });
 
   // Détections enregistrées pour une caméra et une date (heure locale).

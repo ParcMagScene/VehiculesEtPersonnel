@@ -61,12 +61,19 @@ export function registerVideoMethods(ApiClient) {
   // ── Détections locales (IA) ──
 
   // Analyse une fenêtre d'enregistrement : personnes détectées et suivies.
+  // Lance l'analyse en fond : la route rend une tâche à suivre.
   ApiClient.prototype.analyzeRecording = async function (cameraId, start, duration = 120) {
     const data = await this.request(`/video/cameras/${cameraId}/analyze`, {
       method: 'POST',
       body: JSON.stringify({ start, duration }),
     });
-    return toCamelCase(data);
+    return toCamelCase(data.job);
+  };
+
+  // État d'une analyse : `en_cours`, `termine` ou `echec`.
+  ApiClient.prototype.getAnalysisJob = async function (cameraId, jobId) {
+    const data = await this.request(`/video/cameras/${cameraId}/analyze/${jobId}`);
+    return toCamelCase(data.job);
   };
 
   // Détections enregistrées pour une caméra et une date.

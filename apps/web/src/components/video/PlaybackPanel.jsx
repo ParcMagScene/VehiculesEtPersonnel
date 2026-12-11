@@ -48,6 +48,7 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
   // Détections locales (IA) : personnes trouvées dans les segments archivés.
   const [detections, setDetections] = useState([]);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeFrames, setAnalyzeFrames] = useState(0);
   const [detectionError, setDetectionError] = useState(null);
   const [detectionRefresh, setDetectionRefresh] = useState(0);
   const [activeDetection, setActiveDetection] = useState(null);
@@ -155,15 +156,25 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
     };
   }, [selectedCameraId, date, detectionRefresh]);
 
-  // Analyse un segment archivé : les personnes sont détectées puis rangées.
+  // Analyse un segment archivé : la tâche tourne sur le serveur, on suit son état.
   const analyzeSegmentIA = useCallback(
     async (segment) => {
       if (!selectedCameraId) return;
       setAnalyzing(true);
+      setAnalyzeFrames(0);
       setDetectionError(null);
       try {
         const duration = Math.max(10, Math.min(120, Math.round(segment.duration)));
-        await api.analyzeRecording(selectedCameraId, segment.start, duration);
+        let job = await api.analyzeRecording(selectedCameraId, segment.start, duration);
+        while (job.status === 'en_cours') {
+          await new Promise((done) => setTimeout(done, 2000));
+          job = await api.getAnalysisJob(selectedCameraId, job.id);
+          setAnalyzeFrames(job.frames);
+        }
+        if (job.status === 'echec') {
+          setDetectionError(job.error || 'Analyse impossible');
+          return;
+        }
         setDetectionRefresh((value) => value + 1);
       } catch (error) {
         setDetectionError(error.response?.data?.error || 'Analyse impossible');
@@ -460,7 +471,11 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
             Détections (IA) — {detections.length} personne{detections.length > 1 ? 's' : ''} sur
             cette date
           </span>
-          {analyzing && <Loader size={12} className="spin" />}
+          {analyzing && (
+            <span>
+              <Loader size={12} className="spin" /> {analyzeFrames} images
+            </span>
+          )}
         </div>
         {detections.length === 0 && !analyzing && (
           <p className="playback-panel__ai-hint">

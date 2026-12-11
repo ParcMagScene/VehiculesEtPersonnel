@@ -328,6 +328,7 @@ export async function analyzeSegment({
   startSec = 0,
   fps = 1,
   maxFrames = 3600,
+  onProgress = null,
 }) {
   const session = await getSession();
   const tracks = [];
@@ -352,6 +353,7 @@ export async function analyzeSegment({
       });
     }
     frameIndex += 1;
+    if (onProgress) onProgress(frameIndex);
     if (frameIndex >= maxFrames) break;
   }
 

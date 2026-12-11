@@ -52,7 +52,8 @@ Toutes les routes demandent un jeton et le rôle administrateur.
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
-| `POST` | `/api/video/cameras/:id/analyze` | analyse une fenêtre d'enregistrement |
+| `POST` | `/api/video/cameras/:id/analyze` | lance une analyse en fond (202) |
+| `GET` | `/api/video/cameras/:id/analyze/:jobId` | état de l'analyse |
 | `GET` | `/api/video/cameras/:id/detections?date=AAAA-MM-JJ` | liste les détections du jour |
 | `GET` | `/api/video/detections/:id/thumbnail` | vignette de la personne |
 | `GET` | `/api/video/detections/:id/zoom?scale=1..6` | recadrage agrandi |
@@ -68,10 +69,25 @@ Content-Type: application/json
 { "start": "2026-12-11T18:06:00+01:00", "duration": 120 }
 ```
 
-Réponse : `{ "success": true, "frames": 120, "persons": 1, "detections": [...] }`.
+Réponse (202) : `{ "success": true, "job": { "id": "15-...", "status": "en_cours",
+"frames": 0, "persons": 0 } }`.
 
-L'analyse prend environ 0,2 s par image. Une minute d'enregistrement demande
-donc une douzaine de secondes.
+L'analyse tourne en fond : la requête rend la main tout de suite. Le web lit
+l'état jusqu'à la fin.
+
+```http
+GET /api/video/cameras/15/analyze/15-1765470000000
+```
+
+Réponse : `{ "success": true, "job": { "status": "termine", "frames": 640,
+"persons": 1 } }`.
+
+Les états sont `en_cours`, `termine` et `echec`. Un état reste lisible une
+demi-heure après la fin. Une deuxième analyse sur la même caméra est refusée
+(409) tant que la première tourne.
+
+L'analyse prend environ 0,2 s par image : deux minutes pour un segment de dix
+minutes.
 
 ### Détection sur une image (autres modules)
 
@@ -92,8 +108,9 @@ d'origine n'est pas carré. Taille maximale : 8 Mo.
 ```js
 import api from '@/utils/api';
 
-// Analyse d'un segment archivé
-await api.analyzeRecording(cameraId, segment.start, 120);
+// Analyse d'un segment archivé, puis suivi de l'état
+const job = await api.analyzeRecording(cameraId, segment.start, 120);
+const etat = await api.getAnalysisJob(cameraId, job.id);
 
 // Liste des personnes trouvées
 const { detections } = await api.getVideoDetections(cameraId, '2026-12-11');

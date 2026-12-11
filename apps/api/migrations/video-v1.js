@@ -51,7 +51,7 @@ export function runVideoMigrations(db) {
       user_name TEXT,
       camera_id INTEGER NOT NULL,
       camera_name TEXT,
-      action TEXT NOT NULL CHECK(action IN ('view','snapshot','ptz','start_stream','stop_stream')),
+      action TEXT NOT NULL CHECK(action IN ('view','snapshot','ptz','start_stream','stop_stream','recordings_search','playback')),
       ip_address TEXT,
       details TEXT,
       created_at DATETIME DEFAULT (datetime('now')),
@@ -129,6 +129,59 @@ export function runVideoMigrations(db) {
     }
   } catch (e) {
     logger.warn('Migration video_access_logs (T-P0-17):', e.message);
+  }
+
+  // ─── 5ter. Journal d'audit : actions `recordings_search` et `playback`.
+  //     La contrainte CHECK d'origine refusait ces deux actions : les recherches
+  //     et les relectures n'étaient donc pas journalisées. SQLite ne sait pas
+  //     modifier une contrainte : on reconstruit la table, puis on recopie les
+  //     lignes. Idempotent : la reconstruction n'a lieu qu'une fois.
+  try {
+    const schema = db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'video_access_logs'")
+      .get();
+    const sql = schema?.sql || '';
+    if (sql && !sql.includes("'playback'")) {
+      db.exec('BEGIN');
+      db.exec(`CREATE TABLE video_access_logs_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        user_name TEXT,
+        camera_id INTEGER NOT NULL,
+        camera_name TEXT,
+        action TEXT NOT NULL CHECK(action IN ('view','snapshot','ptz','start_stream','stop_stream','recordings_search','playback')),
+        ip_address TEXT,
+        details TEXT,
+        created_at DATETIME DEFAULT (datetime('now')),
+        user_agent TEXT,
+        request_id TEXT,
+        resource_uri TEXT,
+        response_status INTEGER,
+        FOREIGN KEY (camera_id) REFERENCES cameras(id) ON DELETE CASCADE
+      )`);
+      db.exec(`INSERT INTO video_access_logs_new
+        (id, user_id, user_name, camera_id, camera_name, action, ip_address, details,
+         created_at, user_agent, request_id, resource_uri, response_status)
+        SELECT id, user_id, user_name, camera_id, camera_name, action, ip_address, details,
+         created_at, user_agent, request_id, resource_uri, response_status
+        FROM video_access_logs`);
+      db.exec('DROP TABLE video_access_logs');
+      db.exec('ALTER TABLE video_access_logs_new RENAME TO video_access_logs');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_video_logs_camera ON video_access_logs(camera_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_video_logs_user ON video_access_logs(user_id)');
+      db.exec(
+        'CREATE INDEX IF NOT EXISTS idx_video_logs_created_at ON video_access_logs(created_at)',
+      );
+      db.exec('COMMIT');
+      logger.info('  ✅ video_access_logs : actions recordings_search et playback autorisées');
+    }
+  } catch (e) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* pas de transaction ouverte */
+    }
+    logger.warn('Migration video_access_logs (actions):', e.message);
   }
 
   // ─── 6. Table camera_presets (vues multi-caméras) ───

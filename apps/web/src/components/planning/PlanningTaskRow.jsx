@@ -161,7 +161,28 @@ export const PlanningTaskRow = React.memo(
       '';
     const vehicleReg = task.reservationVehicleReg || task.reservation_vehicle_reg || '';
     const vehicleName = task.reservationVehicleName || task.reservation_vehicle_name || '';
+    const vehicleId = task.reservationVehicleId || task.reservation_vehicle_id || null;
     const vehicleTooltip = [vehicleName, vehicleReg].filter(Boolean).join(' · ');
+    // Pastilles véhicule : un clic ouvre la fiche du véhicule (infos,
+    // interventions, planning de disponibilités).
+    const canOpenVehicle = !!(vehicleId || vehicleReg) && !!onNavigateToEntity;
+    const openVehicle = (event) => {
+      event.stopPropagation();
+      onNavigateToEntity('vehicle', { id: vehicleId, registration: vehicleReg });
+    };
+    const vehicleChipProps = canOpenVehicle
+      ? {
+          role: 'button',
+          tabIndex: 0,
+          onClick: openVehicle,
+          onKeyDown: (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openVehicle(event);
+            }
+          },
+        }
+      : {};
     // Le trajet s'ouvre si la tâche a un véhicule réservé ; l'action reste
     // proposée dès qu'une affaire est présente (message clair sinon).
     const hasVehicleLink = !!(
@@ -338,7 +359,12 @@ export const PlanningTaskRow = React.memo(
             {vehicleReg && (
               <span
                 className="vehicle-registration-badge"
-                title={`Immatriculation : ${vehicleReg}`}
+                title={
+                  canOpenVehicle
+                    ? `Véhicule ${vehicleReg} — voir la fiche`
+                    : `Immatriculation : ${vehicleReg}`
+                }
+                {...vehicleChipProps}
               >
                 {vehicleReg}
               </span>
@@ -346,7 +372,12 @@ export const PlanningTaskRow = React.memo(
             {vehicleName && (
               <span
                 className="vehicle-badge"
-                title={`Véhicule : ${vehicleName}${vehicleReg ? ` (${vehicleReg})` : ''}`}
+                title={
+                  canOpenVehicle
+                    ? `Véhicule ${vehicleName} — voir la fiche`
+                    : `Véhicule : ${vehicleName}${vehicleReg ? ` (${vehicleReg})` : ''}`
+                }
+                {...vehicleChipProps}
               >
                 <Truck size={11} /> {vehicleName}
               </span>

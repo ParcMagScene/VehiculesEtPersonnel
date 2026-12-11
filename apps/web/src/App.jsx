@@ -88,6 +88,19 @@ const normalizeLegacyModule = (moduleId) => {
   return moduleId;
 };
 
+// Retrouve un vehicule par id, sinon par immatriculation (les taches liees a
+// une affaire n'ont que l'immatriculation).
+const findVehicle = (vehicles, { id, registration } = {}) => {
+  if (id) return vehicles.find((vehicle) => vehicle.id === id) || null;
+  const plate = String(registration || '')
+    .trim()
+    .toUpperCase();
+  if (!plate) return null;
+  const plateOf = (vehicle) =>
+    String(vehicle.registration || vehicle.immatriculation || '').toUpperCase();
+  return vehicles.find((vehicle) => plateOf(vehicle) === plate) || null;
+};
+
 function AppContent() {
   // ═══ Auth (contexte) ═══
   const {
@@ -469,7 +482,7 @@ function AppContent() {
   const handleNavigateToEntity = useCallback(
     (type, entityData) => {
       if (type === 'vehicle') {
-        const v = data.vehicles.find((v) => v.id === entityData.id);
+        const v = findVehicle(data.vehicles, entityData);
         if (v) {
           setActiveModule('vehicles');
           setShowManagement(false);

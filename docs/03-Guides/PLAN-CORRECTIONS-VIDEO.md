@@ -121,14 +121,14 @@ Vérification : les 135 sessions actives tombent à un nombre réel. Le journal 
 ### Lot 5 — Fiabilité de l'écran (2 j)
 
 1. Négociation WHEP unique : `apps/web/src/hooks/useWhepSession.js`, utilisé par `useWebRTCStream.js` (direct) et `PlaybackPanel.jsx` (relecture). Une seule négociation à la fois ; `RTCPeerConnection` et la session serveur sont fermés au stop, en cas d'erreur et au démontage. **Fait.**
-2. Relecture : ajouter `controls`, la pause et la barre de temps. **Reste à faire.**
+2. Relecture : ajouter `controls`, la pause et la barre de temps. **Fait.** `PlaybackPanel.jsx` a un bouton Arrêter, un bouton pause/reprise, une barre de position dans le segment (`input[type=range]`, libellé, `aria-valuetext`) et le temps « position / durée du segment ». Sur un flux non déplaçable, le curseur reste informatif.
 3. État proxy rafraîchi : `apps/web/src/hooks/useProxyStatus.js` relit `proxy-status` au montage, toutes les 30 s, et `CameraPlayerWebRTC` prévient le parent (`onStreamError`) pour recharger après une erreur de flux. Les demandes rapprochées sont regroupées (fenêtre de 300 ms, une requête à la fois) : une grille de 16 caméras en erreur ne déclenche qu'un appel, au lieu de 16. **Fait.**
 4. « Tester » une caméra avec les valeurs du formulaire : `cameraTestSchema` côté API, `POST /api/video/cameras/:id/test` accepte les surcharges et n'écrit pas le statut dans ce cas, `CameraSettingsModal` envoie le formulaire. **Fait.**
-5. PTZ : pas d'arrêt automatique à 5 s. Envoyer `stop` sur `keyup`, `blur` et `visibilitychange`.
+5. PTZ : arrêt garanti. **Fait.** `stop` part sur `keyup`, sur `blur` de la fenêtre et sur `visibilitychange` (onglet caché), côté clavier (`VideoPanel.jsx`) et côté boutons (`CameraPTZControls.jsx` : `pointercancel`, `pointerup`, perte de capture, perte de focus). L'arrêt de sécurité de `usePTZ` reste à 5 s.
 6. Son : bouton muet / actif au lieu de `muted` en dur.
-7. Mémoire : `URL.revokeObjectURL` après chaque miniature, et versionner l'URL des vignettes.
-8. Presets : état `saving`, écran de chargement, garde sur `cameraIds`.
-9. Accessibilité : `aria-label` sur les boutons icônes, timeline utilisable au clavier.
+7. Mémoire : `URL.revokeObjectURL` après chaque miniature, et versionner l'URL des vignettes. **Fait.** Les vignettes de preset passent par `api.getSnapshotUrl` (URL directe, sans URL objet) avec `?v=<dernière image>` ; les URL objet des captures (`getSnapshot`) sont libérées après 60 s, le temps que l'onglet charge l'image.
+8. Presets : état `saving`, écran de chargement, garde sur `cameraIds`. **Fait.** `PresetPanel.jsx` désactive le bouton pendant la sauvegarde (« Sauvegarde… ») et bloque un double envoi, affiche « Chargement des presets… » avant la première réponse, et lit `cameraIds` avec `Array.isArray` (liste vide sinon).
+9. Accessibilité : `aria-label` sur les boutons icônes, timeline utilisable au clavier. **Fait.** Libellés sur les boutons de `CameraPlayerWebRTC` (enregistrements, capture, reconnexion, plein écran, réessayer), de pagination et de rotation de `VideoPanel`, et de `PresetPanel`. Les segments de la timeline sont `role="button"`, `tabIndex=0`, lisible au clavier (Entrée ou Espace), avec un libellé « Lire le segment de HH:MM à HH:MM ».
 10. Tests : ajouter des tests sur la négociation WHEP et sur `PresetPanel`.
 
 > **Constat annexe (11/12/2026)** : `validate()` (`apps/api/schemas/imports.js`)

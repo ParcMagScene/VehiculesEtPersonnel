@@ -128,13 +128,26 @@ const VideoPanel = () => {
       activeKeys.current.delete(e.key);
       if (activeKeys.current.size === 0) stopMove();
     };
+    // On arrete la camera des que le clavier ou l onglet perd le focus :
+    // sinon la camera continue de tourner sans fin.
+    const stopAll = () => {
+      const hadKeys = activeKeys.current.size > 0;
+      activeKeys.current.clear();
+      if (hadKeys) stopMove();
+    };
+    const onVisibility = () => {
+      if (document.hidden) stopAll();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    const keys = activeKeys.current;
+    window.addEventListener('blur', stopAll);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      keys.clear();
+      window.removeEventListener('blur', stopAll);
+      document.removeEventListener('visibilitychange', onVisibility);
+      stopAll();
     };
   }, [selectedCamera, startMove, stopMove]);
 
@@ -255,6 +268,7 @@ const VideoPanel = () => {
                       variant="ghost"
                       onClick={() => setGridPage((p) => Math.max(0, p - 1))}
                       disabled={gridPage === 0}
+                      aria-label="Page précédente"
                     >
                       <ChevronLeft size={16} />
                     </Button>
@@ -267,6 +281,7 @@ const VideoPanel = () => {
                       variant="ghost"
                       onClick={() => setGridPage((p) => Math.min(totalPages - 1, p + 1))}
                       disabled={gridPage >= totalPages - 1}
+                      aria-label="Page suivante"
                     >
                       <ChevronRight size={16} />
                     </Button>
@@ -285,6 +300,9 @@ const VideoPanel = () => {
                     size="sm"
                     className={isRotating ? 'active' : ''}
                     onClick={() => setIsRotating((v) => !v)}
+                    aria-label={
+                      isRotating ? 'Arrêter la rotation automatique' : 'Rotation automatique'
+                    }
                   >
                     <Repeat size={16} />
                   </Button>
@@ -296,7 +314,12 @@ const VideoPanel = () => {
           <Divider orientation="vertical" />
 
           <Tooltip content="Rafraîchir" position="bottom">
-            <Button variant="secondary" size="sm" onClick={refresh}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={refresh}
+              aria-label="Rafraîchir les caméras"
+            >
               <RefreshCw size={16} />
             </Button>
           </Tooltip>

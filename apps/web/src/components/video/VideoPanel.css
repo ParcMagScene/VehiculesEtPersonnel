@@ -200,17 +200,28 @@
   color: var(--theme-text-on-accent);
 }
 
+/* Zone qui centre la grille : elle donne la place disponible au calcul. */
+.camera-grid__fit {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+}
+
 .camera-grid__grid {
   display: grid;
   gap: var(--space-2);
-  flex: 1;
-  min-height: 0;
+  /* Largeur et hauteur sont posées par useVideoGridFit : la grille garde la
+     forme des flux (16/9), donc les tuiles aussi. */
 }
 
 /* ── Camera Player ── */
 .camera-player {
   display: flex;
   flex-direction: column;
+  height: 100%;
   background: var(--theme-bg-darker);
   border-radius: var(--radius-md, 6px);
   overflow: hidden;
@@ -237,6 +248,8 @@
   border-radius: 0;
   border: none;
   height: 100%;
+  /* Plein écran : pas de 16/9, l'image remplit l'écran et recadre les bords. */
+  aspect-ratio: auto;
 }
 
 .camera-player__header {
@@ -261,7 +274,11 @@
   border-radius: var(--radius-full);
 }
 .camera-player__name {
+  display: block;
+  overflow: hidden;
   font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .camera-player__status-text {
   opacity: 0.7;
@@ -301,15 +318,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 150px;
+  min-height: 0;
+  overflow: hidden;
   background: var(--theme-bg-darker);
 }
 
 .camera-player__video {
+  display: block;
   width: 100%;
   height: 100%;
-  /* Affiche le flux entier sans le recadrer. */
-  object-fit: contain;
+  /* Le flux remplit le conteneur : les bords sont recadrés, sans bandes noires. */
+  object-fit: cover;
+  object-position: center;
 }
 
 .camera-player__overlay {
@@ -489,7 +509,7 @@
     grid-template-columns: 1fr !important;
   }
   .camera-player__viewport {
-    min-height: 200px;
+    min-height: 0;
   }
   .ptz-controls__btn {
     width: 44px;
@@ -812,11 +832,8 @@
 }
 
 .preset-detached__grid {
-  flex: 1;
   display: grid;
   gap: var(--space-1);
-  padding: var(--space-1);
-  min-height: 0;
 }
 
 .preset-detached__loading,

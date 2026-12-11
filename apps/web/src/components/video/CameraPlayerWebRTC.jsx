@@ -62,6 +62,9 @@ const CameraPlayerWebRTC = ({
       const url = await api.getSnapshot(camera.id);
       // Ouvrir dans un nouvel onglet ; fallback sur un lien si popup bloquee.
       const snapshotWindow = window.open(url, '_blank', 'noopener,noreferrer');
+      // L URL objet n est jamais liberee par le navigateur : on la rend apres
+      // un delai, le temps que l onglet charge l image.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
       if (snapshotWindow) {
         snapshotWindow.opener = null;
       } else {
@@ -85,7 +88,7 @@ const CameraPlayerWebRTC = ({
             a.href = url;
             a.download = `snapshot_${camera.name}_${new Date().toISOString().slice(0, 19)}.jpg`;
             a.click();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 60_000);
           }
         }, 'image/jpeg');
       }
@@ -130,6 +133,7 @@ const CameraPlayerWebRTC = ({
                   onPlayback(camera);
                 }}
                 className="camera-player__btn"
+                aria-label={`Enregistrements de ${camera.name || 'la caméra'}`}
               >
                 <Film size={16} />
               </Button>
@@ -144,6 +148,7 @@ const CameraPlayerWebRTC = ({
               }}
               disabled={status !== 'streaming' || snapshotLoading}
               className="camera-player__btn"
+              aria-label={`Prendre une capture de ${camera?.name || 'la caméra'}`}
             >
               <Camera size={16} />
             </Button>
@@ -157,6 +162,7 @@ const CameraPlayerWebRTC = ({
                   connect();
                 }}
                 className="camera-player__btn"
+                aria-label={`Reconnecter ${camera?.name || 'la caméra'}`}
               >
                 <RefreshCw size={16} />
               </Button>
@@ -171,6 +177,9 @@ const CameraPlayerWebRTC = ({
                   onFullscreen(camera);
                 }}
                 className="camera-player__btn"
+                aria-label={
+                  isFullscreen ? 'Réduire la caméra' : 'Afficher la caméra en plein écran'
+                }
               >
                 {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
               </Button>
@@ -197,6 +206,7 @@ const CameraPlayerWebRTC = ({
                 connect();
               }}
               className="camera-player__retry-btn"
+              aria-label={`Réessayer ${camera?.name || 'la caméra'}`}
             >
               Réessayer
             </Button>

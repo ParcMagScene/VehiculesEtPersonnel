@@ -15,6 +15,11 @@ import { refreshBus } from '../../utils/refresh-bus';
 import CameraPlayerWebRTC from './CameraPlayerWebRTC';
 import { normalizePresetSize, PRESET_SIZES, presetColumns, presetSlots } from './presetLayout';
 
+// La vignette porte la date de derniere image : le navigateur ne garde pas
+// une capture perimee en cache.
+const snapshotVersion = (camera) =>
+  camera?.lastSeen ? `?v=${encodeURIComponent(camera.lastSeen)}` : '';
+
 const CameraThumbnail = ({ camera, className = '', onDragStart }) => (
   <div
     className={`preset-panel__thumb ${className}`}
@@ -26,7 +31,7 @@ const CameraThumbnail = ({ camera, className = '', onDragStart }) => (
       <Camera size={18} />
     </span>
     <img
-      src={api.getSnapshotUrl(camera.id)}
+      src={`${api.getSnapshotUrl(camera.id)}${snapshotVersion(camera)}`}
       alt=""
       loading="lazy"
       draggable={false}
@@ -50,6 +55,8 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
   const [draggingCameraId, setDraggingCameraId] = useState(null);
   const [dragOverSlot, setDragOverSlot] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const isMountedRef = useRef(true);
 
   const enabledCameras = cameras.filter((c) => c.enabled);
@@ -68,6 +75,8 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
       });
     } catch (err) {
       console.error('Erreur chargement presets:', err);
+    } finally {
+      if (isMountedRef.current) setLoading(false);
     }
   }, []);
 
@@ -83,17 +92,20 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
   useRefreshSubscription('video-presets', loadPresets);
 
   const activePreset = presets.find((p) => p.id === activePresetId);
+  const activeCameraIds = Array.isArray(activePreset?.cameraIds) ? activePreset.cameraIds : [];
   const activeSize = activePreset
-    ? normalizePresetSize(activePreset.size, activePreset.cameraIds.length)
+    ? normalizePresetSize(activePreset.size, activeCameraIds.length)
     : 4;
-  const activeSlots = activePreset ? presetSlots(activePreset.cameraIds, activeSize) : [];
+  const activeSlots = activePreset ? presetSlots(activeCameraIds, activeSize) : [];
   const cols = presetColumns(activeSize);
   const selectedCount = editSlots.filter(Boolean).length;
 
   // Créer / mettre à jour un preset
   const handleSave = useCallback(async () => {
-    const cameraIds = editSlots.filter(Boolean);
+    const cameraIds = Array.isArray(editSlots) ? editSlots.filter(Boolean) : [];
     if (!editName.trim() || cameraIds.length < 2 || cameraIds.length > editSize) return;
+    if (saving) return;
+    setSaving(true);
     try {
       if (creating) {
         const created = await api.createVideoPreset({
@@ -117,8 +129,10 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
     } catch (err) {
       console.error('Erreur sauvegarde preset:', err);
       toast.error('Erreur lors de la sauvegarde');
+    } finally {
+      if (isMountedRef.current) setSaving(false);
     }
-  }, [editName, editSlots, editSize, creating, activePresetId, loadPresets, toast]);
+  }, [editName, editSlots, editSize, creating, activePresetId, loadPresets, toast, saving]);
 
   const handleDelete = useCallback(() => {
     if (!activePresetId) return;
@@ -155,10 +169,11 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
 
   const startEdit = () => {
     if (!activePreset) return;
-    const size = normalizePresetSize(activePreset.size, activePreset.cameraIds.length);
+    const cameraIds = Array.isArray(activePreset.cameraIds) ? activePreset.cameraIds : [];
+    const size = normalizePresetSize(activePreset.size, cameraIds.length);
     setEditName(activePreset.name);
     setEditSize(size);
-    setEditSlots(presetSlots(activePreset.cameraIds, size));
+    setEditSlots(presetSlots(cameraIds, size));
     setDraggingCameraId(null);
     setDragOverSlot(null);
     setCreating(false);
@@ -230,6 +245,7 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
                 setEditing(false);
                 setCreating(false);
               }}
+              aria-label="Fermer l’édition du preset"
             >
               <X size={16} />
             </Button>
@@ -364,11 +380,23 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
               variant="primary"
               size="sm"
               onClick={handleSave}
-              disabled={!editName.trim() || selectedCount < 2 || selectedCount > editSize}
+              disabled={saving || !editName.trim() || selectedCount < 2 || selectedCount > editSize}
+              aria-label={saving ? 'Sauvegarde du preset en cours' : 'Sauvegarder le preset'}
             >
-              <Save size={14} /> Sauvegarder
+              <Save size={14} /> {saving ? 'Sauvegarde…' : 'Sauvegarder'}
             </Button>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Chargement initial
+  if (loading) {
+    return (
+      <div className="preset-panel">
+        <div className="preset-panel__empty">
+          <p>Chargement des presets…</p>
         </div>
       </div>
     );
@@ -411,17 +439,29 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
         </Select>
         <div className="preset-panel__bar-actions">
           <Tooltip content="Modifier le preset" position="bottom">
-            <Button variant="ghost" size="sm" onClick={startEdit} disabled={!activePreset}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={startEdit}
+              disabled={!activePreset}
+              aria-label="Modifier le preset"
+            >
               <Edit2 size={14} />
             </Button>
           </Tooltip>
           <Tooltip content="Supprimer le preset" position="bottom">
-            <Button variant="ghost" size="sm" onClick={handleDelete} disabled={!activePreset}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleDelete}
+              disabled={!activePreset}
+              aria-label="Supprimer le preset"
+            >
               <Trash2 size={14} />
             </Button>
           </Tooltip>
           <Tooltip content="Nouveau preset" position="bottom">
-            <Button variant="ghost" size="sm" onClick={startCreate}>
+            <Button variant="ghost" size="sm" onClick={startCreate} aria-label="Nouveau preset">
               <Plus size={14} />
             </Button>
           </Tooltip>
@@ -432,6 +472,7 @@ const PresetPanel = ({ cameras = [], proxyAvailable = false, onDetach }) => {
                 size="sm"
                 onClick={() => onDetach(activePresetId)}
                 disabled={!activePresetId}
+                aria-label="Détacher le preset dans une fenêtre"
               >
                 <ExternalLink size={14} />
               </Button>

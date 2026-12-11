@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ZoomIn, ZoomOut } from 'lucide-react';
+import { useEffect } from 'react';
 
 import { Button, Tooltip } from '@/design-system';
 
@@ -11,12 +12,29 @@ import { usePTZ } from '../../hooks/usePTZ';
 const CameraPTZControls = ({ camera }) => {
   const { moving, startMove, stopMove } = usePTZ(camera);
 
+  // Si l onglet ou la fenetre perd le focus, on arrete la camera.
+  useEffect(() => {
+    const onBlur = () => stopMove();
+    const onVisibility = () => {
+      if (document.hidden) stopMove();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (moving) stopMove();
+    };
+  }, [stopMove, moving]);
+
   if (!camera?.ptzSupported) return null;
 
   const makeHandlers = (cmd) => ({
     onPointerDown: () => startMove(cmd),
     onPointerUp: stopMove,
     onPointerLeave: stopMove,
+    onPointerCancel: stopMove,
+    onLostPointerCapture: stopMove,
   });
 
   return (

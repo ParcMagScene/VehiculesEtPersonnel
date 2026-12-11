@@ -194,9 +194,12 @@
 }
 
 .playback-panel__video {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  /* Même règle que la grille : le flux remplit le conteneur, bords recadrés. */
+  object-fit: cover;
+  object-position: center;
 }
 
 .playback-panel__placeholder {
@@ -283,4 +286,28 @@
   .playback-panel__timeline-tick span {
     font-size: 0.5rem;
   }
+}
+
+/* ── Commandes du lecteur (pause, barre de temps) ── */
+.playback-panel__player-controls {
+  flex-wrap: wrap;
+}
+.playback-panel__seek {
+  flex: 1;
+  min-width: 140px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.playback-panel__seek-fill {
+  height: 100%;
+  background: var(--color-primary, var(--theme-primary));
+  transition: width 0.3s linear;
+}
+.playback-panel__time {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-sm);
+  opacity: 0.85;
+  white-space: nowrap;
 }

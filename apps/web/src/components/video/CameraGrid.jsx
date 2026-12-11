@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { useVideoGridFit } from '../../hooks/useVideoGridFit';
 import CameraPlayerWebRTC from './CameraPlayerWebRTC';
 
 const GRID_LAYOUTS = [
@@ -26,6 +27,8 @@ const CameraGrid = ({
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
 
   const layout = GRID_LAYOUTS.find((l) => l.id === gridSize) || GRID_LAYOUTS[1];
+  const rows = Math.ceil(gridSize / layout.cols);
+  const { wrapRef, gridStyle } = useVideoGridFit({ cols: layout.cols, rows });
   const enabledCameras = useMemo(() => cameras.filter((c) => c.enabled), [cameras]);
   const visibleCameras = useMemo(
     () => enabledCameras.slice(page * gridSize, (page + 1) * gridSize),
@@ -62,33 +65,39 @@ const CameraGrid = ({
 
   return (
     <div className="camera-grid">
-      <div
-        className="camera-grid__grid"
-        style={{ gridTemplateColumns: `repeat(${layout.cols}, 1fr)` }}
-      >
-        {visibleCameras.map((cam, idx) => (
-          <CameraPlayerWebRTC
-            key={cam.id}
-            camera={cam}
-            autoConnect={proxyAvailable}
-            connectDelay={idx * 500}
-            onFullscreen={handleFullscreen}
-            onSelect={onSelectCamera}
-            isSelected={selectedCameraId === cam.id}
-            onPlayback={onPlayback}
-            onStreamError={onStreamError}
-          />
-        ))}
-        {/* Remplir les slots vides */}
-        {Array.from({ length: Math.max(0, gridSize - visibleCameras.length) }).map((_, i) => (
-          <div key={`empty-${i}`} className="camera-player camera-player--empty">
-            <div className="camera-player__viewport">
-              <div className="camera-player__overlay">
-                <span style={{ opacity: 0.4 }}>Aucune caméra</span>
+      <div className="camera-grid__fit" ref={wrapRef}>
+        <div
+          className="camera-grid__grid"
+          style={{
+            ...(gridStyle || {}),
+            gridTemplateColumns: `repeat(${layout.cols}, 1fr)`,
+            gridTemplateRows: `repeat(${rows}, 1fr)`,
+          }}
+        >
+          {visibleCameras.map((cam, idx) => (
+            <CameraPlayerWebRTC
+              key={cam.id}
+              camera={cam}
+              autoConnect={proxyAvailable}
+              connectDelay={idx * 500}
+              onFullscreen={handleFullscreen}
+              onSelect={onSelectCamera}
+              isSelected={selectedCameraId === cam.id}
+              onPlayback={onPlayback}
+              onStreamError={onStreamError}
+            />
+          ))}
+          {/* Remplir les slots vides */}
+          {Array.from({ length: Math.max(0, gridSize - visibleCameras.length) }).map((_, i) => (
+            <div key={`empty-${i}`} className="camera-player camera-player--empty">
+              <div className="camera-player__viewport">
+                <div className="camera-player__overlay">
+                  <span style={{ opacity: 0.4 }}>Aucune caméra</span>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@
 
 import './PlaybackPanel.css';
 
-import { AlertCircle, Calendar, Clock, Film, Loader, Play, Square } from 'lucide-react';
+import { AlertCircle, Calendar, Clock, Film, Loader, Pause, Play, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, DateField, Select, Tooltip } from '@/design-system';
@@ -24,6 +24,10 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
   const [connecting, setConnecting] = useState(false);
   const [playbackError, setPlaybackError] = useState(null);
   const [currentSegment, setCurrentSegment] = useState(null);
+
+  // Commandes du lecteur : pause et position dans le segment.
+  const [paused, setPaused] = useState(false);
+  const [positionSec, setPositionSec] = useState(0);
 
   const connectingRef = useRef(false);
   const retryCountRef = useRef(0);
@@ -74,6 +78,8 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
     setPlaying(false);
     setConnecting(false);
     setCurrentSegment(null);
+    setPaused(false);
+    setPositionSec(0);
   }, [stopWhep]);
 
   // Démarrer le playback d'un segment
@@ -122,6 +128,39 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
     },
     [selectedCameraId, startWhep, stopPlayback],
   );
+
+  // Temps ecoule dans le segment : le flux WHEP est en direct, la duree du
+  // media n est donc pas fiable. On compte le temps de lecture reel.
+  useEffect(() => {
+    if (!playing || paused) return undefined;
+    const timer = setInterval(() => setPositionSec((value) => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, [playing, paused]);
+
+  // Pause / reprise du flux de relecture. L etat local fait foi : sur un flux
+  // MediaStream, la propriete `paused` de la balise ne suit pas l etat reel.
+  // A la reprise, on rattache le flux : sans cela, l image reste figee.
+  const togglePause = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (paused) {
+      const stream = video.srcObject;
+      if (stream) {
+        video.srcObject = null;
+        video.srcObject = stream;
+      }
+      video.play().catch(() => {});
+      setPaused(false);
+    } else {
+      video.pause();
+      setPaused(true);
+    }
+  }, [videoRef, paused]);
+
+  // Durée du segment en cours, en secondes.
+  const segmentSeconds = currentSegment
+    ? Math.max(0, (parseTime(currentSegment.endTime) - parseTime(currentSegment.startTime)) * 60)
+    : 0;
 
   // Recherche automatique dès qu'une caméra et une date sont sélectionnées
   useEffect(() => {
@@ -215,7 +254,16 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
                     key={i}
                     className={`playback-panel__timeline-segment ${isActive ? 'active' : ''}`}
                     style={{ left: `${left}%`, width: `${width}%` }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Lire le segment de ${seg.startTime.slice(11, 16)} à ${seg.endTime.slice(11, 16)}`}
                     onClick={() => startPlayback(seg.startTime, seg.endTime)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        startPlayback(seg.startTime, seg.endTime);
+                      }
+                    }}
                     title={`${seg.startTime.slice(11, 16)} → ${seg.endTime.slice(11, 16)} (${formatSize(seg.size)})`}
                   />
                 );
@@ -272,13 +320,50 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
           muted={false}
           className="playback-panel__video"
         />
-        {(playing || connecting) && (
+        {(playing || connecting || currentSegment) && (
           <div className="playback-panel__player-controls">
             <Tooltip content="Arrêter" position="bottom">
-              <Button variant="secondary" size="sm" onClick={stopPlayback}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={stopPlayback}
+                aria-label="Arrêter la relecture"
+              >
                 <Square size={16} /> Arrêter
               </Button>
             </Tooltip>
+            <Tooltip content={paused ? 'Reprendre' : 'Mettre en pause'} position="bottom">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={togglePause}
+                disabled={!playing}
+                aria-label={paused ? 'Reprendre la relecture' : 'Mettre la relecture en pause'}
+              >
+                {paused ? <Pause size={16} /> : <Play size={16} />}
+              </Button>
+            </Tooltip>
+            <div
+              className="playback-panel__seek"
+              role="progressbar"
+              aria-label="Position dans le segment"
+              aria-valuemin={0}
+              aria-valuemax={segmentSeconds || 0}
+              aria-valuenow={Math.min(positionSec, segmentSeconds || positionSec)}
+              aria-valuetext={`${formatClock(positionSec)} sur ${formatClock(segmentSeconds)}`}
+            >
+              <div
+                className="playback-panel__seek-fill"
+                style={{
+                  width: `${
+                    segmentSeconds ? Math.min(100, (positionSec / segmentSeconds) * 100) : 0
+                  }%`,
+                }}
+              />
+            </div>
+            <span className="playback-panel__time">
+              {formatClock(positionSec)} / {formatClock(segmentSeconds)}
+            </span>
             {currentSegment && (
               <span className="playback-panel__now-playing">
                 🎬 {currentSegment.startTime.slice(11, 16)} → {currentSegment.endTime.slice(11, 16)}
@@ -305,6 +390,14 @@ function parseTime(dateStr) {
   const match = dateStr.match(/(\d{2}):(\d{2}):(\d{2})$/);
   if (!match) return 0;
   return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+}
+
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(totalSeconds || 0));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 function formatSize(bytes) {

@@ -1581,20 +1581,6 @@ export function setupVideoRoutes(
     finishedAt: row.finished_at,
   });
 
-  // Une analyse interrompue par un redémarrage ne reprend pas son travail :
-  // elle passe en échec, sinon le web attendrait sans fin.
-  const interrupted = db
-    .prepare(
-      `UPDATE video_ai_jobs SET status = 'echec',
-         error = 'Analyse interrompue par un redémarrage du serveur',
-         finished_at = ?
-       WHERE status = 'en_cours'`,
-    )
-    .run(new Date().toISOString());
-  if (interrupted.changes) {
-    logger.info(`🧹 IA: ${interrupted.changes} analyse(s) interrompue(s) par le redémarrage`);
-  }
-
   /** Range les détections d'une analyse terminée. */
   const saveAnalysis = async (job, events) => {
     // Une détection est une personne, à un instant, dans un fichier. La clé
@@ -1679,6 +1665,19 @@ export function setupVideoRoutes(
       logger.error(`Analyse IA ${job.camera_id}: ${error.message}`);
     }
   };
+
+  // Une analyse interrompue par un redémarrage reprend au démarrage : son
+  // travail est court et ses détections sont réécrites par la clé naturelle.
+  // Une tâche qui échoue vraiment repasse en `echec` et n'est pas relancée.
+  const resumeInterrupted = () => {
+    const rows = db.prepare(`SELECT * FROM video_ai_jobs WHERE status = 'en_cours'`).all();
+    for (const row of rows) {
+      db.prepare(`UPDATE video_ai_jobs SET frames = 0, error = NULL WHERE id = ?`).run(row.id);
+      logger.info(`♻️ IA ${row.camera_id}: reprise de l'analyse interrompue (${row.id})`);
+      runAnalysis({ ...row, frames: 0 });
+    }
+  };
+  resumeInterrupted();
 
   // Analyse d'une fenêtre d'enregistrement : personnes + suivi.
   app.post('/api/video/cameras/:id/analyze', authenticateToken, requireAdmin, async (req, res) => {

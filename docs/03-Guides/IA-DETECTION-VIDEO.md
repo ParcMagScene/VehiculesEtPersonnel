@@ -85,10 +85,11 @@ Réponse : `{ "success": true, "job": { "status": "termine", "frames": 640,
 Les états sont `en_cours`, `termine` et `echec`. L'état est rangé dans la
 table `video_ai_jobs` : un redémarrage de l'API ne le perd pas.
 
-Une analyse en cours au moment d'un redémarrage passe en `echec` avec le
-message « Analyse interrompue par un redémarrage du serveur ». Elle ne reprend
-pas seule : le web s'arrête proprement, il ne tourne pas en boucle. Une tâche
-terminée reste lisible une journée.
+Une analyse en cours au moment d'un redémarrage **reprend seule** au
+démarrage suivant : la tâche relit le fichier archivé et repart de zéro image.
+Ses détections sont réécrites par la clé naturelle, donc rien ne double. Une
+tâche qui échoue vraiment passe en `echec` avec son message d'erreur et n'est
+pas relancée. Une tâche terminée reste lisible une journée.
 
 Une deuxième analyse sur la même caméra est refusée (409) tant que la première
 tourne.

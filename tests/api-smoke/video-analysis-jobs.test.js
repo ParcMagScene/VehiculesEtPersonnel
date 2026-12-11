@@ -6,7 +6,7 @@
  * - lancement en 202 avec une tâche « en_cours » ;
  * - refus en 409 quand une analyse tourne déjà sur la même caméra ;
  * - avancement lu en base, puis fin en « termine » avec le nombre d'images ;
- * - analyse coupée par un redémarrage : la tâche passe en « echec ».
+ * - analyse coupée par un redémarrage : la tâche reprend au démarrage.
  *
  * Le moteur réel (ffmpeg + modèle YOLOX) est remplacé par un bouchon : pas de
  * modèle, pas de vidéo, pas de vignette. Le test reste rapide et hors réseau.
@@ -187,7 +187,7 @@ describe('analyse IA en tâche de fond', () => {
   });
 });
 
-describe('analyse coupée par un redémarrage', () => {
+describe('analyse reprise après un redémarrage', () => {
   let server;
   let baseUrl;
 
@@ -195,8 +195,9 @@ describe('analyse coupée par un redémarrage', () => {
     if (server) await new Promise((resolve) => server.close(resolve));
   });
 
-  it('passe la tâche restée en cours en échec au démarrage', async () => {
+  it('reprend la tâche restée en cours au démarrage', async () => {
     // Une tâche « en_cours » que le redémarrage a laissée sans travailleur.
+    const calls = [];
     db.prepare(
       `INSERT INTO video_ai_jobs
         (id, camera_id, start, duration, start_sec, file_path, status, started_at)
@@ -205,17 +206,21 @@ describe('analyse coupée par un redémarrage', () => {
 
     // Nouveau montage des routes : c'est le démarrage de l'API.
     ({ server, baseUrl } = await startServer({
-      analyze: async () => ({ frames: 7, events: [] }),
+      analyze: async (options) => {
+        calls.push(options);
+        return { frames: 7, events: [] };
+      },
     }));
 
-    const { status, body } = await send(baseUrl, 'GET', jobUrl('901-redemarrage'));
-    assert.equal(status, 200);
-    assert.equal(body.job.status, 'echec');
-    assert.match(body.job.error, /redémarrage/);
-    assert.ok(body.job.finishedAt);
+    const job = await waitForJob(baseUrl, '901-redemarrage', 'termine');
+    assert.equal(job.frames, 7);
+    assert.equal(job.error, null);
+    assert.ok(job.finishedAt);
+    assert.equal(calls.length, 1, 'le moteur reprend le travail');
+    assert.equal(calls[0].startSec, 20, 'le décalage enregistré est repris');
   });
 
-  it('accepte une nouvelle analyse après ce nettoyage', async () => {
+  it('accepte une nouvelle analyse après la reprise', async () => {
     const { status, body } = await send(
       baseUrl,
       'POST',

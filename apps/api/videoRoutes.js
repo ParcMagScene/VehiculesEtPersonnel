@@ -1616,6 +1616,30 @@ export function setupVideoRoutes(
        WHERE camera_id = ? AND ABS(segment_sec - ?) <= ?
          AND (segment_file = ? OR substr(segment_file, -length(?)) = ?)`,
     ).run(job.camera_id, segmentSec, SEGMENT_START_TOLERANCE_SEC, segment, segment, segment);
+    // Les lignes écrites avant la colonne `segment_file` n'ont pas de clé.
+    // On les efface quand leur heure de détection tombe dans la fenêtre
+    // analysée : c'est le segment qu'on vient de repasser.
+    const startMs = new Date(job.start).getTime();
+    const windowEnd = startMs + (Number(job.duration) || 0) * 1000;
+    if (Number.isFinite(startMs)) {
+      const legacy = db
+        .prepare(
+          `SELECT id, detected_at FROM video_detections
+           WHERE camera_id = ? AND segment_file IS NULL`,
+        )
+        .all(job.camera_id);
+      const stale = legacy
+        .filter((row) => {
+          const at = new Date(row.detected_at).getTime();
+          return Number.isFinite(at) && at >= startMs && at < windowEnd;
+        })
+        .map((row) => row.id);
+      if (stale.length) {
+        db.prepare(
+          `DELETE FROM video_detections WHERE id IN (${stale.map(() => '?').join(', ')})`,
+        ).run(...stale);
+      }
+    }
     const insert = db.prepare(`INSERT INTO video_detections
       (camera_id, label, track_id, detected_at, segment_start, segment_file, segment_sec,
        score, bbox, thumbnail)

@@ -384,4 +384,51 @@ describe('ré-analyse du même segment', () => {
     assert.ok(Math.abs(rows[0].segment_sec - 10.5) < 1e-6, 'premier départ gardé');
     assert.ok(Math.abs(rows[1].segment_sec - 12.5) < 1e-6, 'second départ gardé');
   });
+
+  it('efface une ligne sans nom de fichier tombée dans la fenêtre analysée', async () => {
+    // Ligne écrite avant la colonne `segment_file` : pas de clé, seulement
+    // l'heure de la détection. Une ré-analyse du même segment doit l'effacer.
+    await writeFile(
+      join(archiveDir, `cam-${CAMERA_ID}-sub`, '2026-12-11_13-00-00-000001.mp4'),
+      'segment factice',
+    );
+    const start = '2026-12-11T13:00:10';
+    const startMs = new Date(start).getTime();
+    const insertLegacy = db.prepare(
+      `INSERT INTO video_detections
+        (camera_id, label, track_id, detected_at, segment_start, score, bbox)
+       VALUES (?, 'person', ?, ?, ?, 0.8, '[0.1,0.2,0.4,0.6]')`,
+    );
+    // Une ligne dans la fenêtre analysée (60 s), une autre après.
+    const inside = insertLegacy.run(
+      CAMERA_ID,
+      91,
+      new Date(startMs + 15_000).toISOString(),
+      start,
+    ).lastInsertRowid;
+    const outside = insertLegacy.run(
+      CAMERA_ID,
+      92,
+      new Date(startMs + 120_000).toISOString(),
+      start,
+    ).lastInsertRowid;
+
+    const { status, body } = await send(
+      baseUrl,
+      'POST',
+      `/api/video/cameras/${CAMERA_ID}/analyze`,
+      { start, duration: 60 },
+    );
+    assert.equal(status, 202);
+    await waitForJob(baseUrl, body.job.id, 'termine');
+
+    const exists = (id) =>
+      db.prepare('SELECT COUNT(*) AS total FROM video_detections WHERE id = ?').get(id).total;
+    assert.equal(exists(inside), 0, 'ligne sans nom de fichier effacée');
+    assert.equal(exists(outside), 1, 'ligne hors fenêtre conservée');
+    const rows = db
+      .prepare('SELECT * FROM video_detections WHERE camera_id = ? AND segment_file = ?')
+      .all(CAMERA_ID, '2026-12-11_13-00-00-000001.mp4');
+    assert.equal(rows.length, 1, 'la nouvelle ligne est écrite');
+  });
 });

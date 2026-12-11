@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * Hook pour détecter les modifications non sauvegardées dans un formulaire.
  * Compare l'état actuel avec un snapshot initial via JSON.stringify.
  *
+ * Le snapshot suit les valeurs tant que l'utilisateur n'a rien touché : un
+ * formulaire qui se remplit après un chargement asynchrone (ou une valeur
+ * calculée automatiquement) n'est donc pas considéré comme modifié.
+ *
  * @param {Object} formData - L'objet état du formulaire à surveiller
  * @param {Object} [options]
  * @param {(opts: { title?: string, message?: string, confirmLabel?: string, cancelLabel?: string, variant?: string, onConfirm: () => void }) => void} [options.confirmer]
@@ -19,20 +23,31 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  */
 export function useDirtyForm(formData, { confirmer } = {}) {
   const initialRef = useRef(null);
+  // Passe à true au premier geste de l'utilisateur (touche, saisie, clic).
+  const touchedRef = useRef(false);
   const [isDirty, setIsDirty] = useState(false);
 
-  // Capture le snapshot initial au premier rendu
+  // Le premier geste de l'utilisateur fige la référence.
   useEffect(() => {
-    if (initialRef.current === null) {
-      initialRef.current = JSON.stringify(formData);
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const markTouched = () => {
+      touchedRef.current = true;
+    };
+    const events = ['keydown', 'input', 'change', 'pointerdown'];
+    events.forEach((name) => document.addEventListener(name, markTouched, true));
+    return () => {
+      events.forEach((name) => document.removeEventListener(name, markTouched, true));
+    };
+  }, []);
 
-  // Détecte les changements
+  // Détecte les changements, une fois la référence figée.
   useEffect(() => {
-    if (initialRef.current !== null) {
-      setIsDirty(JSON.stringify(formData) !== initialRef.current);
+    const snapshot = JSON.stringify(formData);
+    if (!touchedRef.current) {
+      initialRef.current = snapshot;
+      setIsDirty(false);
+      return;
     }
+    setIsDirty(snapshot !== initialRef.current);
   }, [formData]);
 
   const resetDirty = useCallback(() => {

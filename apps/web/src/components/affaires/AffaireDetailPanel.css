@@ -963,16 +963,18 @@
 /* Résumé compact des étapes activées (section Planification repliée) */
 .task-steps-summary {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
+  flex-direction: column;
+  gap: var(--space-1);
   margin-top: var(--space-1-5);
   cursor: pointer;
 }
 
 .task-step-chip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--space-1-5);
+  width: 100%;
+  min-width: 0;
   padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) 8px 3px 6px;
   border: var(--space-px) solid var(--theme-border-light);
   border-left: var(--space-0-5) var(--space-0-5) var(--space-0-5) solid
@@ -994,16 +996,22 @@
 }
 
 .task-step-chip .tsc-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
   color: var(--theme-text-primary);
 }
 
 .task-step-chip .tsc-date {
+  flex-shrink: 0;
   font-size: var(--font-xs);
   color: var(--theme-text-secondary);
 }
 
 .task-step-chip .tsc-status {
+  flex-shrink: 0;
   padding: var(--space-px) var(--space-2);
   border-radius: var(--radius-md-lg);
   font-size: var(--font-2xs, 0.65rem);

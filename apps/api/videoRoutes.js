@@ -2649,6 +2649,11 @@ export function setupVideoRoutes(
     const purgeEveryMs = 60 * 60_000;
     const runPurge = () => {
       try {
+        // Une ligne avant chaque passe : la trace existe même sans effacement.
+        const { readings, alerts } = previewPlatePurge(db);
+        logger.info(
+          `Plaques: purge automatique ${readPlateRetentionDays(db)} j — ${readings} lecture(s), ${alerts} alerte(s) à effacer`,
+        );
         purgePlateData(db);
       } catch (error) {
         logger.warn(`Purge des plaques : ${error.message}`);

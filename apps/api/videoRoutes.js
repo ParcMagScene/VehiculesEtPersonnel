@@ -33,6 +33,7 @@ import {
   DETECTIONS_DIR,
   exportClip,
   purgeDetectionFiles,
+  removeDetectionFiles,
   writeThumbnail,
 } from './videoAiService.js';
 import {
@@ -41,6 +42,8 @@ import {
   ensureArchivePath,
   listArchiveSegments,
   openArchiveSegment,
+  removeArchiveFiles,
+  removeArchivePath,
 } from './videoArchiveService.js';
 import { detectionBox, detectionTime, isInZones, segmentName } from './videoDetections.js';
 import {
@@ -587,8 +590,31 @@ export function setupVideoRoutes(
       // Nettoyer le proxy : sinon le path `cam-<id>` continue de vivre dans MediaMTX.
       const proxyCleanup = await removeStreamFromProxy(id);
 
-      logger.info(`📹 Caméra supprimée: ${camera.name} (id=${id})`);
-      res.json({ success: true, proxyCleanup });
+      // Le chemin d'enregistrement `cam-<id>-sub` vit à part du flux direct :
+      // `removeStreamFromProxy` ne le retire pas. Sans ce retrait, MediaMTX
+      // recrée le dossier qu'on supprime juste après.
+      const archivePath = await removeArchivePath(id);
+
+      // Les fichiers restent sur le disque sinon : vignettes des détections et
+      // segments archivés. On les retire après les paths, pour que MediaMTX ne
+      // les récrée pas.
+      const [thumbnails, archive] = await Promise.all([
+        removeDetectionFiles(id),
+        removeArchiveFiles(id),
+      ]);
+
+      logger.info(
+        `📹 Caméra supprimée: ${camera.name} (id=${id}) — ${thumbnails.removed} vignette(s) retirée(s), archive ${archive.removed ? 'retirée' : 'conservée'}`,
+      );
+      res.json({
+        success: true,
+        proxyCleanup,
+        files: {
+          thumbnails: thumbnails.removed,
+          archive: archive.removed,
+          archivePath: archivePath.removed,
+        },
+      });
     } catch (error) {
       logger.error('DELETE /api/video/cameras/:id:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur' });

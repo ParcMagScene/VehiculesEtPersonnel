@@ -380,6 +380,29 @@ export async function writeThumbnail(event, filePath) {
 
 export const DETECTION_RETENTION_DAYS = 14;
 
+/** Supprime les vignettes d'une caméra (toutes celles nommées `<id>-...`). */
+export async function removeDetectionFiles(cameraId) {
+  let names;
+  try {
+    names = await readdir(DETECTIONS_DIR);
+  } catch {
+    return { removed: 0 };
+  }
+
+  const prefix = `${cameraId}-`;
+  let removed = 0;
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    try {
+      await unlink(join(DETECTIONS_DIR, name));
+      removed += 1;
+    } catch (error) {
+      logger.warn(`Suppression de la vignette ${name}: ${error.message}`);
+    }
+  }
+  return { removed };
+}
+
 /** Supprime les vignettes plus vieilles que `maxAgeDays`. */
 export async function purgeDetectionFiles() {
   const cutoff = Date.now() - DETECTION_RETENTION_DAYS * 24 * 60 * 60 * 1000;

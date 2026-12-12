@@ -6,7 +6,8 @@
 // vieux que la durée de conservation. La relecture lit ces fichiers quand le
 // NVR n'a plus rien pour la date demandée.
 
-import { statfs } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { rm, statfs } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -118,6 +119,41 @@ export async function ensureArchivePath(camera, subRtspUrl) {
   } catch (e) {
     logger.warn(`Archive ${name}: MediaMTX injoignable (${e.message})`);
     return false;
+  }
+}
+
+/**
+ * Retire le chemin d'enregistrement d'une caméra dans MediaMTX.
+ * Sans cela, MediaMTX continue d'écrire dans le dossier supprimé et le recrée.
+ */
+export async function removeArchivePath(cameraId) {
+  const name = archiveStreamName(cameraId);
+  try {
+    const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${name}`, {
+      method: 'DELETE',
+      headers: mtxHeaders(),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (res.ok || res.status === 404) return { removed: res.ok };
+    logger.warn(`Archive ${name}: retrait impossible (${res.status})`);
+    return { removed: false, status: res.status };
+  } catch (error) {
+    logger.warn(`Archive ${name}: MediaMTX injoignable (${error.message})`);
+    return { removed: false, error: error.message };
+  }
+}
+
+/** Supprime les segments archivés d'une caméra (dossier `cam-<id>-sub`). */
+export async function removeArchiveFiles(cameraId) {
+  const name = archiveStreamName(cameraId);
+  const dir = join(ARCHIVE_DIR, name);
+  if (!existsSync(dir)) return { removed: false, absent: true };
+  try {
+    await rm(dir, { recursive: true, force: true });
+    return { removed: true };
+  } catch (error) {
+    logger.warn(`Archive ${name}: suppression impossible (${error.message})`);
+    return { removed: false };
   }
 }
 

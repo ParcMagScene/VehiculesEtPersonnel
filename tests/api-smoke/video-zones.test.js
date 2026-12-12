@@ -8,13 +8,15 @@
  * - le schéma de validation (zone dans le cadre, huit zones au plus) ;
  * - le filtrage à l'écriture : une analyse ne garde que les personnes des
  *   zones actives, et garde tout quand il n'y en a pas ;
- * - la suppression d'une camera, qui retire aussi ses zones et ses detections.
+ * - la suppression d'une camera, qui retire ses zones, ses detections et ses
+ *   fichiers sur le disque (vignettes et segments archives).
  *
  * Le moteur IA est remplacé par un bouchon : deux personnes, une dans la
  * zone, une dehors. Pas de modèle, pas de vidéo lue.
  */
 
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,6 +47,8 @@ const { setupVideoRoutes } = await import('../../apps/api/videoRoutes.js');
 const { isInZones } = await import('../../apps/api/videoDetections.js');
 const { zonesUpdateSchema } = await import('../../apps/api/schemas/video.js');
 const { errorHandler } = await import('../../apps/api/middleware/errorHandler.js');
+const { DETECTIONS_DIR } = await import('../../apps/api/videoAiService.js');
+const { ARCHIVE_DIR } = await import('../../apps/api/videoArchiveService.js');
 
 db.prepare(`INSERT OR IGNORE INTO cameras (id, name, ip) VALUES (?, 'Zone test', '10.0.0.99')`).run(
   CAMERA_ID,
@@ -213,6 +217,9 @@ describe('routes des zones', () => {
 describe('suppression d’une caméra', () => {
   let server;
   let baseUrl;
+  let thumbnailPath;
+  let otherThumbnailPath;
+  let segmentPath;
   const DELETED_ID = 903;
   const url = `/api/video/cameras/${DELETED_ID}/zones`;
 
@@ -228,16 +235,28 @@ describe('suppression d’une caméra', () => {
       `INSERT INTO video_detections (camera_id, detected_at, score, bbox)
        VALUES (?, '2026-12-11T10:00:20', 0.9, '[10,10,40,40]')`,
     ).run(DELETED_ID);
+    // Fichiers sur le disque : une vignette de la camera, une vignette d'une
+    // autre camera (elle doit rester), et un segment archive.
+    thumbnailPath = join(DETECTIONS_DIR, `${DELETED_ID}-2026-12-11T10-00-20-000Z-1.jpg`);
+    otherThumbnailPath = join(DETECTIONS_DIR, `${DELETED_ID}0-2026-12-11T10-00-20-000Z-1.jpg`);
+    segmentPath = join(ARCHIVE_DIR, `cam-${DELETED_ID}-sub`, '2026-12-11_10-00-00-000001.mp4');
+    await writeFile(thumbnailPath, 'vignette factice');
+    await writeFile(otherThumbnailPath, 'vignette autre camera');
+    await mkdir(join(ARCHIVE_DIR, `cam-${DELETED_ID}-sub`), { recursive: true });
+    await writeFile(segmentPath, 'segment factice');
   });
 
   after(async () => {
+    await rm(thumbnailPath, { force: true });
+    await rm(otherThumbnailPath, { force: true });
+    await rm(segmentPath, { force: true });
     db.prepare('DELETE FROM video_zones WHERE camera_id = ?').run(DELETED_ID);
     db.prepare('DELETE FROM video_detections WHERE camera_id = ?').run(DELETED_ID);
     db.prepare('DELETE FROM cameras WHERE id = ?').run(DELETED_ID);
     if (server) await new Promise((resolve) => server.close(resolve));
   });
 
-  it('supprime aussi les zones et les détections de la caméra', async () => {
+  it('supprime aussi les zones, les détections et les fichiers de la caméra', async () => {
     const zones = db
       .prepare('SELECT COUNT(*) AS n FROM video_zones WHERE camera_id = ?')
       .get(DELETED_ID);
@@ -246,6 +265,9 @@ describe('suppression d’une caméra', () => {
       .prepare('SELECT COUNT(*) AS n FROM video_detections WHERE camera_id = ?')
       .get(DELETED_ID);
     assert.equal(detectionsBefore.n, 1);
+    // Les fichiers sont bien la avant la suppression.
+    assert.equal(existsSync(thumbnailPath), true);
+    assert.equal(existsSync(segmentPath), true);
 
     const { status } = await send(baseUrl, 'DELETE', `/api/video/cameras/${DELETED_ID}`);
     assert.equal(status, 200);
@@ -260,6 +282,11 @@ describe('suppression d’une caméra', () => {
     assert.equal(detections.n, 0);
     const camera = db.prepare('SELECT id FROM cameras WHERE id = ?').get(DELETED_ID);
     assert.equal(camera, undefined);
+    // Ni vignette, ni segment : rien ne reste sur le disque.
+    assert.equal(existsSync(thumbnailPath), false);
+    assert.equal(existsSync(join(ARCHIVE_DIR, `cam-${DELETED_ID}-sub`)), false);
+    // La vignette d'une autre camera n'est pas touchee.
+    assert.equal(existsSync(otherThumbnailPath), true);
   });
 });
 

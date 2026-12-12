@@ -5,7 +5,15 @@
 import { Aperture, Camera, Film, Maximize, Minimize, RefreshCw, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Button, Spinner, Tooltip } from '@/design-system';
+import {
+  Button,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  Spinner,
+  Tooltip,
+} from '@/design-system';
 
 import { STATUS_COLORS } from '../../constants/colors';
 import { useAuth } from '../../contexts/AuthContext';
@@ -26,6 +34,10 @@ const CameraPlayerWebRTC = ({
   const { videoRef, status, error, errorCode, connect, disconnect } = useWebRTCStream(camera);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [frameLoading, setFrameLoading] = useState(false);
+  // Image 1080p affichee dans une fenetre, avec sa definition reelle.
+  const [hdFrame, setHdFrame] = useState(null);
+  const [frameError, setFrameError] = useState(null);
+  const hdFrameRef = useRef(null);
   // La route de l'image 1080p est réservée aux administrateurs.
   const { currentUser } = useAuth();
   const isMountedRef = useRef(true);
@@ -34,8 +46,13 @@ const CameraPlayerWebRTC = ({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (hdFrameRef.current?.url) URL.revokeObjectURL(hdFrameRef.current.url);
     };
   }, []);
+
+  useEffect(() => {
+    hdFrameRef.current = hdFrame;
+  }, [hdFrame]);
 
   // Prévient le parent quand le flux échoue : il recharge l'état du proxy.
   useEffect(() => {
@@ -116,25 +133,53 @@ const CameraPlayerWebRTC = ({
     error: STATUS_COLORS.danger,
   }[status];
 
-  // Image 1080p prise sur le flux principal : pour un constat ou une plaque.
+  // Image 1080p prise sur le flux principal : aperçu et définition réelle.
   const handleHdFrame = useCallback(async () => {
     if (!camera?.id) return;
+    setFrameLoading(true);
+    setFrameError(null);
     try {
-      setFrameLoading(true);
       const url = await api.getCameraFrame(camera.id);
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `image-hd_${camera.name || camera.id}_${stamp}.jpg`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch {
-      // Flux principal absent : rien à télécharger.
+      const size = await new Promise((resolve) => {
+        const image = new Image();
+        image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+        image.onerror = () => resolve({ width: 0, height: 0 });
+        image.src = url;
+      });
+      if (!isMountedRef.current) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      setHdFrame((previous) => {
+        if (previous?.url) URL.revokeObjectURL(previous.url);
+        return { url, width: size.width, height: size.height, at: new Date() };
+      });
+    } catch (frameLoadError) {
+      if (isMountedRef.current) {
+        setFrameError(frameLoadError?.message || 'Image 1080p indisponible');
+      }
     } finally {
       if (isMountedRef.current) setFrameLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera?.id, camera?.name]);
+  }, [camera?.id]);
+
+  const closeHdFrame = useCallback(() => {
+    setHdFrame((previous) => {
+      if (previous?.url) URL.revokeObjectURL(previous.url);
+      return null;
+    });
+    setFrameError(null);
+  }, []);
+
+  const downloadHdFrame = useCallback(() => {
+    if (!hdFrame?.url) return;
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const link = document.createElement('a');
+    link.href = hdFrame.url;
+    link.download = `image-hd_${camera?.name || camera?.id}_${stamp}.jpg`;
+    link.click();
+  }, [hdFrame, camera?.id, camera?.name]);
 
   return (
     <div
@@ -188,8 +233,9 @@ const CameraPlayerWebRTC = ({
                 disabled={frameLoading}
                 className="camera-player__btn"
                 aria-label={`Prendre une image 1080p de ${camera?.name || 'la caméra'}`}
+                aria-busy={frameLoading}
               >
-                <Aperture size={16} />
+                {frameLoading ? <Spinner size="sm" /> : <Aperture size={16} />}
               </Button>
             </Tooltip>
           )}
@@ -260,6 +306,43 @@ const CameraPlayerWebRTC = ({
         )}
         <video ref={videoRef} autoPlay playsInline muted className="camera-player__video" />
       </div>
+
+      {(hdFrame || frameError) && (
+        <Modal open onClose={closeHdFrame} size="lg">
+          <ModalHeader icon={<Aperture size={18} />} onClose={closeHdFrame}>
+            Image 1080p — {camera?.name || 'Caméra'}
+          </ModalHeader>
+          <ModalBody>
+            {hdFrame && (
+              <>
+                <img
+                  className="hd-frame__image"
+                  src={hdFrame.url}
+                  alt={`Image 1080p de ${camera?.name || 'la caméra'}`}
+                />
+                <p className="hd-frame__meta" role="status">
+                  Définition : {hdFrame.width} × {hdFrame.height} px — prise à{' '}
+                  {hdFrame.at.toLocaleTimeString('fr-FR')}
+                </p>
+                {hdFrame.width === 0 && (
+                  <p className="hd-frame__error">Définition illisible dans le fichier.</p>
+                )}
+              </>
+            )}
+            {frameError && <p className="hd-frame__error">{frameError}</p>}
+          </ModalBody>
+          <ModalFooter align="end">
+            <Button variant="secondary" type="button" onClick={closeHdFrame}>
+              Fermer
+            </Button>
+            {hdFrame && (
+              <Button type="button" onClick={downloadHdFrame}>
+                Télécharger
+              </Button>
+            )}
+          </ModalFooter>
+        </Modal>
+      )}
     </div>
   );
 };

@@ -56,8 +56,12 @@ l'utilisateur sache ce qu'il regarde.
 **Mesure** : image produite en moins d'une seconde sur CAM 1 et Ext portail,
 en 1920 × 1080. La route refuse une demande sans jeton.
 
-**Reste à faire** : un bouton dans l'interface pour prendre cette image, et
-l'utiliser comme source des plaques (étape 4).
+**Bouton dans le direct (fait)** : le bouton « Image 1080p » de chaque vignette
+ouvre une fenêtre. Elle montre l'image, sa définition réelle (« 1920 × 1080 px »),
+l'heure de la prise, et un bouton de téléchargement. Le bouton n'est visible que
+pour les administrateurs, comme la route.
+
+**Reste à faire** : utiliser cette image comme source des plaques (étape 4).
 
 ## Étape 3 — Détection de personnes automatique (fait, désactivée par défaut)
 

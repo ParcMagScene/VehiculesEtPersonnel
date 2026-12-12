@@ -233,6 +233,29 @@ export function watchedCameraIds() {
   return [...watchedIds];
 }
 
+/**
+ * Prépare les chemins MediaMTX de toutes les caméras actives, une fois au
+ * démarrage. Une caméra jamais ouverte dans l'interface n'a pas de chemin : la
+ * première lecture échoue en 400 et la surveillance perd une dizaine de
+ * secondes. Les chemins sont à la demande (`sourceOnDemand`) : en préparer 16
+ * n'ouvre aucun flux.
+ */
+export async function warmMainStreamPaths() {
+  let cameras;
+  try {
+    cameras = db.prepare('SELECT * FROM cameras WHERE enabled = 1 ORDER BY sort_order, id').all();
+  } catch (error) {
+    logger.warn(`MediaMTX: caméras illisibles au démarrage (${error.message})`);
+    return 0;
+  }
+  let ready = 0;
+  for (const camera of cameras) {
+    if (await ensureMainStreamPath(camera)) ready += 1;
+  }
+  logger.info(`MediaMTX: chemins prêts pour ${ready}/${cameras.length} caméra(s)`);
+  return ready;
+}
+
 /** Supprime les extraits et les lignes plus vieux que la conservation. */
 export async function purgeOldLiveEvents(now = Date.now()) {
   const cutoff = new Date(now - RETENTION_DAYS * 24 * 60 * 60 * 1000);
@@ -262,6 +285,8 @@ export async function purgeOldLiveEvents(now = Date.now()) {
 export function startLiveWatcher() {
   if (started) return false;
   started = true;
+  // Chemins MediaMTX créés une fois, en arrière-plan, avant toute lecture.
+  void warmMainStreamPaths();
   if (!liveWatcherEnabled()) {
     logger.info('IA direct: désactivée (VIDEO_AI_LIVE)');
     return false;

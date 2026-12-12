@@ -93,6 +93,7 @@ choisir les caméras. Sans ces variables, la surveillance ne démarre pas.
 | --- | --- | --- |
 | 4 caméras (1, 4, 5, 6) | 237 % d'un cœur, soit 2,4 cœurs | 47 % occupé, 53 % libre |
 | 1 caméra (4, Ext portail) | 67 % d'un cœur, soit 0,7 cœur | 22 % occupé, 78 % libre |
+| 6 caméras (1, 4, 5, 6, 7, 8), 6 flux réels | 339 % d'un cœur, soit 3,4 cœurs | 60 % occupé, 40 % libre |
 
 - Essai de 90 s par réglage, même heure, mêmes autres usages (flux vidéo,
   Caddy, base).
@@ -106,10 +107,12 @@ choisir les caméras. Sans ces variables, la surveillance ne démarre pas.
   **une seule caméra**, la 4 (Ext portail), pour laisser de la marge au serveur.
 - Pour élargir : bouton « Caméras surveillées » dans l'écran, 4 caméras par
   défaut (`VIDEO_AI_LIVE_MAX` pour changer le plafond, 1 à 16).
-- Réglage à 6 caméras essayé le 12/12/2026 depuis la fenêtre : 235 % d'un cœur,
-  comme à 4. L'essai portait en fait sur 4 flux. Les caméras 7 et 8 n'avaient
-  pas encore leur chemin MediaMTX et échouaient en 400 (voir plus bas). Le
-  chiffre de 6 flux reste donc à mesurer.
+- Premier réglage à 6 caméras, le 12/12/2026 : 235 % d'un cœur, comme à 4.
+  L'essai portait en fait sur 4 flux : les caméras 7 et 8 n'avaient pas encore
+  leur chemin MediaMTX et échouaient en 400 (voir plus bas).
+- Mesure refaite après le correctif, avec 6 flux réels : 339 % d'un cœur, soit
+  3,4 cœurs, et 42 % du serveur pour le processus Node. Le serveur garde alors
+  environ 40 % de processeur libre.
 - Événements réels obtenus avec 4 caméras le 12/12/2026 : deux sur la caméra 4
   (14:25 et 14:39), image et extrait 1080p. Ils restent dans
   `archive/live-clips/` et sont purgés après 7 jours.

@@ -423,3 +423,28 @@ export function ensureLiveEventsTable(db) {
     logger.warn('Migration video evenements direct:', e.message);
   }
 }
+
+export function ensurePlatesTable(db) {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS video_plates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      camera_id INTEGER NOT NULL,
+      plate TEXT NOT NULL,
+      score REAL,
+      image TEXT,
+      vehicle_id INTEGER,
+      detected_at TEXT NOT NULL,
+      seen_at TEXT,
+      hits INTEGER DEFAULT 1,
+      source TEXT DEFAULT 'live',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_video_plates_time ON video_plates (detected_at)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_video_plates_plate ON video_plates (plate)');
+    db.exec(
+      'CREATE INDEX IF NOT EXISTS idx_video_plates_camera ON video_plates (camera_id, detected_at)',
+    );
+  } catch (e) {
+    logger.warn('Migration video plaques:', e.message);
+  }
+}

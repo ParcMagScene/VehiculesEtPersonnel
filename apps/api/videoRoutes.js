@@ -11,7 +11,7 @@ import db from './database.js';
 import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
 import { verifyTvToken } from './middleware/tvAuth.js';
-import { ensureCameraPlanColumns } from './migrations/video-v1.js';
+import { ensureCameraPlanColumns, ensurePlatesTable } from './migrations/video-v1.js';
 import { cleanCameraIds, liveWatchMax, liveWatcherEnabled } from './videoLiveEvents.js';
 import { readWatchList, saveWatchList } from './videoLiveSettings.js';
 import {
@@ -28,6 +28,7 @@ import {
   cameraUpdateSchema,
   playbackSchema,
   presetCreateSchema,
+  plateCreateSchema,
   presetUpdateSchema,
   ptzSchema,
   whepSchema,
@@ -57,6 +58,7 @@ import {
   removeArchivePath,
 } from './videoArchiveService.js';
 import { detectionBox, detectionTime, isInZones, segmentName } from './videoDetections.js';
+import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
 import {
   buildPlaybackRtspUrl,
   buildRtspUrl,
@@ -284,6 +286,8 @@ export function setupVideoRoutes(
   // Les colonnes de position sur le plan doivent exister, meme sur une base
   // creee sans migration (tests). L appel est idempotent.
   ensureCameraPlanColumns(db);
+  // Table des plaques lues (étape 4) : idempotent, utile sans migration.
+  ensurePlatesTable(db);
 
   // Surveillance du direct : ne démarre que si VIDEO_AI_LIVE=1.
   startLiveWatcher();
@@ -1036,6 +1040,91 @@ export function setupVideoRoutes(
   // ════════════════════════════════════════
 
   // GET /api/video/logs — Logs d'accès vidéo
+  // ── Plaques lues (étape 4 du plan) ──
+  // Aucun modèle n'est installé : une lecture arrive par POST, à la main ou
+  // plus tard par le modèle. La route range, fusionne et relit.
+
+  // GET /api/video/plates — lectures de plaques, les plus récentes d'abord
+  app.get('/api/video/plates', authenticateToken, requireAdmin, (req, res) => {
+    try {
+      const date = String(req.query.date || '').trim();
+      const cameraId = Number.parseInt(req.query.cameraId, 10);
+      const cameraFilter = Number.isInteger(cameraId) ? cameraId : null;
+      const plate = normalizePlate(req.query.plate);
+      const plateFilter = plate ? `%${plate}%` : null;
+      const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 100, 1), 200);
+      const rows = db
+        .prepare(
+          `SELECT p.id, p.camera_id, p.plate, p.score, p.image, p.vehicle_id,
+                  p.detected_at, p.seen_at, p.hits, p.source, c.name AS camera_name
+           FROM video_plates p
+           LEFT JOIN cameras c ON c.id = p.camera_id
+           WHERE (? = '' OR date(p.detected_at, 'localtime') = ?)
+             AND (? IS NULL OR p.camera_id = ?)
+             AND (? IS NULL OR p.plate LIKE ?)
+           ORDER BY p.detected_at DESC
+           LIMIT ?`,
+        )
+        .all(date, date, cameraFilter, cameraFilter, plateFilter, plateFilter, limit);
+      res.json({
+        success: true,
+        plates: rows.map((row) => ({
+          id: row.id,
+          cameraId: row.camera_id,
+          cameraName: row.camera_name,
+          plate: formatPlate(row.plate),
+          plateRaw: row.plate,
+          score: row.score,
+          image: row.image,
+          vehicleId: row.vehicle_id,
+          detectedAt: row.detected_at,
+          seenAt: row.seen_at,
+          hits: row.hits,
+          source: row.source,
+        })),
+      });
+    } catch (error) {
+      logger.error('GET /api/video/plates:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+
+  // POST /api/video/plates — range une lecture, ou la fusionne si elle est proche
+  app.post(
+    '/api/video/plates',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    validate(plateCreateSchema),
+    (req, res) => {
+      const body = req.body || {};
+      const cameraId = Number.parseInt(body.camera_id, 10);
+      const camera = db
+        .prepare('SELECT id, name FROM cameras WHERE id = ? AND enabled = 1')
+        .get(cameraId);
+      if (!camera) {
+        return res.status(404).json({ success: false, error: 'Caméra introuvable' });
+      }
+      try {
+        const result = recordPlate(db, {
+          cameraId,
+          plate: body.plate,
+          score: body.score,
+          image: body.image,
+          vehicleId: body.vehicle_id,
+          detectedAt: body.detected_at,
+          source: body.source,
+        });
+        res
+          .status(result.created ? 201 : 200)
+          .json({ success: true, ...result, cameraId, cameraName: camera.name });
+      } catch (error) {
+        logger.warn(`POST /api/video/plates: ${error.message}`);
+        res.status(400).json({ success: false, error: error.message });
+      }
+    },
+  );
+
   app.get('/api/video/logs', authenticateToken, requireAdmin, (req, res) => {
     try {
       const limit = Math.min(parseInt(req.query.limit, 10) || 100, 500);

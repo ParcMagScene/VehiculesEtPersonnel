@@ -141,3 +141,15 @@ const zoneSchema = z
 export const zonesUpdateSchema = z.object({
   zones: z.array(zoneSchema).max(8),
 });
+
+// ── Plaque lue (étape 4 : lecture des plaques) ──
+// Le modèle n'est pas encore installé : une lecture arrive par cette route.
+export const plateCreateSchema = z.object({
+  camera_id: z.coerce.number().int().positive(),
+  plate: z.string().min(2, 'plaque requise').max(20),
+  score: z.coerce.number().min(0).max(1).optional().nullable(),
+  image: optStr(255),
+  vehicle_id: optInt,
+  detected_at: optStr(40),
+  source: z.enum(['live', 'clip', 'manual']).optional(),
+});

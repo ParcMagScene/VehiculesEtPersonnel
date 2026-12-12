@@ -179,6 +179,23 @@ d'administrateur : `GET` et `PUT /api/video/live-watch`.
 - Contrôle de forme des plaques françaises (AB-123-CD, et anciennes) pour écarter
   les lectures fausses.
 
+**Plomberie (faite)** : rien ne lit encore une plaque, mais tout est prêt.
+
+- Table `video_plates` : caméra, plaque normalisée (`AB123CD`), confiance, nom
+  d'image, véhicule lié, heure de lecture, dernière vue, nombre de vues, source
+  (`live`, `clip`, `manual`).
+- `recordPlate` (`apps/api/videoPlates.js`) range une lecture. Une même plaque
+  vue deux fois en 30 s sur la même caméra donne une seule ligne : `hits`
+  augmente. Une autre caméra, ou plus de 30 s, donnent une nouvelle ligne.
+- Contrôle de forme avant écriture : `AB-123-CD` (récent) et `1234 AB 75`
+  (ancien). Toute autre forme est refusée, donc une lecture fausse ne rentre pas.
+- Routes `GET /api/video/plates` (filtres date, caméra, plaque) et
+  `POST /api/video/plates`, réservées aux administrateurs.
+- Tests : `tests/video-plates.test.js`, 7 cas.
+
+**Reste à faire** : installer les deux modèles locaux, puis les brancher sur
+l'image 1080p et appeler `POST /api/video/plates`.
+
 **Valeur** : la plus forte pour l'entreprise. Entrée et sortie de véhicules,
 rapprochement avec les réservations et les affaires.
 

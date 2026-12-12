@@ -58,6 +58,8 @@ import {
   removeArchivePath,
 } from './videoArchiveService.js';
 import { detectionBox, detectionTime, isInZones, segmentName } from './videoDetections.js';
+import { modelsInstalled } from './videoPlateModels.js';
+import { readPlates } from './videoPlateReader.js';
 import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
 import {
   buildPlaybackRtspUrl,
@@ -1088,6 +1090,58 @@ export function setupVideoRoutes(
       res.status(500).json({ success: false, error: 'Erreur serveur' });
     }
   });
+
+  // POST /api/video/cameras/:id/scan-plates — lit les plaques de l'image 1080p
+  // Le détecteur trouve les plaques, le lecteur lit les caractères, la forme
+  // est contrôlée, puis chaque plaque passe par `recordPlate` (même règle de
+  // fusion que POST /api/video/plates).
+  app.post(
+    '/api/video/cameras/:id/scan-plates',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    async (req, res) => {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+      if (!checkStreamRate(req.user.id)) {
+        return res.status(429).json({ success: false, error: 'Trop de requêtes' });
+      }
+      if (!modelsInstalled()) {
+        return res
+          .status(503)
+          .json({ success: false, error: 'Modèles de plaques absents (npm run ai:plates)' });
+      }
+      const camera = db.prepare('SELECT * FROM cameras WHERE id = ? AND enabled = 1').get(id);
+      if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
+
+      try {
+        await ensureMainStreamPath(camera);
+        const image = await captureLiveFrame(proxyRtspUrl(streamNameFor(id, 'cam')));
+        const reads = await readPlates(image);
+        const saved = reads.map((read) => {
+          const result = recordPlate(db, {
+            cameraId: id,
+            plate: read.text,
+            score: read.score,
+            source: 'live',
+          });
+          return {
+            id: result.id,
+            created: result.created,
+            plate: result.plate,
+            score: read.score,
+            detectionScore: read.detectionScore,
+            box: read.box,
+          };
+        });
+        logger.info(`Plaques caméra ${id}: ${saved.length} plaque(s) lue(s) sur l'image 1080p`);
+        res.json({ success: true, count: saved.length, plates: saved });
+      } catch (error) {
+        logger.warn(`POST /api/video/cameras/${id}/scan-plates: ${error.message}`);
+        res.status(502).json({ success: false, error: 'Lecture des plaques impossible' });
+      }
+    },
+  );
 
   // POST /api/video/plates — range une lecture, ou la fusionne si elle est proche
   app.post(

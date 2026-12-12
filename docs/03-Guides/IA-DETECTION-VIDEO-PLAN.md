@@ -193,8 +193,30 @@ d'administrateur : `GET` et `PUT /api/video/live-watch`.
   `POST /api/video/plates`, réservées aux administrateurs.
 - Tests : `tests/video-plates.test.js`, 7 cas.
 
-**Reste à faire** : installer les deux modèles locaux, puis les brancher sur
-l'image 1080p et appeler `POST /api/video/plates`.
+**Modèles installés (faits)** : licences vérifiées avant le téléchargement.
+
+- Détection : `tinylens/license-plate-detector-base`, Apache-2.0 (poids et
+  code), D-FINE affiné sur Open Images. `plate_detector_int8.onnx`, 30 Mo,
+  entrée 640 × 640 RVB, 300 boîtes candidates.
+- Lecture : `fast-plate-ocr` « european_mobile_vit_v2_ocr », MIT.
+  `plate_ocr_eu.onnx`, 5 Mo, entrée 140 × 70 en niveaux de gris, 9 caractères.
+- `npm run ai:plates` télécharge les trois fichiers (deux poids et le réglage)
+  et vérifie leur empreinte. Rien ne sort du serveur.
+- `videoPlateModels.js` : tuiles 2 × 2 de l'image (une plaque lointaine est
+  trop petite sur l'image entière), seuil 0,4, fusion des doublons, découpe
+  bilinéaire, lecture des caractères.
+- `videoPlateReader.js` : décode l'image une fois, lit les plaques.
+- Route `POST /api/video/cameras/:id/scan-plates` : image 1080p du flux
+  principal, lecture, contrôle de forme, puis la même règle de fusion que
+  `POST /api/video/plates`. 503 si les poids manquent.
+- Tests : `tests/video-plate-models.test.js`, 9 cas.
+
+**Mesure du 12/12** : deux photos de voitures, plaques lues correctement
+(`GZ-741-HV`, `FY-881-ZN`), score de lecture environ 0,8, temps 0,7 à 1 s
+par image 1920 px sur le serveur.
+
+**Reste à faire** : lancer la lecture toute seule sur un événement du direct,
+et afficher l'image de la plaque dans l'écran des plaques lues.
 
 **Valeur** : la plus forte pour l'entreprise. Entrée et sortie de véhicules,
 rapprochement avec les réservations et les affaires.

@@ -157,3 +157,4 @@ apps/api/.nvr-password.tmp
 # Modèle IA vidéo (34 Mo) : récupéré par `npm run ai:model`
 apps/api/models/*.onnx
 apps/api/models/*.onnx.part
+apps/api/models/**

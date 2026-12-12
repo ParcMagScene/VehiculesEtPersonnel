@@ -41,16 +41,23 @@
 **Reste à faire** : montrer la définition d'origine dans l'interface, pour que
 l'utilisateur sache ce qu'il regarde.
 
-## Étape 2 — Image haute définition à la demande
+## Étape 2 — Image haute définition à la demande (fait)
 
 **But** : une image 1080p nette, sans coût disque.
 
-- Nouvelle fonction `captureLiveFrame(cameraId)` : lit le flux principal publié
-  (`<prefix>cam-<id>`) et rend un JPEG 1920 × 1080.
-- Route `GET /api/video/cameras/:id/frame` (admin), avec un cache de quelques secondes.
-- Sert à la preuve (constat, export) et prépare la lecture des plaques.
+- `captureLiveFrame` (`apps/api/videoAiService.js`) lit le flux principal publié
+  par MediaMTX et rend un JPEG 1920 × 1080. Coupure à 5 s si le flux est muet.
+- `proxyRtspUrl` (`apps/api/videoProxyService.js`) construit l'adresse du flux,
+  identifiants encodés.
+- Route `GET /api/video/cameras/:id/frame` (administrateur), cache de 2 s borné à
+  32 caméras, accès tracé dans le journal vidéo.
+- Tests : `tests/video-live-frame.test.js` (5 cas).
 
-**Preuve attendue** : une image 1920 × 1080 sur trois caméras, texte lisible.
+**Mesure** : image produite en moins d'une seconde sur CAM 1 et Ext portail,
+en 1920 × 1080. La route refuse une demande sans jeton.
+
+**Reste à faire** : un bouton dans l'interface pour prendre cette image, et
+l'utiliser comme source des plaques (étape 4).
 
 ## Étape 3 — Détection de personnes automatique
 

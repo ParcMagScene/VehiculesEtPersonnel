@@ -352,6 +352,25 @@ function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Adresse RTSP d'un chemin publié par MediaMTX, avec les identifiants du
+ * proxy. Le backend lit le flux principal par cette adresse pour prendre une
+ * image de haute définition, sans passer par la caméra.
+ */
+export function proxyRtspUrl(
+  streamName,
+  {
+    user = process.env.MEDIAMTX_USER || '',
+    password = process.env.MEDIAMTX_PASSWORD || '',
+    host = '127.0.0.1',
+    port = process.env.MEDIAMTX_RTSP_PORT || 8554,
+  } = {},
+) {
+  const name = String(streamName || '').replace(/^\/+/, '');
+  const auth = user ? `${encodeURIComponent(user)}:${encodeURIComponent(password)}@` : '';
+  return `rtsp://${auth}${host}:${port}/${name}`;
+}
+
 /** Nom du path MediaMTX d'une caméra (`<prefix>cam-<id>` ou `<prefix>playback-<id>`). */
 export function streamNameFor(cameraId, kind = 'cam') {
   return `${currentPrefix()}${kind}-${cameraId}`;

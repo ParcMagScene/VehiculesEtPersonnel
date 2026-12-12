@@ -27,6 +27,7 @@ import {
 } from './schemas/video.js';
 import {
   analyzeSegment,
+  captureLiveFrame,
   cropImage,
   detectImage,
   DETECTION_RETENTION_DAYS,
@@ -62,6 +63,7 @@ import {
   getRtspTarget,
   getSession,
   probeRtspEndpoint,
+  proxyRtspUrl,
   purgeOrphanStreamPaths,
   registerPlaybackInProxy,
   registerStreamInProxy,
@@ -70,6 +72,7 @@ import {
   searchNvrRecordings,
   sendPTZCommand,
   storeSession,
+  streamNameFor,
   VideoProxyError,
   whepDelete,
   whepExchange,
@@ -108,6 +111,11 @@ function launchOrphanPathPurgeOnce() {
 
 // Rate limiting simple pour les flux vidéo
 const streamRateMap = new Map();
+// Image du direct : une même image demandée deux fois de suite vient du cache.
+// Le cache est court et borné ; il évite un lancement de ffmpeg par vignette.
+const LIVE_FRAME_CACHE_MS = 2000;
+const LIVE_FRAME_CACHE_MAX = 32;
+const liveFrameCache = new Map();
 const STREAM_RATE_WINDOW = 60_000; // 1 min
 const STREAM_RATE_MAX = 120; // max 120 requêtes/min par user (grid 16 + rotation)
 
@@ -834,6 +842,41 @@ export function setupVideoRoutes(
         res.status(500).json({ success: false, error: 'Erreur serveur' });
       }
     })();
+  });
+
+  // GET /api/video/cameras/:id/frame — Image 1080p du flux principal
+  // L'enregistrement ne fait que 352 x 288 : cette image sert de preuve
+  // lisible, pour un constat ou pour lire une plaque.
+  app.get('/api/video/cameras/:id/frame', authenticateToken, requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+    if (!checkStreamRate(req.user.id)) {
+      return res.status(429).json({ success: false, error: 'Trop de requêtes' });
+    }
+    const camera = db.prepare('SELECT id, name FROM cameras WHERE id = ? AND enabled = 1').get(id);
+    if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
+
+    const send = (buffer) => {
+      res.set('Content-Type', 'image/jpeg');
+      res.set('Cache-Control', 'no-store');
+      res.send(buffer);
+    };
+
+    const cached = liveFrameCache.get(id);
+    if (cached && Date.now() - cached.at < LIVE_FRAME_CACHE_MS) return send(cached.buffer);
+
+    try {
+      const image = await captureLiveFrame(proxyRtspUrl(streamNameFor(id, 'cam')));
+      liveFrameCache.set(id, { buffer: image, at: Date.now() });
+      while (liveFrameCache.size > LIVE_FRAME_CACHE_MAX) {
+        liveFrameCache.delete(liveFrameCache.keys().next().value);
+      }
+      logVideoAccess(req.user.id, req.user.name, id, camera.name, 'frame', req.ip);
+      send(image);
+    } catch (error) {
+      logger.warn(`GET /api/video/cameras/${id}/frame: ${error.message}`);
+      res.status(502).json({ success: false, error: 'Flux principal indisponible' });
+    }
   });
 
   // ════════════════════════════════════════

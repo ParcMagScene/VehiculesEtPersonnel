@@ -286,6 +286,61 @@ async function probeFrameSize(filePath) {
   return size;
 }
 
+// Une image du direct doit arriver vite : au-delà de ce délai, le flux est
+// considéré comme muet et ffmpeg est coupé.
+const LIVE_FRAME_TIMEOUT_MS = 5000;
+
+/**
+ * Image fixe du flux en direct, en JPEG.
+ *
+ * Le flux principal (1920 x 1080) est lu depuis MediaMTX, pas depuis la
+ * caméra : une image nette sans coût de stockage.
+ */
+export async function captureLiveFrame(streamUrl, { timeoutMs = LIVE_FRAME_TIMEOUT_MS } = {}) {
+  return new Promise((done, fail) => {
+    const child = spawn(
+      ffmpegPath,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-rtsp_transport',
+        'tcp',
+        '-i',
+        streamUrl,
+        '-frames:v',
+        '1',
+        '-q:v',
+        '2',
+        '-f',
+        'image2',
+        'pipe:1',
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    const chunks = [];
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      fail(new Error('Flux principal muet'));
+    }, timeoutMs);
+    child.stdout.on('data', (chunk) => chunks.push(chunk));
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const buffer = Buffer.concat(chunks);
+      if (code === 0 && buffer.length > 0) done(buffer);
+      else fail(new Error(`Flux principal indisponible : ${stderr.slice(0, 200)}`));
+    });
+  });
+}
+
 /**
  * Image d'une personne, recadrée et agrandie (zoom).
  *

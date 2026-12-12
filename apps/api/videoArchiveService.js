@@ -388,10 +388,12 @@ export async function purgeLegacyArchiveSegments(
     }
   }
   // Toujours une trace : sans elle, un passage sans suppression est invisible.
+  // Le nombre de dossiers lus montre d'un coup d'œil que le dossier préfixé est
+  // couvert : il double quand l'environnement n'enregistre plus.
   logger.info(
     `📼 Ancienne archive: ${result.removed.length} segment(s) purgé(s), ` +
-      `${result.kept} gardé(s), ${result.scanned} fichier(s) vu(s), ` +
-      `conservation ${retentionHours} h`,
+      `${result.kept} gardé(s), ${result.scanned} fichier(s) vu(s) dans ` +
+      `${result.dirs.length} dossier(s), conservation ${retentionHours} h`,
   );
   if (result.skipped.length) {
     logger.warn(`📼 Ancienne archive: ${result.skipped.length} fichier(s) au nom inconnu gardé(s)`);

@@ -305,6 +305,43 @@
   font-size: var(--font-sm);
 }
 
+/* La ligne de purge ouvre la fenêtre de conservation. */
+.plates__purge.ui-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-sm);
+  line-height: inherit;
+  white-space: normal;
+  text-align: left;
+  opacity: 0.7;
+}
+
+.plates__purge.ui-btn:hover:not(:disabled) {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* Des lignes vont partir : encadré d'avertissement. */
+.plates__purge--due.ui-btn {
+  padding: var(--space-2);
+  border: 1px solid var(--feedback-warning-border, rgba(224, 164, 45, 0.5));
+  border-radius: var(--radius-md, 8px);
+  background: var(--feedback-warning-bg, rgba(224, 164, 45, 0.12));
+  opacity: 1;
+}
+
 /* ── Plages horaires des alertes ── */
 
 .plates__windows {

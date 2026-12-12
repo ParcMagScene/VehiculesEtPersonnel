@@ -612,7 +612,13 @@ const PlatesPanel = () => {
       </div>
 
       {nextPurgeAt && (
-        <p className={purgeDueTotal > 0 ? 'plates__cap' : 'plates__hint'} role="status">
+        <Button
+          variant="ghost"
+          className={`plates__purge ${purgeDueTotal > 0 ? 'plates__purge--due' : ''}`}
+          onClick={openRetention}
+          aria-haspopup="dialog"
+          title="Ouvrir la conservation des plaques"
+        >
           {purgeDueTotal > 0 && <AlertTriangle size={14} />}
           <span>
             Purge automatique à {formatPurgeHour(nextPurgeAt)}
@@ -620,7 +626,7 @@ const PlatesPanel = () => {
               ? ` : ${purgeDue.readings} lecture${purgeDue.readings > 1 ? 's' : ''} et ${purgeDue.alerts} alerte${purgeDue.alerts > 1 ? 's' : ''} plus vieilles que ${retention} jour${retention > 1 ? 's' : ''} seront effacées.`
               : ". Rien à effacer pour l'instant."}
           </span>
-        </p>
+        </Button>
       )}
 
       {blocked > 0 && (

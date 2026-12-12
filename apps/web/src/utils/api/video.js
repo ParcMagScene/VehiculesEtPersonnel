@@ -189,13 +189,13 @@ export function registerVideoMethods(ApiClient) {
   };
 
   // Plages horaires des alertes de plaques.
-  ApiClient.prototype.getPlateAlertWindows = async function () {
-    const data = await this.request('/video/plate-alert-windows');
+  ApiClient.prototype.getPlateAlertWindows = async function (kind = 'watch') {
+    const data = await this.request(`/video/plate-alert-windows?kind=${kind}`);
     return { windows: data.windows || [], defaults: data.defaults || [] };
   };
 
-  ApiClient.prototype.savePlateAlertWindows = async function (windows) {
-    return this.request('/video/plate-alert-windows', {
+  ApiClient.prototype.savePlateAlertWindows = async function (windows, kind = 'watch') {
+    return this.request(`/video/plate-alert-windows?kind=${kind}`, {
       method: 'PUT',
       body: JSON.stringify({ windows }),
     });

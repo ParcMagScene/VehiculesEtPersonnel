@@ -398,6 +398,7 @@ export function ensureLiveSettingsTable(db) {
       id INTEGER PRIMARY KEY CHECK (id = 1),
       live_cameras TEXT,
       plate_alert_windows TEXT,
+      plate_unknown_windows TEXT,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
     // Base déjà créée : la colonne des plages d'alerte est ajoutée à part.
@@ -407,6 +408,10 @@ export function ensureLiveSettingsTable(db) {
       .map((column) => column.name);
     if (!columns.includes('plate_alert_windows')) {
       db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_alert_windows TEXT');
+    }
+    // Même chose pour les plages des plaques inconnues.
+    if (!columns.includes('plate_unknown_windows')) {
+      db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_unknown_windows TEXT');
     }
   } catch (e) {
     logger.warn('Migration video reglage IA:', e.message);

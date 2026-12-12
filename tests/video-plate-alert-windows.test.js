@@ -8,6 +8,8 @@ import { ensureLiveSettingsTable } from '../apps/api/migrations/video-v1.js';
 import {
   DEFAULT_ALERT_WINDOWS,
   alertWindowOpen,
+  checkAlertWindowKind,
+  defaultAlertWindows,
   cleanAlertWindows,
   formatTime,
   isWithinWindows,
@@ -82,9 +84,39 @@ test('plage qui passe minuit, et liste vide', () => {
   assert.equal(isWithinWindows([{ start: '06:00', end: '06:00' }], at(12)), true);
 });
 
+test('genre : seuls watch et unknown passent', () => {
+  assert.equal(checkAlertWindowKind('watch'), 'watch');
+  assert.equal(checkAlertWindowKind('unknown'), 'unknown');
+  assert.throws(() => checkAlertWindowKind('portable'), /Genre de plages inconnu/);
+  assert.throws(() => checkAlertWindowKind(''), /Genre de plages inconnu/);
+  assert.throws(() => checkAlertWindowKind(null), /Genre de plages inconnu/);
+});
+
+test('deux jeux de plages : suivies et inconnues', () => {
+  const db = memoryDb();
+  assert.deepEqual(
+    defaultAlertWindows('unknown').map((item) => `${item.start}-${item.end}`),
+    ['00:00-08:00', '12:00-14:00', '18:00-00:00'],
+  );
+
+  saveAlertWindows(db, [{ start: '09:00', end: '10:00' }]);
+  saveAlertWindows(db, [{ start: '22:00', end: '23:00' }], 'unknown');
+
+  assert.deepEqual(readAlertWindows(db), [{ start: '09:00', end: '10:00' }]);
+  assert.deepEqual(readAlertWindows(db, 'unknown'), [{ start: '22:00', end: '23:00' }]);
+
+  assert.equal(alertWindowOpen(db, at(9, 30)), true);
+  assert.equal(alertWindowOpen(db, at(22, 30)), false);
+  assert.equal(alertWindowOpen(db, at(22, 30), 'unknown'), true);
+  assert.equal(alertWindowOpen(db, at(9, 30), 'unknown'), false);
+});
+
 test('base : plages par défaut, puis plages enregistrées', () => {
   const db = memoryDb();
-  assert.deepEqual(readAlertWindows(db), DEFAULT_ALERT_WINDOWS.map((item) => ({ ...item })));
+  assert.deepEqual(
+    readAlertWindows(db),
+    DEFAULT_ALERT_WINDOWS.map((item) => ({ ...item })),
+  );
 
   const saved = saveAlertWindows(db, [{ start: '09:00', end: '10:30' }]);
   assert.deepEqual(saved, [{ start: '09:00', end: '10:30' }]);
@@ -94,6 +126,11 @@ test('base : plages par défaut, puis plages enregistrées', () => {
   assert.equal(alertWindowOpen(db, at(11)), false);
 
   // Une valeur illisible en base retombe sur les plages par défaut.
-  db.prepare('UPDATE video_ai_settings SET plate_alert_windows = ? WHERE id = 1').run('pas du json');
-  assert.deepEqual(readAlertWindows(db), DEFAULT_ALERT_WINDOWS.map((item) => ({ ...item })));
+  db.prepare('UPDATE video_ai_settings SET plate_alert_windows = ? WHERE id = 1').run(
+    'pas du json',
+  );
+  assert.deepEqual(
+    readAlertWindows(db),
+    DEFAULT_ALERT_WINDOWS.map((item) => ({ ...item })),
+  );
 });

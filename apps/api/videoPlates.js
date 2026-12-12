@@ -6,7 +6,7 @@
 // modèle lira une image 1080p, il appellera `recordPlate`.
 
 import { noteBlockedPlateAlert } from './videoPlateAlertBlocks.js';
-import { alertWindowOpen } from './videoPlateAlertWindows.js';
+import { alertWindowOpen, checkAlertWindowKind } from './videoPlateAlertWindows.js';
 
 /** Fenêtre pendant laquelle deux lectures identiques ne font qu'une ligne. */
 export const PLATE_DEDUP_WINDOW_MS = 30_000;
@@ -97,10 +97,13 @@ function plateInPark(db, plate) {
  * Hors des plages choisies, rien n'est créé. Une table absente ne casse rien.
  */
 function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
+  // Le genre est vérifié avant tout : une valeur brute ne passe pas.
+  const alertKind = checkAlertWindowKind(kind);
   try {
-    if (!alertWindowOpen(db, new Date(detectedAt))) return null;
+    // Plaques suivies et plaques inconnues ont leurs propres plages horaires.
+    if (!alertWindowOpen(db, new Date(detectedAt), alertKind)) return null;
     // Une plaque inconnue qui repasse ne crée pas une alerte par lecture.
-    if (kind === 'unknown') {
+    if (alertKind === 'unknown') {
       const since = new Date(
         new Date(detectedAt).getTime() - UNKNOWN_ALERT_COOLDOWN_MS,
       ).toISOString();
@@ -128,8 +131,8 @@ function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
     db.prepare(
       `INSERT INTO video_plate_alerts (plate, camera_id, image, kind, detected_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(plate, cameraId, image, kind, detectedAt, new Date().toISOString());
-    return kind;
+    ).run(plate, cameraId, image, alertKind, detectedAt, new Date().toISOString());
+    return alertKind;
   } catch {
     return null;
   }
@@ -207,7 +210,14 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
   if (alertActive(db, plate)) wanted = 'watch';
   else if (!plateHasMark(db, plate) && !plateInPark(db, plate)) wanted = 'unknown';
   const alertKind = wanted
-    ? notePlateAlert(db, { plate, cameraId, image, detectedAt: detectedIso, kind: wanted })
+    ? notePlateAlert(db, {
+        plate,
+        cameraId,
+        image,
+        detectedAt: detectedIso,
+        // Genre validé ici aussi : seuls watch et unknown passent.
+        kind: checkAlertWindowKind(wanted),
+      })
     : null;
 
   return {

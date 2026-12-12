@@ -75,7 +75,8 @@ import {
 } from './videoPlateMarks.js';
 import { countBlockedPlateAlerts, ensurePlateAlertBlocksTable } from './videoPlateAlertBlocks.js';
 import {
-  DEFAULT_ALERT_WINDOWS,
+  ALERT_WINDOW_KINDS,
+  defaultAlertWindows,
   readAlertWindows,
   saveAlertWindows,
 } from './videoPlateAlertWindows.js';
@@ -1305,12 +1306,26 @@ export function setupVideoRoutes(
     },
   );
 
+  /** Genre de plages demandé : `?kind=watch` ou `?kind=unknown`. */
+  const windowKind = (req, res) => {
+    const raw = String(req.query.kind ?? req.body?.kind ?? 'watch').trim();
+    const kind = raw || 'watch';
+    if (!ALERT_WINDOW_KINDS.includes(kind)) {
+      res.status(400).json({ success: false, error: 'Genre de plages inconnu' });
+      return null;
+    }
+    return kind;
+  };
+
   // GET /api/video/plate-alert-windows — plages horaires des alertes
-  app.get('/api/video/plate-alert-windows', authenticateToken, requireAdmin, (_req, res) => {
+  app.get('/api/video/plate-alert-windows', authenticateToken, requireAdmin, (req, res) => {
+    const kind = windowKind(req, res);
+    if (!kind) return;
     res.json({
       success: true,
-      windows: readAlertWindows(db),
-      defaults: DEFAULT_ALERT_WINDOWS,
+      kind,
+      windows: readAlertWindows(db, kind),
+      defaults: defaultAlertWindows(kind),
     });
   });
 
@@ -1321,12 +1336,14 @@ export function setupVideoRoutes(
     requireAdmin,
     requireNotReadOnly,
     (req, res) => {
+      const kind = windowKind(req, res);
+      if (!kind) return;
       try {
-        const windows = saveAlertWindows(db, req.body?.windows);
+        const windows = saveAlertWindows(db, req.body?.windows, kind);
         logger.info(
-          `Alertes plaques: plages ${windows.map((item) => `${item.start}-${item.end}`).join(', ') || 'toute la journée'}`,
+          `Alertes plaques (${kind}): plages ${windows.map((item) => `${item.start}-${item.end}`).join(', ') || 'toute la journée'}`,
         );
-        res.json({ success: true, windows });
+        res.json({ success: true, kind, windows });
       } catch (error) {
         logger.warn(`PUT /api/video/plate-alert-windows: ${error.message}`);
         res.status(400).json({ success: false, error: error.message });

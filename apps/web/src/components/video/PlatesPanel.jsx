@@ -225,8 +225,9 @@ const PlatesPanel = () => {
   const [actionError, setActionError] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [blocked, setBlocked] = useState(0);
-  const [windows, setWindows] = useState([]);
-  const [windowsOpen, setWindowsOpen] = useState(false);
+  // Plages horaires : `watch` pour les plaques suivies, `unknown` sinon.
+  const [windows, setWindows] = useState({ watch: [], unknown: [] });
+  const [windowsKind, setWindowsKind] = useState(null);
   const [windowsDraft, setWindowsDraft] = useState([]);
   const [windowsError, setWindowsError] = useState(null);
   const [savingWindows, setSavingWindows] = useState(false);
@@ -278,27 +279,30 @@ const PlatesPanel = () => {
   // Plages horaires des alertes : relues à l'ouverture de l'écran.
   useEffect(() => {
     let alive = true;
-    api
-      .getPlateAlertWindows()
-      .then((data) => {
-        if (alive) setWindows(Array.isArray(data.windows) ? data.windows : []);
+    Promise.all([api.getPlateAlertWindows('watch'), api.getPlateAlertWindows('unknown')])
+      .then(([suivies, inconnues]) => {
+        if (!alive) return;
+        setWindows({
+          watch: Array.isArray(suivies?.windows) ? suivies.windows : [],
+          unknown: Array.isArray(inconnues?.windows) ? inconnues.windows : [],
+        });
       })
       .catch(() => {
-        if (alive) setWindows([]);
+        if (alive) setWindows({ watch: [], unknown: [] });
       });
     return () => {
       alive = false;
     };
   }, []);
 
-  const openWindows = () => {
-    setWindowsDraft(windows.map((item) => ({ ...item })));
+  const openWindows = (kind) => {
+    setWindowsDraft((windows[kind] || []).map((item) => ({ ...item })));
+    setWindowsKind(kind);
     setWindowsError(null);
-    setWindowsOpen(true);
   };
 
   const closeWindows = () => {
-    setWindowsOpen(false);
+    setWindowsKind(null);
     setWindowsError(null);
   };
 
@@ -320,9 +324,13 @@ const PlatesPanel = () => {
     setSavingWindows(true);
     setWindowsError(null);
     try {
-      const data = await api.savePlateAlertWindows(windowsDraft);
-      setWindows(Array.isArray(data.windows) ? data.windows : []);
-      setWindowsOpen(false);
+      const kind = windowsKind || 'watch';
+      const data = await api.savePlateAlertWindows(windowsDraft, kind);
+      setWindows((current) => ({
+        ...current,
+        [kind]: Array.isArray(data.windows) ? data.windows : [],
+      }));
+      setWindowsKind(null);
     } catch (saveError) {
       setWindowsError(saveError?.message || 'Horaires non enregistrés');
     } finally {
@@ -446,8 +454,19 @@ const PlatesPanel = () => {
       <p className="plates__hint">Videz la date pour voir toutes les dates.</p>
 
       <div className="plates__windows">
-        <span className="plates__hint">Alertes de plaques : {windowsLabel(windows)}</span>
-        <Button variant="ghost" onClick={openWindows}>
+        <span className="plates__hint">
+          Alertes de plaques suivies : {windowsLabel(windows.watch)}
+        </span>
+        <Button variant="ghost" onClick={() => openWindows('watch')}>
+          <Clock size={14} /> Horaires
+        </Button>
+      </div>
+
+      <div className="plates__windows">
+        <span className="plates__hint">
+          Alertes de plaques inconnues : {windowsLabel(windows.unknown)}
+        </span>
+        <Button variant="ghost" onClick={() => openWindows('unknown')}>
           <Clock size={14} /> Horaires
         </Button>
       </div>
@@ -552,15 +571,20 @@ const PlatesPanel = () => {
         </Table>
       )}
 
-      {windowsOpen && (
+      {windowsKind && (
         <Modal open onClose={closeWindows} size="sm">
           <ModalHeader icon={<Clock size={18} />} onClose={closeWindows}>
-            Horaires des alertes
+            {windowsKind === 'unknown'
+              ? 'Horaires des plaques inconnues'
+              : 'Horaires des plaques suivies'}
           </ModalHeader>
           <ModalBody>
             <p className="plates__hint">
-              Une plaque suivie ne crée une alerte que dans ces plages. Une plage qui finit à 00:00
-              va jusqu&apos;à minuit. Sans plage, les alertes passent toute la journée.
+              {windowsKind === 'unknown'
+                ? 'Une plaque absente du parc ne crée une alerte que dans ces plages.'
+                : 'Une plaque suivie ne crée une alerte que dans ces plages.'}{' '}
+              Une plage qui finit à 00:00 va jusqu&apos;à minuit. Sans plage, les alertes passent
+              toute la journée.
             </p>
             {windowsDraft.map((range, index) => (
               <div className="plates__window-row" key={`plage-${index}`}>

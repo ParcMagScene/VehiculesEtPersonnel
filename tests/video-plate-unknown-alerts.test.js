@@ -42,7 +42,8 @@ function memoryDb() {
     'Camion du parc',
     'DL-622-TF',
   );
-  saveAlertWindows(db, NIGHT);
+  // Les plaques inconnues ont leurs propres plages.
+  saveAlertWindows(db, NIGHT, 'unknown');
   return db;
 }
 
@@ -56,6 +57,28 @@ test('plaque absente du parc la nuit : alerte inconnue', () => {
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].kind, 'unknown');
   assert.equal(alerts[0].plate, 'GZ-741-HV');
+});
+
+test('plages séparées : fermer celles des suivies ne bloque pas les inconnues', () => {
+  const db = memoryDb();
+  // Plages des plaques suivies fermées, celles des inconnues ouvertes la nuit.
+  saveAlertWindows(db, [{ start: '09:00', end: '10:00' }]);
+  const unknown = recordPlate(db, {
+    cameraId: CAMERA_ID,
+    plate: 'GZ-741-HV',
+    detectedAt: at(3),
+  });
+  assert.equal(unknown.alert, true);
+  assert.equal(unknown.alertKind, 'unknown');
+
+  setPlateMark(db, 'AA111AA', { alert: true });
+  const followed = recordPlate(db, {
+    cameraId: CAMERA_ID,
+    plate: 'AA-111-AA',
+    detectedAt: at(3),
+  });
+  assert.equal(followed.alert, false);
+  assert.equal(followed.alertKind, null);
 });
 
 test('plaque du parc : aucune alerte', () => {
@@ -162,7 +185,7 @@ test('compteur de blocage : une ligne par heure', () => {
 
 test('sans plage horaire, la plaque inconnue passe toute la journée', () => {
   const db = memoryDb();
-  saveAlertWindows(db, []);
+  saveAlertWindows(db, [], 'unknown');
   const read = recordPlate(db, { cameraId: CAMERA_ID, plate: 'GZ-741-HV', detectedAt: at(10) });
   assert.equal(read.alert, true);
   assert.equal(read.alertKind, 'unknown');

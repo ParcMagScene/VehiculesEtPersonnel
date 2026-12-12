@@ -290,6 +290,30 @@ describe('plages horaires des alertes', () => {
     assert.deepEqual(get.body.windows, [{ start: '21:00', end: '23:30' }]);
   });
 
+  it('garde deux jeux de plages séparés', async () => {
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [{ start: '21:00', end: '23:30' }],
+    });
+    const put = await send(baseUrl, 'PUT', '/api/video/plate-alert-windows?kind=unknown', {
+      windows: [{ start: '02:00', end: '05:00' }],
+    });
+    assert.equal(put.status, 200);
+    assert.equal(put.body.kind, 'unknown');
+    assert.deepEqual(put.body.windows, [{ start: '02:00', end: '05:00' }]);
+
+    const suivies = await send(baseUrl, 'GET', '/api/video/plate-alert-windows');
+    assert.deepEqual(suivies.body.windows, [{ start: '21:00', end: '23:30' }]);
+    const inconnues = await send(baseUrl, 'GET', '/api/video/plate-alert-windows?kind=unknown');
+    assert.deepEqual(inconnues.body.windows, [{ start: '02:00', end: '05:00' }]);
+    assert.deepEqual(
+      inconnues.body.defaults.map((item) => `${item.start}-${item.end}`),
+      ['00:00-08:00', '12:00-14:00', '18:00-00:00'],
+    );
+
+    const bad = await send(baseUrl, 'GET', '/api/video/plate-alert-windows?kind=autre');
+    assert.equal(bad.status, 400);
+  });
+
   it('refuse une heure illisible', async () => {
     const bad = await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
       windows: [{ start: '9h', end: '10:00' }],
@@ -396,7 +420,8 @@ describe('alertes de suivi', () => {
 
   it('signale une plaque inconnue vue la nuit', async () => {
     db.prepare('DELETE FROM video_plate_alerts').run();
-    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+    // Plages des plaques inconnues : la nuit.
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows?kind=unknown', {
       windows: [{ start: '00:00', end: '08:00' }],
     });
     const night = new Date(2026, 11, 12, 3, 0, 0).toISOString();
@@ -417,7 +442,8 @@ describe('alertes de suivi', () => {
 
     db.prepare('DELETE FROM video_plate_alerts').run();
     db.prepare('DELETE FROM video_plates WHERE plate = ?').run('XX999XX');
-    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+    // Toute la journée pour les inconnues, avant les autres tests.
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows?kind=unknown', {
       windows: [{ start: '00:00', end: '00:00' }],
     });
   });

@@ -256,12 +256,13 @@ fixe, en miniature ; un clic l'agrandit.
   1. enregistrer le véhicule dans le parc et l'attribuer à un utilisateur ;
   2. attribuer une fiche libre (« Livreur UPS », « VL 20m3 ») ;
   3. activer une alerte de suivi : la prochaine lecture crée une ligne dans
-     `video_plate_alerts`, seulement dans les plages horaires choisies
-     (par défaut 00:00–08:00, 12:00–14:00 et 18:00–00:00, réglables par le
-     bouton « Horaires » ; table `video_ai_settings.plate_alert_windows`).
-  4. une plaque absente du parc et sans fiche crée aussi une alerte dans ces
-     plages (colonne `kind` : `watch` pour une plaque suivie, `unknown` pour
-     une plaque inconnue). Une plaque qui a déjà une fiche (nom, véhicule ou
+     `video_plate_alerts`, seulement dans les plages horaires des plaques
+     suivies (par défaut 00:00–08:00, 12:00–14:00 et 18:00–00:00, réglables
+     par leur bouton « Horaires » ; `video_ai_settings.plate_alert_windows`).
+  4. une plaque absente du parc et sans fiche crée aussi une alerte, dans
+     ses propres plages horaires (par défaut les mêmes, réglables par leur
+     bouton « Horaires » ; `video_ai_settings.plate_unknown_windows`). Colonne
+     `kind` : `watch` pour une plaque suivie, `unknown` pour une inconnue. Une plaque qui a déjà une fiche (nom, véhicule ou
      suivi) n'est jamais inconnue. Une même plaque inconnue ne crée qu'une
      alerte par demi-heure, et douze plaques inconnues au plus par heure. Un bandeau s'affiche en haut du module vidéo
      (« Plaque suivie vue : … »), et l'écran des plaques liste les passages

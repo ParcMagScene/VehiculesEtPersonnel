@@ -16,6 +16,7 @@ import {
   Monitor,
   RefreshCw,
   Repeat,
+  ScanEye,
   Video,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -42,6 +43,7 @@ import ArchiveWatchBanner from './ArchiveWatchBanner';
 import CameraGrid from './CameraGrid';
 import CameraPlanView from './CameraPlanView';
 import CameraPTZControls from './CameraPTZControls';
+import LiveEventsPanel from './LiveEventsPanel';
 import PlaybackPanel from './PlaybackPanel';
 import PresetPanel from './PresetPanel';
 
@@ -238,6 +240,12 @@ const VideoPanel = () => {
                 'aria-label': 'Enregistrements',
               },
               {
+                value: 'live',
+                icon: ScanEye,
+                title: 'Détections du direct',
+                'aria-label': 'Détections du direct',
+              },
+              {
                 value: 'preset',
                 icon: Monitor,
                 title: 'Presets multi-caméras',
@@ -385,6 +393,12 @@ const VideoPanel = () => {
 
       {viewMode === 'playback' && (
         <PlaybackPanel cameras={cameras} initialCameraId={playbackCameraId} />
+      )}
+
+      {viewMode === 'live' && (
+        <div className="video-panel__content">
+          <LiveEventsPanel />
+        </div>
       )}
 
       {viewMode === 'preset' && (

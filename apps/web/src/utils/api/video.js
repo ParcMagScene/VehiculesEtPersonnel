@@ -147,6 +147,22 @@ export function registerVideoMethods(ApiClient) {
     return URL.createObjectURL(blob);
   };
 
+  // ── Événements du direct (IA) ──
+
+  ApiClient.prototype.getLiveEvents = async function ({ date = '' } = {}) {
+    const query = date ? `?date=${encodeURIComponent(date)}` : '';
+    const data = await this.request(`/video/live-events${query}`);
+    return data.events || [];
+  };
+
+  ApiClient.prototype.getLiveEventStillUrl = function (id) {
+    return `${API_URL}/video/live-events/${id}/still`;
+  };
+
+  ApiClient.prototype.getLiveEventClipUrl = function (id) {
+    return `${API_URL}/video/live-events/${id}/clip`;
+  };
+
   // ── Zones de détection ──
 
   ApiClient.prototype.getCameraZones = async function (cameraId) {

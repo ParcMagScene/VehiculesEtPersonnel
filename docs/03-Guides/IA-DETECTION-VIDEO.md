@@ -176,6 +176,7 @@ n'est gardée que si le centre de sa boîte tombe dans une zone active.
 - `GET /api/video/cameras/:id/zones` lit la liste.
 - `PUT /api/video/cameras/:id/zones` remplace la liste (`{ "zones": [] }`
   l'efface).
+- Supprimer une caméra supprime ses zones et ses détections en même temps.
 
 Le dessin se fait dans la fiche de la caméra (Paramètres → Caméras vidéo).
 On trace un rectangle sur l'image, on nomme la zone, puis on l'enregistre.

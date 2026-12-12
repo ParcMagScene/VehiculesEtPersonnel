@@ -7,7 +7,8 @@
  * - les routes GET et PUT `/api/video/cameras/:id/zones` ;
  * - le schéma de validation (zone dans le cadre, huit zones au plus) ;
  * - le filtrage à l'écriture : une analyse ne garde que les personnes des
- *   zones actives, et garde tout quand il n'y en a pas.
+ *   zones actives, et garde tout quand il n'y en a pas ;
+ * - la suppression d'une camera, qui retire aussi ses zones et ses detections.
  *
  * Le moteur IA est remplacé par un bouchon : deux personnes, une dans la
  * zone, une dehors. Pas de modèle, pas de vidéo lue.
@@ -206,6 +207,59 @@ describe('routes des zones', () => {
   it('rend 404 pour une caméra inconnue', async () => {
     const { status } = await send(baseUrl, 'GET', '/api/video/cameras/9999/zones');
     assert.equal(status, 404);
+  });
+});
+
+describe('suppression d’une caméra', () => {
+  let server;
+  let baseUrl;
+  const DELETED_ID = 903;
+  const url = `/api/video/cameras/${DELETED_ID}/zones`;
+
+  before(async () => {
+    ({ server, baseUrl } = await startServer());
+    db.prepare(
+      `INSERT OR IGNORE INTO cameras (id, name, ip) VALUES (?, 'Zone supprimee', '10.0.0.98')`,
+    ).run(DELETED_ID);
+    await send(baseUrl, 'PUT', url, {
+      zones: [{ name: 'Portail', x: 0.2, y: 0.2, w: 0.4, h: 0.4 }],
+    });
+    db.prepare(
+      `INSERT INTO video_detections (camera_id, detected_at, score, bbox)
+       VALUES (?, '2026-12-11T10:00:20', 0.9, '[10,10,40,40]')`,
+    ).run(DELETED_ID);
+  });
+
+  after(async () => {
+    db.prepare('DELETE FROM video_zones WHERE camera_id = ?').run(DELETED_ID);
+    db.prepare('DELETE FROM video_detections WHERE camera_id = ?').run(DELETED_ID);
+    db.prepare('DELETE FROM cameras WHERE id = ?').run(DELETED_ID);
+    if (server) await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('supprime aussi les zones et les détections de la caméra', async () => {
+    const zones = db
+      .prepare('SELECT COUNT(*) AS n FROM video_zones WHERE camera_id = ?')
+      .get(DELETED_ID);
+    assert.equal(zones.n, 1);
+    const detectionsBefore = db
+      .prepare('SELECT COUNT(*) AS n FROM video_detections WHERE camera_id = ?')
+      .get(DELETED_ID);
+    assert.equal(detectionsBefore.n, 1);
+
+    const { status } = await send(baseUrl, 'DELETE', `/api/video/cameras/${DELETED_ID}`);
+    assert.equal(status, 200);
+
+    const left = db
+      .prepare('SELECT COUNT(*) AS n FROM video_zones WHERE camera_id = ?')
+      .get(DELETED_ID);
+    assert.equal(left.n, 0);
+    const detections = db
+      .prepare('SELECT COUNT(*) AS n FROM video_detections WHERE camera_id = ?')
+      .get(DELETED_ID);
+    assert.equal(detections.n, 0);
+    const camera = db.prepare('SELECT id FROM cameras WHERE id = ?').get(DELETED_ID);
+    assert.equal(camera, undefined);
   });
 });
 

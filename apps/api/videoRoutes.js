@@ -576,7 +576,13 @@ export function setupVideoRoutes(
       const camera = db.prepare('SELECT name FROM cameras WHERE id = ?').get(id);
       if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
 
-      db.prepare('DELETE FROM cameras WHERE id = ?').run(id);
+      // Zones et détections dépendent de la caméra : sans ces lignes elles
+      // resteraient en base, orphelines et jamais relues.
+      db.transaction(() => {
+        db.prepare('DELETE FROM video_zones WHERE camera_id = ?').run(id);
+        db.prepare('DELETE FROM video_detections WHERE camera_id = ?').run(id);
+        db.prepare('DELETE FROM cameras WHERE id = ?').run(id);
+      })();
 
       // Nettoyer le proxy : sinon le path `cam-<id>` continue de vivre dans MediaMTX.
       const proxyCleanup = await removeStreamFromProxy(id);

@@ -1,0 +1,287 @@
+#!/usr/bin/env node
+/**
+ * Tests API — plaques lues : image, véhicule du parc, fiche, alerte de suivi.
+ *
+ * Couvre les nouvelles routes de l'étape 4 :
+ * - GET  /api/video/plates            (véhicule reconnu et fiche joints) ;
+ * - GET  /api/video/plates/:id/image  (JPEG de l'image fixe) ;
+ * - POST /api/video/plates/:id/label  (fiche libre) ;
+ * - POST /api/video/plates/:id/alert  (suivi) ;
+ * - POST /api/video/plates/:id/vehicle (véhicule créé dans le parc) ;
+ * - GET  /api/video/plate-marks/:plate.
+ *
+ * Les modèles d'IA ne sont pas chargés : les lectures sont écrites en base.
+ */
+
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+
+import express from 'express';
+
+process.env.NODE_ENV = 'test';
+process.env.MEDIAMTX_API_URL = 'http://127.0.0.1:1';
+process.env.MEDIAMTX_WEBRTC_URL = 'http://127.0.0.1:1';
+
+const CAMERA_ID = 913;
+const KNOWN_PLATE = 'DL622TF';
+const UNKNOWN_PLATE = 'GZ741HV';
+const VEHICLE_ID = 'TEST-20M3-PLATE';
+
+const root = await mkdtemp(join(tmpdir(), 'emag-plates-'));
+const clipDir = join(root, 'clips');
+await mkdir(clipDir, { recursive: true });
+// Un JPEG minimal : la route renvoie le fichier tel quel.
+const IMAGE_NAME = `cam-${CAMERA_ID}-2026-12-12T10-00-00-000Z.jpg`;
+const IMAGE_BYTES = Buffer.from([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9,
+]);
+await writeFile(join(clipDir, IMAGE_NAME), IMAGE_BYTES);
+process.env.VIDEO_AI_CLIP_DIR = clipDir;
+process.env.VIDEO_AI_DIR = join(root, 'detections');
+
+const { default: db } = await import('../../apps/api/database.js');
+const { setupVideoRoutes } = await import('../../apps/api/videoRoutes.js');
+const { ensurePlatesTable } = await import('../../apps/api/migrations/video-v1.js');
+const { ensurePlateMarksTable, setPlateMark } = await import('../../apps/api/videoPlateMarks.js');
+const { recordPlate } = await import('../../apps/api/videoPlates.js');
+const { errorHandler } = await import('../../apps/api/middleware/errorHandler.js');
+
+function authenticateToken(req, _res, next) {
+  req.user = { id: 501, name: 'plaques', isAdmin: true, permissions: {} };
+  next();
+}
+
+function requireAdmin(_req, _res, next) {
+  next();
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json());
+  setupVideoRoutes(app, authenticateToken, requireAdmin);
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
+}
+
+async function send(baseUrl, method, path, body) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (path.endsWith('/image')) {
+    return {
+      status: res.status,
+      type: res.headers.get('content-type'),
+      bytes: await res.arrayBuffer(),
+    };
+  }
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+let baseUrl;
+let server;
+let knownId;
+let unknownId;
+
+before(async () => {
+  ensurePlatesTable(db);
+  ensurePlateMarksTable(db);
+  db.prepare(
+    `INSERT OR IGNORE INTO cameras (id, name, ip) VALUES (?, 'Plaques test', '10.0.0.98')`,
+  ).run(CAMERA_ID);
+  db.prepare('DELETE FROM video_plates WHERE camera_id = ?').run(CAMERA_ID);
+  db.prepare('DELETE FROM video_plate_marks WHERE plate IN (?, ?)').run(KNOWN_PLATE, UNKNOWN_PLATE);
+  db.prepare('DELETE FROM vehicles WHERE id = ?').run(VEHICLE_ID);
+  db.prepare(
+    `INSERT INTO vehicles (id, name, type, registration, photo)
+     VALUES (?, 'Sprinter test', 'VL 20 m3', 'DL-622-TF', 'DL-622-TF.jpg')`,
+  ).run(VEHICLE_ID);
+
+  knownId = recordPlate(db, {
+    cameraId: CAMERA_ID,
+    plate: KNOWN_PLATE,
+    score: 0.9,
+    image: IMAGE_NAME,
+  }).id;
+  unknownId = recordPlate(db, {
+    cameraId: CAMERA_ID,
+    plate: UNKNOWN_PLATE,
+    score: 0.7,
+    image: IMAGE_NAME,
+  }).id;
+
+  const started = await startServer();
+  server = started.server;
+  baseUrl = started.baseUrl;
+});
+
+after(async () => {
+  db.prepare('DELETE FROM video_plates WHERE camera_id = ?').run(CAMERA_ID);
+  db.prepare('DELETE FROM video_plate_marks WHERE plate IN (?, ?)').run(KNOWN_PLATE, UNKNOWN_PLATE);
+  db.prepare('DELETE FROM vehicles WHERE id = ?').run(VEHICLE_ID);
+  server?.close();
+  db.close();
+  await rm(root, { recursive: true, force: true });
+});
+
+describe('GET /api/video/plates', () => {
+  it('joint le véhicule du parc quand la plaque est connue', async () => {
+    const { status, body } = await send(baseUrl, 'GET', `/api/video/plates?cameraId=${CAMERA_ID}`);
+    assert.equal(status, 200);
+    const known = body.plates.find((row) => row.plateRaw === KNOWN_PLATE);
+    assert.equal(known.plate, 'DL-622-TF');
+    assert.equal(known.vehicle.id, VEHICLE_ID);
+    assert.equal(known.vehicle.name, 'Sprinter test');
+    assert.equal(known.vehicle.photo, 'DL-622-TF.jpg');
+    assert.equal(known.mark, null);
+  });
+
+  it('rend un véhicule nul pour une plaque inconnue', async () => {
+    const { body } = await send(baseUrl, 'GET', `/api/video/plates?plate=${UNKNOWN_PLATE}`);
+    const row = body.plates.find((item) => item.plateRaw === UNKNOWN_PLATE);
+    assert.equal(row.plate, 'GZ-741-HV');
+    assert.equal(row.vehicle, null);
+  });
+});
+
+describe('GET /api/video/plates/:id/image', () => {
+  it('renvoie le JPEG de la lecture', async () => {
+    const { status, type, bytes } = await send(
+      baseUrl,
+      'GET',
+      `/api/video/plates/${unknownId}/image`,
+    );
+    assert.equal(status, 200);
+    assert.match(type, /image\/jpeg/);
+    assert.deepEqual(Buffer.from(bytes), IMAGE_BYTES);
+  });
+
+  it('répond 404 pour un numéro inconnu', async () => {
+    const { status } = await send(baseUrl, 'GET', '/api/video/plates/999999/image');
+    assert.equal(status, 404);
+  });
+
+  it('répond 404 quand la lecture n a pas d image', async () => {
+    const id = recordPlate(db, { cameraId: CAMERA_ID, plate: 'AA111AA' }).id;
+    const { status } = await send(baseUrl, 'GET', `/api/video/plates/${id}/image`);
+    assert.equal(status, 404);
+    db.prepare('DELETE FROM video_plates WHERE id = ?').run(id);
+  });
+});
+
+describe('POST /api/video/plates/:id/label', () => {
+  it('garde la fiche et l utilisateur', async () => {
+    const { status, body } = await send(baseUrl, 'POST', `/api/video/plates/${unknownId}/label`, {
+      label: '  Livreur   UPS ',
+      userId: 4,
+    });
+    assert.equal(status, 200);
+    assert.equal(body.mark.label, 'Livreur UPS');
+    assert.equal(body.mark.userId, 4);
+  });
+
+  it('refuse une fiche vide', async () => {
+    const { status } = await send(baseUrl, 'POST', `/api/video/plates/${unknownId}/label`, {
+      label: '   ',
+    });
+    assert.equal(status, 400);
+  });
+
+  it('répond 404 pour un numéro inconnu', async () => {
+    const { status } = await send(baseUrl, 'POST', '/api/video/plates/999999/label', {
+      label: 'Test',
+    });
+    assert.equal(status, 404);
+  });
+});
+
+describe('POST /api/video/plates/:id/alert', () => {
+  it('active puis arrête le suivi', async () => {
+    const on = await send(baseUrl, 'POST', `/api/video/plates/${unknownId}/alert`, {
+      active: true,
+    });
+    assert.equal(on.status, 200);
+    assert.equal(on.body.mark.alert, true);
+    assert.ok(on.body.mark.alertAt);
+    // Une lecture suivante est signalée.
+    assert.equal(recordPlate(db, { cameraId: CAMERA_ID, plate: UNKNOWN_PLATE }).alert, true);
+
+    const off = await send(baseUrl, 'POST', `/api/video/plates/${unknownId}/alert`, {
+      active: false,
+    });
+    assert.equal(off.body.mark.alert, false);
+    assert.equal(off.body.mark.alertAt, null);
+  });
+});
+
+describe('POST /api/video/plates/:id/vehicle', () => {
+  it('crée le véhicule, l attribue et le rend dans la liste', async () => {
+    const id = recordPlate(db, { cameraId: CAMERA_ID, plate: 'ZZ222ZZ' }).id;
+    db.prepare(
+      'INSERT OR IGNORE INTO users (id, name, email, password_hash) VALUES (?, ?, ?, ?)',
+    ).run(501, 'Test plaques', 'test-plaques@emag.local', 'test');
+
+    const created = await send(baseUrl, 'POST', `/api/video/plates/${id}/vehicle`, {
+      name: 'Fourgon test',
+      userId: 501,
+      label: 'VL 20m3',
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.vehicle.id, 'ZZ-222-ZZ');
+    assert.equal(created.body.vehicle.name, 'Fourgon test');
+    assert.equal(created.body.vehicle.type, 'VL 20m3');
+    assert.equal(created.body.mark.userId, 501);
+
+    const parked = db
+      .prepare('SELECT name, registration, type FROM vehicles WHERE id = ?')
+      .get('ZZ-222-ZZ');
+    assert.equal(parked.registration, 'ZZ-222-ZZ');
+    assert.equal(parked.type, 'VL 20m3');
+
+    const list = await send(baseUrl, 'GET', `/api/video/plates?plate=ZZ222ZZ`);
+    assert.equal(list.body.plates[0].vehicle.name, 'Fourgon test');
+
+    // Deuxième enregistrement : refusé.
+    const again = await send(baseUrl, 'POST', `/api/video/plates/${id}/vehicle`, {});
+    assert.equal(again.status, 400);
+    assert.match(again.body.error, /déjà dans le parc/);
+
+    db.prepare('DELETE FROM video_plates WHERE id = ?').run(id);
+    db.prepare('DELETE FROM video_plate_marks WHERE plate = ?').run('ZZ222ZZ');
+    db.prepare('DELETE FROM vehicles WHERE id = ?').run('ZZ-222-ZZ');
+    db.prepare('DELETE FROM users WHERE id = ?').run(501);
+  });
+
+  it('refuse un utilisateur inconnu', async () => {
+    const id = recordPlate(db, { cameraId: CAMERA_ID, plate: 'YY333YY' }).id;
+    const { status, body } = await send(baseUrl, 'POST', `/api/video/plates/${id}/vehicle`, {
+      userId: 9999,
+    });
+    assert.equal(status, 400);
+    assert.match(body.error, /Utilisateur inconnu/);
+    db.prepare('DELETE FROM video_plates WHERE id = ?').run(id);
+  });
+});
+
+describe('GET /api/video/plate-marks/:plate', () => {
+  it('rend la fiche connue d une plaque', async () => {
+    setPlateMark(db, KNOWN_PLATE, { label: 'Visiteur', alert: true });
+    const { status, body } = await send(baseUrl, 'GET', `/api/video/plate-marks/${KNOWN_PLATE}`);
+    assert.equal(status, 200);
+    assert.equal(body.mark.plate, 'DL-622-TF');
+    assert.equal(body.mark.label, 'Visiteur');
+    assert.equal(body.mark.alert, true);
+  });
+
+  it('rend une fiche nulle pour une plaque sans fiche', async () => {
+    const { status, body } = await send(baseUrl, 'GET', '/api/video/plate-marks/XX999XX');
+    assert.equal(status, 200);
+    assert.equal(body.mark, null);
+  });
+});

@@ -245,8 +245,21 @@ serveur à 8 cœurs, 8 passages :
 **Décision** : lecture active par défaut, car le coût moyen reste sous le
 quart d'un cœur et la lecture ne bloque jamais le direct.
 
-**Reste à faire** : afficher l'image de la plaque dans l'écran des plaques
-lues.
+**Écran des plaques lues (fait)** : chaque ligne montre l'image de l'image
+fixe, en miniature ; un clic l'agrandit.
+
+- La plaque est comparée aux immatriculations du parc (`vehicles.registration`,
+  sans tiret ni espace). Si elle est reconnue, la ligne affiche le nom et la
+  photo du véhicule.
+- Si elle est inconnue, la fenêtre de détail propose trois actions, gardées
+  dans la table `video_plate_marks` :
+  1. enregistrer le véhicule dans le parc et l'attribuer à un utilisateur ;
+  2. attribuer une fiche libre (« Livreur UPS », « VL 20m3 ») ;
+  3. activer une alerte de suivi : la prochaine lecture écrit une ligne
+     `Alerte plaque …` dans le journal.
+- Routes : `GET /api/video/plates/:id/image`, `POST /api/video/plates/:id/vehicle`,
+  `POST /api/video/plates/:id/label`, `POST /api/video/plates/:id/alert`,
+  `GET /api/video/plate-marks/:plate`.
 
 **Valeur** : la plus forte pour l'entreprise. Entrée et sortie de véhicules,
 rapprochement avec les réservations et les affaires.

@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import db from './database.js';
@@ -60,6 +60,14 @@ import {
 import { detectionBox, detectionTime, isInZones, segmentName } from './videoDetections.js';
 import { modelsInstalled } from './videoPlateModels.js';
 import { readPlates } from './videoPlateReader.js';
+import {
+  attachVehicle,
+  cleanLabel,
+  ensurePlateMarksTable,
+  getPlateMark,
+  parkIndex,
+  setPlateMark,
+} from './videoPlateMarks.js';
 import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
 import {
   buildPlaybackRtspUrl,
@@ -288,8 +296,9 @@ export function setupVideoRoutes(
   // Les colonnes de position sur le plan doivent exister, meme sur une base
   // creee sans migration (tests). L appel est idempotent.
   ensureCameraPlanColumns(db);
-  // Table des plaques lues (étape 4) : idempotent, utile sans migration.
+  // Tables des plaques lues (étape 4) : idempotent, utile sans migration.
   ensurePlatesTable(db);
+  ensurePlateMarksTable(db);
 
   // Surveillance du direct : ne démarre que si VIDEO_AI_LIVE=1.
   startLiveWatcher();
@@ -1058,9 +1067,13 @@ export function setupVideoRoutes(
       const rows = db
         .prepare(
           `SELECT p.id, p.camera_id, p.plate, p.score, p.image, p.vehicle_id,
-                  p.detected_at, p.seen_at, p.hits, p.source, c.name AS camera_name
+                  p.detected_at, p.seen_at, p.hits, p.source, c.name AS camera_name,
+                  m.plate AS mark_plate, m.label, m.user_id, m.alert, m.alert_at,
+                  u.name AS user_name
            FROM video_plates p
            LEFT JOIN cameras c ON c.id = p.camera_id
+           LEFT JOIN video_plate_marks m ON m.plate = p.plate
+           LEFT JOIN users u ON u.id = m.user_id
            WHERE (? = '' OR date(p.detected_at, 'localtime') = ?)
              AND (? IS NULL OR p.camera_id = ?)
              AND (? IS NULL OR p.plate LIKE ?)
@@ -1068,6 +1081,8 @@ export function setupVideoRoutes(
            LIMIT ?`,
         )
         .all(date, date, cameraFilter, cameraFilter, plateFilter, plateFilter, limit);
+      // Le parc est lu une fois : l'immatriculation est comparée sans tiret.
+      const park = parkIndex(db);
       res.json({
         success: true,
         plates: rows.map((row) => ({
@@ -1083,6 +1098,18 @@ export function setupVideoRoutes(
           seenAt: row.seen_at,
           hits: row.hits,
           source: row.source,
+          // Véhicule du parc reconnu, ou null.
+          vehicle: park.get(row.plate) || null,
+          // Fiche de la plaque : texte, utilisateur, alerte de suivi.
+          mark: row.mark_plate
+            ? {
+                label: row.label || null,
+                userId: row.user_id ?? null,
+                userName: row.user_name || null,
+                alert: Boolean(row.alert),
+                alertAt: row.alert_at || null,
+              }
+            : null,
         })),
       });
     } catch (error) {
@@ -1178,6 +1205,97 @@ export function setupVideoRoutes(
       }
     },
   );
+
+  // Retrouve une lecture par son numéro : `null` si le numéro est faux.
+  const plateReading = (rawId) => {
+    const id = Number.parseInt(rawId, 10);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    return db.prepare('SELECT id, plate, image FROM video_plates WHERE id = ?').get(id) || null;
+  };
+
+  // GET /api/video/plates/:id/image — image fixe de la lecture, en JPEG
+  app.get('/api/video/plates/:id/image', authenticateToken, requireAdmin, (req, res) => {
+    const reading = plateReading(req.params.id);
+    if (!reading) return res.status(404).json({ success: false, error: 'Lecture introuvable' });
+    const name = reading.image ? basename(String(reading.image)) : '';
+    if (!name || name.startsWith('.')) {
+      return res.status(404).json({ success: false, error: 'Image absente' });
+    }
+    res.sendFile(join(LIVE_CLIP_DIR, name), (error) => {
+      if (!error || res.headersSent) return;
+      logger.warn(`GET /api/video/plates/${reading.id}/image: ${error.message}`);
+      res.status(404).json({ success: false, error: 'Image introuvable' });
+    });
+  });
+
+  // POST /api/video/plates/:id/vehicle — enregistre le véhicule dans le parc
+  // et l'attribue à un utilisateur (facultatif).
+  app.post(
+    '/api/video/plates/:id/vehicle',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (req, res) => {
+      const reading = plateReading(req.params.id);
+      if (!reading) return res.status(404).json({ success: false, error: 'Lecture introuvable' });
+      const body = req.body || {};
+      try {
+        const result = attachVehicle(db, reading.plate, {
+          name: body.name,
+          userId: body.userId ?? body.user_id,
+          label: body.label,
+          createdBy: req.user.id,
+        });
+        logger.info(`Plaque ${result.mark.plate}: véhicule ${result.vehicle.id} créé`);
+        res.status(201).json({ success: true, ...result });
+      } catch (error) {
+        logger.warn(`POST /api/video/plates/${reading.id}/vehicle: ${error.message}`);
+        res.status(400).json({ success: false, error: error.message });
+      }
+    },
+  );
+
+  // POST /api/video/plates/:id/label — attribue une fiche à la plaque
+  app.post(
+    '/api/video/plates/:id/label',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (req, res) => {
+      const reading = plateReading(req.params.id);
+      if (!reading) return res.status(404).json({ success: false, error: 'Lecture introuvable' });
+      const body = req.body || {};
+      const label = cleanLabel(body.label);
+      if (!label) return res.status(400).json({ success: false, error: 'Fiche vide' });
+      const mark = setPlateMark(db, reading.plate, {
+        label,
+        userId: body.userId ?? body.user_id,
+      });
+      logger.info(`Plaque ${mark.plate}: fiche « ${label} »`);
+      res.json({ success: true, mark });
+    },
+  );
+
+  // POST /api/video/plates/:id/alert — active ou arrête l'alerte de suivi
+  app.post(
+    '/api/video/plates/:id/alert',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (req, res) => {
+      const reading = plateReading(req.params.id);
+      if (!reading) return res.status(404).json({ success: false, error: 'Lecture introuvable' });
+      const active = req.body?.active !== false;
+      const mark = setPlateMark(db, reading.plate, { alert: active });
+      logger.info(`Plaque ${mark.plate}: suivi ${active ? 'activé' : 'arrêté'}`);
+      res.json({ success: true, mark });
+    },
+  );
+
+  // GET /api/video/plate-marks/:plate — fiche connue d'une plaque
+  app.get('/api/video/plate-marks/:plate', authenticateToken, requireAdmin, (req, res) => {
+    res.json({ success: true, mark: getPlateMark(db, req.params.plate) });
+  });
 
   app.get('/api/video/logs', authenticateToken, requireAdmin, (req, res) => {
     try {

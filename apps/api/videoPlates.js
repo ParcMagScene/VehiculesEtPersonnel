@@ -49,6 +49,19 @@ export function formatPlate(value) {
   return text;
 }
 
+/**
+ * Alerte de suivi active sur cette plaque. Rend faux si la table des fiches
+ * n'existe pas encore.
+ */
+function alertActive(db, plate) {
+  try {
+    const row = db.prepare('SELECT alert FROM video_plate_marks WHERE plate = ?').get(plate);
+    return Boolean(row?.alert);
+  } catch {
+    return false;
+  }
+}
+
 /** Deux lectures de la même plaque, à `windowMs` près, ne font qu'une ligne. */
 export function isPlateMergeWindow(previousAt, now, windowMs = PLATE_DEDUP_WINDOW_MS) {
   const previous = new Date(previousAt).getTime();
@@ -96,7 +109,13 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
        SET hits = hits + 1, seen_at = ?, score = COALESCE(?, score), image = COALESCE(?, image)
        WHERE id = ?`,
     ).run(seenAt, score, image, previous.id);
-    return { created: false, duplicate: true, id: previous.id, plate: formatPlate(plate) };
+    return {
+      created: false,
+      duplicate: true,
+      id: previous.id,
+      plate: formatPlate(plate),
+      alert: alertActive(db, plate),
+    };
   }
 
   const info = db
@@ -112,5 +131,6 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
     duplicate: false,
     id: Number(info.lastInsertRowid),
     plate: formatPlate(plate),
+    alert: alertActive(db, plate),
   };
 }

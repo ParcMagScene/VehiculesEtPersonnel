@@ -164,6 +164,39 @@ export function registerVideoMethods(ApiClient) {
     return data.plates || [];
   };
 
+  // Image fixe d'une lecture : JPEG renvoyé en adresse locale.
+  ApiClient.prototype.getVideoPlateImage = async function (id) {
+    const blob = await this.requestBlob(`/video/plates/${id}/image`);
+    return URL.createObjectURL(blob);
+  };
+
+  // Enregistre le véhicule de la plaque et l'attribue à un utilisateur.
+  ApiClient.prototype.savePlateVehicle = async function (id, body = {}) {
+    const data = await this.request(`/video/plates/${id}/vehicle`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    return data;
+  };
+
+  // Attribue une fiche à la plaque.
+  ApiClient.prototype.setPlateLabel = async function (id, body = {}) {
+    const data = await this.request(`/video/plates/${id}/label`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    return data.mark;
+  };
+
+  // Active ou arrête l'alerte de suivi d'une plaque.
+  ApiClient.prototype.setPlateAlert = async function (id, active) {
+    const data = await this.request(`/video/plates/${id}/alert`, {
+      method: 'POST',
+      body: JSON.stringify({ active }),
+    });
+    return data.mark;
+  };
+
   // ── Événements du direct (IA) ──
 
   ApiClient.prototype.getLiveEvents = async function ({ date = '' } = {}) {

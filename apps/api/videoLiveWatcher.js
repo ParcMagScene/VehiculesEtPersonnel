@@ -135,7 +135,7 @@ export async function readEventPlates(camera, stillName, at) {
     const image = await readFile(join(LIVE_CLIP_DIR, stillName));
     const reads = await readPlates(image);
     for (const read of reads) {
-      recordPlate(db, {
+      const saved = recordPlate(db, {
         cameraId: camera.id,
         plate: read.text,
         score: read.score,
@@ -143,6 +143,11 @@ export async function readEventPlates(camera, stillName, at) {
         detectedAt: at,
         source: 'live',
       });
+      if (saved.alert) {
+        logger.warn(
+          `Alerte plaque ${saved.plate}: vue caméra ${camera.id} (${camera.name || 'sans nom'})`,
+        );
+      }
     }
     if (reads.length > 0) {
       logger.info(

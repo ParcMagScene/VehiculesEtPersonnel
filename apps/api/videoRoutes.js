@@ -44,7 +44,6 @@ import {
   legacyArchiveStreamName,
   listArchiveSegments,
   openArchiveSegment,
-  purgeLegacyArchiveSegments,
   removeArchiveFiles,
   removeArchivePath,
 } from './videoArchiveService.js';
@@ -105,35 +104,6 @@ function launchOrphanPathPurgeOnce() {
     .catch((error) => {
       logger.warn(`Purge des paths orphelins impossible: ${error.message}`);
     });
-}
-
-// ── Purge des segments de l'ancien dossier d'archive ──
-// `cam-<id>-sub` ne sert plus qu'à la relecture : MediaMTX n'y applique donc
-// plus la durée de conservation. Les segments resteraient pour toujours. On
-// purge une fois par processus, puis une fois par jour.
-const ARCHIVE_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
-let archivePurgeLaunched = false;
-function launchArchivePurgeOnce() {
-  if (archivePurgeLaunched) return;
-  archivePurgeLaunched = true;
-  let ids;
-  try {
-    ids = db
-      .prepare('SELECT id FROM cameras')
-      .all()
-      .map((row) => row.id);
-  } catch (error) {
-    logger.warn(`Purge de l'ancienne archive: lecture des caméras impossible (${error.message})`);
-    return;
-  }
-  const purge = () => {
-    purgeLegacyArchiveSegments(ids).catch((error) => {
-      logger.warn(`Purge de l'ancienne archive impossible: ${error.message}`);
-    });
-  };
-  purge();
-  // unref() : ne pas retenir le processus (ex. `node --test`).
-  setInterval(purge, ARCHIVE_PURGE_INTERVAL_MS).unref();
 }
 
 // Rate limiting simple pour les flux vidéo
@@ -312,7 +282,6 @@ export function setupVideoRoutes(
   // GET /api/video/cameras — Liste toutes les caméras
   app.get('/api/video/cameras', authenticateToken, requireAdmin, (_req, res) => {
     launchOrphanPathPurgeOnce();
-    launchArchivePurgeOnce();
     try {
       const cameras = db
         .prepare(
@@ -929,7 +898,6 @@ export function setupVideoRoutes(
   // paths orphelins (une seule fois par processus).
   app.get('/api/video/proxy-status', authenticateToken, requireAdmin, (_req, res) => {
     launchOrphanPathPurgeOnce();
-    launchArchivePurgeOnce();
     (async () => {
       try {
         const status = await getProxyStatus();

@@ -1,11 +1,13 @@
 // ═══════════════════════════════════════════════════════════════
 // videoRetention.js — entretien des traces vidéo
-// Ferme les sessions restées ouvertes et purge le journal ancien.
+// Ferme les sessions restées ouvertes, purge le journal ancien et les
+// segments de l'ancien dossier d'archive.
 // Voir docs/03-Guides/PLAN-CORRECTIONS-VIDEO.md (lot 4).
 // ═══════════════════════════════════════════════════════════════
 
 import db from './database.js';
 import logger from './logger.js';
+import { purgeLegacyArchiveSegments } from './videoArchiveService.js';
 
 // Réglages : surchargeables par l'environnement.
 export const SESSION_MAX_AGE_HOURS = Number(process.env.VIDEO_SESSION_MAX_AGE_HOURS) || 24;
@@ -13,9 +15,11 @@ export const LOG_RETENTION_DAYS = Number(process.env.VIDEO_LOG_RETENTION_DAYS) |
 
 const SESSION_SWEEP_MS = 30 * 60 * 1000; // 30 min
 const LOG_SWEEP_MS = 24 * 60 * 60 * 1000; // 24 h
+const ARCHIVE_SWEEP_MS = 24 * 60 * 60 * 1000; // 24 h
 
 let sessionTimer = null;
 let logTimer = null;
+let archiveTimer = null;
 
 /** Index utiles aux purges. Idempotent. */
 export function ensureVideoRetentionIndexes() {
@@ -67,6 +71,30 @@ export function purgeOldVideoLogs(days = LOG_RETENTION_DAYS) {
   return info.changes;
 }
 
+/**
+ * Purge les segments de l'ancien dossier `cam-<id>-sub` au-delà de la durée de
+ * conservation. Ce chemin n'enregistre plus : MediaMTX n'y applique donc plus
+ * `recordDeleteAfter`. Sans cet appel, les fichiers d'avant le préfixe
+ * resteraient sur le disque.
+ * @returns {Promise<object|null>} bilan, ou null si la lecture des caméras échoue
+ */
+export function purgeOldArchiveSegments() {
+  let ids;
+  try {
+    ids = db
+      .prepare('SELECT id FROM cameras')
+      .all()
+      .map((row) => row.id);
+  } catch (e) {
+    logger.warn(`Purge vidéo : lecture des caméras impossible (${e.message})`);
+    return Promise.resolve(null);
+  }
+  return purgeLegacyArchiveSegments(ids).catch((e) => {
+    logger.warn(`Purge vidéo : anciens segments d'archive non purgés (${e.message})`);
+    return null;
+  });
+}
+
 /** Démarre l'entretien : une passe au démarrage, puis des passages réguliers. */
 export function startVideoRetention() {
   ensureVideoRetentionIndexes();
@@ -84,6 +112,8 @@ export function startVideoRetention() {
   } catch (e) {
     logger.warn(`Purge vidéo : nettoyage du journal impossible (${e.message})`);
   }
+  // Asynchrone : la lecture du disque ne retarde pas le démarrage du serveur.
+  purgeOldArchiveSegments();
 
   sessionTimer = setInterval(() => {
     try {
@@ -102,6 +132,11 @@ export function startVideoRetention() {
     }
   }, LOG_SWEEP_MS);
   logTimer.unref?.();
+
+  archiveTimer = setInterval(() => {
+    purgeOldArchiveSegments();
+  }, ARCHIVE_SWEEP_MS);
+  archiveTimer.unref?.();
 }
 
 /** Arrête les passages réguliers (arrêt du serveur, tests). */
@@ -113,5 +148,9 @@ export function stopVideoRetention() {
   if (logTimer) {
     clearInterval(logTimer);
     logTimer = null;
+  }
+  if (archiveTimer) {
+    clearInterval(archiveTimer);
+    archiveTimer = null;
   }
 }

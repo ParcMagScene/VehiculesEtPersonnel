@@ -47,6 +47,7 @@ import {
 } from './router/routes.config';
 import api from './utils/api';
 import { getApiNetworkStatus, subscribeApiNetworkStatus } from './utils/api/base';
+import { size as modalCount } from './utils/modalManager';
 import { dataNeedsForModule, OVERLAY_DATA_NEEDS } from './utils/moduleDataNeeds';
 
 const PresetDetachedView = lazy(() => import('./components/video/PresetDetachedView'));
@@ -381,6 +382,9 @@ function AppContent() {
         });
       },
       close_modal: () => {
+        // Un modal du design system gère Échap lui-même, avec ses gardes de
+        // fermeture : on ne ferme pas le panneau parent par-dessus.
+        if (modalCount() > 0) return;
         if (showHelp) {
           setShowHelp(false);
           return;

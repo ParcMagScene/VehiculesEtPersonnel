@@ -45,7 +45,7 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
     notes: camera?.notes || '',
   });
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
-  const { guardClose } = useDirtyForm(form, { confirmer: confirm });
+  const { isDirty: formDirty, guardClose } = useDirtyForm(form, { confirmer: confirm });
   const safeClose = guardClose(onClose);
   const [zonesDirty, setZonesDirty] = useState(false);
   // Une zone tracée mais non enregistrée est perdue à la fermeture : on
@@ -55,9 +55,13 @@ const CameraSettingsModal = ({ camera, onSave, onDelete, onTest, onClose }) => {
       safeClose();
       return;
     }
+    // Les deux gardes tiennent dans un seul dialogue : deux confirmations de
+    // suite se remplaceraient dans le hook de confirmation.
     confirm({
       title: 'Zones non enregistrées',
-      message: 'Une zone vient d’être tracée mais n’est pas enregistrée. Fermer sans enregistrer ?',
+      message: formDirty
+        ? 'Une zone vient d’être tracée mais n’est pas enregistrée, et la fiche contient aussi des modifications non enregistrées. Fermer sans enregistrer ?'
+        : 'Une zone vient d’être tracée mais n’est pas enregistrée. Fermer sans enregistrer ?',
       confirmLabel: 'Fermer sans enregistrer',
       cancelLabel: 'Continuer l’édition',
       variant: 'danger',

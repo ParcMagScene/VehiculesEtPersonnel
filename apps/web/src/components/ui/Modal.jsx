@@ -4,7 +4,14 @@ import { X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { getModalRoot, pop, push, zIndexFor } from '../../utils/modalManager';
+import {
+  getModalRoot,
+  indexOf,
+  pop,
+  push,
+  size as stackSize,
+  zIndexFor,
+} from '../../utils/modalManager';
 
 /**
  * Contexte interne — partage l'id du titre généré par <Modal> avec
@@ -84,6 +91,10 @@ function Modal({
     if (!open) return;
     const handler = (e) => {
       if (e.key === 'Escape') {
+        // Seul le modal du dessus répond : sinon un modal empilé (fiche caméra
+        // dans les Paramètres) fermait aussi son parent, sans passer par sa
+        // propre garde de fermeture.
+        if (stackToken && indexOf(stackToken) !== stackSize() - 1) return;
         onClose?.();
         return;
       }
@@ -111,7 +122,7 @@ function Modal({
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [open, onClose]);
+  }, [open, onClose, stackToken]);
 
   /* ── Auto-focus first element on open (once) ── */
   useEffect(() => {

@@ -3,8 +3,9 @@
  * Tests API — surveillance des chemins d'enregistrement.
  *
  * Un chemin peut disparaître du proxy MediaMTX sans que l'API le sache :
- * l'enregistrement s'arrête sans bruit. La surveillance compare la liste réelle
- * du proxy aux chemins attendus et signale les manquants.
+ * l'enregistrement s'arrête sans bruit. Le chemin peut aussi rester en place
+ * avec `record=false` : même conséquence. La surveillance compare la liste
+ * réelle du proxy aux chemins attendus et signale les deux cas.
  *
  * Le proxy est remplacé par un faux serveur local. Aucun accès réseau.
  */
@@ -19,8 +20,11 @@ delete process.env.MEDIAMTX_USER;
 delete process.env.MEDIAMTX_PASSWORD;
 delete process.env.VIDEO_ARCHIVE_ENABLED;
 
-// Chemins présents dans le faux proxy.
-let present = ['dev-cam-4-sub', 'dev-cam-9'];
+// Chemins présents dans le faux proxy, avec leur état d'enregistrement.
+let present = [
+  { name: 'dev-cam-4-sub', record: true },
+  { name: 'dev-cam-9', record: true },
+];
 // Réponse d'erreur à simuler (0 = pas d'erreur).
 let failWith = 0;
 let calls = 0;
@@ -38,7 +42,7 @@ before(async () => {
         res.end(JSON.stringify({ error: 'proxy en erreur' }));
         return;
       }
-      res.end(JSON.stringify({ items: present.map((name) => ({ name })), pageCount: 1 }));
+      res.end(JSON.stringify({ items: present, pageCount: 1 }));
       return;
     }
     res.statusCode = 404;
@@ -53,20 +57,48 @@ after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-describe('missingArchivePaths — chemins d’enregistrement disparus', () => {
+describe('missingArchivePaths — chemins d’enregistrement hors service', () => {
   it('signale les chemins attendus absents du proxy', async () => {
     const result = await archive.missingArchivePaths([4, 5]);
 
     assert.deepEqual(result.expected, ['dev-cam-4-sub', 'dev-cam-5-sub']);
     assert.deepEqual(result.missing, ['dev-cam-5-sub'], 'caméra 5 : enregistrement perdu');
+    assert.deepEqual(result.notRecording, []);
   });
 
-  it('ne signale rien quand tous les chemins sont là', async () => {
-    present = ['dev-cam-4-sub', 'dev-cam-5-sub'];
-    const result = await archive.missingArchivePaths([4, 5]);
-    assert.deepEqual(result.missing, []);
+  it('signale un chemin présent dont record est false', async () => {
+    // Le chemin existe encore, mais l'enregistrement est arrêté.
+    present = [
+      { name: 'dev-cam-4-sub', record: true },
+      { name: 'dev-cam-5-sub', record: false },
+    ];
 
-    present = ['dev-cam-4-sub', 'dev-cam-9'];
+    const result = await archive.missingArchivePaths([4, 5]);
+
+    assert.deepEqual(result.missing, [], 'le chemin est bien présent dans le proxy');
+    assert.deepEqual(result.notRecording, ['dev-cam-5-sub'], 'caméra 5 : enregistrement arrêté');
+
+    present = [
+      { name: 'dev-cam-4-sub', record: true },
+      { name: 'dev-cam-9', record: true },
+    ];
+  });
+
+  it('ne signale rien quand tous les chemins sont enregistrés', async () => {
+    present = [
+      { name: 'dev-cam-4-sub', record: true },
+      { name: 'dev-cam-5-sub', record: true },
+    ];
+
+    const result = await archive.missingArchivePaths([4, 5]);
+
+    assert.deepEqual(result.missing, []);
+    assert.deepEqual(result.notRecording, []);
+
+    present = [
+      { name: 'dev-cam-4-sub', record: true },
+      { name: 'dev-cam-9', record: true },
+    ];
   });
 
   it('ne joint pas le proxy quand l’environnement n’enregistre pas', async () => {
@@ -75,7 +107,7 @@ describe('missingArchivePaths — chemins d’enregistrement disparus', () => {
 
     const result = await archive.missingArchivePaths([4, 5]);
 
-    assert.deepEqual(result, { expected: [], missing: [] });
+    assert.deepEqual(result, { expected: [], missing: [], notRecording: [] });
     assert.equal(calls, before, 'aucun appel au proxy : rien à surveiller');
 
     delete process.env.VIDEO_ARCHIVE_ENABLED;

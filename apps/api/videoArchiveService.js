@@ -455,22 +455,26 @@ export async function openArchiveSegment(cameraId, start, duration) {
 }
 
 /**
- * Chemins d'enregistrement attendus qui manquent dans MediaMTX.
+ * Chemins d'enregistrement attendus qui ne sont pas opérationnels dans MediaMTX.
  *
  * Un chemin peut disparaître sans que l'API le sache : purge, suppression
- * manuelle, retour à une configuration antérieure. L'enregistrement s'arrête
- * alors sans bruit. La surveillance compare la liste réelle du proxy aux
- * chemins attendus pour les caméras données.
+ * manuelle, retour à une configuration antérieure. Il peut aussi rester en
+ * place avec `record=false` : l'enregistrement s'arrête alors sans bruit, sans
+ * que le chemin disparaisse. La surveillance compare la liste réelle du proxy
+ * aux chemins attendus pour les caméras données.
+ *
+ * - `missing` : chemin absent de la liste du proxy.
+ * - `notRecording` : chemin présent, mais `record` n'y est pas actif.
  *
  * Sans enregistrement local (`VIDEO_ARCHIVE_ENABLED=false`), il n'y a rien à
  * surveiller : la liste attendue est vide.
  *
- * @returns {Promise<{expected: string[], missing: string[]}>}
+ * @returns {Promise<{expected: string[], missing: string[], notRecording: string[]}>}
  */
 export async function missingArchivePaths(cameraIds = []) {
-  if (!archiveRecordingEnabled()) return { expected: [], missing: [] };
+  if (!archiveRecordingEnabled()) return { expected: [], missing: [], notRecording: [] };
   const expected = cameraIds.map((id) => archiveStreamName(id));
-  if (!expected.length) return { expected: [], missing: [] };
+  if (!expected.length) return { expected: [], missing: [], notRecording: [] };
 
   const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/list`, {
     headers: mtxHeaders(),
@@ -480,8 +484,14 @@ export async function missingArchivePaths(cameraIds = []) {
     throw new Error(`liste des chemins indisponible (HTTP ${res.status})`);
   }
   const items = (await res.json()).items || [];
-  const present = new Set(items.map((item) => item.name));
-  return { expected, missing: expected.filter((name) => !present.has(name)) };
+  const config = new Map(items.map((item) => [item.name, item]));
+  const present = (name) => config.has(name);
+  return {
+    expected,
+    missing: expected.filter((name) => !present(name)),
+    // Chemin encore là, mais l'enregistrement n'est plus actif.
+    notRecording: expected.filter((name) => present(name) && config.get(name).record !== true),
+  };
 }
 
 /** État de l'archive : espace, chemins enregistrés, caméras suivies. */

@@ -31,7 +31,7 @@ let archiveTimer = null;
 let archiveWatchTimer = null;
 let archiveWatchFirstTimer = null;
 // Dernier état signalé : évite une alerte toutes les 5 min pour le même chemin.
-let watchedMissing = null;
+let watchedBroken = null;
 
 /** Index utiles aux purges. Idempotent. */
 export function ensureVideoRetentionIndexes() {
@@ -109,9 +109,10 @@ export function purgeOldArchiveSegments() {
 
 /**
  * Compare les chemins d'enregistrement attendus à ceux du proxy MediaMTX.
- * Écrit une alerte quand un chemin disparaît, et une ligne de retour quand ils
- * sont tous revenus. Rien n'est recréé : le redémarrage de l'API le fait.
- * @returns {Promise<string[]|null>} chemins manquants, ou null si la liste est illisible
+ * Écrit une alerte quand un chemin disparaît ou perd son enregistrement
+ * (`record=false`), et une ligne de retour quand tout est revenu. Rien n'est
+ * recréé : le redémarrage de l'API le fait.
+ * @returns {Promise<string[]|null>} problèmes constatés, ou null si la liste est illisible
  */
 export async function checkArchivePaths() {
   let ids;
@@ -125,8 +126,8 @@ export async function checkArchivePaths() {
     return null;
   }
   if (!archiveRecordingEnabled()) {
-    if (watchedMissing === null) {
-      watchedMissing = '';
+    if (watchedBroken === null) {
+      watchedBroken = '';
       logger.info(
         '📼 Surveillance des chemins d’enregistrement sans objet : enregistrement local désactivé',
       );
@@ -134,27 +135,33 @@ export async function checkArchivePaths() {
     return [];
   }
   let missing;
+  let notRecording;
   let expected;
   try {
-    ({ missing, expected } = await missingArchivePaths(ids));
+    ({ missing, notRecording, expected } = await missingArchivePaths(ids));
   } catch (e) {
     logger.warn(`Surveillance archive : ${e.message}`);
     return null;
   }
-  const key = missing.join(',');
-  if (key === watchedMissing) return missing;
-  watchedMissing = key;
-  if (!missing.length) {
+  // Un chemin absent et un chemin sans enregistrement ont la même conséquence.
+  const broken = [
+    ...missing.map((name) => `${name} (absent)`),
+    ...notRecording.map((name) => `${name} (record=false)`),
+  ];
+  const key = broken.join(', ');
+  if (key === watchedBroken) return broken;
+  watchedBroken = key;
+  if (!broken.length) {
     logger.info(
-      `📼 Chemins d’enregistrement : ${expected.length}/${expected.length} présents dans MediaMTX`,
+      `📼 Chemins d’enregistrement : ${expected.length}/${expected.length} présents et actifs dans MediaMTX`,
     );
   } else {
     logger.warn(
-      `⚠️ Chemin(s) d’enregistrement disparu(s) dans MediaMTX : ${missing.join(', ')} — ` +
+      `⚠️ Chemin(s) d’enregistrement hors service dans MediaMTX : ${broken.join(', ')} — ` +
         'enregistrement arrêté, redémarrer l’API pour les recréer',
     );
   }
-  return missing;
+  return broken;
 }
 
 /** Démarre l'entretien : une passe au démarrage, puis des passages réguliers. */

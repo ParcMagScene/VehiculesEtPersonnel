@@ -283,6 +283,12 @@ export async function listArchiveSegments(cameraId, date) {
         `${PLAYBACK_URL}/list?path=${encodeURIComponent(name)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
         { headers: mtxHeaders(), signal: AbortSignal.timeout(5000) },
       );
+      // MediaMTX répond 404 « no recording segments found » quand le chemin
+      // existe mais sans segment dans la plage : la date est vide, pas absente.
+      if (res.status === 404) {
+        emptyMatch = emptyMatch || { name };
+        continue;
+      }
       if (!res.ok) continue;
       const list = await res.json();
       const segments = (Array.isArray(list) ? list : []).map((item) => ({

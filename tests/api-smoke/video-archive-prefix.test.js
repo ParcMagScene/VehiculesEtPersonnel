@@ -49,7 +49,10 @@ before(async () => {
     if (url.pathname === '/list') {
       const name = url.searchParams.get('path');
       if (!configured.has(name)) return json({ error: `path '${name}' is not configured` }, 400);
-      return json(segments.get(name) || []);
+      const list = segments.get(name) || [];
+      // Comme MediaMTX : chemin déclaré, aucun segment dans la plage.
+      if (!list.length) return json({ error: 'no recording segments found' }, 404);
+      return json(list);
     }
     if (url.pathname === '/get') {
       if (!segments.has(url.searchParams.get('path'))) return json({ error: 'absent' }, 404);
@@ -150,8 +153,8 @@ describe('videoArchiveService — chemin d’enregistrement préfixé', () => {
   });
 
   it('garde la date disponible quand le chemin déclaré est vide', async () => {
-    // Chemin déclaré, aucun segment pour cette date : la date est vide, mais
-    // elle existe. Sans ce cas, la relecture annoncerait une archive absente.
+    // Chemin déclaré, aucun segment pour cette date : le proxy répond 404
+    // comme MediaMTX. La date est vide, mais elle existe.
     configured.set('dev-cam-8-sub', { name: 'dev-cam-8-sub', record: true });
     configured.set('cam-8-sub', { name: 'cam-8-sub', record: false });
     segments.set('dev-cam-8-sub', []);

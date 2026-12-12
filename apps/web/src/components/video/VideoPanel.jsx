@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Repeat,
   ScanEye,
+  ScanLine,
   Video,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -44,6 +45,7 @@ import CameraGrid from './CameraGrid';
 import CameraPlanView from './CameraPlanView';
 import CameraPTZControls from './CameraPTZControls';
 import LiveEventsPanel from './LiveEventsPanel';
+import PlatesPanel from './PlatesPanel';
 import PlaybackPanel from './PlaybackPanel';
 import PresetPanel from './PresetPanel';
 
@@ -246,6 +248,12 @@ const VideoPanel = () => {
                 'aria-label': 'Détections du direct',
               },
               {
+                value: 'plates',
+                icon: ScanLine,
+                title: 'Plaques lues',
+                'aria-label': 'Plaques lues',
+              },
+              {
                 value: 'preset',
                 icon: Monitor,
                 title: 'Presets multi-caméras',
@@ -398,6 +406,12 @@ const VideoPanel = () => {
       {viewMode === 'live' && (
         <div className="video-panel__content">
           <LiveEventsPanel />
+        </div>
+      )}
+
+      {viewMode === 'plates' && (
+        <div className="video-panel__content">
+          <PlatesPanel />
         </div>
       )}
 

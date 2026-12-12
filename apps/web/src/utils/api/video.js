@@ -147,6 +147,23 @@ export function registerVideoMethods(ApiClient) {
     return URL.createObjectURL(blob);
   };
 
+  // ── Plaques lues (étape 4) ──
+
+  // Lectures de plaques. Une date vide rend toutes les dates.
+  ApiClient.prototype.getVideoPlates = async function ({
+    date = '',
+    plate = '',
+    cameraId = '',
+  } = {}) {
+    const params = new URLSearchParams();
+    if (date) params.set('date', date);
+    if (plate) params.set('plate', plate);
+    if (cameraId) params.set('cameraId', String(cameraId));
+    const query = params.toString();
+    const data = await this.request(`/video/plates${query ? `?${query}` : ''}`);
+    return data.plates || [];
+  };
+
   // ── Événements du direct (IA) ──
 
   ApiClient.prototype.getLiveEvents = async function ({ date = '' } = {}) {

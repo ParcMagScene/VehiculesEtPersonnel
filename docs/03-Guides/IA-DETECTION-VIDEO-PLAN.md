@@ -149,6 +149,17 @@ d'administrateur : `GET` et `PUT /api/video/live-watch`.
 - Vérifié le 12/12 sur la caméra 7 : chemin créé, lecture RTSP, images
   analysées, image 1920 × 1080 rendue.
 
+**Chemins créés au démarrage**
+
+- `warmMainStreamPaths` (`apps/api/videoLiveWatcher.js`) crée le chemin
+  `prod-cam-<id>` de chaque caméra active au démarrage du serveur.
+- Elle est appelée par `startLiveWatcher`, même si la surveillance IA est
+  arrêtée. Le direct ne perd donc plus les premières secondes sur une caméra
+  jamais ouverte.
+- Coût nul : un chemin à la demande n'ouvre aucun flux tant que personne ne lit.
+- Vérifié le 12/12 : « chemins prêts pour 16/16 caméra(s) » en 100 ms, caméra 9
+  lue aussitôt.
+
 **Reste à faire** : rien pour l'étape 3. La suite est l'étape 4 (plaques).
 
 ## Étape 4 — Détection et lecture des plaques

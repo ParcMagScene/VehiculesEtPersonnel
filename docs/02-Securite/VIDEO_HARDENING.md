@@ -54,6 +54,10 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   `VIDEO_STREAM_PREFIX` (`dev` en DEV, `prod` en PROD) : DEV et PROD partagent un
   seul MediaMTX, et un nettoyage lancé depuis DEV ne peut plus supprimer les
   paths de PROD.
+  La purge au démarrage retire aussi le chemin d’enregistrement `cam-<id>-sub`
+  d’une caméra supprimée. Ce nom n’a pas de préfixe (nom fixé par
+  `videoArchiveService`) : il est reconnu tel quel, quel que soit
+  l’environnement.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

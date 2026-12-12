@@ -351,11 +351,20 @@ export function getStreamPrefix() {
 /**
  * Relecture d'un nom de path. Renvoie l'identifiant de caméra, ou null si le
  * path n'appartient pas à cet environnement (autre préfixe, ou nom inconnu).
+ *
+ * Le suffixe `-sub` est accepté : c'est le chemin d'enregistrement d'une
+ * caméra (`cam-<id>-sub`, voir videoArchiveService). Ce nom n'a pas de
+ * préfixe, donc il est reconnu tel quel, même quand un préfixe est configuré.
+ * Sans ça, les chemins laissés par les caméras supprimées avant le correctif
+ * de nettoyage restaient dans MediaMTX pour toujours.
  */
 export function parseStreamName(name, prefix = currentPrefix()) {
-  const pattern = new RegExp(`^${escapeRegex(prefix)}(?:cam|playback)-(\\d+)$`);
-  const match = pattern.exec(String(name || ''));
-  return match ? match[1] : null;
+  const text = String(name || '');
+  const prefixed = new RegExp(`^${escapeRegex(prefix)}(?:cam|playback)-(\\d+)(?:-sub)?$`);
+  const match = prefixed.exec(text);
+  if (match) return match[1];
+  const archive = /^cam-(\d+)-sub$/.exec(text);
+  return archive ? archive[1] : null;
 }
 
 // ── Enregistrer une source RTSP dans MediaMTX ──
@@ -446,9 +455,9 @@ export async function removeStreamFromProxy(cameraId) {
 }
 
 // ── Purge des paths orphelins ──
-// Un path `cam-<id>` / `playback-<id>` dont la caméra n'existe plus en base
-// (suppression antérieure au nettoyage, restauration de base, import…) reste
-// sinon dans MediaMTX pour toujours.
+// Un path `cam-<id>` / `playback-<id>` / `cam-<id>-sub` dont la caméra n'existe
+// plus en base (suppression antérieure au nettoyage, restauration de base,
+// import…) reste sinon dans MediaMTX pour toujours.
 // Seuls les paths de son préfixe sont examinés : DEV ne voit pas ceux de PROD,
 // et inversement.
 export async function purgeOrphanStreamPaths(validCameraIds = []) {

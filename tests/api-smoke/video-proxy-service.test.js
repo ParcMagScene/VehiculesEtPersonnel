@@ -268,7 +268,11 @@ describe('videoProxyService — préfixe des flux (séparation DEV / PROD)', () 
   it('ne reconnaît que les paths de son propre préfixe', () => {
     assert.equal(parseStreamName('dev-cam-12', 'dev-'), '12');
     assert.equal(parseStreamName('dev-playback-12', 'dev-'), '12');
-    assert.equal(parseStreamName('prod-cam-12', 'dev-'), null, 'PROD ne doit pas être purgé par DEV');
+    assert.equal(
+      parseStreamName('prod-cam-12', 'dev-'),
+      null,
+      'PROD ne doit pas être purgé par DEV',
+    );
     assert.equal(parseStreamName('cam-12', 'dev-'), null, 'ancien nom sans préfixe');
     assert.equal(parseStreamName('dev-camix-12', 'dev-'), null);
     assert.equal(parseStreamName('', 'dev-'), null);
@@ -278,6 +282,18 @@ describe('videoProxyService — préfixe des flux (séparation DEV / PROD)', () 
     assert.equal(parseStreamName('cam-12', ''), '12');
     assert.equal(parseStreamName('playback-12', ''), '12');
     assert.equal(parseStreamName('dev-cam-12', ''), null);
+  });
+
+  it('reconnaît le chemin d’enregistrement cam-<id>-sub', () => {
+    // Nom fixé par videoArchiveService : il n'a pas de préfixe, mais il est
+    // reconnu quand même, sinon les caméras supprimées avant le correctif
+    // laissent leur chemin d'enregistrement pour toujours.
+    assert.equal(parseStreamName('cam-12-sub', 'dev-'), '12');
+    assert.equal(parseStreamName('cam-12-sub', ''), '12');
+    assert.equal(parseStreamName('dev-cam-12-sub', 'dev-'), '12');
+    assert.equal(parseStreamName('cam-12-subx', 'dev-'), null);
+    assert.equal(parseStreamName('prod-cam-12-sub', 'dev-'), null, 'autre préfixe');
+    assert.equal(parseStreamName('cam-12', 'dev-'), null, 'ancien nom sans préfixe');
   });
 });
 

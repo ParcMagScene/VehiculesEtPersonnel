@@ -69,16 +69,20 @@ const GRID = (() => {
   return cells;
 })();
 
-/** Lance ffmpeg et rend les images brutes (RGB 640x640) une par une. */
-async function* readFrames(filePath, fps, startSec = 0) {
+/**
+ * Lance ffmpeg et rend les images brutes (RGB 640x640) une par une.
+ * `live` lit un flux RTSP (direct) au lieu d'un fichier.
+ */
+async function* readFrames(source, fps, startSec = 0, live = false) {
   const filter = [
     `fps=${fps}`,
     `scale=${INPUT_SIZE}:${INPUT_SIZE}:force_original_aspect_ratio=decrease`,
     `pad=${INPUT_SIZE}:${INPUT_SIZE}:(ow-iw)/2:(oh-ih)/2`,
   ].join(',');
   const args = ['-hide_banner', '-loglevel', 'error'];
-  if (startSec > 0) args.push('-ss', String(startSec));
-  args.push('-i', filePath, '-vf', filter, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1');
+  if (live) args.push('-rtsp_transport', 'tcp');
+  else if (startSec > 0) args.push('-ss', String(startSec));
+  args.push('-i', source, '-vf', filter, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1');
   const child = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   // Écoute posée tout de suite : un enfant déjà terminé ne rendrait
   // jamais l'événement et l'attente resterait bloquée.
@@ -476,6 +480,25 @@ export async function analyzeSegment({
   }
   logger.info(`IA ${cameraId}: ${frameIndex} images analysées, ${best.size} personne(s) suivie(s)`);
   return { frames: frameIndex, events: [...best.values()] };
+}
+
+/**
+ * Détection continue sur un flux en direct : une image par seconde.
+ *
+ * Le flux est décodé par un seul ffmpeg, et le modèle tourne sur chaque image.
+ * `onPersons` n'est appelé que si l'image contient au moins une personne.
+ * `signal` arrête la boucle (changement de caméra, arrêt du serveur).
+ */
+export async function watchLiveStream(streamUrl, { fps = 1, onPersons, onFrame, signal } = {}) {
+  const session = await getSession();
+  let frames = 0;
+  for await (const frame of readFrames(streamUrl, fps, 0, true)) {
+    if (signal?.aborted) break;
+    const persons = await detectPersons(session, frame);
+    frames += 1;
+    if (onFrame) await onFrame(frames);
+    if (persons.length > 0 && onPersons) await onPersons(persons);
+  }
 }
 
 /** Écrit la vignette d'un événement et rend son nom de fichier. */

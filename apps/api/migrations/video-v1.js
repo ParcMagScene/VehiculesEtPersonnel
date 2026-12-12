@@ -386,3 +386,27 @@ export function ensureCameraPlanColumns(db) {
     logger.warn('Migration video plan:', e.message);
   }
 }
+
+/**
+ * Événements du direct : une ligne par personne détectée sur le flux
+ * principal, avec l'image fixe et le court extrait 1080p.
+ */
+export function ensureLiveEventsTable(db) {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS video_live_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      camera_id INTEGER NOT NULL,
+      detected_at TEXT NOT NULL,
+      score REAL,
+      bbox TEXT,
+      still TEXT,
+      clip TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+    db.exec(
+      'CREATE INDEX IF NOT EXISTS idx_video_live_events_time ON video_live_events (detected_at)',
+    );
+  } catch (e) {
+    logger.warn('Migration video evenements direct:', e.message);
+  }
+}

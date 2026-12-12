@@ -12,6 +12,7 @@ import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
 import { verifyTvToken } from './middleware/tvAuth.js';
 import { ensureCameraPlanColumns } from './migrations/video-v1.js';
+import { LIVE_CLIP_DIR, startLiveWatcher } from './videoLiveWatcher.js';
 import { validate } from './schemas/imports.js';
 import {
   cameraCreateSchema,
@@ -275,6 +276,9 @@ export function setupVideoRoutes(
   // Les colonnes de position sur le plan doivent exister, meme sur une base
   // creee sans migration (tests). L appel est idempotent.
   ensureCameraPlanColumns(db);
+
+  // Surveillance du direct : ne démarre que si VIDEO_AI_LIVE=1.
+  startLiveWatcher();
 
   // ═══ Garde d'accès ═══
   // Le module est réservé aux administrateurs dans l'interface : toutes les
@@ -877,6 +881,77 @@ export function setupVideoRoutes(
       logger.warn(`GET /api/video/cameras/${id}/frame: ${error.message}`);
       res.status(502).json({ success: false, error: 'Flux principal indisponible' });
     }
+  });
+
+  // ── Événements du direct (détection automatique) ──
+
+  // GET /api/video/live-events — personnes vues sur le direct
+  app.get('/api/video/live-events', authenticateToken, requireAdmin, (req, res) => {
+    try {
+      const date = String(req.query.date || '').trim();
+      const cameraId = Number.parseInt(req.query.cameraId, 10);
+      const cameraFilter = Number.isInteger(cameraId) ? cameraId : null;
+      const rows = db
+        .prepare(
+          `SELECT e.id, e.camera_id, e.detected_at, e.score, e.bbox, e.still, e.clip,
+                  c.name AS camera_name
+           FROM video_live_events e
+           LEFT JOIN cameras c ON c.id = e.camera_id
+           WHERE (? = '' OR date(e.detected_at, 'localtime') = ?)
+             AND (? IS NULL OR e.camera_id = ?)
+           ORDER BY e.detected_at DESC
+           LIMIT 200`,
+        )
+        .all(date, date, cameraFilter, cameraFilter);
+      res.json({
+        success: true,
+        events: rows.map((row) => ({
+          id: row.id,
+          cameraId: row.camera_id,
+          cameraName: row.camera_name,
+          detectedAt: row.detected_at,
+          score: row.score,
+          bbox: row.bbox ? JSON.parse(row.bbox) : null,
+          still: Boolean(row.still),
+          clip: Boolean(row.clip),
+        })),
+      });
+    } catch (error) {
+      logger.error('GET /api/video/live-events:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+
+  // GET /api/video/live-events/:id/still — image fixe 1080p de l'événement
+  app.get('/api/video/live-events/:id/still', authenticateToken, requireAdmin, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+    const row = db.prepare('SELECT still FROM video_live_events WHERE id = ?').get(id);
+    if (!row || !row.still) {
+      return res.status(404).json({ success: false, error: 'Image absente' });
+    }
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.sendFile(join(LIVE_CLIP_DIR, row.still), (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ success: false, error: 'Fichier absent' });
+      }
+    });
+  });
+
+  // GET /api/video/live-events/:id/clip — extrait 1080p de l'événement
+  app.get('/api/video/live-events/:id/clip', authenticateToken, requireAdmin, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+    const row = db.prepare('SELECT clip FROM video_live_events WHERE id = ?').get(id);
+    if (!row || !row.clip) {
+      return res.status(404).json({ success: false, error: 'Extrait absent' });
+    }
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.sendFile(join(LIVE_CLIP_DIR, row.clip), (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ success: false, error: 'Fichier absent' });
+      }
+    });
   });
 
   // ════════════════════════════════════════

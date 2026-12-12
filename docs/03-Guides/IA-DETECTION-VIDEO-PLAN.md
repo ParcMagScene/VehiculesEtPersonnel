@@ -59,18 +59,36 @@ en 1920 × 1080. La route refuse une demande sans jeton.
 **Reste à faire** : un bouton dans l'interface pour prendre cette image, et
 l'utiliser comme source des plaques (étape 4).
 
-## Étape 3 — Détection de personnes automatique
+## Étape 3 — Détection de personnes automatique (fait, désactivée par défaut)
 
 **But** : ne plus lancer l'analyse à la main.
 
-- Analyse du flux principal à une image par seconde, en tâche de fond, caméra par caméra.
-- À chaque nouvelle personne : un extrait de 15 s en 1080p autour de l'événement
-  (environ 8 Mo), gardé avec la détection.
-- Le zoom devient net pour les événements récents. L'archive reste en 352 × 288.
-- Garde-fous : une analyse à la fois, arrêt si le processeur dépasse un seuil,
-  purge des extraits après 30 jours.
+- `watchLiveStream` (`apps/api/videoAiService.js`) : un seul ffmpeg par caméra,
+  une image par seconde, le modèle sur chaque image.
+- `apps/api/videoLiveWatcher.js` : une boucle par caméra, relancée si le flux
+  tombe. Quand une personne apparaît : extrait 1080p de 6 à 8 s (`-c copy`,
+  sans réencodage), image fixe 1080p, ligne dans `video_live_events`.
+- Anti-rafale : un seul extrait par caméra toutes les 30 s (réglable).
+- Conservation des extraits : 7 jours, purge horaire des fichiers et des lignes.
+- Routes : `GET /api/video/live-events`, `/:id/still`, `/:id/clip` (administrateur).
+- Tests : `tests/video-live-events.test.js` (7 cas).
 
-**Risque** : le processeur. Mesure à faire sur une caméra avant généralisation.
+**Mesures du 12/12/2026**
+- Flux analysé : environ 0,85 image par seconde et par caméra.
+- Coût : 4 caméras surveillées = 65 % de CPU pour les ffmpeg et 65 % pour le
+  processus Node (un cœur). 16 caméras demanderaient trop : le plafond par
+  défaut est de 4.
+- Chemin complet d'un événement essayé à la main : extrait MP4 de 4,0 Mo
+  (6 s en 1080p) et image JPEG de 434 Ko, ligne en base écrite.
+- Aucune personne détectée pendant les 4 minutes d'essai sur 4 caméras : les
+  zones étaient vides. La détection sur une image du direct a rendu 0 personne,
+  ce qui correspond à l'image.
+
+**Activation** : `VIDEO_AI_LIVE=1`, puis `VIDEO_AI_LIVE_CAMERAS=1,4,5,6` pour
+choisir les caméras. Sans ces variables, la surveillance ne démarre pas.
+
+**Reste à faire** : un écran des événements dans le module Vidéo, et un
+réglage depuis l'interface plutôt que par variables d'environnement.
 
 ## Étape 4 — Détection et lecture des plaques
 

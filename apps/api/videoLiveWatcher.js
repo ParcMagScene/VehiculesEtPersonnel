@@ -1,0 +1,259 @@
+// ═══════════════════════════════════════════════════════════════
+// videoLiveWatcher.js — Détection de personnes sur le direct
+// ═══════════════════════════════════════════════════════════════
+// Un seul ffmpeg par caméra surveillée, une image par seconde, et le modèle
+// local. Quand une personne apparaît : un extrait 1080p de quelques secondes et
+// une image fixe, rangés sous archive/live-clips. Le direct n'est pas
+// enregistré en continu : le disque ne suivrait pas.
+//
+// Désactivé par défaut. Pour l'activer :
+//   VIDEO_AI_LIVE=1
+//   VIDEO_AI_LIVE_CAMERAS=1,4,5   (facultatif, sinon les quatre premières)
+//   VIDEO_AI_LIVE_MAX=4           (plafond de caméras analysées en même temps)
+//   VIDEO_AI_CLIP_SECONDS=8       (durée de l'extrait, 3 à 30 s)
+//   VIDEO_AI_CLIP_COOLDOWN_S=30   (délai entre deux extraits d'une caméra)
+//   VIDEO_AI_CLIP_DAYS=7          (conservation des fichiers)
+
+import { spawn } from 'node:child_process';
+import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import db from './database.js';
+import logger from './logger.js';
+import { ensureLiveEventsTable } from './migrations/video-v1.js';
+import { captureLiveFrame, watchLiveStream } from './videoAiService.js';
+import {
+  clipSeconds,
+  cooldownMs,
+  isCoolingDown,
+  liveClipName,
+  liveWatcherEnabled,
+  parseCameraIds,
+  retentionDays,
+} from './videoLiveEvents.js';
+import { proxyRtspUrl, streamNameFor } from './videoProxyService.js';
+
+const require = createRequire(import.meta.url);
+const ffmpegPath = require('ffmpeg-static');
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+export const LIVE_CLIP_DIR = process.env.VIDEO_AI_CLIP_DIR
+  ? resolve(process.env.VIDEO_AI_CLIP_DIR)
+  : resolve(__dirname, '../../archive/live-clips');
+
+const CLIP_SECONDS = clipSeconds(process.env.VIDEO_AI_CLIP_SECONDS);
+const COOLDOWN_MS = cooldownMs(process.env.VIDEO_AI_CLIP_COOLDOWN_S);
+const RETENTION_DAYS = retentionDays(process.env.VIDEO_AI_CLIP_DAYS);
+const MAX_CAMERAS = Math.min(
+  Math.max(Number.parseInt(process.env.VIDEO_AI_LIVE_MAX, 10) || 4, 1),
+  16,
+);
+const RESTART_DELAY_MS = 10_000;
+const PURGE_INTERVAL_MS = 60 * 60 * 1000;
+
+const controllers = new Map();
+const lastEventByCamera = new Map();
+const recording = new Set();
+let started = false;
+let purgeTimer = null;
+
+/** Enregistre un extrait du direct dans un fichier MP4, sans réencodage. */
+function recordClip(streamUrl, filePath, seconds) {
+  return new Promise((done, fail) => {
+    const child = spawn(
+      ffmpegPath,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-rtsp_transport',
+        'tcp',
+        '-i',
+        streamUrl,
+        '-t',
+        String(seconds),
+        '-c',
+        'copy',
+        '-movflags',
+        '+faststart',
+        '-y',
+        filePath,
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    );
+    let stderr = '';
+    const timer = setTimeout(
+      () => {
+        child.kill('SIGKILL');
+        fail(new Error('extrait trop long à écrire'));
+      },
+      (seconds + 15) * 1000,
+    );
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) done();
+      else fail(new Error(stderr.slice(0, 200) || `ffmpeg ${code}`));
+    });
+  });
+}
+
+/**
+ * Écrit un événement : extrait, image fixe, puis ligne en base.
+ * Exporté pour tester le chemin complet et pour un déclenchement manuel.
+ */
+export async function recordLiveEvent(camera, streamUrl, persons) {
+  if (recording.has(camera.id)) return;
+  const now = Date.now();
+  if (isCoolingDown(lastEventByCamera.get(camera.id) || 0, now, COOLDOWN_MS)) return;
+  lastEventByCamera.set(camera.id, now);
+  recording.add(camera.id);
+
+  const at = new Date(now);
+  const clipName = liveClipName(camera.id, at, 'mp4');
+  const stillName = liveClipName(camera.id, at, 'jpg');
+  let clip = null;
+  let still = null;
+  try {
+    await mkdir(LIVE_CLIP_DIR, { recursive: true });
+    await recordClip(streamUrl, join(LIVE_CLIP_DIR, clipName), CLIP_SECONDS);
+    clip = clipName;
+  } catch (error) {
+    logger.warn(`IA direct ${camera.id}: extrait impossible (${error.message})`);
+  }
+  try {
+    const image = await captureLiveFrame(streamUrl);
+    await writeFile(join(LIVE_CLIP_DIR, stillName), image);
+    still = stillName;
+  } catch (error) {
+    logger.warn(`IA direct ${camera.id}: image fixe impossible (${error.message})`);
+  }
+  if (!clip && !still) {
+    recording.delete(camera.id);
+    return;
+  }
+  const best = persons.reduce((a, b) => (b.score > a.score ? b : a), persons[0]);
+  try {
+    db.prepare(
+      `INSERT INTO video_live_events (camera_id, detected_at, score, bbox, still, clip)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      camera.id,
+      at.toISOString(),
+      Number(Number(best.score || 0).toFixed(3)),
+      JSON.stringify((best.bbox || []).map((value) => Math.round(value))),
+      still,
+      clip,
+    );
+    logger.info(
+      `IA direct ${camera.id} (${camera.name}): personne ${Number(best.score || 0).toFixed(2)}, extrait ${clip || 'aucun'}`,
+    );
+  } catch (error) {
+    logger.warn(`IA direct ${camera.id}: écriture en base impossible (${error.message})`);
+  } finally {
+    recording.delete(camera.id);
+  }
+}
+
+/** Surveille une caméra ; relance la boucle si le flux tombe. */
+function watchCamera(camera) {
+  const controller = new AbortController();
+  controllers.set(camera.id, controller);
+  const streamUrl = proxyRtspUrl(streamNameFor(camera.id, 'cam'));
+  watchLiveStream(streamUrl, {
+    signal: controller.signal,
+    onPersons: (persons) => recordLiveEvent(camera, streamUrl, persons),
+  })
+    .catch((error) => {
+      if (!controller.signal.aborted) {
+        logger.warn(`IA direct ${camera.id}: ${error.message}`);
+      }
+    })
+    .finally(() => {
+      controllers.delete(camera.id);
+      if (controller.signal.aborted) return;
+      setTimeout(() => {
+        if (!started) return;
+        watchCamera(camera);
+      }, RESTART_DELAY_MS).unref?.();
+    });
+}
+
+/** Supprime les extraits et les lignes plus vieux que la conservation. */
+export async function purgeOldLiveEvents(now = Date.now()) {
+  const cutoff = new Date(now - RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  let removed = 0;
+  try {
+    const names = await readdir(LIVE_CLIP_DIR);
+    for (const name of names) {
+      const path = join(LIVE_CLIP_DIR, name);
+      const info = await stat(path).catch(() => null);
+      if (info && info.mtimeMs < cutoff.getTime()) {
+        await unlink(path).catch(() => {});
+        removed += 1;
+      }
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') logger.warn(`IA direct: purge des fichiers (${error.message})`);
+  }
+  try {
+    db.prepare('DELETE FROM video_live_events WHERE detected_at < ?').run(cutoff.toISOString());
+  } catch (error) {
+    logger.warn(`IA direct: purge en base (${error.message})`);
+  }
+  if (removed > 0) logger.info(`IA direct: ${removed} fichier(s) purgé(s)`);
+}
+
+/** Démarre la surveillance (une seule fois par processus). */
+export function startLiveWatcher() {
+  if (started) return false;
+  started = true;
+  if (!liveWatcherEnabled()) {
+    logger.info('IA direct: désactivée (VIDEO_AI_LIVE)');
+    return false;
+  }
+  ensureLiveEventsTable(db);
+
+  let cameras;
+  try {
+    cameras = db
+      .prepare('SELECT id, name FROM cameras WHERE enabled = 1 ORDER BY sort_order, id')
+      .all();
+  } catch (error) {
+    logger.warn(`IA direct: lecture des caméras impossible (${error.message})`);
+    return false;
+  }
+  const wanted = parseCameraIds(process.env.VIDEO_AI_LIVE_CAMERAS);
+  if (wanted.length > 0) cameras = cameras.filter((camera) => wanted.includes(camera.id));
+  cameras = cameras.slice(0, MAX_CAMERAS);
+  if (cameras.length === 0) {
+    logger.warn('IA direct: aucune caméra à surveiller');
+    return false;
+  }
+  cameras.forEach(watchCamera);
+  logger.info(
+    `IA direct: ${cameras.length} caméra(s) surveillée(s) — extrait ${CLIP_SECONDS} s, conservation ${RETENTION_DAYS} j`,
+  );
+  purgeTimer = setInterval(() => {
+    void purgeOldLiveEvents();
+  }, PURGE_INTERVAL_MS);
+  purgeTimer.unref?.();
+  return true;
+}
+
+/** Arrête la surveillance (tests, arrêt propre). */
+export function stopLiveWatcher() {
+  started = false;
+  for (const controller of controllers.values()) controller.abort();
+  controllers.clear();
+  if (purgeTimer) clearInterval(purgeTimer);
+  purgeTimer = null;
+}

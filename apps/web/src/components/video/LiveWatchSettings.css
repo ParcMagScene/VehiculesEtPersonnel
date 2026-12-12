@@ -1,0 +1,38 @@
+/* ═══════════════════════════════════════════════════════════════
+   LiveWatchSettings.css — Caméras surveillées par l'IA
+   ═══════════════════════════════════════════════════════════════ */
+
+.live-watch__intro {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-sm);
+  opacity: 0.85;
+}
+
+.live-watch__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.live-watch__count {
+  margin: var(--space-3) 0 0;
+  font-size: var(--font-sm);
+  opacity: 0.8;
+}
+
+.live-watch__loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.live-watch__error {
+  margin: var(--space-2) 0 0;
+  color: var(--feedback-error-text);
+  font-size: var(--font-sm);
+}

@@ -391,6 +391,19 @@ export function ensureCameraPlanColumns(db) {
  * Événements du direct : une ligne par personne détectée sur le flux
  * principal, avec l'image fixe et le court extrait 1080p.
  */
+/** Table du réglage IA vidéo : quelles caméras le direct surveille. */
+export function ensureLiveSettingsTable(db) {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS video_ai_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      live_cameras TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+  } catch (e) {
+    logger.warn('Migration video reglage IA:', e.message);
+  }
+}
+
 export function ensureLiveEventsTable(db) {
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS video_live_events (

@@ -163,6 +163,21 @@ export function registerVideoMethods(ApiClient) {
     return `${API_URL}/video/live-events/${id}/clip`;
   };
 
+  // ── Caméras surveillées par l'IA ──
+
+  ApiClient.prototype.getLiveWatch = async function () {
+    const data = await this.request('/video/live-watch');
+    return toCamelCase(data);
+  };
+
+  ApiClient.prototype.setLiveWatch = async function (cameraIds) {
+    const data = await this.request('/video/live-watch', {
+      method: 'PUT',
+      body: JSON.stringify({ camera_ids: cameraIds }),
+    });
+    return toCamelCase(data);
+  };
+
   // ── Zones de détection ──
 
   ApiClient.prototype.getCameraZones = async function (cameraId) {

@@ -7,12 +7,13 @@
 
 import './LiveEventsPanel.css';
 
-import { Calendar, Play, ScanEye } from 'lucide-react';
+import { Calendar, Play, ScanEye, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { DateField, Spinner } from '@/design-system';
+import { Button, DateField, Spinner } from '@/design-system';
 
 import api from '../../utils/api';
+import LiveWatchSettings from './LiveWatchSettings';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -33,6 +34,7 @@ const LiveEventsPanel = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -71,12 +73,17 @@ const LiveEventsPanel = () => {
             ariaLabel="Date des détections"
           />
         </div>
-        <div className="live-events__count" role="status">
-          {loading ? (
-            <Spinner size={16} />
-          ) : (
-            `${events.length} personne${events.length > 1 ? 's' : ''} détectée${events.length > 1 ? 's' : ''}`
-          )}
+        <div className="live-events__actions">
+          <div className="live-events__count" role="status">
+            {loading ? (
+              <Spinner size={16} />
+            ) : (
+              `${events.length} personne${events.length > 1 ? 's' : ''} détectée${events.length > 1 ? 's' : ''}`
+            )}
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => setSettingsOpen(true)}>
+            <SlidersHorizontal size={14} /> Caméras surveillées
+          </Button>
         </div>
       </div>
 
@@ -135,6 +142,8 @@ const LiveEventsPanel = () => {
           ))}
         </ul>
       )}
+
+      <LiveWatchSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };

@@ -12,7 +12,14 @@ import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
 import { verifyTvToken } from './middleware/tvAuth.js';
 import { ensureCameraPlanColumns } from './migrations/video-v1.js';
-import { LIVE_CLIP_DIR, startLiveWatcher } from './videoLiveWatcher.js';
+import { LIVE_WATCH_MAX, cleanCameraIds, liveWatcherEnabled } from './videoLiveEvents.js';
+import { readWatchList, saveWatchList } from './videoLiveSettings.js';
+import {
+  LIVE_CLIP_DIR,
+  applyWatchList,
+  startLiveWatcher,
+  watchedCameraIds,
+} from './videoLiveWatcher.js';
 import { validate } from './schemas/imports.js';
 import {
   cameraCreateSchema,
@@ -952,6 +959,74 @@ export function setupVideoRoutes(
         res.status(404).json({ success: false, error: 'Fichier absent' });
       }
     });
+  });
+
+  // GET /api/video/live-watch — caméras surveillées par l'IA, et choix possible
+  app.get('/api/video/live-watch', authenticateToken, requireAdmin, (req, res) => {
+    try {
+      const cameras = db
+        .prepare('SELECT id, name FROM cameras WHERE enabled = 1 ORDER BY sort_order, id')
+        .all();
+      const watching = watchedCameraIds();
+      const stored = readWatchList(db);
+      res.json({
+        success: true,
+        enabled: liveWatcherEnabled(),
+        limit: LIVE_WATCH_MAX,
+        cameraIds: watching,
+        stored: stored,
+        cameras: cameras.map((camera) => ({
+          id: camera.id,
+          name: camera.name,
+          watched: watching.includes(camera.id),
+        })),
+      });
+    } catch (error) {
+      logger.error('GET /api/video/live-watch:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+
+  // PUT /api/video/live-watch — change les caméras surveillées, sans redémarrage
+  app.put('/api/video/live-watch', authenticateToken, requireAdmin, (req, res) => {
+    const body = req.body || {};
+    const ids = cleanCameraIds(body.cameraIds ?? body.camera_ids);
+    if (ids.length === 0) {
+      return res.status(400).json({ success: false, error: 'Choisissez au moins une caméra' });
+    }
+    if (ids.length > LIVE_WATCH_MAX) {
+      return res
+        .status(400)
+        .json({ success: false, error: `${LIVE_WATCH_MAX} caméras au maximum` });
+    }
+    try {
+      const known = db
+        .prepare(
+          `SELECT id FROM cameras WHERE enabled = 1 AND id IN (${ids.map(() => '?').join(',')})`,
+        )
+        .all(...ids)
+        .map((row) => row.id);
+      const unknown = ids.filter((id) => !known.includes(id));
+      if (unknown.length > 0) {
+        return res
+          .status(400)
+          .json({ success: false, error: `Caméra inactive ou inconnue: ${unknown.join(', ')}` });
+      }
+      saveWatchList(db, ids);
+      const applied = applyWatchList(ids);
+      logger.info(
+        `IA direct: réglage ${ids.join(',')} appliqué -> ${applied.map((camera) => camera.id).join(',') || 'aucune caméra'}`,
+      );
+      res.json({
+        success: true,
+        enabled: liveWatcherEnabled(),
+        limit: LIVE_WATCH_MAX,
+        cameraIds: applied.map((camera) => camera.id),
+      });
+    } catch (error) {
+      logger.error('PUT /api/video/live-watch:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
   });
 
   // ════════════════════════════════════════

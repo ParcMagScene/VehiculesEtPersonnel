@@ -58,3 +58,32 @@ export function isCoolingDown(lastAt, now, delayMs = 30_000) {
   if (!Number.isFinite(previous) || previous <= 0) return false;
   return Number(now) - previous < delayMs;
 }
+
+/** Nombre de caméras surveillées en même temps, au plus. */
+export const LIVE_WATCH_MAX = 4;
+
+/** Identifiants de caméras propres : entiers positifs, sans doublon, dans l'ordre reçu. */
+export function cleanCameraIds(ids) {
+  if (!Array.isArray(ids)) return [];
+  return [
+    ...new Set(
+      ids.map((item) => Number.parseInt(item, 10)).filter((id) => Number.isInteger(id) && id > 0),
+    ),
+  ];
+}
+
+/** Même liste, plafonnée au nombre de caméras autorisées. */
+export function limitCameraIds(ids, max = LIVE_WATCH_MAX) {
+  const ceiling = Math.min(Math.max(Number.parseInt(max, 10) || LIVE_WATCH_MAX, 1), 16);
+  return cleanCameraIds(ids).slice(0, ceiling);
+}
+
+/** Liste lue en base (« 4 » ou « 1,4 ») : identifiants, plafonnés. */
+export function watchListFromStored(value, max = LIVE_WATCH_MAX) {
+  return limitCameraIds(parseCameraIds(value), max);
+}
+
+/** Texte rangé en base pour une liste d'identifiants. */
+export function watchListToStored(ids, max = LIVE_WATCH_MAX) {
+  return limitCameraIds(ids, max).join(',');
+}

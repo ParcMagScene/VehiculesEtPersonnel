@@ -8,6 +8,7 @@ import api from '../utils/api';
 vi.mock('../utils/api', () => ({
   default: {
     getLiveEvents: vi.fn(),
+    getLiveWatch: vi.fn(),
     getLiveEventStillUrl: (id) => `/api/video/live-events/${id}/still`,
     getLiveEventClipUrl: (id) => `/api/video/live-events/${id}/clip`,
   },
@@ -29,6 +30,7 @@ function event(overrides = {}) {
 describe('LiveEventsPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    api.getLiveWatch.mockResolvedValue({ enabled: true, limit: 4, cameraIds: [4], cameras: [] });
   });
 
   it('affiche une carte par personne, avec la caméra, l heure et le score', async () => {
@@ -64,5 +66,15 @@ describe('LiveEventsPanel', () => {
     render(<LiveEventsPanel />);
 
     expect(await screen.findByText('Serveur indisponible')).toBeTruthy();
+  });
+
+  it('ouvre la fenêtre des caméras surveillées', async () => {
+    api.getLiveEvents.mockResolvedValue([]);
+    render(<LiveEventsPanel />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Caméras surveillées/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Caméras surveillées' })).toBeTruthy();
+    expect(api.getLiveWatch).toHaveBeenCalled();
   });
 });

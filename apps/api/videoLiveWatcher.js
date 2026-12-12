@@ -28,11 +28,13 @@ import {
   clipSeconds,
   cooldownMs,
   isCoolingDown,
+  limitCameraIds,
   liveClipName,
   liveWatcherEnabled,
   parseCameraIds,
   retentionDays,
 } from './videoLiveEvents.js';
+import { readWatchList } from './videoLiveSettings.js';
 import { proxyRtspUrl, streamNameFor } from './videoProxyService.js';
 
 const require = createRequire(import.meta.url);
@@ -58,6 +60,7 @@ const lastEventByCamera = new Map();
 const recording = new Set();
 let started = false;
 let purgeTimer = null;
+let watchedIds = new Set();
 
 /** Enregistre un extrait du direct dans un fichier MP4, sans réencodage. */
 function recordClip(streamUrl, filePath, seconds) {
@@ -181,10 +184,50 @@ function watchCamera(camera) {
       controllers.delete(camera.id);
       if (controller.signal.aborted) return;
       setTimeout(() => {
-        if (!started) return;
+        if (!started || !watchedIds.has(camera.id)) return;
         watchCamera(camera);
       }, RESTART_DELAY_MS).unref?.();
     });
+}
+
+/**
+ * Applique une liste de caméras sans redémarrer le backend : arrête les boucles
+ * des caméras écartées, démarre celles qui manquent. Liste vide = les premières
+ * caméras actives, dans l'ordre du module Vidéo.
+ * Rend les caméras réellement surveillées après l'appel.
+ */
+export function applyWatchList(ids) {
+  if (!started) return [];
+  const wanted = limitCameraIds(ids, MAX_CAMERAS);
+  let cameras;
+  try {
+    cameras = db
+      .prepare('SELECT id, name FROM cameras WHERE enabled = 1 ORDER BY sort_order, id')
+      .all();
+  } catch (error) {
+    logger.warn(`IA direct: lecture des caméras impossible (${error.message})`);
+    return [];
+  }
+  const kept = wanted.length > 0 ? cameras.filter((camera) => wanted.includes(camera.id)) : cameras;
+  const target = kept.slice(0, MAX_CAMERAS);
+  for (const id of [...watchedIds]) {
+    if (target.some((camera) => camera.id === id)) continue;
+    const controller = controllers.get(id);
+    if (controller) controller.abort();
+    controllers.delete(id);
+    watchedIds.delete(id);
+  }
+  for (const camera of target) {
+    if (controllers.has(camera.id)) continue;
+    watchedIds.add(camera.id);
+    watchCamera(camera);
+  }
+  return target;
+}
+
+/** Caméras surveillées en ce moment. */
+export function watchedCameraIds() {
+  return [...watchedIds];
 }
 
 /** Supprime les extraits et les lignes plus vieux que la conservation. */
@@ -222,23 +265,13 @@ export function startLiveWatcher() {
   }
   ensureLiveEventsTable(db);
 
-  let cameras;
-  try {
-    cameras = db
-      .prepare('SELECT id, name FROM cameras WHERE enabled = 1 ORDER BY sort_order, id')
-      .all();
-  } catch (error) {
-    logger.warn(`IA direct: lecture des caméras impossible (${error.message})`);
-    return false;
-  }
-  const wanted = parseCameraIds(process.env.VIDEO_AI_LIVE_CAMERAS);
-  if (wanted.length > 0) cameras = cameras.filter((camera) => wanted.includes(camera.id));
-  cameras = cameras.slice(0, MAX_CAMERAS);
+  const stored = readWatchList(db);
+  const ids = stored.length > 0 ? stored : parseCameraIds(process.env.VIDEO_AI_LIVE_CAMERAS);
+  const cameras = applyWatchList(ids);
   if (cameras.length === 0) {
     logger.warn('IA direct: aucune caméra à surveiller');
     return false;
   }
-  cameras.forEach(watchCamera);
   logger.info(
     `IA direct: ${cameras.length} caméra(s) surveillée(s) — extrait ${CLIP_SECONDS} s, conservation ${RETENTION_DAYS} j`,
   );
@@ -254,6 +287,7 @@ export function stopLiveWatcher() {
   started = false;
   for (const controller of controllers.values()) controller.abort();
   controllers.clear();
+  watchedIds = new Set();
   if (purgeTimer) clearInterval(purgeTimer);
   purgeTimer = null;
 }

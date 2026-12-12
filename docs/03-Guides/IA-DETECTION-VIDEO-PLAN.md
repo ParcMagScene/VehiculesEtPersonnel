@@ -263,7 +263,7 @@ fixe, en miniature ; un clic l'agrandit.
      plages (colonne `kind` : `watch` pour une plaque suivie, `unknown` pour
      une plaque inconnue). Une plaque qui a déjà une fiche (nom, véhicule ou
      suivi) n'est jamais inconnue. Une même plaque inconnue ne crée qu'une
-     alerte par demi-heure. Un bandeau s'affiche en haut du module vidéo
+     alerte par demi-heure, et douze plaques inconnues au plus par heure. Un bandeau s'affiche en haut du module vidéo
      (« Plaque suivie vue : … »), et l'écran des plaques liste les passages
      pas encore vus, avec l'image et un bouton « Vu ». Le journal garde aussi
      la ligne `Alerte plaque …`.

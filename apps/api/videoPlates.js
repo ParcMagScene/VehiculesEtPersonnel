@@ -13,6 +13,9 @@ export const PLATE_DEDUP_WINDOW_MS = 30_000;
 /** Délai avant une nouvelle alerte pour la même plaque inconnue. */
 export const UNKNOWN_ALERT_COOLDOWN_MS = 30 * 60_000;
 
+/** Nombre maximal d'alertes de plaques inconnues par heure. */
+export const UNKNOWN_ALERT_MAX_PER_HOUR = 12;
+
 /** Plaque récente : AB-123-CD. */
 const SIV_PATTERN = /^[A-Z]{2}\d{3}[A-Z]{2}$/;
 /** Ancienne plaque : 1234 AB 75, puis 123 ABC 75. */
@@ -107,6 +110,15 @@ function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
         )
         .get(plate, since);
       if (recent) return null;
+      // Plafond : la nuit, des plaques différentes ne font pas une avalanche.
+      const hourAgo = new Date(new Date(detectedAt).getTime() - 60 * 60_000).toISOString();
+      const count = db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM video_plate_alerts
+           WHERE kind = 'unknown' AND detected_at >= ? AND detected_at <= ?`,
+        )
+        .get(hourAgo, detectedAt).n;
+      if (count >= UNKNOWN_ALERT_MAX_PER_HOUR) return null;
     }
     db.prepare(
       `INSERT INTO video_plate_alerts (plate, camera_id, image, kind, detected_at, created_at)

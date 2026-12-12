@@ -11,7 +11,7 @@ import {
   listPlateAlerts,
   setPlateMark,
 } from '../apps/api/videoPlateMarks.js';
-import { recordPlate } from '../apps/api/videoPlates.js';
+import { UNKNOWN_ALERT_MAX_PER_HOUR, recordPlate } from '../apps/api/videoPlates.js';
 import { saveAlertWindows } from '../apps/api/videoPlateAlertWindows.js';
 
 const CAMERA_ID = 71;
@@ -108,6 +108,37 @@ test('plaque avec fiche : pas d alerte inconnue', () => {
   assert.equal(read.alert, false);
   assert.equal(read.alertKind, null);
   assert.equal(listPlateAlerts(db).length, 0);
+});
+
+test('plafond : pas plus de 12 plaques inconnues par heure', () => {
+  const db = memoryDb();
+  const plates = Array.from(
+    { length: UNKNOWN_ALERT_MAX_PER_HOUR + 2 },
+    (_, index) => `AA${String(100 + index)}AA`,
+  );
+
+  for (const plate of plates.slice(0, UNKNOWN_ALERT_MAX_PER_HOUR)) {
+    const read = recordPlate(db, { cameraId: CAMERA_ID, plate, detectedAt: at(3) });
+    assert.equal(read.alert, true, `${plate} doit créer une alerte`);
+  }
+  assert.equal(listPlateAlerts(db).length, UNKNOWN_ALERT_MAX_PER_HOUR);
+
+  // Les deux plaques suivantes tombent sur le plafond.
+  for (const plate of plates.slice(UNKNOWN_ALERT_MAX_PER_HOUR)) {
+    const read = recordPlate(db, { cameraId: CAMERA_ID, plate, detectedAt: at(3) });
+    assert.equal(read.alert, false, `${plate} ne doit pas créer d alerte`);
+    assert.equal(read.alertKind, null);
+  }
+  assert.equal(listPlateAlerts(db).length, UNKNOWN_ALERT_MAX_PER_HOUR);
+
+  // Une heure plus tard, la place est libre de nouveau.
+  const later = recordPlate(db, {
+    cameraId: CAMERA_ID,
+    plate: 'BB123BB',
+    detectedAt: at(4, 30),
+  });
+  assert.equal(later.alert, true);
+  assert.equal(later.alertKind, 'unknown');
 });
 
 test('sans plage horaire, la plaque inconnue passe toute la journée', () => {

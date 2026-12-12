@@ -7,7 +7,7 @@
 // NVR n'a plus rien pour la date demandée.
 
 import { existsSync } from 'node:fs';
-import { rm, statfs } from 'node:fs/promises';
+import { readdir, rm, statfs } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -274,6 +274,98 @@ export async function removeArchiveFiles(cameraId) {
   }
   if (!dirs.length) return { removed: false, absent: !failed && !kept.length, kept };
   return { removed: true, dirs, kept };
+}
+
+// Un segment MediaMTX porte le nom `%Y-%m-%d_%H-%M-%S-%f` (voir recordPath).
+const SEGMENT_NAME_RE = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(?:-\d+)?\.[a-z0-9]+$/i;
+
+/** Début d'un segment, d'après son nom ; null si le nom est inconnu. */
+export function segmentStartFromName(name) {
+  const match = SEGMENT_NAME_RE.exec(String(name || ''));
+  if (!match) return null;
+  const date = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+    Number(match[6]),
+  );
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * Purge les segments de l'ancien dossier `cam-<id>-sub` au-delà de la durée de
+ * conservation.
+ *
+ * Ce chemin ne sert plus qu'à la relecture : `record` est faux, donc MediaMTX
+ * n'y applique jamais `recordDeleteAfter`. Sans purge, les segments écrits
+ * avant le préfixe resteraient sur le disque pour toujours.
+ *
+ * Seuls les fichiers dont le début dépasse la conservation sont supprimés. Un
+ * fichier au nom inconnu est signalé (`skipped`), jamais effacé. Le dossier
+ * préfixé n'est pas touché : MediaMTX le purge lui-même.
+ */
+export async function purgeLegacyArchiveSegments(
+  cameraIds = [],
+  { now = new Date(), retentionHours = ARCHIVE_RETENTION_HOURS } = {},
+) {
+  const cutoff = now.getTime() - retentionHours * 60 * 60 * 1000;
+  const result = {
+    retentionHours,
+    scanned: 0,
+    removed: [],
+    kept: 0,
+    skipped: [],
+    failed: [],
+    dirs: [],
+  };
+  for (const cameraId of new Set(cameraIds.map((id) => String(id)))) {
+    const name = legacyArchiveStreamName(cameraId);
+    const dir = archiveDirForName(name);
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      // Dossier absent : la caméra n'a jamais été archivée avant le préfixe.
+      if (error.code === 'ENOENT') continue;
+      result.failed.push({ file: name, error: error.message });
+      continue;
+    }
+    result.dirs.push(name);
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const file = `${name}/${entry.name}`;
+      result.scanned += 1;
+      const start = segmentStartFromName(entry.name);
+      if (!start) {
+        // Nom inconnu : ce n'est pas un segment, un humain décide.
+        result.skipped.push(file);
+        continue;
+      }
+      if (start.getTime() >= cutoff) {
+        result.kept += 1;
+        continue;
+      }
+      try {
+        await rm(join(dir, entry.name), { force: true });
+        result.removed.push(file);
+      } catch (error) {
+        result.failed.push({ file, error: error.message });
+        logger.warn(`Archive ${file}: suppression impossible (${error.message})`);
+      }
+    }
+  }
+  // Toujours une trace : sans elle, un passage sans suppression est invisible.
+  logger.info(
+    `📼 Ancienne archive: ${result.removed.length} segment(s) purgé(s), ` +
+      `${result.kept} gardé(s), ${result.scanned} fichier(s) vu(s), ` +
+      `conservation ${retentionHours} h`,
+  );
+  if (result.skipped.length) {
+    logger.warn(`📼 Ancienne archive: ${result.skipped.length} fichier(s) au nom inconnu gardé(s)`);
+  }
+  return result;
 }
 
 /** Segments archivés d'une caméra pour une date (heure locale du serveur). */

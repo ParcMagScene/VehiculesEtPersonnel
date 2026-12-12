@@ -62,6 +62,10 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   synchronisation le repasse en lecture seule : plus de double enregistrement,
   et aucun fichier n’est touché. La purge au démarrage ne supprime que les
   chemins de son préfixe ; elle signale l’ancien nom sans y toucher.
+  Comme l’ancien nom n’enregistre plus, MediaMTX n’y applique plus la durée de
+  conservation (`recordDeleteAfter`). Une purge dédiée retire donc ses segments
+  plus vieux que `VIDEO_ARCHIVE_RETENTION_HOURS`, au démarrage puis une fois par
+  jour. Un fichier au nom inconnu est signalé (`skipped`) et gardé.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

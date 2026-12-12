@@ -169,6 +169,13 @@ export function registerVideoMethods(ApiClient) {
     return this.request('/video/proxy-status');
   };
 
+  // État de l'archive du serveur : espace libre, chemins attendus, chemins
+  // arrêtés. Route réservée aux admins.
+  ApiClient.prototype.getArchiveStatus = async function () {
+    const data = await this.request('/video/archive/status');
+    return toCamelCase(data);
+  };
+
   // `values` : valeurs du formulaire (non enregistrées). Sans elles, le
   // backend teste la fiche en base.
   ApiClient.prototype.testVideoCamera = async function (id, values) {

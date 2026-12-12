@@ -1,0 +1,75 @@
+/* ═══════════════════════════════════════════════════════════════
+   ArchiveWatchBanner.css — Bandeau de surveillance des chemins d'archive
+   ═══════════════════════════════════════════════════════════════ */
+
+.video-archive-watch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--border-color, var(--theme-border));
+  font-size: var(--font-sm);
+  flex-shrink: 0;
+}
+
+.video-archive-watch__icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.video-archive-watch__text {
+  min-width: 0;
+}
+
+.video-archive-watch__detail {
+  opacity: 0.8;
+}
+
+.video-archive-watch__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.video-archive-watch__list code {
+  font-size: var(--font-xs, 0.75rem);
+}
+
+.video-archive-watch__time {
+  margin-left: auto;
+  opacity: 0.6;
+}
+
+.video-archive-watch__refresh {
+  margin-left: var(--space-1);
+  color: inherit;
+}
+
+/* ── Variantes ── */
+.video-archive-watch--ok {
+  background: var(--feedback-success-bg);
+  color: var(--feedback-success-text);
+  border-bottom-color: var(--feedback-success-border);
+}
+
+.video-archive-watch--alert {
+  background: var(--feedback-warning-bg);
+  color: var(--feedback-warning-text);
+  border-bottom-color: var(--feedback-warning-border);
+}
+
+.video-archive-watch--off {
+  background: var(--bg-secondary, var(--theme-bg-card));
+  color: var(--text-secondary, var(--theme-text-secondary));
+}
+
+.video-archive-watch--error {
+  background: var(--feedback-error-bg);
+  color: var(--feedback-error-text);
+  border-bottom-color: var(--feedback-error-border);
+}

@@ -32,11 +32,13 @@ import {
   Tooltip,
 } from '@/design-system';
 
+import { useAuth } from '../../contexts/AuthContext';
 import { useCameraList } from '../../hooks/useCameraList';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useProxyStatus } from '../../hooks/useProxyStatus';
 import { usePTZ } from '../../hooks/usePTZ';
 import { useToast } from '../../hooks/useToast';
+import ArchiveWatchBanner from './ArchiveWatchBanner';
 import CameraGrid from './CameraGrid';
 import CameraPlanView from './CameraPlanView';
 import CameraPTZControls from './CameraPTZControls';
@@ -52,6 +54,7 @@ const GRID_LAYOUTS = [
 
 const VideoPanel = () => {
   const toast = useToast();
+  const { currentUser } = useAuth();
   const { cameras, loading, error, refresh } = useCameraList();
   const [viewMode, setViewMode] = useState('grid'); // grid | list | admin
   const [selectedCamera, setSelectedCamera] = useState(null);
@@ -333,6 +336,9 @@ const VideoPanel = () => {
           </Tooltip>
         </ToolbarGroup>
       </Toolbar>
+
+      {/* Surveillance des chemins d'archive : montre un chemin arrêté. */}
+      {currentUser?.isAdmin && <ArchiveWatchBanner />}
 
       {/* Indicateur PTZ clavier */}
       {selectedCamera?.ptzSupported && (

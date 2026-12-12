@@ -11,8 +11,10 @@ import {
   cleanRetentionDays,
   previewPlatePurge,
   purgePlateData,
+  readNextPlatePurgeAt,
   readPlateRetentionDays,
   savePlateRetentionDays,
+  setNextPlatePurgeAt,
 } from '../apps/api/videoPlateRetention.js';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -113,6 +115,14 @@ test('aperçu : compte les lignes sans rien effacer', () => {
   assert.equal(preview.alerts, 1);
   // Rien n'est parti.
   assert.deepEqual(counts(db), { readings: 2, alerts: 1 });
+});
+
+test('purge automatique : l heure de la prochaine passe se note', () => {
+  setNextPlatePurgeAt(new Date('2026-12-12T13:00:00.000Z'));
+  assert.equal(readNextPlatePurgeAt(), '2026-12-12T13:00:00.000Z');
+
+  setNextPlatePurgeAt(null);
+  assert.equal(readNextPlatePurgeAt(), null);
 });
 
 test('purge : rien à effacer ne casse rien', () => {

@@ -347,6 +347,10 @@ describe('plages horaires des alertes', () => {
     const base = await send(baseUrl, 'GET', '/api/video/plate-retention');
     assert.equal(base.status, 200);
     assert.equal(base.body.days, 30);
+    // L'écran annonce la prochaine purge et les lignes à venir.
+    assert.ok('nextPurgeAt' in base.body);
+    assert.equal(typeof base.body.pending.readings, 'number');
+    assert.equal(typeof base.body.pending.alerts, 'number');
 
     // Une lecture très ancienne part à l'enregistrement du délai.
     db.prepare(

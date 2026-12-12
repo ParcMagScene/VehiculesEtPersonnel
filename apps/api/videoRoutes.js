@@ -83,8 +83,10 @@ import {
 import {
   previewPlatePurge,
   purgePlateData,
+  readNextPlatePurgeAt,
   readPlateRetentionDays,
   savePlateRetentionDays,
+  setNextPlatePurgeAt,
 } from './videoPlateRetention.js';
 import { readUnknownRules, saveUnknownRules } from './videoPlateUnknownRules.js';
 import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
@@ -1358,17 +1360,18 @@ export function setupVideoRoutes(
     },
   );
 
-  // GET /api/video/plate-retention — délai ; avec `?days=`, le décompte à venir
+  // GET /api/video/plate-retention — délai, prochaine purge et lignes à venir
   app.get('/api/video/plate-retention', authenticateToken, requireAdmin, (req, res) => {
     const days = readPlateRetentionDays(db);
-    if (req.query.days === undefined) {
-      return res.json({ success: true, days });
-    }
     try {
-      const preview = previewPlatePurge(db, { days: Number(req.query.days) });
+      // Avec `?days=`, le décompte porte sur le délai essayé.
+      const preview = previewPlatePurge(db, {
+        days: req.query.days === undefined ? days : Number(req.query.days),
+      });
       res.json({
         success: true,
         days,
+        nextPurgeAt: readNextPlatePurgeAt(),
         pending: { readings: preview.readings, alerts: preview.alerts },
       });
     } catch (error) {
@@ -2643,6 +2646,7 @@ export function setupVideoRoutes(
 
   // Purge des lectures et alertes de plaques : au démarrage, puis chaque heure.
   if (process.env.NODE_ENV !== 'test') {
+    const purgeEveryMs = 60 * 60_000;
     const runPurge = () => {
       try {
         purgePlateData(db);
@@ -2650,10 +2654,16 @@ export function setupVideoRoutes(
         logger.warn(`Purge des plaques : ${error.message}`);
       }
     };
-    const purgeBoot = setTimeout(runPurge, 60_000);
-    if (typeof purgeBoot.unref === 'function') purgeBoot.unref();
-    const purgeTimer = setInterval(runPurge, 60 * 60_000);
-    if (typeof purgeTimer.unref === 'function') purgeTimer.unref();
+    // L'écran des plaques annonce l'heure de la prochaine passe.
+    const schedulePurge = (delay) => {
+      setNextPlatePurgeAt(new Date(Date.now() + delay));
+      const timer = setTimeout(() => {
+        runPurge();
+        schedulePurge(purgeEveryMs);
+      }, delay);
+      if (typeof timer.unref === 'function') timer.unref();
+    };
+    schedulePurge(60_000);
   }
 
   // Activation de l'archive au démarrage, après le contrôle des caméras.

@@ -16,6 +16,19 @@ export const DEFAULT_PLATE_RETENTION_DAYS = 30;
 export const MIN_PLATE_RETENTION_DAYS = 1;
 export const MAX_PLATE_RETENTION_DAYS = 3650;
 
+/** Heure de la prochaine purge automatique, en ISO, ou `null`. */
+let nextAutomaticPurgeAt = null;
+
+/** Note l'heure de la prochaine purge automatique. */
+export function setNextPlatePurgeAt(date) {
+  nextAutomaticPurgeAt = date ? new Date(date).toISOString() : null;
+}
+
+/** Heure de la prochaine purge automatique, ou `null` si elle n'est pas planifiée. */
+export function readNextPlatePurgeAt() {
+  return nextAutomaticPurgeAt;
+}
+
 /** Délai vérifié : entier entre 1 et 3650 jours. */
 export function cleanRetentionDays(value) {
   const days = Number(value);

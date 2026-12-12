@@ -53,6 +53,29 @@ export function formatPlateMoment(isoValue) {
   return `${day} ${time}`;
 }
 
+/** Heure courte : 14:05, en heure locale du poste. */
+function formatPurgeHour(isoValue) {
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Relit le délai, l'heure de la prochaine purge et les lignes à venir. */
+function loadRetention(setRetention, setNextPurgeAt, setPurgeDue) {
+  return api
+    .getPlateRetention()
+    .then((data) => {
+      if (!data) return;
+      if (Number(data.days) > 0) setRetention(Number(data.days));
+      setNextPurgeAt(data.nextPurgeAt || null);
+      setPurgeDue({
+        readings: Number(data.pending?.readings) || 0,
+        alerts: Number(data.pending?.alerts) || 0,
+      });
+    })
+    .catch(() => {});
+}
+
 /**
  * Images chargées : nombre d'affichages et adresse d'objet.
  * Une adresse d'objet garde la mémoire tant qu'elle n'est pas libérée : le
@@ -241,6 +264,9 @@ const PlatesPanel = () => {
   const [savingRetention, setSavingRetention] = useState(false);
   // Purge en attente d'accord : rien ne part avant la confirmation.
   const [purgePending, setPurgePending] = useState(null);
+  // Purge automatique : heure de la prochaine passe et lignes qu'elle effacera.
+  const [nextPurgeAt, setNextPurgeAt] = useState(null);
+  const [purgeDue, setPurgeDue] = useState({ readings: 0, alerts: 0 });
   const [savingWindows, setSavingWindows] = useState(false);
 
   useEffect(() => {
@@ -294,9 +320,8 @@ const PlatesPanel = () => {
       api.getPlateAlertWindows('watch'),
       api.getPlateAlertWindows('unknown'),
       api.getPlateUnknownRules(),
-      api.getPlateRetention(),
     ])
-      .then(([suivies, inconnues, currentRules, currentRetention]) => {
+      .then(([suivies, inconnues, currentRules]) => {
         if (!alive) return;
         setWindows({
           watch: Array.isArray(suivies?.windows) ? suivies.windows : [],
@@ -308,7 +333,6 @@ const PlatesPanel = () => {
             cooldownMinutes: Number(currentRules.cooldownMinutes) || 0,
           });
         }
-        if (Number(currentRetention?.days) > 0) setRetention(Number(currentRetention.days));
       })
       .catch(() => {
         if (alive) setWindows({ watch: [], unknown: [] });
@@ -316,6 +340,15 @@ const PlatesPanel = () => {
     return () => {
       alive = false;
     };
+  }, []);
+
+  // Conservation : délai, heure de la prochaine purge et lignes à venir.
+  // Relu régulièrement pour que l'avertissement reste juste.
+  useEffect(() => {
+    const refresh = () => loadRetention(setRetention, setNextPurgeAt, setPurgeDue);
+    refresh();
+    const timer = setInterval(refresh, 5 * 60_000);
+    return () => clearInterval(timer);
   }, []);
 
   const openWindows = (kind) => {
@@ -351,6 +384,7 @@ const PlatesPanel = () => {
     setRetentionOpen(false);
     // La purge peut avoir effacé des lignes : la liste se recharge.
     await reload();
+    loadRetention(setRetention, setNextPurgeAt, setPurgeDue);
   };
 
   const saveRetention = async () => {
@@ -512,6 +546,7 @@ const PlatesPanel = () => {
     runAction('alert', () => api.setPlateAlert(selected.id, !selected.mark?.alert));
 
   const totalHits = plates.reduce((sum, row) => sum + (row.hits || 0), 0);
+  const purgeDueTotal = purgeDue.readings + purgeDue.alerts;
 
   return (
     <div className="plates">
@@ -575,6 +610,18 @@ const PlatesPanel = () => {
           <Clock size={14} /> Réglages
         </Button>
       </div>
+
+      {nextPurgeAt && (
+        <p className={purgeDueTotal > 0 ? 'plates__cap' : 'plates__hint'} role="status">
+          {purgeDueTotal > 0 && <AlertTriangle size={14} />}
+          <span>
+            Purge automatique à {formatPurgeHour(nextPurgeAt)}
+            {purgeDueTotal > 0
+              ? ` : ${purgeDue.readings} lecture${purgeDue.readings > 1 ? 's' : ''} et ${purgeDue.alerts} alerte${purgeDue.alerts > 1 ? 's' : ''} plus vieilles que ${retention} jour${retention > 1 ? 's' : ''} seront effacées.`
+              : ". Rien à effacer pour l'instant."}
+          </span>
+        </p>
+      )}
 
       {blocked > 0 && (
         <p className="plates__cap" role="status">
@@ -776,8 +823,8 @@ const PlatesPanel = () => {
           <ModalBody>
             <p className="plates__hint">
               Les lectures et les alertes plus vieilles que ce délai sont effacées après votre
-              accord. L&apos;écran annonce le nombre de lignes avant de les effacer. La purge
-              automatique passe ensuite chaque heure. Les images du direct ne sont pas touchées.
+              accord. L&apos;écran annonce l&apos;heure et le nombre de lignes avant chaque purge
+              automatique, qui passe chaque heure. Les images du direct ne sont pas touchées.
             </p>
             <label className="plates__windows-limits">
               <span>Délai (jours)</span>

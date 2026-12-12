@@ -200,6 +200,8 @@ export function registerVideoMethods(ApiClient) {
     const data = await this.request(`/video/plate-retention${query}`);
     return {
       days: Number(data.days) || 30,
+      // Heure de la prochaine purge automatique, ou `null`.
+      nextPurgeAt: data.nextPurgeAt || null,
       // Lignes qu'une purge de ce délai effacerait.
       pending: {
         readings: Number(data.pending?.readings) || 0,

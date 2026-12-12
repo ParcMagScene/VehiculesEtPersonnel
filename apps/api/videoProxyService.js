@@ -464,6 +464,23 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
 // Appelé à la suppression d'une caméra : sans ça le path `cam-<id>` (et son
 // éventuel `playback-<id>`) restaient enregistrés dans le proxy après coup.
 // Best-effort : un proxy arrêté ne doit pas empêcher la suppression en base.
+/**
+ * Crée le chemin principal `prod-cam-<id>` dans MediaMTX s'il n'existe pas.
+ * Le direct et l'image 1080p lisent ce chemin : sans lui, MediaMTX répond
+ * « path is not configured » et ffmpeg ne voit qu'un « 400 Bad Request ».
+ * Rend false si le chemin n'a pas pu être créé, sans lever d'erreur.
+ */
+export async function ensureMainStreamPath(camera) {
+  if (!camera || !camera.id) return false;
+  try {
+    const rtspUrl = buildRtspUrl(camera, decryptPassword(camera.password_encrypted) || '');
+    return await registerStreamInProxy(camera.id, rtspUrl);
+  } catch (error) {
+    logger.warn(`MediaMTX: chemin ${streamNameFor(camera.id)} impossible (${error.message})`);
+    return false;
+  }
+}
+
 export async function removeStreamFromProxy(cameraId) {
   const results = [];
   for (const streamName of [streamNameFor(cameraId), streamNameFor(cameraId, 'playback')]) {

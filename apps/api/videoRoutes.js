@@ -74,6 +74,7 @@ import {
   proxyRtspUrl,
   purgeOrphanStreamPaths,
   registerPlaybackInProxy,
+  ensureMainStreamPath,
   registerStreamInProxy,
   removeSession,
   removeStreamFromProxy,
@@ -864,7 +865,7 @@ export function setupVideoRoutes(
     if (!checkStreamRate(req.user.id)) {
       return res.status(429).json({ success: false, error: 'Trop de requêtes' });
     }
-    const camera = db.prepare('SELECT id, name FROM cameras WHERE id = ? AND enabled = 1').get(id);
+    const camera = db.prepare('SELECT * FROM cameras WHERE id = ? AND enabled = 1').get(id);
     if (!camera) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
 
     const send = (buffer) => {
@@ -877,6 +878,7 @@ export function setupVideoRoutes(
     if (cached && Date.now() - cached.at < LIVE_FRAME_CACHE_MS) return send(cached.buffer);
 
     try {
+      await ensureMainStreamPath(camera);
       const image = await captureLiveFrame(proxyRtspUrl(streamNameFor(id, 'cam')));
       liveFrameCache.set(id, { buffer: image, at: Date.now() });
       while (liveFrameCache.size > LIVE_FRAME_CACHE_MAX) {

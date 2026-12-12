@@ -36,7 +36,7 @@ import {
   retentionDays,
 } from './videoLiveEvents.js';
 import { readWatchList } from './videoLiveSettings.js';
-import { proxyRtspUrl, streamNameFor } from './videoProxyService.js';
+import { ensureMainStreamPath, proxyRtspUrl, streamNameFor } from './videoProxyService.js';
 
 const require = createRequire(import.meta.url);
 const ffmpegPath = require('ffmpeg-static');
@@ -165,9 +165,16 @@ export async function recordLiveEvent(camera, streamUrl, persons) {
 }
 
 /** Surveille une caméra ; relance la boucle si le flux tombe. */
-function watchCamera(camera) {
+async function watchCamera(camera) {
   const controller = new AbortController();
   controllers.set(camera.id, controller);
+  // MediaMTX ne connaît que les chemins déjà créés : celui du direct se crée ici,
+  // sinon la lecture échoue en 400 (caméra jamais ouverte dans l'interface).
+  await ensureMainStreamPath(camera);
+  if (controller.signal.aborted || !watchedIds.has(camera.id)) {
+    controllers.delete(camera.id);
+    return;
+  }
   const streamUrl = proxyRtspUrl(streamNameFor(camera.id, 'cam'));
   watchLiveStream(streamUrl, {
     signal: controller.signal,
@@ -199,9 +206,7 @@ export function applyWatchList(ids) {
   const wanted = limitCameraIds(ids, MAX_CAMERAS);
   let cameras;
   try {
-    cameras = db
-      .prepare('SELECT id, name FROM cameras WHERE enabled = 1 ORDER BY sort_order, id')
-      .all();
+    cameras = db.prepare('SELECT * FROM cameras WHERE enabled = 1 ORDER BY sort_order, id').all();
   } catch (error) {
     logger.warn(`IA direct: lecture des caméras impossible (${error.message})`);
     return [];

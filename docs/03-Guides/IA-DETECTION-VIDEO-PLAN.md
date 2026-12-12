@@ -128,6 +128,20 @@ d'administrateur : `GET` et `PUT /api/video/live-watch`.
   pas.
 - Tests : `tests/video-live-settings.test.js`, `LiveWatchSettings.test.jsx`.
 
+**Piège du 12/12 : le « 400 Bad Request » sur le direct**
+
+- Les chemins MediaMTX ne sont pas écrits dans `mediamtx.yml` (liste vide). Ils
+  naissent à la demande, par l'API, quand l'interface ouvre une caméra. Seules
+  les caméras ouvertes avaient donc leur chemin `prod-cam-<id>`.
+- Une caméra jamais ouverte rendait un flux en erreur 400 chez ffmpeg. Le
+  journal MediaMTX donne la vraie cause : « path 'prod-cam-7' is not
+  configured ».
+- Correctif : `ensureMainStreamPath` (`apps/api/videoProxyService.js`) crée le
+  chemin avant toute lecture. Elle est appelée par `watchCamera` (direct) et par
+  la route de l'image 1080p.
+- Vérifié le 12/12 sur la caméra 7 : chemin créé, lecture RTSP, images
+  analysées, image 1920 × 1080 rendue.
+
 **Reste à faire** : rien pour l'étape 3. La suite est l'étape 4 (plaques).
 
 ## Étape 4 — Détection et lecture des plaques

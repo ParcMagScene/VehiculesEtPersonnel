@@ -12,7 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import logger from './logger.js';
-import { getStreamPrefix } from './videoProxyService.js';
+import { defaultMtxUrl, getStreamPrefix } from './videoProxyService.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -23,13 +23,24 @@ export const ARCHIVE_DIR = process.env.VIDEO_ARCHIVE_DIR
 
 // 336 h = 14 jours.
 export const ARCHIVE_RETENTION_HOURS = Number(process.env.VIDEO_ARCHIVE_RETENTION_HOURS) || 336;
+// DEV et PROD partagent un MediaMTX et les mêmes caméras : les deux
+// enregistrent le même sous-flux, et le disque porte deux copies. Un seul
+// environnement doit archiver. `VIDEO_ARCHIVE_ENABLED=false` coupe
+// l'enregistrement de l'autre, sans toucher aux fichiers déjà écrits.
+export function archiveRecordingEnabled() {
+  const raw = process.env.VIDEO_ARCHIVE_ENABLED;
+  if (raw === undefined || String(raw).trim() === '') return true;
+  return !['false', '0', 'no', 'off'].includes(String(raw).trim().toLowerCase());
+}
 // En dessous de ce seuil, l'enregistrement s'arrête pour ne pas remplir le disque.
 export const ARCHIVE_MIN_FREE_GB = Number(process.env.VIDEO_ARCHIVE_MIN_FREE_GB) || 20;
 // Un segment par heure : 24 fichiers par caméra et par jour.
 const SEGMENT_DURATION = process.env.VIDEO_ARCHIVE_SEGMENT || '1h';
 
-const MEDIAMTX_API = process.env.MEDIAMTX_API_URL || 'http://127.0.0.1:9997';
-const PLAYBACK_URL = process.env.MEDIAMTX_PLAYBACK_URL || 'http://127.0.0.1:9996';
+// Meme garde-fou qu'en videoProxyService : en test, pas de vrai proxy.
+const MEDIAMTX_API = process.env.MEDIAMTX_API_URL || defaultMtxUrl(9997);
+const PLAYBACK_URL = process.env.MEDIAMTX_PLAYBACK_URL || defaultMtxUrl(9996);
+let archiveDisabledLogged = false;
 
 /**
  * Nom du chemin MediaMTX qui porte l'enregistrement d'une caméra.
@@ -94,11 +105,13 @@ async function ensureArchiveRecordingPath(camera, subRtspUrl) {
   const name = archiveStreamName(camera.id);
   const free = await freeSpaceGb();
   const enoughSpace = free === null || free >= ARCHIVE_MIN_FREE_GB;
+  const recording = enoughSpace && archiveRecordingEnabled();
   const body = {
     source: subRtspUrl,
-    // Pas de lecture à la demande : l'enregistrement doit tourner en continu.
-    sourceOnDemand: false,
-    record: enoughSpace,
+    // Enregistrement coupé : lecture à la demande, pour ne pas tirer le flux.
+    // Sinon, pas de lecture à la demande : l'enregistrement tourne en continu.
+    sourceOnDemand: !recording,
+    record: recording,
     // MediaMTX exige %path dans le chemin : il le remplace par le nom du flux.
     recordPath: join(ARCHIVE_DIR, '%path', '%Y-%m-%d_%H-%M-%S-%f'),
     recordFormat: 'fmp4',
@@ -109,6 +122,12 @@ async function ensureArchiveRecordingPath(camera, subRtspUrl) {
   if (!enoughSpace) {
     logger.warn(
       `Archive ${name}: ${Math.round(free)} Go libres seulement — enregistrement suspendu`,
+    );
+  }
+  if (!recording && enoughSpace && !archiveDisabledLogged) {
+    archiveDisabledLogged = true;
+    logger.info(
+      `📼 Archive ${name}: enregistrement désactivé (VIDEO_ARCHIVE_ENABLED), chemin en lecture seule`,
     );
   }
 
@@ -122,8 +141,9 @@ async function ensureArchiveRecordingPath(camera, subRtspUrl) {
       if (
         config &&
         config.source === subRtspUrl &&
-        config.record === enoughSpace &&
-        config.recordDeleteAfter === body.recordDeleteAfter
+        config.record === recording &&
+        config.sourceOnDemand === !recording &&
+        (!recording || config.recordDeleteAfter === body.recordDeleteAfter)
       ) {
         return true;
       }
@@ -444,6 +464,7 @@ export async function archiveStatus(cameras = []) {
   }
   return {
     dir: ARCHIVE_DIR,
+    enabled: archiveRecordingEnabled(),
     retentionHours: ARCHIVE_RETENTION_HOURS,
     minFreeGb: ARCHIVE_MIN_FREE_GB,
     freeGb: free === null ? null : Math.round(free),

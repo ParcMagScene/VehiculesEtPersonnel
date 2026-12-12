@@ -195,11 +195,24 @@ export function decryptPassword(encryptedStr) {
 }
 
 // ── Configuration MediaMTX ──
-const MEDIAMTX_API = process.env.MEDIAMTX_API_URL || 'http://127.0.0.1:9997';
+/**
+ * Adresse par défaut d'un service MediaMTX.
+ * En test, une variable oubliée ne doit jamais tomber sur le vrai proxy : le
+ * port 1 est fermé, donc l'appel échoue tout de suite. Sans ce garde-fou, un
+ * test qui oublie `MEDIAMTX_API_URL` pilote le proxy de production et peut
+ * supprimer ses chemins.
+ */
+export function defaultMtxUrl(port) {
+  return process.env.NODE_ENV === 'test' ? 'http://127.0.0.1:1' : `http://127.0.0.1:${port}`;
+}
+const MEDIAMTX_API = process.env.MEDIAMTX_API_URL || defaultMtxUrl(9997);
 // Adresse du proxy WHEP : le reseau local detecte au demarrage
 // (MediaMTX n ecoute plus que sur cette adresse).
 const MEDIAMTX_WEBRTC =
-  process.env.MEDIAMTX_WEBRTC_URL || `http://${getLanIPv4() || '127.0.0.1'}:8889`;
+  process.env.MEDIAMTX_WEBRTC_URL ||
+  (process.env.NODE_ENV === 'test'
+    ? 'http://127.0.0.1:1'
+    : `http://${getLanIPv4() || '127.0.0.1'}:8889`);
 
 // ── Authentification MediaMTX ──
 // Quand MediaMTX exige un compte interne (`auth.method: internal`), chaque

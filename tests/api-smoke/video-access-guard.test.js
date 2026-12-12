@@ -12,6 +12,9 @@
  * des presets (lecture, création, modification, suppression).
  */
 
+// Garde : ce test monte les vraies routes, qui parlent au proxy MediaMTX.
+import './mediamtx-test-guard.js';
+
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 

@@ -66,6 +66,10 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   conservation (`recordDeleteAfter`). Une purge dédiée retire donc ses segments
   plus vieux que `VIDEO_ARCHIVE_RETENTION_HOURS`, au démarrage puis une fois par
   jour. Un fichier au nom inconnu est signalé (`skipped`) et gardé.
+  Un seul environnement archive. DEV porte `VIDEO_ARCHIVE_ENABLED=false` :
+  son chemin `<prefix>cam-<id>-sub` ne s’enregistre pas (`record: false`) et ne
+  tire pas la source. PROD garde l’enregistrement. Le disque ne porte donc
+  qu’une copie du flux.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

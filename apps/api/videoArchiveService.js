@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import logger from './logger.js';
+import { getStreamPrefix } from './videoProxyService.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -30,9 +31,32 @@ const SEGMENT_DURATION = process.env.VIDEO_ARCHIVE_SEGMENT || '1h';
 const MEDIAMTX_API = process.env.MEDIAMTX_API_URL || 'http://127.0.0.1:9997';
 const PLAYBACK_URL = process.env.MEDIAMTX_PLAYBACK_URL || 'http://127.0.0.1:9996';
 
-/** Nom du chemin MediaMTX qui porte l'enregistrement d'une caméra. */
+/**
+ * Nom du chemin MediaMTX qui porte l'enregistrement d'une caméra.
+ * Il est préfixé comme les autres chemins : MediaMTX nomme le dossier avec le
+ * nom du chemin (il exige `%path` dans `recordPath`).
+ */
 export function archiveStreamName(cameraId) {
+  return `${getStreamPrefix()}cam-${cameraId}-sub`;
+}
+
+/**
+ * Ancien nom, sans préfixe. Les segments déjà écrits sont dans
+ * `archive/cam-<id>-sub` : ce nom sert encore à les relire, par un chemin
+ * déclaré sans enregistrement (voir ensureArchiveReadPath).
+ */
+export function legacyArchiveStreamName(cameraId) {
   return `cam-${cameraId}-sub`;
+}
+
+/** Dossier des segments d'un chemin (`%path` vaut le nom du chemin). */
+export function archiveDirForName(name) {
+  return join(ARCHIVE_DIR, name);
+}
+
+/** Noms à essayer en lecture : le préfixé, puis l'ancien. */
+function readNames(cameraId) {
+  return [...new Set([archiveStreamName(cameraId), legacyArchiveStreamName(cameraId)])];
 }
 
 function mtxHeaders(extra = {}) {
@@ -54,8 +78,19 @@ export async function freeSpaceGb() {
   }
 }
 
-/** Enregistrement activé pour une caméra (création ou mise à jour du chemin). */
+/**
+ * Enregistrement activé pour une caméra (création ou mise à jour du chemin),
+ * puis ancien dossier rendu lisible.
+ */
 export async function ensureArchivePath(camera, subRtspUrl) {
+  const ok = await ensureArchiveRecordingPath(camera, subRtspUrl);
+  // Les segments écrits avant le préfixe restent dans `archive/cam-<id>-sub`.
+  await ensureArchiveReadPath(camera.id, subRtspUrl);
+  return ok;
+}
+
+/** Active l'enregistrement du sous-flux sur le chemin préfixé. */
+async function ensureArchiveRecordingPath(camera, subRtspUrl) {
   const name = archiveStreamName(camera.id);
   const free = await freeSpaceGb();
   const enoughSpace = free === null || free >= ARCHIVE_MIN_FREE_GB;
@@ -123,73 +158,149 @@ export async function ensureArchivePath(camera, subRtspUrl) {
 }
 
 /**
+ * Déclare l'ancien chemin `cam-<id>-sub` en lecture seule, quand son dossier
+ * existe encore. Sans enregistrement : il sert seulement à relire les segments
+ * écrits avant le préfixe.
+ * Un chemin déjà déclaré n'est jamais modifié : dans l'autre environnement, il
+ * peut encore enregistrer.
+ */
+export async function ensureArchiveReadPath(cameraId, subRtspUrl) {
+  const name = legacyArchiveStreamName(cameraId);
+  if (!existsSync(archiveDirForName(name))) return { created: false, absent: true };
+  try {
+    const current = await fetch(`${MEDIAMTX_API}/v3/config/paths/get/${name}`, {
+      headers: mtxHeaders(),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (current.ok) return { created: false, exists: true };
+    const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/add/${name}`, {
+      method: 'POST',
+      headers: mtxHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        source: subRtspUrl,
+        sourceOnDemand: true,
+        record: false,
+        recordPath: join(ARCHIVE_DIR, '%path', '%Y-%m-%d_%H-%M-%S-%f'),
+      }),
+    });
+    if (!res.ok) {
+      logger.warn(`Archive ${name}: lecture seule impossible (${res.status})`);
+      return { created: false, status: res.status };
+    }
+    logger.info(`📼 Archive ${name} relue en lecture seule (ancien nom)`);
+    return { created: true };
+  } catch (error) {
+    logger.warn(`Archive ${name}: MediaMTX injoignable (${error.message})`);
+    return { created: false, error: error.message };
+  }
+}
+
+/**
  * Retire le chemin d'enregistrement d'une caméra dans MediaMTX.
  * Sans cela, MediaMTX continue d'écrire dans le dossier supprimé et le recrée.
  */
 export async function removeArchivePath(cameraId) {
-  const name = archiveStreamName(cameraId);
-  try {
-    const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${name}`, {
-      method: 'DELETE',
-      headers: mtxHeaders(),
-      signal: AbortSignal.timeout(2000),
-    });
-    if (res.ok || res.status === 404) return { removed: res.ok };
-    logger.warn(`Archive ${name}: retrait impossible (${res.status})`);
-    return { removed: false, status: res.status };
-  } catch (error) {
-    logger.warn(`Archive ${name}: MediaMTX injoignable (${error.message})`);
-    return { removed: false, error: error.message };
+  const legacyName = legacyArchiveStreamName(cameraId);
+  const results = [];
+  for (const name of readNames(cameraId)) {
+    try {
+      if (name === legacyName) {
+        // L'ancien nom peut encore enregistrer dans l'autre environnement :
+        // on ne le retire que s'il est en lecture seule.
+        const current = await fetch(`${MEDIAMTX_API}/v3/config/paths/get/${name}`, {
+          headers: mtxHeaders(),
+          signal: AbortSignal.timeout(2000),
+        });
+        if (!current.ok) continue;
+        const config = await current.json().catch(() => null);
+        if (!config || config.record) continue;
+      }
+      const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${name}`, {
+        method: 'DELETE',
+        headers: mtxHeaders(),
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.ok) {
+        results.push({ streamName: name, removed: true });
+      } else if (res.status !== 404) {
+        logger.warn(`Archive ${name}: retrait impossible (${res.status})`);
+        results.push({ streamName: name, removed: false, status: res.status });
+      }
+    } catch (error) {
+      logger.warn(`Archive ${name}: MediaMTX injoignable (${error.message})`);
+      results.push({ streamName: name, removed: false, error: error.message });
+    }
   }
+  return { removed: results.some((r) => r.removed), paths: results };
 }
 
-/** Supprime les segments archivés d'une caméra (dossier `cam-<id>-sub`). */
+/**
+ * Supprime les segments archivés d'une caméra : le dossier préfixé et l'ancien
+ * dossier `cam-<id>-sub`.
+ */
 export async function removeArchiveFiles(cameraId) {
-  const name = archiveStreamName(cameraId);
-  const dir = join(ARCHIVE_DIR, name);
-  if (!existsSync(dir)) return { removed: false, absent: true };
-  try {
-    await rm(dir, { recursive: true, force: true });
-    return { removed: true };
-  } catch (error) {
-    logger.warn(`Archive ${name}: suppression impossible (${error.message})`);
-    return { removed: false };
+  const dirs = [];
+  let failed = false;
+  for (const name of readNames(cameraId)) {
+    const dir = archiveDirForName(name);
+    if (!existsSync(dir)) continue;
+    try {
+      await rm(dir, { recursive: true, force: true });
+      dirs.push(name);
+    } catch (error) {
+      failed = true;
+      logger.warn(`Archive ${name}: suppression impossible (${error.message})`);
+    }
   }
+  if (!dirs.length) return { removed: false, absent: !failed };
+  return { removed: true, dirs };
 }
 
 /** Segments archivés d'une caméra pour une date (heure locale du serveur). */
 export async function listArchiveSegments(cameraId, date) {
-  const name = archiveStreamName(cameraId);
   const start = new Date(`${date}T00:00:00`).toISOString();
   const end = new Date(`${date}T23:59:59.999`).toISOString();
-  try {
-    const res = await fetch(
-      `${PLAYBACK_URL}/list?path=${encodeURIComponent(name)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
-      { headers: mtxHeaders(), signal: AbortSignal.timeout(5000) },
-    );
-    if (!res.ok) return { available: false, segments: [] };
-    const list = await res.json();
-    const segments = (Array.isArray(list) ? list : []).map((item) => ({
-      start: item.start,
-      duration: item.duration,
-      url: item.url,
-    }));
-    return { available: true, segments };
-  } catch (e) {
-    logger.warn(`Archive ${name}: liste indisponible (${e.message})`);
-    return { available: false, segments: [] };
+  // Chemin déclaré qui répond, mais sans segment pour la date : la date existe,
+  // elle est simplement vide. On garde ce cas si l'autre dossier n'a rien.
+  let emptyMatch = null;
+  for (const name of readNames(cameraId)) {
+    try {
+      const res = await fetch(
+        `${PLAYBACK_URL}/list?path=${encodeURIComponent(name)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
+        { headers: mtxHeaders(), signal: AbortSignal.timeout(5000) },
+      );
+      if (!res.ok) continue;
+      const list = await res.json();
+      const segments = (Array.isArray(list) ? list : []).map((item) => ({
+        start: item.start,
+        duration: item.duration,
+        url: item.url,
+      }));
+      // Le nom préfixé peut être vide : l'ancien dossier porte alors la date.
+      if (segments.length) return { available: true, segments, streamName: name };
+      // Premier chemin déclaré et vide : c'est lui qui porte la date.
+      emptyMatch = emptyMatch || { name };
+    } catch (e) {
+      logger.warn(`Archive ${name}: liste indisponible (${e.message})`);
+      return { available: false, segments: [] };
+    }
   }
+  if (emptyMatch) return { available: true, segments: [], streamName: emptyMatch.name };
+  return { available: false, segments: [] };
 }
 
 /** Flux d'un segment archivé (fMP4 lisible directement par un navigateur). */
 export async function openArchiveSegment(cameraId, start, duration) {
-  const name = archiveStreamName(cameraId);
-  const res = await fetch(
-    `${PLAYBACK_URL}/get?path=${encodeURIComponent(name)}&start=${encodeURIComponent(start)}&duration=${encodeURIComponent(duration)}`,
-    { headers: mtxHeaders(), signal: AbortSignal.timeout(15000) },
-  );
-  if (!res.ok) throw new Error(`Archive: segment indisponible (${res.status})`);
-  return res;
+  let lastStatus = 0;
+  for (const name of readNames(cameraId)) {
+    const res = await fetch(
+      `${PLAYBACK_URL}/get?path=${encodeURIComponent(name)}&start=${encodeURIComponent(start)}&duration=${encodeURIComponent(duration)}`,
+      { headers: mtxHeaders(), signal: AbortSignal.timeout(15000) },
+    );
+    if (res.ok) return res;
+    lastStatus = res.status;
+  }
+  throw new Error(`Archive: segment indisponible (${lastStatus})`);
 }
 
 /** État de l'archive : espace, chemins enregistrés, caméras suivies. */

@@ -178,8 +178,9 @@ n'est gardée que si le centre de sa boîte tombe dans une zone active.
   l'efface).
 - Supprimer une caméra supprime ses zones et ses détections en même temps.
   Ses fichiers partent aussi du disque : vignettes de `archive/detections`
-  et segments de `archive/cam-<id>-sub`. Le chemin d'enregistrement
-  `cam-<id>-sub` est retiré de MediaMTX avant, sinon le dossier revient.
+  et segments de `archive/<prefix>cam-<id>-sub`, plus l'ancien dossier
+  `cam-<id>-sub`. Les chemins d'enregistrement sont retirés de MediaMTX avant,
+  sinon les dossiers reviennent.
 
 Le dessin se fait dans la fiche de la caméra (Paramètres → Caméras vidéo).
 On trace un rectangle sur l'image, on nomme la zone, puis on l'enregistre.

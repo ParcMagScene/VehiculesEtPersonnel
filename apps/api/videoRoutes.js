@@ -37,9 +37,11 @@ import {
   writeThumbnail,
 } from './videoAiService.js';
 import {
-  ARCHIVE_DIR,
+  archiveDirForName,
   archiveStatus,
+  archiveStreamName,
   ensureArchivePath,
+  legacyArchiveStreamName,
   listArchiveSegments,
   openArchiveSegment,
   removeArchiveFiles,
@@ -1532,32 +1534,40 @@ export function setupVideoRoutes(
   // L'analyse se fait sur les segments archivés, puis le résultat est rangé
   // dans `video_detections`. Le suivi donne un numéro par personne.
 
-  /** Retrouve le fichier d'archive qui contient un instant donné. */
+  /**
+   * Retrouve le fichier d'archive qui contient un instant donné.
+   * Cherche dans le dossier préfixé, puis dans l'ancien `cam-<id>-sub`.
+   */
   const findArchiveFile = async (cameraId, startIso) => {
-    const dir = join(ARCHIVE_DIR, `cam-${cameraId}-sub`);
-    let names;
-    try {
-      names = await readdir(dir);
-    } catch {
-      return null;
-    }
     const target = new Date(startIso).getTime();
     if (Number.isNaN(target)) return null;
+    const dirs = [
+      archiveDirForName(archiveStreamName(cameraId)),
+      archiveDirForName(legacyArchiveStreamName(cameraId)),
+    ];
     let best = null;
-    for (const name of names) {
-      if (!name.endsWith('.mp4')) continue;
-      const match = name.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})/);
-      if (!match) continue;
-      const fileStart = new Date(
-        Number(match[1]),
-        Number(match[2]) - 1,
-        Number(match[3]),
-        Number(match[4]),
-        Number(match[5]),
-        Number(match[6]),
-      ).getTime();
-      if (fileStart <= target && (!best || fileStart > best.start)) {
-        best = { start: fileStart, path: join(dir, name), name };
+    for (const dir of dirs) {
+      let names;
+      try {
+        names = await readdir(dir);
+      } catch {
+        continue;
+      }
+      for (const name of names) {
+        if (!name.endsWith('.mp4')) continue;
+        const match = name.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})/);
+        if (!match) continue;
+        const fileStart = new Date(
+          Number(match[1]),
+          Number(match[2]) - 1,
+          Number(match[3]),
+          Number(match[4]),
+          Number(match[5]),
+          Number(match[6]),
+        ).getTime();
+        if (fileStart <= target && (!best || fileStart > best.start)) {
+          best = { start: fileStart, path: join(dir, name), name };
+        }
       }
     }
     return best;

@@ -38,6 +38,9 @@ describe('proxy MediaMTX en mode test', () => {
     // Aucun chemin enregistré : le statut est calculé sans réponse du proxy.
     const status = await archiveStatus([{ id: 1 }]);
     assert.equal(status.paths.length, 1);
-    assert.equal(status.paths[0].recording, false);
+    // Proxy illisible : état inconnu, pas « chemin arrêté ».
+    assert.equal(status.paths[0].recording, null);
+    assert.equal(status.paths[0].state, 'inconnu');
+    assert.ok(status.watch.error, 'la surveillance dit pourquoi le proxy est illisible');
   });
 });

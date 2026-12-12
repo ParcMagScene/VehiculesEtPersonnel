@@ -119,3 +119,24 @@ describe('missingArchivePaths — chemins d’enregistrement hors service', () =
     failWith = 0;
   });
 });
+
+describe('archiveStatus — état de la surveillance', () => {
+  it('montre un chemin arrêté et un chemin absent dans le statut', async () => {
+    present = [
+      { name: 'dev-cam-4-sub', record: true },
+      { name: 'dev-cam-5-sub', record: false },
+    ];
+
+    const status = await archive.archiveStatus([{ id: 4 }, { id: 5 }, { id: 6 }]);
+
+    assert.equal(status.watch.expected, 3);
+    assert.equal(status.watch.active, 1);
+    assert.deepEqual(status.watch.missing, ['dev-cam-6-sub']);
+    assert.deepEqual(status.watch.notRecording, ['dev-cam-5-sub']);
+    assert.equal(status.watch.error, null);
+    assert.deepEqual(
+      status.paths.map((path) => path.state),
+      ['ok', 'sans_enregistrement', 'absent'],
+    );
+  });
+});

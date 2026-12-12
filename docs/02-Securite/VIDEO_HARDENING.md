@@ -79,6 +79,10 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   et un chemin présent dont `record` est faux — l’enregistrement peut s’arrêter
   sans que le chemin disparaisse. Rien n’est recréé automatiquement : un
   redémarrage de l’API le fait.
+  L’état se lit sans les logs : `GET /api/video/archive/status` renvoie `watch`
+  (`expected`, `active`, `missing`, `notRecording`, `error`) et, par chemin,
+  `present`, `recording` et `state` (`ok`, `absent`, `sans_enregistrement`,
+  `desactive`, `inconnu`).
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

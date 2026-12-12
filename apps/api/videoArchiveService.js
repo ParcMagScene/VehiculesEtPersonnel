@@ -454,6 +454,19 @@ export async function openArchiveSegment(cameraId, start, duration) {
   throw new Error(`Archive: segment indisponible (${lastStatus})`);
 }
 
+/** Configurations des chemins du proxy, indexées par nom. */
+async function fetchPathConfigs() {
+  const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/list`, {
+    headers: mtxHeaders(),
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!res.ok) {
+    throw new Error(`liste des chemins indisponible (HTTP ${res.status})`);
+  }
+  const items = (await res.json()).items || [];
+  return new Map(items.map((item) => [item.name, item]));
+}
+
 /**
  * Chemins d'enregistrement attendus qui ne sont pas opérationnels dans MediaMTX.
  *
@@ -476,15 +489,7 @@ export async function missingArchivePaths(cameraIds = []) {
   const expected = cameraIds.map((id) => archiveStreamName(id));
   if (!expected.length) return { expected: [], missing: [], notRecording: [] };
 
-  const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/list`, {
-    headers: mtxHeaders(),
-    signal: AbortSignal.timeout(3000),
-  });
-  if (!res.ok) {
-    throw new Error(`liste des chemins indisponible (HTTP ${res.status})`);
-  }
-  const items = (await res.json()).items || [];
-  const config = new Map(items.map((item) => [item.name, item]));
+  const config = await fetchPathConfigs();
   const present = (name) => config.has(name);
   return {
     expected,
@@ -494,33 +499,67 @@ export async function missingArchivePaths(cameraIds = []) {
   };
 }
 
-/** État de l'archive : espace, chemins enregistrés, caméras suivies. */
+/**
+ * État de l'archive : espace, chemins enregistrés, caméras suivies, et état de
+ * la surveillance des chemins.
+ *
+ * `watch` reprend ce que la surveillance écrit dans les logs : chemins absents
+ * et chemins présents sans enregistrement. Une seule lecture du proxy suffit.
+ *
+ * `state` par chemin : `ok`, `absent`, `sans_enregistrement`, `desactive`
+ * (environnement qui n'enregistre pas) ou `inconnu` (proxy illisible).
+ */
 export async function archiveStatus(cameras = []) {
   const free = await freeSpaceGb();
-  const paths = [];
-  for (const camera of cameras) {
-    const name = archiveStreamName(camera.id);
-    try {
-      const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/get/${name}`, {
-        headers: mtxHeaders(),
-        signal: AbortSignal.timeout(1500),
-      });
-      if (res.ok) {
-        const config = await res.json();
-        paths.push({ cameraId: camera.id, name, recording: !!config.record });
-      } else {
-        paths.push({ cameraId: camera.id, name, recording: false });
-      }
-    } catch {
-      paths.push({ cameraId: camera.id, name, recording: false });
-    }
+  const enabled = archiveRecordingEnabled();
+  const names = cameras.map((camera) => ({
+    cameraId: camera.id,
+    name: archiveStreamName(camera.id),
+  }));
+
+  let config = null;
+  let error = null;
+  try {
+    config = await fetchPathConfigs();
+  } catch (e) {
+    error = e.message;
   }
+
+  const paths = names.map(({ cameraId, name }) => {
+    if (!config) return { cameraId, name, present: null, recording: null, state: 'inconnu' };
+    if (!config.has(name)) {
+      return { cameraId, name, present: false, recording: false, state: 'absent' };
+    }
+    const recording = config.get(name).record === true;
+    return {
+      cameraId,
+      name,
+      present: true,
+      recording,
+      state: !enabled ? 'desactive' : recording ? 'ok' : 'sans_enregistrement',
+    };
+  });
+
+  const missing = paths.filter((path) => path.state === 'absent').map((path) => path.name);
+  const notRecording = paths
+    .filter((path) => path.state === 'sans_enregistrement')
+    .map((path) => path.name);
+
   return {
     dir: ARCHIVE_DIR,
-    enabled: archiveRecordingEnabled(),
+    enabled,
     retentionHours: ARCHIVE_RETENTION_HOURS,
     minFreeGb: ARCHIVE_MIN_FREE_GB,
     freeGb: free === null ? null : Math.round(free),
+    watch: {
+      enabled,
+      checkedAt: new Date().toISOString(),
+      expected: names.length,
+      active: paths.filter((path) => path.state === 'ok').length,
+      missing,
+      notRecording,
+      error,
+    },
     paths,
   };
 }

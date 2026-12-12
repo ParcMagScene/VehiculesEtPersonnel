@@ -6,6 +6,7 @@ import {
   LIVE_WATCH_MAX,
   cleanCameraIds,
   limitCameraIds,
+  liveWatchMax,
   watchListFromStored,
   watchListToStored,
 } from '../apps/api/videoLiveEvents.js';
@@ -40,4 +41,12 @@ test('écriture en base : virgules, liste vide pour zéro caméra', () => {
   assert.equal(watchListToStored([4, 5, 6]), '4,5,6');
   assert.equal(watchListToStored([]), '');
   assert.equal(watchListToStored([1, 4, 5, 6, 7]), '1,4,5,6');
+});
+
+test('plafond réglable : VIDEO_AI_LIVE_MAX, 4 par défaut, 1 à 16', () => {
+  assert.equal(liveWatchMax({}), LIVE_WATCH_MAX);
+  assert.equal(liveWatchMax({ VIDEO_AI_LIVE_MAX: '6' }), 6);
+  assert.equal(liveWatchMax({ VIDEO_AI_LIVE_MAX: 'abc' }), LIVE_WATCH_MAX);
+  assert.equal(liveWatchMax({ VIDEO_AI_LIVE_MAX: '0' }), 1);
+  assert.equal(liveWatchMax({ VIDEO_AI_LIVE_MAX: '99' }), 16);
 });

@@ -59,8 +59,15 @@ export function isCoolingDown(lastAt, now, delayMs = 30_000) {
   return Number(now) - previous < delayMs;
 }
 
-/** Nombre de caméras surveillées en même temps, au plus. */
+/** Nombre de caméras surveillées en même temps, au plus, si rien n'est réglé. */
 export const LIVE_WATCH_MAX = 4;
+
+/** Plafond retenu : VIDEO_AI_LIVE_MAX, 4 par défaut, entre 1 et 16. */
+export function liveWatchMax(env = process.env) {
+  const value = Number.parseInt(env.VIDEO_AI_LIVE_MAX, 10);
+  if (!Number.isFinite(value)) return LIVE_WATCH_MAX;
+  return Math.min(Math.max(value, 1), 16);
+}
 
 /** Identifiants de caméras propres : entiers positifs, sans doublon, dans l'ordre reçu. */
 export function cleanCameraIds(ids) {

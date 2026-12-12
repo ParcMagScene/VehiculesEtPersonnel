@@ -104,14 +104,31 @@ choisir les caméras. Sans ces variables, la surveillance ne démarre pas.
   le reste des programmes.
 - La réduction divise la charge du backend par 3,5 environ. Le choix retenu est
   **une seule caméra**, la 4 (Ext portail), pour laisser de la marge au serveur.
-- Pour élargir plus tard : `VIDEO_AI_LIVE_CAMERAS=1,4,5,6` dans `apps/api/.env`,
-  puis `pm2 restart vehicules-backend`.
+- Pour élargir : bouton « Caméras surveillées » dans l'écran, 4 caméras par
+  défaut (`VIDEO_AI_LIVE_MAX` pour changer le plafond, 1 à 16).
 - Événements réels obtenus avec 4 caméras le 12/12/2026 : deux sur la caméra 4
   (14:25 et 14:39), image et extrait 1080p. Ils restent dans
   `archive/live-clips/` et sont purgés après 7 jours.
 
-**Reste à faire** : un écran des événements dans le module Vidéo, et un
-réglage depuis l'interface plutôt que par variables d'environnement.
+**Écran des événements (fait)** : vue « Détections du direct » du module Vidéo.
+Une carte par personne (image fixe 1080p, caméra, heure, score), un clic ouvre
+l'extrait dans la carte. Filtre par date, compteur, état vide, message d'erreur.
+
+**Réglage des caméras depuis l'interface (fait)** : bouton « Caméras
+surveillées » sur le même écran. Le choix est rangé dans la table
+`video_ai_settings` (une seule ligne) et appliqué aussitôt : `applyWatchList`
+arrête et démarre les boucles, sans redémarrer le backend. Deux routes
+d'administrateur : `GET` et `PUT /api/video/live-watch`.
+
+- Plafond : `VIDEO_AI_LIVE_MAX`, 4 par défaut, de 1 à 16. La fenêtre affiche ce
+  plafond et grise les caméras en trop.
+- `VIDEO_AI_LIVE_CAMERAS` ne sert plus qu'au premier démarrage, quand aucun
+  choix n'est encore enregistré. Ensuite le choix en base passe avant.
+- `VIDEO_AI_LIVE=1` reste nécessaire : sans elle, la surveillance ne démarre
+  pas.
+- Tests : `tests/video-live-settings.test.js`, `LiveWatchSettings.test.jsx`.
+
+**Reste à faire** : rien pour l'étape 3. La suite est l'étape 4 (plaques).
 
 ## Étape 4 — Détection et lecture des plaques
 

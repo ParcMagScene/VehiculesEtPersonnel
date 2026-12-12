@@ -31,6 +31,7 @@ import {
   limitCameraIds,
   liveClipName,
   liveWatcherEnabled,
+  liveWatchMax,
   parseCameraIds,
   retentionDays,
 } from './videoLiveEvents.js';
@@ -48,10 +49,7 @@ export const LIVE_CLIP_DIR = process.env.VIDEO_AI_CLIP_DIR
 const CLIP_SECONDS = clipSeconds(process.env.VIDEO_AI_CLIP_SECONDS);
 const COOLDOWN_MS = cooldownMs(process.env.VIDEO_AI_CLIP_COOLDOWN_S);
 const RETENTION_DAYS = retentionDays(process.env.VIDEO_AI_CLIP_DAYS);
-const MAX_CAMERAS = Math.min(
-  Math.max(Number.parseInt(process.env.VIDEO_AI_LIVE_MAX, 10) || 4, 1),
-  16,
-);
+const MAX_CAMERAS = liveWatchMax();
 const RESTART_DELAY_MS = 10_000;
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -265,7 +263,7 @@ export function startLiveWatcher() {
   }
   ensureLiveEventsTable(db);
 
-  const stored = readWatchList(db);
+  const stored = readWatchList(db, MAX_CAMERAS);
   const ids = stored.length > 0 ? stored : parseCameraIds(process.env.VIDEO_AI_LIVE_CAMERAS);
   const cameras = applyWatchList(ids);
   if (cameras.length === 0) {

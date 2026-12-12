@@ -12,7 +12,7 @@ import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
 import { verifyTvToken } from './middleware/tvAuth.js';
 import { ensureCameraPlanColumns } from './migrations/video-v1.js';
-import { LIVE_WATCH_MAX, cleanCameraIds, liveWatcherEnabled } from './videoLiveEvents.js';
+import { cleanCameraIds, liveWatchMax, liveWatcherEnabled } from './videoLiveEvents.js';
 import { readWatchList, saveWatchList } from './videoLiveSettings.js';
 import {
   LIVE_CLIP_DIR,
@@ -963,16 +963,17 @@ export function setupVideoRoutes(
 
   // GET /api/video/live-watch — caméras surveillées par l'IA, et choix possible
   app.get('/api/video/live-watch', authenticateToken, requireAdmin, (req, res) => {
+    const limit = liveWatchMax();
     try {
       const cameras = db
         .prepare('SELECT id, name FROM cameras WHERE enabled = 1 ORDER BY sort_order, id')
         .all();
       const watching = watchedCameraIds();
-      const stored = readWatchList(db);
+      const stored = readWatchList(db, limit);
       res.json({
         success: true,
         enabled: liveWatcherEnabled(),
-        limit: LIVE_WATCH_MAX,
+        limit: limit,
         cameraIds: watching,
         stored: stored,
         cameras: cameras.map((camera) => ({
@@ -989,15 +990,14 @@ export function setupVideoRoutes(
 
   // PUT /api/video/live-watch — change les caméras surveillées, sans redémarrage
   app.put('/api/video/live-watch', authenticateToken, requireAdmin, (req, res) => {
+    const limit = liveWatchMax();
     const body = req.body || {};
     const ids = cleanCameraIds(body.cameraIds ?? body.camera_ids);
     if (ids.length === 0) {
       return res.status(400).json({ success: false, error: 'Choisissez au moins une caméra' });
     }
-    if (ids.length > LIVE_WATCH_MAX) {
-      return res
-        .status(400)
-        .json({ success: false, error: `${LIVE_WATCH_MAX} caméras au maximum` });
+    if (ids.length > limit) {
+      return res.status(400).json({ success: false, error: `${limit} caméras au maximum` });
     }
     try {
       const known = db
@@ -1012,7 +1012,7 @@ export function setupVideoRoutes(
           .status(400)
           .json({ success: false, error: `Caméra inactive ou inconnue: ${unknown.join(', ')}` });
       }
-      saveWatchList(db, ids);
+      saveWatchList(db, ids, limit);
       const applied = applyWatchList(ids);
       logger.info(
         `IA direct: réglage ${ids.join(',')} appliqué -> ${applied.map((camera) => camera.id).join(',') || 'aucune caméra'}`,
@@ -1020,7 +1020,7 @@ export function setupVideoRoutes(
       res.json({
         success: true,
         enabled: liveWatcherEnabled(),
-        limit: LIVE_WATCH_MAX,
+        limit: limit,
         cameraIds: applied.map((camera) => camera.id),
       });
     } catch (error) {

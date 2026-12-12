@@ -343,6 +343,59 @@ describe('plages horaires des alertes', () => {
     });
   });
 
+  it('rend et change le délai de conservation, avec purge', async () => {
+    const base = await send(baseUrl, 'GET', '/api/video/plate-retention');
+    assert.equal(base.status, 200);
+    assert.equal(base.body.days, 30);
+
+    // Une lecture très ancienne part à l'enregistrement du délai.
+    db.prepare(
+      `INSERT INTO video_plates (camera_id, plate, detected_at, seen_at, hits, source)
+       VALUES (?, 'ZZ999ZZ', ?, ?, 1, 'live')`,
+    ).run(CAMERA_ID, '2020-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z');
+
+    // L'aperçu annonce les lignes, sans rien effacer.
+    const preview = await send(baseUrl, 'GET', '/api/video/plate-retention?days=14');
+    assert.equal(preview.status, 200);
+    assert.ok(preview.body.pending.readings >= 1);
+    const stillThere = db
+      .prepare('SELECT COUNT(*) AS n FROM video_plates WHERE plate = ?')
+      .get('ZZ999ZZ').n;
+    assert.equal(stillThere, 1);
+
+    // Sans accord, la route refuse et ne change rien.
+    const refuse = await send(baseUrl, 'PUT', '/api/video/plate-retention', { days: 14 });
+    assert.equal(refuse.status, 409);
+    assert.match(refuse.body.error, /Confirmation requise/);
+    assert.ok(refuse.body.pending.readings >= 1);
+    assert.equal(
+      db.prepare('SELECT COUNT(*) AS n FROM video_plates WHERE plate = ?').get('ZZ999ZZ').n,
+      1,
+    );
+
+    const put = await send(baseUrl, 'PUT', '/api/video/plate-retention', {
+      days: 14,
+      confirm: true,
+    });
+    assert.equal(put.status, 200);
+    assert.equal(put.body.days, 14);
+    assert.ok(put.body.purged.readings >= 1);
+    assert.equal(
+      db.prepare('SELECT COUNT(*) AS n FROM video_plates WHERE plate = ?').get('ZZ999ZZ').n,
+      0,
+    );
+
+    const after = await send(baseUrl, 'GET', '/api/video/plate-retention');
+    assert.equal(after.body.days, 14);
+
+    const bad = await send(baseUrl, 'PUT', '/api/video/plate-retention', { days: 0 });
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.error, /Délai de conservation/);
+
+    // Valeur par défaut pour les autres tests.
+    await send(baseUrl, 'PUT', '/api/video/plate-retention', { days: 30, confirm: true });
+  });
+
   it('refuse une heure illisible', async () => {
     const bad = await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
       windows: [{ start: '9h', end: '10:00' }],

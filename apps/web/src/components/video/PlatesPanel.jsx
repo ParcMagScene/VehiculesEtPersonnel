@@ -233,6 +233,14 @@ const PlatesPanel = () => {
   // Plafond horaire et délai par plaque des alertes de plaques inconnues.
   const [rules, setRules] = useState({ maxPerHour: 12, cooldownMinutes: 30 });
   const [rulesDraft, setRulesDraft] = useState({ maxPerHour: 12, cooldownMinutes: 30 });
+  // Délai de conservation des lectures et alertes, en jours.
+  const [retention, setRetention] = useState(30);
+  const [retentionOpen, setRetentionOpen] = useState(false);
+  const [retentionDraft, setRetentionDraft] = useState('30');
+  const [retentionError, setRetentionError] = useState(null);
+  const [savingRetention, setSavingRetention] = useState(false);
+  // Purge en attente d'accord : rien ne part avant la confirmation.
+  const [purgePending, setPurgePending] = useState(null);
   const [savingWindows, setSavingWindows] = useState(false);
 
   useEffect(() => {
@@ -286,8 +294,9 @@ const PlatesPanel = () => {
       api.getPlateAlertWindows('watch'),
       api.getPlateAlertWindows('unknown'),
       api.getPlateUnknownRules(),
+      api.getPlateRetention(),
     ])
-      .then(([suivies, inconnues, currentRules]) => {
+      .then(([suivies, inconnues, currentRules, currentRetention]) => {
         if (!alive) return;
         setWindows({
           watch: Array.isArray(suivies?.windows) ? suivies.windows : [],
@@ -299,6 +308,7 @@ const PlatesPanel = () => {
             cooldownMinutes: Number(currentRules.cooldownMinutes) || 0,
           });
         }
+        if (Number(currentRetention?.days) > 0) setRetention(Number(currentRetention.days));
       })
       .catch(() => {
         if (alive) setWindows({ watch: [], unknown: [] });
@@ -318,6 +328,64 @@ const PlatesPanel = () => {
   const closeWindows = () => {
     setWindowsKind(null);
     setWindowsError(null);
+  };
+
+  const openRetention = () => {
+    setRetentionDraft(String(retention));
+    setRetentionError(null);
+    setRetentionOpen(true);
+  };
+
+  const closeRetention = () => {
+    setRetentionOpen(false);
+    setRetentionError(null);
+    setPurgePending(null);
+  };
+
+  /** Enregistre le délai et purge : appelé seulement après accord. */
+  const applyRetention = async () => {
+    const data = await api.savePlateRetention(Number(retentionDraft), true);
+    const days = Number(data?.days) || Number(retentionDraft);
+    setRetention(days);
+    setPurgePending(null);
+    setRetentionOpen(false);
+    // La purge peut avoir effacé des lignes : la liste se recharge.
+    await reload();
+  };
+
+  const saveRetention = async () => {
+    setSavingRetention(true);
+    setRetentionError(null);
+    try {
+      // On regarde d'abord combien de lignes partiraient.
+      const preview = await api.getPlateRetention(Number(retentionDraft));
+      const pending = {
+        readings: Number(preview?.pending?.readings) || 0,
+        alerts: Number(preview?.pending?.alerts) || 0,
+      };
+      if (pending.readings > 0 || pending.alerts > 0) {
+        // Accord demandé : aucune ligne n'est effacée pour l'instant.
+        setPurgePending(pending);
+        return;
+      }
+      await applyRetention();
+    } catch (saveError) {
+      setRetentionError(saveError?.message || 'Délai non enregistré');
+    } finally {
+      setSavingRetention(false);
+    }
+  };
+
+  const confirmPurge = async () => {
+    setSavingRetention(true);
+    setRetentionError(null);
+    try {
+      await applyRetention();
+    } catch (saveError) {
+      setRetentionError(saveError?.message || 'Délai non enregistré');
+    } finally {
+      setSavingRetention(false);
+    }
   };
 
   const setWindowPart = (index, key, value) => {
@@ -496,6 +564,15 @@ const PlatesPanel = () => {
         </span>
         <Button variant="ghost" onClick={() => openWindows('unknown')}>
           <Clock size={14} /> Horaires
+        </Button>
+      </div>
+
+      <div className="plates__windows">
+        <span className="plates__hint">
+          Conservation des lectures et alertes : {retention} jour{retention > 1 ? 's' : ''}
+        </span>
+        <Button variant="ghost" onClick={openRetention}>
+          <Clock size={14} /> Réglages
         </Button>
       </div>
 
@@ -687,6 +764,58 @@ const PlatesPanel = () => {
             <Button onClick={saveWindows} disabled={savingWindows}>
               {savingWindows ? 'Enregistrement…' : 'Enregistrer'}
             </Button>
+          </ModalFooter>
+        </Modal>
+      )}
+
+      {retentionOpen && (
+        <Modal open onClose={closeRetention} size="sm">
+          <ModalHeader icon={<Clock size={18} />} onClose={closeRetention}>
+            Conservation des plaques
+          </ModalHeader>
+          <ModalBody>
+            <p className="plates__hint">
+              Les lectures et les alertes plus vieilles que ce délai sont effacées après votre
+              accord. L&apos;écran annonce le nombre de lignes avant de les effacer. La purge
+              automatique passe ensuite chaque heure. Les images du direct ne sont pas touchées.
+            </p>
+            <label className="plates__windows-limits">
+              <span>Délai (jours)</span>
+              <Input
+                type="number"
+                min="1"
+                max="3650"
+                value={retentionDraft}
+                aria-label="Délai de conservation en jours"
+                onChange={(event) => setRetentionDraft(event.target.value)}
+              />
+            </label>
+            {purgePending && (
+              <div className="plates__cap" role="alert">
+                <AlertTriangle size={14} />
+                <span>
+                  {purgePending.readings} lecture{purgePending.readings > 1 ? 's' : ''} et{' '}
+                  {purgePending.alerts} alerte{purgePending.alerts > 1 ? 's' : ''} plus vieilles que{' '}
+                  {retentionDraft} jour{Number(retentionDraft) > 1 ? 's' : ''} seront effacées. Rien
+                  n&apos;est encore effacé.
+                </span>
+              </div>
+            )}
+            {retentionError && <p className="plates__error">{retentionError}</p>}
+          </ModalBody>
+          <ModalFooter align="end">
+            <Button variant="secondary" onClick={closeRetention}>
+              Annuler
+            </Button>
+            {purgePending ? (
+              <Button onClick={confirmPurge} disabled={savingRetention}>
+                {savingRetention ? 'Effacement…' : 'Effacer et enregistrer'}
+              </Button>
+            ) : (
+              <Button onClick={saveRetention} disabled={savingRetention}>
+                {savingRetention ? 'Enregistrement…' : 'Enregistrer'}
+              </Button>
+            )}
           </ModalFooter>
         </Modal>
       )}

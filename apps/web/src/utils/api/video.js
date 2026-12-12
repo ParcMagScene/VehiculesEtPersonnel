@@ -194,6 +194,28 @@ export function registerVideoMethods(ApiClient) {
     return { windows: data.windows || [], defaults: data.defaults || [] };
   };
 
+  // Délai de conservation des lectures et alertes de plaques.
+  ApiClient.prototype.getPlateRetention = async function (days) {
+    const query = days === undefined ? '' : `?days=${Number(days)}`;
+    const data = await this.request(`/video/plate-retention${query}`);
+    return {
+      days: Number(data.days) || 30,
+      // Lignes qu'une purge de ce délai effacerait.
+      pending: {
+        readings: Number(data.pending?.readings) || 0,
+        alerts: Number(data.pending?.alerts) || 0,
+      },
+    };
+  };
+
+  // `confirm: false` ne purge rien : la route répond 409 avec le décompte.
+  ApiClient.prototype.savePlateRetention = async function (days, confirm = false) {
+    return this.request('/video/plate-retention', {
+      method: 'PUT',
+      body: JSON.stringify({ days: Number(days), confirm: confirm === true }),
+    });
+  };
+
   // Plafond horaire et délai des alertes de plaques inconnues.
   ApiClient.prototype.getPlateUnknownRules = async function () {
     const data = await this.request('/video/plate-unknown-rules');

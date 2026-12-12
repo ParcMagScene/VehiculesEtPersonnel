@@ -401,6 +401,7 @@ export function ensureLiveSettingsTable(db) {
       plate_unknown_windows TEXT,
       plate_unknown_max_per_hour INTEGER,
       plate_unknown_cooldown_minutes INTEGER,
+      plate_retention_days INTEGER,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
     // Base déjà créée : la colonne des plages d'alerte est ajoutée à part.
@@ -421,6 +422,10 @@ export function ensureLiveSettingsTable(db) {
     }
     if (!columns.includes('plate_unknown_cooldown_minutes')) {
       db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_unknown_cooldown_minutes INTEGER');
+    }
+    // Délai de conservation des lectures et alertes de plaques.
+    if (!columns.includes('plate_retention_days')) {
+      db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_retention_days INTEGER');
     }
   } catch (e) {
     logger.warn('Migration video reglage IA:', e.message);

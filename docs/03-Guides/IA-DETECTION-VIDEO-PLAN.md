@@ -268,7 +268,11 @@ fixe, en miniature ; un clic l'agrandit.
      Le plafond (12 par heure par défaut) et le délai (30 minutes par défaut)
      se règlent avec les plages horaires des inconnues
      (`video_ai_settings.plate_unknown_max_per_hour` et
-     `plate_unknown_cooldown_minutes`). Un bandeau s'affiche en haut du module vidéo
+     `plate_unknown_cooldown_minutes`). Les lectures et les alertes sont purgées
+     après un délai réglable (30 jours par défaut,
+     `video_ai_settings.plate_retention_days`) : la purge passe chaque heure, et
+     un changement de délai demande d'abord le nombre de lignes à effacer.
+     Un bandeau s'affiche en haut du module vidéo
      (« Plaque suivie vue : … »), et l'écran des plaques liste les passages
      pas encore vus, avec l'image et un bouton « Vu ». Le journal garde aussi
      la ligne `Alerte plaque …`.

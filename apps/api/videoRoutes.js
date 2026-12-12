@@ -80,6 +80,12 @@ import {
   readAlertWindows,
   saveAlertWindows,
 } from './videoPlateAlertWindows.js';
+import {
+  previewPlatePurge,
+  purgePlateData,
+  readPlateRetentionDays,
+  savePlateRetentionDays,
+} from './videoPlateRetention.js';
 import { readUnknownRules, saveUnknownRules } from './videoPlateUnknownRules.js';
 import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
 import {
@@ -1352,6 +1358,56 @@ export function setupVideoRoutes(
     },
   );
 
+  // GET /api/video/plate-retention — délai ; avec `?days=`, le décompte à venir
+  app.get('/api/video/plate-retention', authenticateToken, requireAdmin, (req, res) => {
+    const days = readPlateRetentionDays(db);
+    if (req.query.days === undefined) {
+      return res.json({ success: true, days });
+    }
+    try {
+      const preview = previewPlatePurge(db, { days: Number(req.query.days) });
+      res.json({
+        success: true,
+        days,
+        pending: { readings: preview.readings, alerts: preview.alerts },
+      });
+    } catch (error) {
+      res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
+  // PUT /api/video/plate-retention — change le délai ; la purge attend `confirm`
+  app.put(
+    '/api/video/plate-retention',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const jours = Number(req.body?.days);
+        // Rien ne part sans un accord explicite : on compte d'abord.
+        const { readings, alerts } = previewPlatePurge(db, { days: jours });
+        const pending = { readings, alerts };
+        if ((readings > 0 || alerts > 0) && req.body?.confirm !== true) {
+          logger.info(
+            `Plaques: purge en attente de confirmation (${pending.readings} lecture(s), ${pending.alerts} alerte(s))`,
+          );
+          return res.status(409).json({
+            success: false,
+            error: 'Confirmation requise avant la purge',
+            pending,
+          });
+        }
+        const days = savePlateRetentionDays(db, jours);
+        const purged = purgePlateData(db, { days });
+        res.json({ success: true, days, purged });
+      } catch (error) {
+        logger.warn(`PUT /api/video/plate-retention: ${error.message}`);
+        res.status(400).json({ success: false, error: error.message });
+      }
+    },
+  );
+
   // GET /api/video/plate-unknown-rules — plafond et délai des inconnues
   app.get('/api/video/plate-unknown-rules', authenticateToken, requireAdmin, (_req, res) => {
     res.json({ success: true, rules: readUnknownRules(db) });
@@ -2583,6 +2639,21 @@ export function setupVideoRoutes(
     };
     const bootTimer = setTimeout(start, 5000);
     if (typeof bootTimer.unref === 'function') bootTimer.unref();
+  }
+
+  // Purge des lectures et alertes de plaques : au démarrage, puis chaque heure.
+  if (process.env.NODE_ENV !== 'test') {
+    const runPurge = () => {
+      try {
+        purgePlateData(db);
+      } catch (error) {
+        logger.warn(`Purge des plaques : ${error.message}`);
+      }
+    };
+    const purgeBoot = setTimeout(runPurge, 60_000);
+    if (typeof purgeBoot.unref === 'function') purgeBoot.unref();
+    const purgeTimer = setInterval(runPurge, 60 * 60_000);
+    if (typeof purgeTimer.unref === 'function') purgeTimer.unref();
   }
 
   // Activation de l'archive au démarrage, après le contrôle des caméras.

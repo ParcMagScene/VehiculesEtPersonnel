@@ -7,6 +7,7 @@ import {
   cooldownMs,
   isCoolingDown,
   liveClipName,
+  platesWatcherEnabled,
   liveWatcherEnabled,
   parseCameraIds,
   retentionDays,
@@ -60,4 +61,11 @@ test('délai : un événement proche bloque le suivant', () => {
   assert.equal(isCoolingDown(now - 5_000, now, 30_000), true);
   assert.equal(isCoolingDown(now - 45_000, now, 30_000), false);
   assert.equal(isCoolingDown(0, now, 30_000), false);
+});
+
+test('plaques sur événement : actif par défaut, arrêt avec VIDEO_AI_PLATES=0', () => {
+  assert.equal(platesWatcherEnabled({}), true);
+  assert.equal(platesWatcherEnabled({ VIDEO_AI_PLATES: '1' }), true);
+  assert.equal(platesWatcherEnabled({ VIDEO_AI_PLATES: '0' }), false);
+  assert.equal(platesWatcherEnabled({ VIDEO_AI_PLATES: ' 0 ' }), false);
 });

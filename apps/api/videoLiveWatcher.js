@@ -13,9 +13,11 @@
 //   VIDEO_AI_CLIP_SECONDS=8       (durée de l'extrait, 3 à 30 s)
 //   VIDEO_AI_CLIP_COOLDOWN_S=30   (délai entre deux extraits d'une caméra)
 //   VIDEO_AI_CLIP_DAYS=7          (conservation des fichiers)
+//   VIDEO_AI_PLATES=0             (arrête la lecture des plaques de l'image
+//                                  de l'événement ; active par défaut)
 
 import { spawn } from 'node:child_process';
-import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,8 +35,12 @@ import {
   liveWatcherEnabled,
   liveWatchMax,
   parseCameraIds,
+  platesWatcherEnabled,
   retentionDays,
 } from './videoLiveEvents.js';
+import { PLATE_THREADS, modelsInstalled } from './videoPlateModels.js';
+import { readPlates } from './videoPlateReader.js';
+import { recordPlate } from './videoPlates.js';
 import { readWatchList } from './videoLiveSettings.js';
 import { ensureMainStreamPath, proxyRtspUrl, streamNameFor } from './videoProxyService.js';
 
@@ -50,6 +56,7 @@ const CLIP_SECONDS = clipSeconds(process.env.VIDEO_AI_CLIP_SECONDS);
 const COOLDOWN_MS = cooldownMs(process.env.VIDEO_AI_CLIP_COOLDOWN_S);
 const RETENTION_DAYS = retentionDays(process.env.VIDEO_AI_CLIP_DAYS);
 const MAX_CAMERAS = liveWatchMax();
+const PLATES_ENABLED = platesWatcherEnabled();
 const RESTART_DELAY_MS = 10_000;
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -108,6 +115,46 @@ function recordClip(streamUrl, filePath, seconds) {
 }
 
 /**
+ * Lit les plaques de l'image fixe d'un événement, après l'écriture en base.
+ * Une seule lecture à la fois : quatre caméras ne lancent pas quatre analyses
+ * en même temps sur le même processeur.
+ */
+let platesQueue = Promise.resolve();
+
+function queueEventPlates(camera, stillName, at) {
+  if (!PLATES_ENABLED || !stillName || !modelsInstalled()) return;
+  platesQueue = platesQueue
+    .then(() => readEventPlates(camera, stillName, at))
+    .catch((error) => logger.warn(`Plaques: lecture impossible (${error.message})`));
+}
+
+export async function readEventPlates(camera, stillName, at) {
+  if (!PLATES_ENABLED || !stillName || !modelsInstalled()) return;
+  const started = Date.now();
+  try {
+    const image = await readFile(join(LIVE_CLIP_DIR, stillName));
+    const reads = await readPlates(image);
+    for (const read of reads) {
+      recordPlate(db, {
+        cameraId: camera.id,
+        plate: read.text,
+        score: read.score,
+        image: stillName,
+        detectedAt: at,
+        source: 'live',
+      });
+    }
+    if (reads.length > 0) {
+      logger.info(
+        `Plaques caméra ${camera.id}: ${reads.length} lue(s) sur l'événement en ${Date.now() - started} ms`,
+      );
+    }
+  } catch (error) {
+    logger.warn(`Plaques caméra ${camera.id}: lecture impossible (${error.message})`);
+  }
+}
+
+/**
  * Écrit un événement : extrait, image fixe, puis ligne en base.
  * Exporté pour tester le chemin complet et pour un déclenchement manuel.
  */
@@ -157,6 +204,8 @@ export async function recordLiveEvent(camera, streamUrl, persons) {
     logger.info(
       `IA direct ${camera.id} (${camera.name}): personne ${Number(best.score || 0).toFixed(2)}, extrait ${clip || 'aucun'}`,
     );
+    // Lecture des plaques en fond : l'extrait et l'image sont déjà rangés.
+    queueEventPlates(camera, still, at);
   } catch (error) {
     logger.warn(`IA direct ${camera.id}: écriture en base impossible (${error.message})`);
   } finally {
@@ -302,6 +351,11 @@ export function startLiveWatcher() {
   }
   logger.info(
     `IA direct: ${cameras.length} caméra(s) surveillée(s) — extrait ${CLIP_SECONDS} s, conservation ${RETENTION_DAYS} j`,
+  );
+  logger.info(
+    PLATES_ENABLED
+      ? `Plaques sur événement: actives — ${PLATE_THREADS} fil(s), une lecture à la fois`
+      : 'Plaques sur événement: arrêtées (VIDEO_AI_PLATES=0)',
   );
   purgeTimer = setInterval(() => {
     void purgeOldLiveEvents();

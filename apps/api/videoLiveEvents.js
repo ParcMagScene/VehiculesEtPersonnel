@@ -62,6 +62,15 @@ export function isCoolingDown(lastAt, now, delayMs = 30_000) {
 /** Nombre de caméras surveillées en même temps, au plus, si rien n'est réglé. */
 export const LIVE_WATCH_MAX = 4;
 
+/**
+ * Lecture des plaques sur un événement : active par défaut.
+ * Coût mesuré : 1 s et 1,7 s de processeur par image 1080p, une lecture à la
+ * fois. `VIDEO_AI_PLATES=0` l'arrête.
+ */
+export function platesWatcherEnabled(env = process.env) {
+  return String(env.VIDEO_AI_PLATES ?? '').trim() !== '0';
+}
+
 /** Plafond retenu : VIDEO_AI_LIVE_MAX, 4 par défaut, entre 1 et 16. */
 export function liveWatchMax(env = process.env) {
   const value = Number.parseInt(env.VIDEO_AI_LIVE_MAX, 10);

@@ -49,6 +49,12 @@ export const TILE_COLS = 2;
 export const TILE_ROWS = 2;
 export const TILE_OVERLAP = 0.12;
 
+/** Fils de calcul au plus par modèle : le serveur filme aussi. */
+export const PLATE_THREADS = Math.max(
+  1,
+  Math.min(Number.parseInt(process.env.VIDEO_AI_PLATE_THREADS, 10) || 2, 8),
+);
+
 /** Les deux fichiers de poids sont-ils là ? */
 export function modelsInstalled() {
   return existsSync(DETECTOR_PATH) && existsSync(OCR_PATH);
@@ -62,7 +68,7 @@ export function getPlateSessions() {
     if (!modelsInstalled()) {
       return Promise.reject(new Error('Modèles de plaques absents. Lancez « npm run ai:plates ».'));
     }
-    const options = { logSeverityLevel: 3 };
+    const options = { logSeverityLevel: 3, intraOpNumThreads: PLATE_THREADS };
     sessionsPromise = Promise.all([
       ort.InferenceSession.create(DETECTOR_PATH, options),
       ort.InferenceSession.create(OCR_PATH, options),

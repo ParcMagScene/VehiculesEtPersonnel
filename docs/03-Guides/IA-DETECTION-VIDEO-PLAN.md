@@ -215,8 +215,38 @@ d'administrateur : `GET` et `PUT /api/video/live-watch`.
 (`GZ-741-HV`, `FY-881-ZN`), score de lecture environ 0,8, temps 0,7 à 1 s
 par image 1920 px sur le serveur.
 
-**Reste à faire** : lancer la lecture toute seule sur un événement du direct,
-et afficher l'image de la plaque dans l'écran des plaques lues.
+**Lecture seule sur un événement (faite)** : quand la surveillance du direct
+écrit un événement, la lecture des plaques part sur l'image fixe 1080p, en fond.
+
+- `queueEventPlates` (`apps/api/videoLiveWatcher.js`) : une lecture à la fois,
+  l'événement n'attend jamais, une erreur ne casse pas le direct.
+- Les plaques trouvées passent par `recordPlate` (source `live`), avec le nom
+  de l'image de l'événement.
+- `VIDEO_AI_PLATES=0` arrête cette lecture. `VIDEO_AI_PLATE_THREADS` borne les
+  fils de calcul (2 par défaut, de 1 à 8).
+
+**Coût mesuré le 12/12**, sur une image fixe d'événement en 1920 × 1080,
+serveur à 8 cœurs, 8 passages :
+
+| Fils | Temps par image | Processeur |
+| --- | --- | --- |
+| 1 | 1,56 s | 1,50 s (1 cœur) |
+| 2 | 0,97 s | 1,68 s (1,7 cœur) |
+| 4 | 0,72 s | 2,21 s (3,1 cœurs) |
+
+- Retenu : 2 fils. Environ 1 s par événement, et 1,7 s de processeur.
+- Délai de 30 s entre deux événements d'une caméra : au pire 4 lectures par
+  30 s pour 4 caméras, soit 0,2 cœur en moyenne. Le direct consomme déjà
+  0,7 cœur par caméra.
+- Mémoire : +220 Mo dans le backend une fois les modèles chargés (657 Mo au
+  démarrage, 879 Mo après une première lecture, mesuré le 12/12). La mémoire
+  reste prise ensuite : le serveur a 16 Go, dont 2 Go libres.
+
+**Décision** : lecture active par défaut, car le coût moyen reste sous le
+quart d'un cœur et la lecture ne bloque jamais le direct.
+
+**Reste à faire** : afficher l'image de la plaque dans l'écran des plaques
+lues.
 
 **Valeur** : la plus forte pour l'entreprise. Entrée et sortie de véhicules,
 rapprochement avec les réservations et les affaires.

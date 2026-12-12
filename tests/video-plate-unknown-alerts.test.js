@@ -118,6 +118,24 @@ test('plaque inconnue qui repasse : une alerte par demi-heure', () => {
   assert.equal(listPlateAlerts(db).length, 2);
 });
 
+test('délai d une demi-heure : seulement entre plaques inconnues', () => {
+  const db = memoryDb();
+  // Une alerte de suivi sur la même plaque, dix minutes avant.
+  db.prepare(
+    `INSERT INTO video_plate_alerts (plate, camera_id, image, kind, detected_at, created_at)
+     VALUES (?, ?, NULL, 'watch', ?, ?)`,
+  ).run('GZ741HV', CAMERA_ID, at(3), at(3));
+
+  const read = recordPlate(db, {
+    cameraId: CAMERA_ID + 1,
+    plate: 'GZ-741-HV',
+    detectedAt: at(3, 10),
+  });
+  // L'alerte de suivi ne bloque pas l'alerte inconnue.
+  assert.equal(read.alertKind, 'unknown');
+  assert.equal(listPlateAlerts(db).length, 2);
+});
+
 test('plaque suivie : alerte de suivi, même si elle est au parc', () => {
   const db = memoryDb();
   setPlateMark(db, 'DL622TF', { alert: true });

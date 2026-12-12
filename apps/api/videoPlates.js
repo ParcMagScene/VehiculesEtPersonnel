@@ -107,10 +107,13 @@ function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
       const since = new Date(
         new Date(detectedAt).getTime() - UNKNOWN_ALERT_COOLDOWN_MS,
       ).toISOString();
+      // Seules les alertes de plaques inconnues comptent : une alerte de
+      // suivi sur la même plaque ne bloque pas l'alerte inconnue.
       const recent = db
         .prepare(
           `SELECT id FROM video_plate_alerts
-           WHERE plate = ? AND detected_at >= ? LIMIT 1`,
+           WHERE plate = ? AND kind = 'unknown' AND detected_at >= ?
+           LIMIT 1`,
         )
         .get(plate, since);
       if (recent) return null;
@@ -185,12 +188,15 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
        SET hits = hits + 1, seen_at = ?, score = COALESCE(?, score), image = COALESCE(?, image)
        WHERE id = ?`,
     ).run(seenAt, score, image, previous.id);
+    const followed = alertActive(db, plate);
     return {
       created: false,
       duplicate: true,
       id: previous.id,
       plate: formatPlate(plate),
-      alert: alertActive(db, plate),
+      // Même forme que la branche création : alert et alertKind vont ensemble.
+      alert: followed,
+      alertKind: followed ? 'watch' : null,
     };
   }
 

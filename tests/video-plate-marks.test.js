@@ -185,4 +185,6 @@ test('lecture : recordPlate signale l alerte de suivi de la plaque', () => {
   const withAlert = recordPlate(db, { cameraId: 4, plate: 'DL622TF', detectedAt: at(3) });
   assert.equal(withAlert.alert, true);
   assert.equal(withAlert.duplicate, true);
+  // La branche doublon donne le même genre que la branche création.
+  assert.equal(withAlert.alertKind, 'watch');
 });

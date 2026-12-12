@@ -614,6 +614,8 @@ export function setupVideoRoutes(
         files: {
           thumbnails: thumbnails.removed,
           archive: archive.removed,
+          // Dossier commun à DEV et PROD : gardé, jamais effacé.
+          archiveKept: archive.kept,
           archivePath: archivePath.removed,
         },
       });

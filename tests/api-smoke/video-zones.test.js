@@ -48,7 +48,8 @@ const { isInZones } = await import('../../apps/api/videoDetections.js');
 const { zonesUpdateSchema } = await import('../../apps/api/schemas/video.js');
 const { errorHandler } = await import('../../apps/api/middleware/errorHandler.js');
 const { DETECTIONS_DIR } = await import('../../apps/api/videoAiService.js');
-const { ARCHIVE_DIR } = await import('../../apps/api/videoArchiveService.js');
+const { ARCHIVE_DIR, archiveStreamName, legacyArchiveStreamName } =
+  await import('../../apps/api/videoArchiveService.js');
 
 db.prepare(`INSERT OR IGNORE INTO cameras (id, name, ip) VALUES (?, 'Zone test', '10.0.0.99')`).run(
   CAMERA_ID,
@@ -218,6 +219,7 @@ describe('suppression d’une caméra', () => {
   let server;
   let baseUrl;
   let thumbnailPath;
+  let sharedSegmentPath = null;
   let otherThumbnailPath;
   let segmentPath;
   const DELETED_ID = 903;
@@ -239,17 +241,27 @@ describe('suppression d’une caméra', () => {
     // autre camera (elle doit rester), et un segment archive.
     thumbnailPath = join(DETECTIONS_DIR, `${DELETED_ID}-2026-12-11T10-00-20-000Z-1.jpg`);
     otherThumbnailPath = join(DETECTIONS_DIR, `${DELETED_ID}0-2026-12-11T10-00-20-000Z-1.jpg`);
-    segmentPath = join(ARCHIVE_DIR, `cam-${DELETED_ID}-sub`, '2026-12-11_10-00-00-000001.mp4');
+    // Le dossier de la camera porte le nom de son chemin d'enregistrement.
+    const ownSegments = join(ARCHIVE_DIR, archiveStreamName(DELETED_ID));
+    segmentPath = join(ownSegments, '2026-12-11_10-00-00-000001.mp4');
     await writeFile(thumbnailPath, 'vignette factice');
     await writeFile(otherThumbnailPath, 'vignette autre camera');
-    await mkdir(join(ARCHIVE_DIR, `cam-${DELETED_ID}-sub`), { recursive: true });
+    await mkdir(ownSegments, { recursive: true });
     await writeFile(segmentPath, 'segment factice');
+    // Dossier de l'ancien nom, commun a DEV et PROD : il doit rester.
+    if (archiveStreamName(DELETED_ID) !== legacyArchiveStreamName(DELETED_ID)) {
+      const sharedSegments = join(ARCHIVE_DIR, legacyArchiveStreamName(DELETED_ID));
+      sharedSegmentPath = join(sharedSegments, '2026-12-11_10-00-00-000001.mp4');
+      await mkdir(sharedSegments, { recursive: true });
+      await writeFile(sharedSegmentPath, 'segment partage');
+    }
   });
 
   after(async () => {
     await rm(thumbnailPath, { force: true });
     await rm(otherThumbnailPath, { force: true });
     await rm(segmentPath, { force: true });
+    if (sharedSegmentPath) await rm(sharedSegmentPath, { force: true });
     db.prepare('DELETE FROM video_zones WHERE camera_id = ?').run(DELETED_ID);
     db.prepare('DELETE FROM video_detections WHERE camera_id = ?').run(DELETED_ID);
     db.prepare('DELETE FROM cameras WHERE id = ?').run(DELETED_ID);
@@ -284,7 +296,11 @@ describe('suppression d’une caméra', () => {
     assert.equal(camera, undefined);
     // Ni vignette, ni segment : rien ne reste sur le disque.
     assert.equal(existsSync(thumbnailPath), false);
-    assert.equal(existsSync(join(ARCHIVE_DIR, `cam-${DELETED_ID}-sub`)), false);
+    assert.equal(existsSync(join(ARCHIVE_DIR, archiveStreamName(DELETED_ID))), false);
+    // Le dossier de l'ancien nom peut porter les enregistrements de PROD.
+    if (sharedSegmentPath) {
+      assert.equal(existsSync(sharedSegmentPath), true, 'dossier partage conserve');
+    }
     // La vignette d'une autre camera n'est pas touchee.
     assert.equal(existsSync(otherThumbnailPath), true);
   });

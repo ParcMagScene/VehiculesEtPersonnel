@@ -171,12 +171,29 @@ describe('videoArchiveService — chemin d’enregistrement préfixé', () => {
     assert.deepEqual(list.segments, []);
   });
 
-  it('supprime les deux dossiers avec la caméra', async () => {
+  it('supprime le dossier préfixé et garde l’ancien, partagé avec PROD', async () => {
     await mkdir(join(root, 'dev-cam-7-sub'), { recursive: true });
     const result = await archive.removeArchiveFiles(7);
 
     assert.equal(result.removed, true);
+    assert.deepEqual(result.dirs, ['dev-cam-7-sub']);
+    assert.deepEqual(result.kept, ['cam-7-sub'], 'dossier commun : conservé');
     assert.equal(existsSync(join(root, 'dev-cam-7-sub')), false);
-    assert.equal(existsSync(join(root, 'cam-7-sub')), false);
+    assert.equal(existsSync(join(root, 'cam-7-sub')), true);
+  });
+
+  it('supprime l’ancien dossier quand aucun préfixe n’est configuré', async () => {
+    // Sans préfixe, un seul environnement : le dossier n'est pas partagé.
+    process.env.VIDEO_STREAM_PREFIX = '';
+    await mkdir(join(root, 'cam-11-sub'), { recursive: true });
+
+    const result = await archive.removeArchiveFiles(11);
+
+    assert.equal(result.removed, true);
+    assert.deepEqual(result.dirs, ['cam-11-sub']);
+    assert.deepEqual(result.kept, []);
+    assert.equal(existsSync(join(root, 'cam-11-sub')), false);
+
+    process.env.VIDEO_STREAM_PREFIX = 'dev';
   });
 });

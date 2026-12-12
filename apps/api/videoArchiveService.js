@@ -235,15 +235,24 @@ export async function removeArchivePath(cameraId) {
 }
 
 /**
- * Supprime les segments archivés d'une caméra : le dossier préfixé et l'ancien
- * dossier `cam-<id>-sub`.
+ * Supprime les segments archivés d'une caméra : le dossier préfixé.
+ * L'ancien dossier `cam-<id>-sub` n'est supprimé que si aucun préfixe n'est
+ * configuré. Sinon il est commun à DEV et PROD : il peut porter les
+ * enregistrements de l'autre environnement, et reste sur le disque.
  */
 export async function removeArchiveFiles(cameraId) {
+  const prefix = getStreamPrefix();
+  const legacyName = legacyArchiveStreamName(cameraId);
   const dirs = [];
+  const kept = [];
   let failed = false;
   for (const name of readNames(cameraId)) {
     const dir = archiveDirForName(name);
     if (!existsSync(dir)) continue;
+    if (name === legacyName && prefix) {
+      kept.push(name);
+      continue;
+    }
     try {
       await rm(dir, { recursive: true, force: true });
       dirs.push(name);
@@ -252,8 +261,13 @@ export async function removeArchiveFiles(cameraId) {
       logger.warn(`Archive ${name}: suppression impossible (${error.message})`);
     }
   }
-  if (!dirs.length) return { removed: false, absent: !failed };
-  return { removed: true, dirs };
+  if (kept.length) {
+    logger.info(
+      `📼 Archive ${kept.join(', ')} conservée : dossier partagé avec l'autre environnement`,
+    );
+  }
+  if (!dirs.length) return { removed: false, absent: !failed && !kept.length, kept };
+  return { removed: true, dirs, kept };
 }
 
 /** Segments archivés d'une caméra pour une date (heure locale du serveur). */

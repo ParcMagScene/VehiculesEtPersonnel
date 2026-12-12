@@ -4,6 +4,8 @@
 #
 # - lint-staged : Prettier --write + ESLint --fix sur fichiers staged
 # - check:syntax : vérification rapide imports/syntaxe
+# - docs:fix : compteurs de l'index de documentation, pour que la CI
+#   (docs:check) ne refuse pas un index faux après une nouvelle route API
 #
 # Pas de tests ici → coût trop élevé pour un commit. Les tests
 # rapides sont rejoués au pre-push, la suite complète en CI.
@@ -12,3 +14,8 @@
 set -e
 npx lint-staged
 npm run check:syntax
+
+# Compteurs de l'index : une route API ajoutée change le total. On recalcule
+# et on range les deux fichiers dans le commit. Coût : environ 0,3 s.
+npm run docs:fix >/dev/null 2>&1 || true
+git add docs/API-INDEX.md docs/docs-index.json

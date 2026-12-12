@@ -75,9 +75,9 @@ l'utiliser comme source des plaques (étape 4).
 
 **Mesures du 12/12/2026**
 - Flux analysé : environ 0,85 image par seconde et par caméra.
-- Coût : 4 caméras surveillées = 65 % de CPU pour les ffmpeg et 65 % pour le
-  processus Node (un cœur). 16 caméras demanderaient trop : le plafond par
-  défaut est de 4.
+- Coût : environ 2,4 cœurs pour 4 caméras, 0,7 cœur pour une seule (voir le
+  tableau « Charge du processeur » plus bas). 16 caméras demanderaient trop :
+  le plafond par défaut est de 4.
 - Chemin complet d'un événement essayé à la main : extrait MP4 de 4,0 Mo
   (6 s en 1080p) et image JPEG de 434 Ko, ligne en base écrite.
 - Aucune personne détectée pendant les 4 minutes d'essai sur 4 caméras : les
@@ -86,6 +86,29 @@ l'utiliser comme source des plaques (étape 4).
 
 **Activation** : `VIDEO_AI_LIVE=1`, puis `VIDEO_AI_LIVE_CAMERAS=1,4,5,6` pour
 choisir les caméras. Sans ces variables, la surveillance ne démarre pas.
+
+**Charge du processeur — 4 caméras contre 1 caméra (12/12/2026)**
+
+| Surveillance | Processus Node du backend | Serveur entier (8 cœurs) |
+| --- | --- | --- |
+| 4 caméras (1, 4, 5, 6) | 237 % d'un cœur, soit 2,4 cœurs | 47 % occupé, 53 % libre |
+| 1 caméra (4, Ext portail) | 67 % d'un cœur, soit 0,7 cœur | 22 % occupé, 78 % libre |
+
+- Essai de 90 s par réglage, même heure, mêmes autres usages (flux vidéo,
+  Caddy, base).
+- Ces chiffres remplacent un premier relevé du 12/12 (« 65 % pour les ffmpeg,
+  65 % pour Node »), fait sur un essai court en début de surveillance : il
+  sous-estimait le coût réel une fois les 4 caméras stabilisées.
+- La colonne « backend » est le processus Node seul : elle ne compte pas les
+  processus ffmpeg qu'il lance. La colonne « serveur entier » les compte, avec
+  le reste des programmes.
+- La réduction divise la charge du backend par 3,5 environ. Le choix retenu est
+  **une seule caméra**, la 4 (Ext portail), pour laisser de la marge au serveur.
+- Pour élargir plus tard : `VIDEO_AI_LIVE_CAMERAS=1,4,5,6` dans `apps/api/.env`,
+  puis `pm2 restart vehicules-backend`.
+- Événements réels obtenus avec 4 caméras le 12/12/2026 : deux sur la caméra 4
+  (14:25 et 14:39), image et extrait 1080p. Ils restent dans
+  `archive/live-clips/` et sont purgés après 7 jours.
 
 **Reste à faire** : un écran des événements dans le module Vidéo, et un
 réglage depuis l'interface plutôt que par variables d'environnement.

@@ -258,7 +258,12 @@ fixe, en miniature ; un clic l'agrandit.
   3. activer une alerte de suivi : la prochaine lecture crée une ligne dans
      `video_plate_alerts`, seulement dans les plages horaires choisies
      (par défaut 00:00–08:00, 12:00–14:00 et 18:00–00:00, réglables par le
-     bouton « Horaires » ; table `video_ai_settings.plate_alert_windows`). Un bandeau s'affiche en haut du module vidéo
+     bouton « Horaires » ; table `video_ai_settings.plate_alert_windows`).
+  4. une plaque absente du parc et sans fiche crée aussi une alerte dans ces
+     plages (colonne `kind` : `watch` pour une plaque suivie, `unknown` pour
+     une plaque inconnue). Une plaque qui a déjà une fiche (nom, véhicule ou
+     suivi) n'est jamais inconnue. Une même plaque inconnue ne crée qu'une
+     alerte par demi-heure. Un bandeau s'affiche en haut du module vidéo
      (« Plaque suivie vue : … »), et l'écran des plaques liste les passages
      pas encore vus, avec l'image et un bouton « Vu ». Le journal garde aussi
      la ligne `Alerte plaque …`.

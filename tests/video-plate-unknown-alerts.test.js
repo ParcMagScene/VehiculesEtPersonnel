@@ -1,0 +1,119 @@
+// Plaques inconnues : alerte seulement hors des horaires de bureau.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import Database from 'better-sqlite3';
+
+import { ensureLiveSettingsTable, ensurePlatesTable } from '../apps/api/migrations/video-v1.js';
+import {
+  ensurePlateAlertsTable,
+  ensurePlateMarksTable,
+  listPlateAlerts,
+  setPlateMark,
+} from '../apps/api/videoPlateMarks.js';
+import { recordPlate } from '../apps/api/videoPlates.js';
+import { saveAlertWindows } from '../apps/api/videoPlateAlertWindows.js';
+
+const CAMERA_ID = 71;
+const NIGHT = [{ start: '00:00', end: '08:00' }];
+
+/** Date locale à l'heure voulue, pour ne pas dépendre du fuseau du poste. */
+function at(hours, minutes = 0) {
+  return new Date(2026, 11, 12, hours, minutes, 0, 0).toISOString();
+}
+
+function memoryDb() {
+  const db = new Database(':memory:');
+  ensureLiveSettingsTable(db);
+  ensurePlatesTable(db);
+  ensurePlateMarksTable(db);
+  ensurePlateAlertsTable(db);
+  db.exec(`CREATE TABLE vehicles (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    registration TEXT
+  )`);
+  db.prepare('INSERT INTO vehicles (id, name, registration) VALUES (?, ?, ?)').run(
+    'CAMION-1',
+    'Camion du parc',
+    'DL-622-TF',
+  );
+  saveAlertWindows(db, NIGHT);
+  return db;
+}
+
+test('plaque absente du parc la nuit : alerte inconnue', () => {
+  const db = memoryDb();
+  const read = recordPlate(db, { cameraId: CAMERA_ID, plate: 'GZ-741-HV', detectedAt: at(3) });
+  assert.equal(read.alert, true);
+  assert.equal(read.alertKind, 'unknown');
+
+  const alerts = listPlateAlerts(db);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].kind, 'unknown');
+  assert.equal(alerts[0].plate, 'GZ-741-HV');
+});
+
+test('plaque du parc : aucune alerte', () => {
+  const db = memoryDb();
+  const read = recordPlate(db, { cameraId: CAMERA_ID, plate: 'DL-622-TF', detectedAt: at(3) });
+  assert.equal(read.alert, false);
+  assert.equal(read.alertKind, null);
+  assert.equal(listPlateAlerts(db).length, 0);
+});
+
+test('plaque inconnue en journée : aucune alerte', () => {
+  const db = memoryDb();
+  const read = recordPlate(db, { cameraId: CAMERA_ID, plate: 'GZ-741-HV', detectedAt: at(10) });
+  assert.equal(read.alert, false);
+  assert.equal(listPlateAlerts(db).length, 0);
+});
+
+test('plaque inconnue qui repasse : une alerte par demi-heure', () => {
+  const db = memoryDb();
+  recordPlate(db, { cameraId: CAMERA_ID, plate: 'GZ-741-HV', detectedAt: at(3) });
+  // Même nuit, 10 minutes plus tard : pas de seconde alerte.
+  const again = recordPlate(db, {
+    cameraId: CAMERA_ID + 1,
+    plate: 'GZ-741-HV',
+    detectedAt: at(3, 10),
+  });
+  assert.equal(again.alert, false);
+  assert.equal(listPlateAlerts(db).length, 1);
+
+  // 40 minutes après la première : nouvelle alerte.
+  const later = recordPlate(db, {
+    cameraId: CAMERA_ID + 2,
+    plate: 'GZ-741-HV',
+    detectedAt: at(3, 40),
+  });
+  assert.equal(later.alert, true);
+  assert.equal(listPlateAlerts(db).length, 2);
+});
+
+test('plaque suivie : alerte de suivi, même si elle est au parc', () => {
+  const db = memoryDb();
+  setPlateMark(db, 'DL622TF', { alert: true });
+  const read = recordPlate(db, { cameraId: CAMERA_ID, plate: 'DL-622-TF', detectedAt: at(3) });
+  assert.equal(read.alert, true);
+  assert.equal(read.alertKind, 'watch');
+  assert.equal(listPlateAlerts(db)[0].kind, 'watch');
+});
+
+test('plaque avec fiche : pas d alerte inconnue', () => {
+  const db = memoryDb();
+  // Fiche sans suivi : la plaque est déjà connue du gardien.
+  setPlateMark(db, 'GZ741HV', { label: 'Livreur UPS' });
+  const read = recordPlate(db, { cameraId: CAMERA_ID, plate: 'GZ-741-HV', detectedAt: at(3) });
+  assert.equal(read.alert, false);
+  assert.equal(read.alertKind, null);
+  assert.equal(listPlateAlerts(db).length, 0);
+});
+
+test('sans plage horaire, la plaque inconnue passe toute la journée', () => {
+  const db = memoryDb();
+  saveAlertWindows(db, []);
+  const read = recordPlate(db, { cameraId: CAMERA_ID, plate: 'GZ-741-HV', detectedAt: at(10) });
+  assert.equal(read.alert, true);
+  assert.equal(read.alertKind, 'unknown');
+});

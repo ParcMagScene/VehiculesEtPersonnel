@@ -439,17 +439,17 @@ const PlatesPanel = () => {
       <p className="plates__hint">Videz la date pour voir toutes les dates.</p>
 
       <div className="plates__windows">
-        <span className="plates__hint">Alertes de suivi : {windowsLabel(windows)}</span>
+        <span className="plates__hint">Alertes de plaques : {windowsLabel(windows)}</span>
         <Button variant="ghost" onClick={openWindows}>
           <Clock size={14} /> Horaires
         </Button>
       </div>
 
       {alerts.length > 0 && (
-        <section className="plates__alerts" aria-label="Alertes de suivi">
+        <section className="plates__alerts" aria-label="Alertes de plaques">
           <div className="plates__alerts-head">
             <strong>
-              <AlertTriangle size={14} /> Alertes de suivi
+              <AlertTriangle size={14} /> Alertes de plaques
             </strong>
             <span className="plates__hint">
               {alerts.length} passage{alerts.length > 1 ? 's' : ''} pas encore vu
@@ -465,6 +465,11 @@ const PlatesPanel = () => {
                 <AlertThumb alert={alert} />
                 <span className="plates__alerts-text">
                   <code className="plates__plate">{alert.plate}</code>
+                  {alert.kind === 'unknown' ? (
+                    <span className="plates__tag plates__tag--unknown">Inconnue</span>
+                  ) : (
+                    <span className="plates__tag plates__tag--alert">Suivie</span>
+                  )}
                   <em>
                     {alert.cameraName || `Caméra ${alert.cameraId}`} —{' '}
                     {formatPlateMoment(alert.detectedAt)}

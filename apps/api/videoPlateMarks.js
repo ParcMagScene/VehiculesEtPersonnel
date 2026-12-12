@@ -41,10 +41,16 @@ export function ensurePlateAlertsTable(db) {
     plate TEXT NOT NULL,
     camera_id INTEGER,
     image TEXT,
+    kind TEXT NOT NULL DEFAULT 'watch',
     detected_at TEXT NOT NULL,
     ack_at TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
+  // Bases déjà créées : la colonne arrive par ALTER.
+  const columns = db.prepare('PRAGMA table_info(video_plate_alerts)').all();
+  if (!columns.some((column) => column.name === 'kind')) {
+    db.exec("ALTER TABLE video_plate_alerts ADD COLUMN kind TEXT NOT NULL DEFAULT 'watch'");
+  }
   db.exec(
     'CREATE INDEX IF NOT EXISTS idx_video_plate_alerts_ack ON video_plate_alerts (ack_at, detected_at)',
   );
@@ -55,7 +61,7 @@ export function listPlateAlerts(db, { limit = 50, unreadOnly = true } = {}) {
   const max = Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 200);
   const rows = db
     .prepare(
-      `SELECT id, plate, camera_id, image, detected_at, ack_at
+      `SELECT id, plate, camera_id, image, kind, detected_at, ack_at
        FROM video_plate_alerts
        WHERE (? = 0 OR ack_at IS NULL)
        ORDER BY detected_at DESC
@@ -81,6 +87,8 @@ export function listPlateAlerts(db, { limit = 50, unreadOnly = true } = {}) {
     cameraId: row.camera_id,
     cameraName: names.get(row.camera_id) || null,
     image: row.image || null,
+    // 'watch' : plaque suivie ; 'unknown' : plaque absente du parc.
+    kind: row.kind === 'unknown' ? 'unknown' : 'watch',
     detectedAt: row.detected_at,
     ackAt: row.ack_at || null,
   }));

@@ -360,6 +360,7 @@ describe('alertes de suivi', () => {
     assert.equal(list.body.alerts.length, 1);
     const alert = list.body.alerts[0];
     assert.equal(alert.plate, 'GZ-741-HV');
+    assert.equal(alert.kind, 'watch');
     assert.equal(alert.cameraId, CAMERA_ID);
     assert.equal(alert.cameraName, 'Plaques test');
 
@@ -391,6 +392,33 @@ describe('alertes de suivi', () => {
     assert.equal(all.body.unread, 0);
     assert.ok(all.body.changed >= 2);
     setPlateMark(db, KNOWN_PLATE, { alert: false });
+  });
+
+  it('signale une plaque inconnue vue la nuit', async () => {
+    db.prepare('DELETE FROM video_plate_alerts').run();
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [{ start: '00:00', end: '08:00' }],
+    });
+    const night = new Date(2026, 11, 12, 3, 0, 0).toISOString();
+    const read = recordPlate(db, {
+      cameraId: CAMERA_ID,
+      plate: 'XX999XX',
+      image: IMAGE_NAME,
+      detectedAt: night,
+    });
+    assert.equal(read.alert, true);
+    assert.equal(read.alertKind, 'unknown');
+
+    const list = await send(baseUrl, 'GET', '/api/video/plate-alerts');
+    assert.equal(list.body.unread, 1);
+    assert.equal(list.body.alerts[0].plate, 'XX-999-XX');
+    assert.equal(list.body.alerts[0].kind, 'unknown');
+
+    db.prepare('DELETE FROM video_plate_alerts').run();
+    db.prepare('DELETE FROM video_plates WHERE plate = ?').run('XX999XX');
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [{ start: '00:00', end: '00:00' }],
+    });
   });
 
   it('refuse un numéro d alerte illisible', async () => {

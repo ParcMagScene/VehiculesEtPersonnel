@@ -10,6 +10,9 @@ import { alertWindowOpen } from './videoPlateAlertWindows.js';
 /** Fenêtre pendant laquelle deux lectures identiques ne font qu'une ligne. */
 export const PLATE_DEDUP_WINDOW_MS = 30_000;
 
+/** Délai avant une nouvelle alerte pour la même plaque inconnue. */
+export const UNKNOWN_ALERT_COOLDOWN_MS = 30 * 60_000;
+
 /** Plaque récente : AB-123-CD. */
 const SIV_PATTERN = /^[A-Z]{2}\d{3}[A-Z]{2}$/;
 /** Ancienne plaque : 1234 AB 75, puis 123 ABC 75. */
@@ -64,23 +67,54 @@ function alertActive(db, plate) {
   }
 }
 
-/**
- * Range la vue d'une plaque suivie pour l'écran (table `video_plate_alerts`).
- * Rend vrai si une alerte est active. Une table absente ne casse rien.
- */
-function notePlateAlert(db, { plate, cameraId, image, detectedAt }) {
+/** Vrai si la plaque a déjà une fiche (nom, véhicule ou suivi). */
+function plateHasMark(db, plate) {
   try {
-    const mark = db.prepare('SELECT alert FROM video_plate_marks WHERE plate = ?').get(plate);
-    if (!mark?.alert) return false;
-    // Hors des plages choisies, la vue ne crée pas d'alerte.
-    if (!alertWindowOpen(db, new Date(detectedAt))) return false;
-    db.prepare(
-      `INSERT INTO video_plate_alerts (plate, camera_id, image, detected_at, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
-    ).run(plate, cameraId, image, detectedAt, new Date().toISOString());
-    return true;
+    return Boolean(db.prepare('SELECT 1 FROM video_plate_marks WHERE plate = ?').get(plate));
   } catch {
     return false;
+  }
+}
+
+/** Vrai si la plaque est une immatriculation du parc. */
+function plateInPark(db, plate) {
+  try {
+    const rows = db.prepare('SELECT registration FROM vehicles').all();
+    return rows.some((row) => normalizePlate(row.registration) === plate);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Range une vue de plaque pour l'écran (table `video_plate_alerts`).
+ * `kind` vaut 'watch' pour une plaque suivie, 'unknown' pour une plaque
+ * absente du parc. Rend le genre d'alerte créée, ou null.
+ * Hors des plages choisies, rien n'est créé. Une table absente ne casse rien.
+ */
+function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
+  try {
+    if (!alertWindowOpen(db, new Date(detectedAt))) return null;
+    // Une plaque inconnue qui repasse ne crée pas une alerte par lecture.
+    if (kind === 'unknown') {
+      const since = new Date(
+        new Date(detectedAt).getTime() - UNKNOWN_ALERT_COOLDOWN_MS,
+      ).toISOString();
+      const recent = db
+        .prepare(
+          `SELECT id FROM video_plate_alerts
+           WHERE plate = ? AND detected_at >= ? LIMIT 1`,
+        )
+        .get(plate, since);
+      if (recent) return null;
+    }
+    db.prepare(
+      `INSERT INTO video_plate_alerts (plate, camera_id, image, kind, detected_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(plate, cameraId, image, kind, detectedAt, new Date().toISOString());
+    return kind;
+  } catch {
+    return null;
   }
 }
 
@@ -148,12 +182,23 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
     )
     .run(cameraId, plate, score, image, vehicleId, detectedIso, seenAt, source);
 
+  // Une plaque suivie est notée pour l'écran. Une plaque absente du parc
+  // l'est aussi, mais seulement hors des horaires de bureau.
+  // Une plaque suivie donne une alerte de suivi. Une plaque qui a déjà une
+  // fiche n'est pas inconnue. Sinon, seule une plaque absente du parc compte.
+  let wanted = null;
+  if (alertActive(db, plate)) wanted = 'watch';
+  else if (!plateHasMark(db, plate) && !plateInPark(db, plate)) wanted = 'unknown';
+  const alertKind = wanted
+    ? notePlateAlert(db, { plate, cameraId, image, detectedAt: detectedIso, kind: wanted })
+    : null;
+
   return {
     created: true,
     duplicate: false,
     id: Number(info.lastInsertRowid),
     plate: formatPlate(plate),
-    // Une plaque suivie est notée pour l'écran, pas seulement dans le journal.
-    alert: notePlateAlert(db, { plate, cameraId, image, detectedAt: detectedIso }),
+    alert: Boolean(alertKind),
+    alertKind,
   };
 }

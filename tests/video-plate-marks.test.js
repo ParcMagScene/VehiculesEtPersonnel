@@ -20,6 +20,12 @@ import {
   setPlateMark,
 } from '../apps/api/videoPlateMarks.js';
 import { recordPlate } from '../apps/api/videoPlates.js';
+import { saveAlertWindows } from '../apps/api/videoPlateAlertWindows.js';
+
+/** Date locale à l'heure voulue : les tests ne dépendent pas de l'heure. */
+function at(hours, minutes = 0) {
+  return new Date(2026, 11, 12, hours, minutes, 0, 0).toISOString();
+}
 
 function memoryDb() {
   const db = new Database(':memory:');
@@ -131,12 +137,20 @@ test('véhicule : nom vide et plaque du parc déjà connue sont refusés', () =>
 
 test('alerte : une plaque suivie vue est notée pour l écran', () => {
   const db = memoryDb();
-  recordPlate(db, { cameraId: 4, plate: 'GZ741HV' });
+  // Plage de nuit seulement : la lecture de 10 h ne crée rien.
+  saveAlertWindows(db, [{ start: '03:00', end: '04:00' }]);
+  recordPlate(db, { cameraId: 4, plate: 'GZ741HV', detectedAt: at(10) });
   assert.equal(countPlateAlerts(db), 0);
 
   setPlateMark(db, 'GZ741HV', { alert: true });
-  const next = recordPlate(db, { cameraId: 5, plate: 'GZ741HV', image: 'a.jpg' });
+  const next = recordPlate(db, {
+    cameraId: 5,
+    plate: 'GZ741HV',
+    image: 'a.jpg',
+    detectedAt: at(3, 10),
+  });
   assert.equal(next.alert, true);
+  assert.equal(next.alertKind, 'watch');
   assert.equal(countPlateAlerts(db), 1);
 
   const alerts = listPlateAlerts(db);
@@ -152,7 +166,7 @@ test('alerte : une plaque suivie vue est notée pour l écran', () => {
   assert.equal(listPlateAlerts(db, { unreadOnly: false }).length, 1);
 
   // Une nouvelle vue de la même plaque crée une alerte de plus.
-  recordPlate(db, { cameraId: 6, plate: 'GZ741HV' });
+  recordPlate(db, { cameraId: 6, plate: 'GZ741HV', detectedAt: at(3, 20) });
   assert.equal(countPlateAlerts(db), 1);
   assert.equal(ackAllPlateAlerts(db), 1);
   assert.equal(countPlateAlerts(db), 0);
@@ -161,11 +175,14 @@ test('alerte : une plaque suivie vue est notée pour l écran', () => {
 
 test('lecture : recordPlate signale l alerte de suivi de la plaque', () => {
   const db = memoryDb();
-  const before = recordPlate(db, { cameraId: 4, plate: 'GZ741HV' });
+  saveAlertWindows(db, [{ start: '03:00', end: '04:00' }]);
+  // Plaque du parc, sans suivi : aucune alerte.
+  const before = recordPlate(db, { cameraId: 4, plate: 'DL622TF', detectedAt: at(3) });
   assert.equal(before.alert, false);
+  assert.equal(before.alertKind, null);
 
-  setPlateMark(db, 'GZ741HV', { alert: true });
-  const withAlert = recordPlate(db, { cameraId: 4, plate: 'GZ741HV' });
+  setPlateMark(db, 'DL622TF', { alert: true });
+  const withAlert = recordPlate(db, { cameraId: 4, plate: 'DL622TF', detectedAt: at(3) });
   assert.equal(withAlert.alert, true);
   assert.equal(withAlert.duplicate, true);
 });

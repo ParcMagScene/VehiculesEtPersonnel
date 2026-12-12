@@ -260,6 +260,11 @@
   list-style: none;
 }
 
+.plates__alerts-text .plates__tag {
+  align-self: flex-start;
+  width: fit-content;
+}
+
 .plates__alerts-item {
   display: flex;
   align-items: center;

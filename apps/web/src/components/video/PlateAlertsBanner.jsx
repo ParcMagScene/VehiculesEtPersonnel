@@ -1,9 +1,9 @@
 // ═══════════════════════════════════════════════════════════════
 // PlateAlertsBanner.jsx — Plaques suivies vues par les caméras
 // ═══════════════════════════════════════════════════════════════
-// Bandeau visible en haut du module vidéo : une plaque suivie qui repasse
-// s'affiche ici, sans lire les journaux. La liste détaillée et le bouton
-// « vu » sont dans l'écran des plaques lues.
+// Bandeau visible en haut du module vidéo : une plaque suivie qui repasse,
+// ou une plaque inconnue hors des horaires de bureau, s'affiche ici. La liste
+// détaillée et le bouton « vu » sont dans l'écran des plaques lues.
 
 import './PlateAlertsBanner.css';
 
@@ -52,8 +52,20 @@ export default function PlateAlertsBanner({ onOpen }) {
   if (unread === 0) return null;
 
   const last = alerts[0];
-  const title =
-    unread === 1 ? `Plaque suivie vue : ${last?.plate || ''}` : `${unread} plaques suivies vues`;
+  const unknown = alerts.filter((alert) => alert.kind === 'unknown').length;
+  let title;
+  if (unread === 1) {
+    title =
+      last?.kind === 'unknown'
+        ? `Plaque inconnue vue : ${last?.plate || ''}`
+        : `Plaque suivie vue : ${last?.plate || ''}`;
+  } else if (unknown === 0) {
+    title = `${unread} plaques suivies vues`;
+  } else if (unknown === unread) {
+    title = `${unread} plaques inconnues vues`;
+  } else {
+    title = `${unread} alertes de plaques`;
+  }
   const places = alerts
     .slice(0, 4)
     .map((alert) => alert.cameraName || `Caméra ${alert.cameraId}`)
@@ -67,6 +79,9 @@ export default function PlateAlertsBanner({ onOpen }) {
       </span>
       <span className="video-plate-alert__text">
         <strong>{title}</strong>
+        {last?.kind === 'unknown' ? (
+          <span className="video-plate-alert__detail"> — absente du parc</span>
+        ) : null}
         {places ? <span className="video-plate-alert__detail"> — {places}</span> : null}
         {unread > 1 ? <span className="video-plate-alert__detail"> (voir la liste)</span> : null}
       </span>

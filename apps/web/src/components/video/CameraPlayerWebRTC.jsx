@@ -2,12 +2,13 @@
 // CameraPlayerWebRTC.jsx — Lecteur vidéo WebRTC pour une caméra
 // ═══════════════════════════════════════════════════════════════
 
-import { Camera, Film, Maximize, Minimize, RefreshCw, WifiOff } from 'lucide-react';
+import { Aperture, Camera, Film, Maximize, Minimize, RefreshCw, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button, Spinner, Tooltip } from '@/design-system';
 
 import { STATUS_COLORS } from '../../constants/colors';
+import { useAuth } from '../../contexts/AuthContext';
 import { useWebRTCStream } from '../../hooks/useWebRTCStream';
 import api from '../../utils/api';
 
@@ -24,6 +25,9 @@ const CameraPlayerWebRTC = ({
 }) => {
   const { videoRef, status, error, errorCode, connect, disconnect } = useWebRTCStream(camera);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [frameLoading, setFrameLoading] = useState(false);
+  // La route de l'image 1080p est réservée aux administrateurs.
+  const { currentUser } = useAuth();
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -112,6 +116,26 @@ const CameraPlayerWebRTC = ({
     error: STATUS_COLORS.danger,
   }[status];
 
+  // Image 1080p prise sur le flux principal : pour un constat ou une plaque.
+  const handleHdFrame = useCallback(async () => {
+    if (!camera?.id) return;
+    try {
+      setFrameLoading(true);
+      const url = await api.getCameraFrame(camera.id);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `image-hd_${camera.name || camera.id}_${stamp}.jpg`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      // Flux principal absent : rien à télécharger.
+    } finally {
+      if (isMountedRef.current) setFrameLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera?.id, camera?.name]);
+
   return (
     <div
       className={`camera-player ${isFullscreen ? 'camera-player--fullscreen' : ''} ${isSelected ? 'camera-player--selected' : ''}`}
@@ -153,6 +177,22 @@ const CameraPlayerWebRTC = ({
               <Camera size={16} />
             </Button>
           </Tooltip>
+          {currentUser?.isAdmin && (
+            <Tooltip content="Image 1080p">
+              <Button
+                variant="ghost"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleHdFrame();
+                }}
+                disabled={frameLoading}
+                className="camera-player__btn"
+                aria-label={`Prendre une image 1080p de ${camera?.name || 'la caméra'}`}
+              >
+                <Aperture size={16} />
+              </Button>
+            </Tooltip>
+          )}
           {status === 'error' || status === 'idle' ? (
             <Tooltip content="Reconnecter">
               <Button

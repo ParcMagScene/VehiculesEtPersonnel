@@ -137,6 +137,16 @@ export function registerVideoMethods(ApiClient) {
     return URL.createObjectURL(blob);
   };
 
+  ApiClient.prototype.getCameraFrameUrl = function (cameraId) {
+    return `${API_URL}/video/cameras/${cameraId}/frame`;
+  };
+
+  // Image 1080p du flux principal : plus nette que la capture de la caméra.
+  ApiClient.prototype.getCameraFrame = async function (cameraId) {
+    const blob = await this.requestBlob(`/video/cameras/${cameraId}/frame`);
+    return URL.createObjectURL(blob);
+  };
+
   // ── Zones de détection ──
 
   ApiClient.prototype.getCameraZones = async function (cameraId) {

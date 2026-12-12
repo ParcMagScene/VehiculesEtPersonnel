@@ -194,6 +194,19 @@ export function registerVideoMethods(ApiClient) {
     return { windows: data.windows || [], defaults: data.defaults || [] };
   };
 
+  // Plafond horaire et délai des alertes de plaques inconnues.
+  ApiClient.prototype.getPlateUnknownRules = async function () {
+    const data = await this.request('/video/plate-unknown-rules');
+    return data.rules || {};
+  };
+
+  ApiClient.prototype.savePlateUnknownRules = async function (rules) {
+    return this.request('/video/plate-unknown-rules', {
+      method: 'PUT',
+      body: JSON.stringify(rules),
+    });
+  };
+
   ApiClient.prototype.savePlateAlertWindows = async function (windows, kind = 'watch') {
     return this.request(`/video/plate-alert-windows?kind=${kind}`, {
       method: 'PUT',

@@ -16,6 +16,11 @@ import {
   countBlockedPlateAlerts,
   noteBlockedPlateAlert,
 } from '../apps/api/videoPlateAlertBlocks.js';
+import {
+  cleanUnknownRules,
+  readUnknownRules,
+  saveUnknownRules,
+} from '../apps/api/videoPlateUnknownRules.js';
 import { saveAlertWindows } from '../apps/api/videoPlateAlertWindows.js';
 
 const CAMERA_ID = 71;
@@ -118,7 +123,41 @@ test('plaque inconnue qui repasse : une alerte par demi-heure', () => {
   assert.equal(listPlateAlerts(db).length, 2);
 });
 
-test('délai d une demi-heure : seulement entre plaques inconnues', () => {
+test('réglages : plafond et délai contrôlés', () => {
+  const db = memoryDb();
+  assert.deepEqual(readUnknownRules(db), { maxPerHour: 12, cooldownMinutes: 30 });
+
+  assert.deepEqual(saveUnknownRules(db, { maxPerHour: 3, cooldownMinutes: 5 }), {
+    maxPerHour: 3,
+    cooldownMinutes: 5,
+  });
+  assert.deepEqual(readUnknownRules(db), { maxPerHour: 3, cooldownMinutes: 5 });
+
+  assert.throws(() => cleanUnknownRules({ maxPerHour: 0, cooldownMinutes: 5 }), /Plafond/);
+  assert.throws(() => cleanUnknownRules({ maxPerHour: 5, cooldownMinutes: -1 }), /Délai/);
+  assert.throws(() => cleanUnknownRules({ maxPerHour: 1.5, cooldownMinutes: 5 }), /entier/);
+  assert.throws(() => cleanUnknownRules({ maxPerHour: 501, cooldownMinutes: 5 }), /Plafond/);
+});
+
+test('réglages : le plafond et le délai choisis s appliquent', () => {
+  const db = memoryDb();
+  saveUnknownRules(db, { maxPerHour: 2, cooldownMinutes: 60 });
+
+  const first = recordPlate(db, { cameraId: CAMERA_ID, plate: 'AA111AA', detectedAt: at(3) });
+  const again = recordPlate(db, { cameraId: CAMERA_ID, plate: 'AA111AA', detectedAt: at(3, 30) });
+  const second = recordPlate(db, { cameraId: CAMERA_ID, plate: 'BB222BB', detectedAt: at(3) });
+  const third = recordPlate(db, { cameraId: CAMERA_ID, plate: 'CC333CC', detectedAt: at(3) });
+
+  assert.equal(first.alertKind, 'unknown');
+  // Délai d'une heure : la même plaque repasse sans alerte.
+  assert.equal(again.alertKind, null);
+  assert.equal(second.alertKind, 'unknown');
+  // Plafond de deux : la troisième plaque passe sans alerte.
+  assert.equal(third.alertKind, null);
+  assert.equal(countBlockedPlateAlerts(db, at(3)), 1);
+});
+
+test('délai par défaut : seulement entre plaques inconnues', () => {
   const db = memoryDb();
   // Une alerte de suivi sur la même plaque, dix minutes avant.
   db.prepare(

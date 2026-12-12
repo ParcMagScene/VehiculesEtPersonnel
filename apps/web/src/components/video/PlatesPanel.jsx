@@ -230,6 +230,9 @@ const PlatesPanel = () => {
   const [windowsKind, setWindowsKind] = useState(null);
   const [windowsDraft, setWindowsDraft] = useState([]);
   const [windowsError, setWindowsError] = useState(null);
+  // Plafond horaire et délai par plaque des alertes de plaques inconnues.
+  const [rules, setRules] = useState({ maxPerHour: 12, cooldownMinutes: 30 });
+  const [rulesDraft, setRulesDraft] = useState({ maxPerHour: 12, cooldownMinutes: 30 });
   const [savingWindows, setSavingWindows] = useState(false);
 
   useEffect(() => {
@@ -279,13 +282,23 @@ const PlatesPanel = () => {
   // Plages horaires des alertes : relues à l'ouverture de l'écran.
   useEffect(() => {
     let alive = true;
-    Promise.all([api.getPlateAlertWindows('watch'), api.getPlateAlertWindows('unknown')])
-      .then(([suivies, inconnues]) => {
+    Promise.all([
+      api.getPlateAlertWindows('watch'),
+      api.getPlateAlertWindows('unknown'),
+      api.getPlateUnknownRules(),
+    ])
+      .then(([suivies, inconnues, currentRules]) => {
         if (!alive) return;
         setWindows({
           watch: Array.isArray(suivies?.windows) ? suivies.windows : [],
           unknown: Array.isArray(inconnues?.windows) ? inconnues.windows : [],
         });
+        if (currentRules && Number(currentRules.maxPerHour) > 0) {
+          setRules({
+            maxPerHour: Number(currentRules.maxPerHour),
+            cooldownMinutes: Number(currentRules.cooldownMinutes) || 0,
+          });
+        }
       })
       .catch(() => {
         if (alive) setWindows({ watch: [], unknown: [] });
@@ -297,6 +310,7 @@ const PlatesPanel = () => {
 
   const openWindows = (kind) => {
     setWindowsDraft((windows[kind] || []).map((item) => ({ ...item })));
+    setRulesDraft({ ...rules });
     setWindowsKind(kind);
     setWindowsError(null);
   };
@@ -325,11 +339,24 @@ const PlatesPanel = () => {
     setWindowsError(null);
     try {
       const kind = windowsKind || 'watch';
-      const data = await api.savePlateAlertWindows(windowsDraft, kind);
+      // Les deux réglages des inconnues partent avec leurs plages.
+      const [data, savedRules] =
+        kind === 'unknown'
+          ? await Promise.all([
+              api.savePlateAlertWindows(windowsDraft, kind),
+              api.savePlateUnknownRules(rulesDraft),
+            ])
+          : [await api.savePlateAlertWindows(windowsDraft, kind), null];
       setWindows((current) => ({
         ...current,
         [kind]: Array.isArray(data.windows) ? data.windows : [],
       }));
+      if (savedRules?.rules) {
+        setRules({
+          maxPerHour: Number(savedRules.rules.maxPerHour),
+          cooldownMinutes: Number(savedRules.rules.cooldownMinutes) || 0,
+        });
+      }
       setWindowsKind(null);
     } catch (saveError) {
       setWindowsError(saveError?.message || 'Horaires non enregistrés');
@@ -464,7 +491,8 @@ const PlatesPanel = () => {
 
       <div className="plates__windows">
         <span className="plates__hint">
-          Alertes de plaques inconnues : {windowsLabel(windows.unknown)}
+          Alertes de plaques inconnues : {windowsLabel(windows.unknown)} · plafond{' '}
+          {rules.maxPerHour}/h · délai {rules.cooldownMinutes} min
         </span>
         <Button variant="ghost" onClick={() => openWindows('unknown')}>
           <Clock size={14} /> Horaires
@@ -613,6 +641,43 @@ const PlatesPanel = () => {
             <Button variant="secondary" onClick={addWindow} disabled={windowsDraft.length >= 6}>
               Ajouter une plage
             </Button>
+            {windowsKind === 'unknown' && (
+              <div className="plates__windows-limits">
+                <label>
+                  Plafond par heure
+                  <Input
+                    type="number"
+                    min="1"
+                    max="500"
+                    value={rulesDraft.maxPerHour}
+                    aria-label="Plafond d alertes par heure"
+                    onChange={(event) =>
+                      setRulesDraft((current) => ({ ...current, maxPerHour: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Délai par plaque (minutes)
+                  <Input
+                    type="number"
+                    min="0"
+                    max="1440"
+                    value={rulesDraft.cooldownMinutes}
+                    aria-label="Délai par plaque en minutes"
+                    onChange={(event) =>
+                      setRulesDraft((current) => ({
+                        ...current,
+                        cooldownMinutes: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <p className="plates__hint">
+                  Une même plaque inconnue ne crée qu&apos;une alerte par délai. Au-delà du plafond,
+                  les autres plaques de l&apos;heure sont comptées, sans alerte.
+                </p>
+              </div>
+            )}
             {windowsError && <p className="plates__error">{windowsError}</p>}
           </ModalBody>
           <ModalFooter align="end">

@@ -6,16 +6,21 @@
 // modèle lira une image 1080p, il appellera `recordPlate`.
 
 import { noteBlockedPlateAlert } from './videoPlateAlertBlocks.js';
+import {
+  DEFAULT_UNKNOWN_COOLDOWN_MINUTES,
+  DEFAULT_UNKNOWN_MAX_PER_HOUR,
+  readUnknownRules,
+} from './videoPlateUnknownRules.js';
 import { alertWindowOpen, checkAlertWindowKind } from './videoPlateAlertWindows.js';
 
 /** Fenêtre pendant laquelle deux lectures identiques ne font qu'une ligne. */
 export const PLATE_DEDUP_WINDOW_MS = 30_000;
 
-/** Délai avant une nouvelle alerte pour la même plaque inconnue. */
-export const UNKNOWN_ALERT_COOLDOWN_MS = 30 * 60_000;
+/** Délai par défaut avant une nouvelle alerte pour la même plaque inconnue. */
+export const UNKNOWN_ALERT_COOLDOWN_MS = DEFAULT_UNKNOWN_COOLDOWN_MINUTES * 60_000;
 
-/** Nombre maximal d'alertes de plaques inconnues par heure. */
-export const UNKNOWN_ALERT_MAX_PER_HOUR = 12;
+/** Plafond par défaut des alertes de plaques inconnues par heure. */
+export const UNKNOWN_ALERT_MAX_PER_HOUR = DEFAULT_UNKNOWN_MAX_PER_HOUR;
 
 /** Plaque récente : AB-123-CD. */
 const SIV_PATTERN = /^[A-Z]{2}\d{3}[A-Z]{2}$/;
@@ -104,8 +109,10 @@ function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
     if (!alertWindowOpen(db, new Date(detectedAt), alertKind)) return null;
     // Une plaque inconnue qui repasse ne crée pas une alerte par lecture.
     if (alertKind === 'unknown') {
+      // Plafond et délai se règlent depuis l'écran des plaques.
+      const rules = readUnknownRules(db);
       const since = new Date(
-        new Date(detectedAt).getTime() - UNKNOWN_ALERT_COOLDOWN_MS,
+        new Date(detectedAt).getTime() - rules.cooldownMinutes * 60_000,
       ).toISOString();
       // Seules les alertes de plaques inconnues comptent : une alerte de
       // suivi sur la même plaque ne bloque pas l'alerte inconnue.
@@ -125,7 +132,7 @@ function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
            WHERE kind = 'unknown' AND detected_at >= ? AND detected_at <= ?`,
         )
         .get(hourAgo, detectedAt).n;
-      if (count >= UNKNOWN_ALERT_MAX_PER_HOUR) {
+      if (count >= rules.maxPerHour) {
         // L'écran doit dire qu'une plaque est passée sans alerte.
         noteBlockedPlateAlert(db, detectedAt);
         return null;

@@ -399,6 +399,8 @@ export function ensureLiveSettingsTable(db) {
       live_cameras TEXT,
       plate_alert_windows TEXT,
       plate_unknown_windows TEXT,
+      plate_unknown_max_per_hour INTEGER,
+      plate_unknown_cooldown_minutes INTEGER,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
     // Base déjà créée : la colonne des plages d'alerte est ajoutée à part.
@@ -412,6 +414,13 @@ export function ensureLiveSettingsTable(db) {
     // Même chose pour les plages des plaques inconnues.
     if (!columns.includes('plate_unknown_windows')) {
       db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_unknown_windows TEXT');
+    }
+    // Réglages des alertes de plaques inconnues : plafond et délai.
+    if (!columns.includes('plate_unknown_max_per_hour')) {
+      db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_unknown_max_per_hour INTEGER');
+    }
+    if (!columns.includes('plate_unknown_cooldown_minutes')) {
+      db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_unknown_cooldown_minutes INTEGER');
     }
   } catch (e) {
     logger.warn('Migration video reglage IA:', e.message);

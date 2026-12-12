@@ -80,6 +80,7 @@ import {
   readAlertWindows,
   saveAlertWindows,
 } from './videoPlateAlertWindows.js';
+import { readUnknownRules, saveUnknownRules } from './videoPlateUnknownRules.js';
 import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
 import {
   buildPlaybackRtspUrl,
@@ -1346,6 +1347,31 @@ export function setupVideoRoutes(
         res.json({ success: true, kind, windows });
       } catch (error) {
         logger.warn(`PUT /api/video/plate-alert-windows: ${error.message}`);
+        res.status(400).json({ success: false, error: error.message });
+      }
+    },
+  );
+
+  // GET /api/video/plate-unknown-rules — plafond et délai des inconnues
+  app.get('/api/video/plate-unknown-rules', authenticateToken, requireAdmin, (_req, res) => {
+    res.json({ success: true, rules: readUnknownRules(db) });
+  });
+
+  // PUT /api/video/plate-unknown-rules — change les deux réglages
+  app.put(
+    '/api/video/plate-unknown-rules',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const rules = saveUnknownRules(db, req.body);
+        logger.info(
+          `Alertes plaques inconnues: plafond ${rules.maxPerHour}/h, délai ${rules.cooldownMinutes} min`,
+        );
+        res.json({ success: true, rules });
+      } catch (error) {
+        logger.warn(`PUT /api/video/plate-unknown-rules: ${error.message}`);
         res.status(400).json({ success: false, error: error.message });
       }
     },

@@ -321,6 +321,27 @@
   margin-bottom: var(--space-2);
 }
 
+.plates__windows-limits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+}
+
+.plates__windows-limits label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+}
+
+.plates__windows-limits input {
+  width: 90px;
+}
+
 .plates__window-row input[type='time'] {
   width: 110px;
 }

@@ -314,6 +314,35 @@ describe('plages horaires des alertes', () => {
     assert.equal(bad.status, 400);
   });
 
+  it('rend et enregistre le plafond et le délai des inconnues', async () => {
+    const base = await send(baseUrl, 'GET', '/api/video/plate-unknown-rules');
+    assert.equal(base.status, 200);
+    assert.deepEqual(base.body.rules, { maxPerHour: 12, cooldownMinutes: 30 });
+
+    const put = await send(baseUrl, 'PUT', '/api/video/plate-unknown-rules', {
+      maxPerHour: 4,
+      cooldownMinutes: 15,
+    });
+    assert.equal(put.status, 200);
+    assert.deepEqual(put.body.rules, { maxPerHour: 4, cooldownMinutes: 15 });
+
+    const after = await send(baseUrl, 'GET', '/api/video/plate-unknown-rules');
+    assert.deepEqual(after.body.rules, { maxPerHour: 4, cooldownMinutes: 15 });
+
+    const bad = await send(baseUrl, 'PUT', '/api/video/plate-unknown-rules', {
+      maxPerHour: 0,
+      cooldownMinutes: 15,
+    });
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.error, /Plafond/);
+
+    // Remise des valeurs par défaut pour les autres tests.
+    await send(baseUrl, 'PUT', '/api/video/plate-unknown-rules', {
+      maxPerHour: 12,
+      cooldownMinutes: 30,
+    });
+  });
+
   it('refuse une heure illisible', async () => {
     const bad = await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
       windows: [{ start: '9h', end: '10:00' }],

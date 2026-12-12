@@ -255,8 +255,13 @@ fixe, en miniature ; un clic l'agrandit.
   dans la table `video_plate_marks` :
   1. enregistrer le véhicule dans le parc et l'attribuer à un utilisateur ;
   2. attribuer une fiche libre (« Livreur UPS », « VL 20m3 ») ;
-  3. activer une alerte de suivi : la prochaine lecture écrit une ligne
-     `Alerte plaque …` dans le journal.
+  3. activer une alerte de suivi : la prochaine lecture crée une ligne dans
+     `video_plate_alerts`, seulement dans les plages horaires choisies
+     (par défaut 00:00–08:00, 12:00–14:00 et 18:00–00:00, réglables par le
+     bouton « Horaires » ; table `video_ai_settings.plate_alert_windows`). Un bandeau s'affiche en haut du module vidéo
+     (« Plaque suivie vue : … »), et l'écran des plaques liste les passages
+     pas encore vus, avec l'image et un bouton « Vu ». Le journal garde aussi
+     la ligne `Alerte plaque …`.
 - Routes : `GET /api/video/plates/:id/image`, `POST /api/video/plates/:id/vehicle`,
   `POST /api/video/plates/:id/label`, `POST /api/video/plates/:id/alert`,
   `GET /api/video/plate-marks/:plate`.

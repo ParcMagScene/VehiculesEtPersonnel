@@ -397,8 +397,17 @@ export function ensureLiveSettingsTable(db) {
     db.exec(`CREATE TABLE IF NOT EXISTS video_ai_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       live_cameras TEXT,
+      plate_alert_windows TEXT,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
+    // Base déjà créée : la colonne des plages d'alerte est ajoutée à part.
+    const columns = db
+      .prepare('PRAGMA table_info(video_ai_settings)')
+      .all()
+      .map((column) => column.name);
+    if (!columns.includes('plate_alert_windows')) {
+      db.exec('ALTER TABLE video_ai_settings ADD COLUMN plate_alert_windows TEXT');
+    }
   } catch (e) {
     logger.warn('Migration video reglage IA:', e.message);
   }

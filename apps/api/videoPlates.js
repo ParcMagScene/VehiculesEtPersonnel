@@ -5,6 +5,8 @@
 // proches, écriture en base. Aucun modèle n'est installé. Le jour où un
 // modèle lira une image 1080p, il appellera `recordPlate`.
 
+import { alertWindowOpen } from './videoPlateAlertWindows.js';
+
 /** Fenêtre pendant laquelle deux lectures identiques ne font qu'une ligne. */
 export const PLATE_DEDUP_WINDOW_MS = 30_000;
 
@@ -57,6 +59,26 @@ function alertActive(db, plate) {
   try {
     const row = db.prepare('SELECT alert FROM video_plate_marks WHERE plate = ?').get(plate);
     return Boolean(row?.alert);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Range la vue d'une plaque suivie pour l'écran (table `video_plate_alerts`).
+ * Rend vrai si une alerte est active. Une table absente ne casse rien.
+ */
+function notePlateAlert(db, { plate, cameraId, image, detectedAt }) {
+  try {
+    const mark = db.prepare('SELECT alert FROM video_plate_marks WHERE plate = ?').get(plate);
+    if (!mark?.alert) return false;
+    // Hors des plages choisies, la vue ne crée pas d'alerte.
+    if (!alertWindowOpen(db, new Date(detectedAt))) return false;
+    db.prepare(
+      `INSERT INTO video_plate_alerts (plate, camera_id, image, detected_at, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run(plate, cameraId, image, detectedAt, new Date().toISOString());
+    return true;
   } catch {
     return false;
   }
@@ -131,6 +153,7 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
     duplicate: false,
     id: Number(info.lastInsertRowid),
     plate: formatPlate(plate),
-    alert: alertActive(db, plate),
+    // Une plaque suivie est notée pour l'écran, pas seulement dans le journal.
+    alert: notePlateAlert(db, { plate, cameraId, image, detectedAt: detectedIso }),
   };
 }

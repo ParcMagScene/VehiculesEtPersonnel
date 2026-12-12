@@ -269,6 +269,138 @@ describe('POST /api/video/plates/:id/vehicle', () => {
   });
 });
 
+describe('plages horaires des alertes', () => {
+  it('rend les plages par défaut', async () => {
+    const { status, body } = await send(baseUrl, 'GET', '/api/video/plate-alert-windows');
+    assert.equal(status, 200);
+    assert.deepEqual(
+      body.windows.map((item) => `${item.start}-${item.end}`),
+      ['00:00-08:00', '12:00-14:00', '18:00-00:00'],
+    );
+  });
+
+  it('enregistre de nouvelles plages', async () => {
+    const put = await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [{ start: '21:00', end: '23:30' }],
+    });
+    assert.equal(put.status, 200);
+    assert.deepEqual(put.body.windows, [{ start: '21:00', end: '23:30' }]);
+
+    const get = await send(baseUrl, 'GET', '/api/video/plate-alert-windows');
+    assert.deepEqual(get.body.windows, [{ start: '21:00', end: '23:30' }]);
+  });
+
+  it('refuse une heure illisible', async () => {
+    const bad = await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [{ start: '9h', end: '10:00' }],
+    });
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.error, /Heure illisible/);
+  });
+
+  it('ne crée pas d alerte hors des plages', async () => {
+    db.prepare('DELETE FROM video_plate_alerts').run();
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [{ start: '03:00', end: '04:00' }],
+    });
+    setPlateMark(db, 'KK444KK', { alert: true });
+
+    // 03 h 30 : dans la plage.
+    const inside = recordPlate(db, {
+      cameraId: CAMERA_ID,
+      plate: 'KK444KK',
+      detectedAt: new Date(2026, 11, 12, 3, 30, 0).toISOString(),
+    });
+    assert.equal(inside.alert, true);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM video_plate_alerts').get().n, 1);
+
+    // 10 h du matin, heure locale : hors plage, donc pas d'alerte de plus.
+    const outside = recordPlate(db, {
+      cameraId: CAMERA_ID,
+      plate: 'KK444KK',
+      detectedAt: new Date(2026, 11, 12, 10, 0, 0).toISOString(),
+    });
+    assert.equal(outside.alert, false);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM video_plate_alerts').get().n, 1);
+
+    db.prepare('DELETE FROM video_plates WHERE plate = ?').run('KK444KK');
+    db.prepare('DELETE FROM video_plate_marks WHERE plate = ?').run('KK444KK');
+    db.prepare('DELETE FROM video_plate_alerts WHERE plate = ?').run('KK444KK');
+    // Remise des plages par défaut pour les autres tests.
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [
+        { start: '00:00', end: '08:00' },
+        { start: '12:00', end: '14:00' },
+        { start: '18:00', end: '00:00' },
+      ],
+    });
+  });
+});
+
+describe('alertes de suivi', () => {
+  it('liste une plaque suivie vue, puis la marque comme vue', async () => {
+    db.prepare('DELETE FROM video_plate_alerts').run();
+    // Toute la journée : ce test ne dépend pas des plages horaires.
+    await send(baseUrl, 'PUT', '/api/video/plate-alert-windows', {
+      windows: [{ start: '00:00', end: '00:00' }],
+    });
+    setPlateMark(db, UNKNOWN_PLATE, { alert: true });
+    const reading = recordPlate(db, {
+      cameraId: CAMERA_ID,
+      plate: UNKNOWN_PLATE,
+      image: IMAGE_NAME,
+      // Hors de la fenêtre de fusion : c'est une nouvelle vue.
+      detectedAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    assert.equal(reading.alert, true);
+
+    const list = await send(baseUrl, 'GET', '/api/video/plate-alerts');
+    assert.equal(list.status, 200);
+    assert.equal(list.body.unread, 1);
+    assert.equal(list.body.alerts.length, 1);
+    const alert = list.body.alerts[0];
+    assert.equal(alert.plate, 'GZ-741-HV');
+    assert.equal(alert.cameraId, CAMERA_ID);
+    assert.equal(alert.cameraName, 'Plaques test');
+
+    const image = await send(baseUrl, 'GET', `/api/video/plate-alerts/${alert.id}/image`);
+    assert.equal(image.status, 200);
+    assert.match(image.type, /image\/jpeg/);
+
+    const ack = await send(baseUrl, 'POST', `/api/video/plate-alerts/${alert.id}/ack`);
+    assert.equal(ack.status, 200);
+    assert.equal(ack.body.changed, 1);
+    assert.equal(ack.body.unread, 0);
+
+    const after = await send(baseUrl, 'GET', '/api/video/plate-alerts');
+    assert.equal(after.body.alerts.length, 0);
+    // La vue reste lisible avec `unread=0`.
+    const all = await send(baseUrl, 'GET', '/api/video/plate-alerts?unread=0');
+    assert.equal(all.body.alerts.length, 1);
+  });
+
+  it('marque toutes les alertes comme vues', async () => {
+    db.prepare('DELETE FROM video_plate_alerts').run();
+    setPlateMark(db, KNOWN_PLATE, { alert: true });
+    const later = new Date(Date.now() + 120_000).toISOString();
+    recordPlate(db, { cameraId: CAMERA_ID, plate: KNOWN_PLATE, detectedAt: later });
+    recordPlate(db, { cameraId: CAMERA_ID + 1, plate: KNOWN_PLATE, detectedAt: later });
+
+    const all = await send(baseUrl, 'POST', '/api/video/plate-alerts/ack-all');
+    assert.equal(all.status, 200);
+    assert.equal(all.body.unread, 0);
+    assert.ok(all.body.changed >= 2);
+    setPlateMark(db, KNOWN_PLATE, { alert: false });
+  });
+
+  it('refuse un numéro d alerte illisible', async () => {
+    const bad = await send(baseUrl, 'POST', '/api/video/plate-alerts/0/ack');
+    assert.equal(bad.status, 400);
+    const missing = await send(baseUrl, 'GET', '/api/video/plate-alerts/999999/image');
+    assert.equal(missing.status, 404);
+  });
+});
+
 describe('GET /api/video/plate-marks/:plate', () => {
   it('rend la fiche connue d une plaque', async () => {
     setPlateMark(db, KNOWN_PLATE, { label: 'Visiteur', alert: true });

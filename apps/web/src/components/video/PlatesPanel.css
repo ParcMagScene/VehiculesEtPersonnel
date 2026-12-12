@@ -220,3 +220,88 @@
 .plates__sheet .plates__hint {
   margin: 0;
 }
+
+/* ── Alertes de suivi ── */
+
+.plates__alerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--feedback-warning-border, rgba(224, 164, 45, 0.5));
+  border-radius: var(--radius-md, 8px);
+  background: var(--feedback-warning-bg, rgba(224, 164, 45, 0.12));
+}
+
+.plates__alerts-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.plates__alerts-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-sm);
+}
+
+.plates__alerts-head .plates__hint {
+  flex: 1 1 160px;
+}
+
+.plates__alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plates__alerts-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.plates__alert-image {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.plates__alerts-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.plates__alerts-text em {
+  font-style: normal;
+  font-size: var(--font-xs, 11px);
+  opacity: 0.75;
+}
+
+/* ── Plages horaires des alertes ── */
+
+.plates__windows {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.plates__window-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.plates__window-row input[type='time'] {
+  width: 110px;
+}

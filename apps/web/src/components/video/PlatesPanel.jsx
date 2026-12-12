@@ -9,7 +9,7 @@
 
 import './PlatesPanel.css';
 
-import { Calendar, ScanLine } from 'lucide-react';
+import { AlertTriangle, Calendar, Clock, ScanLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -30,6 +30,12 @@ import {
 import api from '../../utils/api';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Texte court des plages : « 00:00–08:00, 12:00–14:00 ». */
+function windowsLabel(windows) {
+  if (!Array.isArray(windows) || windows.length === 0) return 'toute la journée';
+  return windows.map((item) => `${item.start}–${item.end}`).join(', ');
+}
 
 /** Fiches proposées : un mot simple, choisi par l'exploitant. */
 const FICHE_SUGGESTIONS = ['Livreur UPS', 'VL 20m3', 'Artisan', 'Visiteur', 'Client'];
@@ -151,6 +157,35 @@ function PlateThumb({ row, onOpen }) {
   );
 }
 
+/** Miniature de l'image d'une alerte : l'adresse locale est rendue à la sortie. */
+function AlertThumb({ alert }) {
+  const [url, setUrl] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    let objectUrl = null;
+    api
+      .getPlateAlertImage(alert.id)
+      .then((value) => {
+        objectUrl = value;
+        if (alive) setUrl(value);
+        else URL.revokeObjectURL(value);
+      })
+      .catch(() => {
+        /* image absente : la ligne reste lisible */
+      });
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [alert.id]);
+
+  if (!url) return <span className="plates__thumb plates__thumb--empty" aria-hidden="true" />;
+  return (
+    <img className="plates__alert-image" src={url} alt={`Plaque ${alert.plate}`} loading="lazy" />
+  );
+}
+
 function VehicleCell({ row }) {
   return (
     <span className="plates__vehicle-cell">
@@ -188,6 +223,12 @@ const PlatesPanel = () => {
   const [userId, setUserId] = useState('');
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
+  const [alerts, setAlerts] = useState([]);
+  const [windows, setWindows] = useState([]);
+  const [windowsOpen, setWindowsOpen] = useState(false);
+  const [windowsDraft, setWindowsDraft] = useState([]);
+  const [windowsError, setWindowsError] = useState(null);
+  const [savingWindows, setSavingWindows] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -210,6 +251,97 @@ const PlatesPanel = () => {
       alive = false;
     };
   }, [date, plate]);
+
+  // Plaques suivies vues : relues à l'ouverture de l'écran.
+  useEffect(() => {
+    let alive = true;
+    api
+      .getPlateAlerts()
+      .then((data) => {
+        if (alive) setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
+      })
+      .catch(() => {
+        if (alive) setAlerts([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Plages horaires des alertes : relues à l'ouverture de l'écran.
+  useEffect(() => {
+    let alive = true;
+    api
+      .getPlateAlertWindows()
+      .then((data) => {
+        if (alive) setWindows(Array.isArray(data.windows) ? data.windows : []);
+      })
+      .catch(() => {
+        if (alive) setWindows([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const openWindows = () => {
+    setWindowsDraft(windows.map((item) => ({ ...item })));
+    setWindowsError(null);
+    setWindowsOpen(true);
+  };
+
+  const closeWindows = () => {
+    setWindowsOpen(false);
+    setWindowsError(null);
+  };
+
+  const setWindowPart = (index, key, value) => {
+    setWindowsDraft((list) =>
+      list.map((item, position) => (position === index ? { ...item, [key]: value } : item)),
+    );
+  };
+
+  const addWindow = () => {
+    setWindowsDraft((list) => [...list, { start: '08:00', end: '12:00' }]);
+  };
+
+  const removeWindow = (index) => {
+    setWindowsDraft((list) => list.filter((_, position) => position !== index));
+  };
+
+  const saveWindows = async () => {
+    setSavingWindows(true);
+    setWindowsError(null);
+    try {
+      const data = await api.savePlateAlertWindows(windowsDraft);
+      setWindows(Array.isArray(data.windows) ? data.windows : []);
+      setWindowsOpen(false);
+    } catch (saveError) {
+      setWindowsError(saveError?.message || 'Horaires non enregistrés');
+    } finally {
+      setSavingWindows(false);
+    }
+  };
+
+  const ackAlert = async (id) => {
+    try {
+      await api.ackPlateAlert(id);
+      setAlerts((list) => list.filter((item) => item.id !== id));
+      window.dispatchEvent(new Event('emag:plate-alerts'));
+    } catch (ackError) {
+      setActionError(ackError?.message || 'Alerte non marquée');
+    }
+  };
+
+  const ackAllAlerts = async () => {
+    try {
+      await api.ackAllPlateAlerts();
+      setAlerts([]);
+      window.dispatchEvent(new Event('emag:plate-alerts'));
+    } catch (ackError) {
+      setActionError(ackError?.message || 'Alertes non marquées');
+    }
+  };
 
   const detailUrl = usePlateImage(selected?.id);
 
@@ -306,6 +438,47 @@ const PlatesPanel = () => {
 
       <p className="plates__hint">Videz la date pour voir toutes les dates.</p>
 
+      <div className="plates__windows">
+        <span className="plates__hint">Alertes de suivi : {windowsLabel(windows)}</span>
+        <Button variant="ghost" onClick={openWindows}>
+          <Clock size={14} /> Horaires
+        </Button>
+      </div>
+
+      {alerts.length > 0 && (
+        <section className="plates__alerts" aria-label="Alertes de suivi">
+          <div className="plates__alerts-head">
+            <strong>
+              <AlertTriangle size={14} /> Alertes de suivi
+            </strong>
+            <span className="plates__hint">
+              {alerts.length} passage{alerts.length > 1 ? 's' : ''} pas encore vu
+              {alerts.length > 1 ? 's' : ''}
+            </span>
+            <Button variant="secondary" onClick={ackAllAlerts}>
+              Tout marquer comme vu
+            </Button>
+          </div>
+          <ul className="plates__alerts-list">
+            {alerts.map((alert) => (
+              <li key={alert.id} className="plates__alerts-item">
+                <AlertThumb alert={alert} />
+                <span className="plates__alerts-text">
+                  <code className="plates__plate">{alert.plate}</code>
+                  <em>
+                    {alert.cameraName || `Caméra ${alert.cameraId}`} —{' '}
+                    {formatPlateMoment(alert.detectedAt)}
+                  </em>
+                </span>
+                <Button variant="ghost" onClick={() => ackAlert(alert.id)}>
+                  Vu
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {error && <p className="plates__error">{error}</p>}
 
       {!loading && !error && plates.length === 0 && (
@@ -357,6 +530,56 @@ const PlatesPanel = () => {
             ))}
           </tbody>
         </Table>
+      )}
+
+      {windowsOpen && (
+        <Modal open onClose={closeWindows} size="sm">
+          <ModalHeader icon={<Clock size={18} />} onClose={closeWindows}>
+            Horaires des alertes
+          </ModalHeader>
+          <ModalBody>
+            <p className="plates__hint">
+              Une plaque suivie ne crée une alerte que dans ces plages. Une plage qui finit à 00:00
+              va jusqu&apos;à minuit. Sans plage, les alertes passent toute la journée.
+            </p>
+            {windowsDraft.map((range, index) => (
+              <div className="plates__window-row" key={`plage-${index}`}>
+                <Input
+                  type="time"
+                  value={range.start}
+                  aria-label={`Début de la plage ${index + 1}`}
+                  onChange={(event) => setWindowPart(index, 'start', event.target.value)}
+                />
+                <span>à</span>
+                <Input
+                  type="time"
+                  value={range.end}
+                  aria-label={`Fin de la plage ${index + 1}`}
+                  onChange={(event) => setWindowPart(index, 'end', event.target.value)}
+                />
+                <Button
+                  variant="ghost"
+                  onClick={() => removeWindow(index)}
+                  aria-label={`Retirer la plage ${index + 1}`}
+                >
+                  Retirer
+                </Button>
+              </div>
+            ))}
+            <Button variant="secondary" onClick={addWindow} disabled={windowsDraft.length >= 6}>
+              Ajouter une plage
+            </Button>
+            {windowsError && <p className="plates__error">{windowsError}</p>}
+          </ModalBody>
+          <ModalFooter align="end">
+            <Button variant="secondary" onClick={closeWindows}>
+              Annuler
+            </Button>
+            <Button onClick={saveWindows} disabled={savingWindows}>
+              {savingWindows ? 'Enregistrement…' : 'Enregistrer'}
+            </Button>
+          </ModalFooter>
+        </Modal>
       )}
 
       {selected && (

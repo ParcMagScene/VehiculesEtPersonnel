@@ -6,9 +6,14 @@ import Database from 'better-sqlite3';
 
 import { ensurePlatesTable } from '../apps/api/migrations/video-v1.js';
 import {
+  ackAllPlateAlerts,
+  ackPlateAlert,
   attachVehicle,
   cleanLabel,
+  countPlateAlerts,
+  ensurePlateAlertsTable,
   ensurePlateMarksTable,
+  listPlateAlerts,
   findParkVehicle,
   getPlateMark,
   plateAlert,
@@ -20,6 +25,7 @@ function memoryDb() {
   const db = new Database(':memory:');
   ensurePlatesTable(db);
   ensurePlateMarksTable(db);
+  ensurePlateAlertsTable(db);
   db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
   db.prepare('INSERT INTO users (id, name) VALUES (4, ?)').run('Mascaro cyril');
   db.exec(`CREATE TABLE vehicles (
@@ -121,6 +127,36 @@ test('véhicule : nom vide et plaque du parc déjà connue sont refusés', () =>
   const { vehicle } = attachVehicle(db, 'AB123CD', {});
   assert.equal(vehicle.name, 'Véhicule AB-123-CD');
   assert.equal(vehicle.type, 'Véhicule extérieur');
+});
+
+test('alerte : une plaque suivie vue est notée pour l écran', () => {
+  const db = memoryDb();
+  recordPlate(db, { cameraId: 4, plate: 'GZ741HV' });
+  assert.equal(countPlateAlerts(db), 0);
+
+  setPlateMark(db, 'GZ741HV', { alert: true });
+  const next = recordPlate(db, { cameraId: 5, plate: 'GZ741HV', image: 'a.jpg' });
+  assert.equal(next.alert, true);
+  assert.equal(countPlateAlerts(db), 1);
+
+  const alerts = listPlateAlerts(db);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].plate, 'GZ-741-HV');
+  assert.equal(alerts[0].cameraId, 5);
+  assert.equal(alerts[0].image, 'a.jpg');
+  assert.equal(alerts[0].ackAt, null);
+
+  assert.equal(ackPlateAlert(db, alerts[0].id), 1);
+  assert.equal(countPlateAlerts(db), 0);
+  assert.equal(listPlateAlerts(db).length, 0);
+  assert.equal(listPlateAlerts(db, { unreadOnly: false }).length, 1);
+
+  // Une nouvelle vue de la même plaque crée une alerte de plus.
+  recordPlate(db, { cameraId: 6, plate: 'GZ741HV' });
+  assert.equal(countPlateAlerts(db), 1);
+  assert.equal(ackAllPlateAlerts(db), 1);
+  assert.equal(countPlateAlerts(db), 0);
+  assert.throws(() => ackPlateAlert(db, 0), /Alerte invalide/);
 });
 
 test('lecture : recordPlate signale l alerte de suivi de la plaque', () => {

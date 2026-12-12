@@ -45,6 +45,7 @@ import CameraGrid from './CameraGrid';
 import CameraPlanView from './CameraPlanView';
 import CameraPTZControls from './CameraPTZControls';
 import LiveEventsPanel from './LiveEventsPanel';
+import PlateAlertsBanner from './PlateAlertsBanner';
 import PlatesPanel from './PlatesPanel';
 import PlaybackPanel from './PlaybackPanel';
 import PresetPanel from './PresetPanel';
@@ -355,6 +356,9 @@ const VideoPanel = () => {
 
       {/* Surveillance des chemins d'archive : montre un chemin arrêté. */}
       {currentUser?.isAdmin && <ArchiveWatchBanner />}
+
+      {/* Plaques suivies vues : visible sans lire les journaux. */}
+      {currentUser?.isAdmin && <PlateAlertsBanner onOpen={() => setViewMode('plates')} />}
 
       {/* Indicateur PTZ clavier */}
       {selectedCamera?.ptzSupported && (

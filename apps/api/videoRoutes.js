@@ -61,13 +61,23 @@ import { detectionBox, detectionTime, isInZones, segmentName } from './videoDete
 import { modelsInstalled } from './videoPlateModels.js';
 import { readPlates } from './videoPlateReader.js';
 import {
+  ackAllPlateAlerts,
+  ackPlateAlert,
   attachVehicle,
   cleanLabel,
+  countPlateAlerts,
+  ensurePlateAlertsTable,
   ensurePlateMarksTable,
   getPlateMark,
+  listPlateAlerts,
   parkIndex,
   setPlateMark,
 } from './videoPlateMarks.js';
+import {
+  DEFAULT_ALERT_WINDOWS,
+  readAlertWindows,
+  saveAlertWindows,
+} from './videoPlateAlertWindows.js';
 import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
 import {
   buildPlaybackRtspUrl,
@@ -299,6 +309,7 @@ export function setupVideoRoutes(
   // Tables des plaques lues (étape 4) : idempotent, utile sans migration.
   ensurePlatesTable(db);
   ensurePlateMarksTable(db);
+  ensurePlateAlertsTable(db);
 
   // Surveillance du direct : ne démarre que si VIDEO_AI_LIVE=1.
   startLiveWatcher();
@@ -1289,6 +1300,94 @@ export function setupVideoRoutes(
       const mark = setPlateMark(db, reading.plate, { alert: active });
       logger.info(`Plaque ${mark.plate}: suivi ${active ? 'activé' : 'arrêté'}`);
       res.json({ success: true, mark });
+    },
+  );
+
+  // GET /api/video/plate-alert-windows — plages horaires des alertes
+  app.get('/api/video/plate-alert-windows', authenticateToken, requireAdmin, (_req, res) => {
+    res.json({
+      success: true,
+      windows: readAlertWindows(db),
+      defaults: DEFAULT_ALERT_WINDOWS,
+    });
+  });
+
+  // PUT /api/video/plate-alert-windows — change les plages, sans redémarrage
+  app.put(
+    '/api/video/plate-alert-windows',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const windows = saveAlertWindows(db, req.body?.windows);
+        logger.info(
+          `Alertes plaques: plages ${windows.map((item) => `${item.start}-${item.end}`).join(', ') || 'toute la journée'}`,
+        );
+        res.json({ success: true, windows });
+      } catch (error) {
+        logger.warn(`PUT /api/video/plate-alert-windows: ${error.message}`);
+        res.status(400).json({ success: false, error: error.message });
+      }
+    },
+  );
+
+  // GET /api/video/plate-alerts — plaques suivies vues récemment
+  app.get('/api/video/plate-alerts', authenticateToken, requireAdmin, (req, res) => {
+    try {
+      const unreadOnly = String(req.query.unread ?? '1') !== '0';
+      const alerts = listPlateAlerts(db, { limit: req.query.limit, unreadOnly });
+      res.json({ success: true, unread: countPlateAlerts(db), alerts });
+    } catch (error) {
+      logger.error('GET /api/video/plate-alerts:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+
+  // GET /api/video/plate-alerts/:id/image — image fixe de l'alerte
+  app.get('/api/video/plate-alerts/:id/image', authenticateToken, requireAdmin, (req, res) => {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ success: false, error: 'ID invalide' });
+    }
+    const row = db.prepare('SELECT id, image FROM video_plate_alerts WHERE id = ?').get(id);
+    if (!row) return res.status(404).json({ success: false, error: 'Alerte introuvable' });
+    const name = row.image ? basename(String(row.image)) : '';
+    if (!name || name.startsWith('.')) {
+      return res.status(404).json({ success: false, error: 'Image absente' });
+    }
+    res.sendFile(join(LIVE_CLIP_DIR, name), (error) => {
+      if (!error || res.headersSent) return;
+      res.status(404).json({ success: false, error: 'Image introuvable' });
+    });
+  });
+
+  // POST /api/video/plate-alerts/ack-all — toutes les alertes sont vues
+  app.post(
+    '/api/video/plate-alerts/ack-all',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (_req, res) => {
+      const changed = ackAllPlateAlerts(db);
+      logger.info(`Alertes plaques: ${changed} marquée(s) comme vue(s)`);
+      res.json({ success: true, changed, unread: countPlateAlerts(db) });
+    },
+  );
+
+  // POST /api/video/plate-alerts/:id/ack — une alerte est vue
+  app.post(
+    '/api/video/plate-alerts/:id/ack',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const changed = ackPlateAlert(db, req.params.id);
+        res.json({ success: true, changed, unread: countPlateAlerts(db) });
+      } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+      }
     },
   );
 

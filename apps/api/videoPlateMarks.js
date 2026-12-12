@@ -31,6 +31,85 @@ export function ensurePlateMarksTable(db) {
   )`);
 }
 
+/**
+ * Vues des plaques suivies : une ligne par passage, pour l'écran.
+ * `ack_at` garde l'heure où quelqu'un a vu l'alerte.
+ */
+export function ensurePlateAlertsTable(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS video_plate_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plate TEXT NOT NULL,
+    camera_id INTEGER,
+    image TEXT,
+    detected_at TEXT NOT NULL,
+    ack_at TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.exec(
+    'CREATE INDEX IF NOT EXISTS idx_video_plate_alerts_ack ON video_plate_alerts (ack_at, detected_at)',
+  );
+}
+
+/** Alertes de suivi, les plus récentes d'abord. */
+export function listPlateAlerts(db, { limit = 50, unreadOnly = true } = {}) {
+  const max = Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 200);
+  const rows = db
+    .prepare(
+      `SELECT id, plate, camera_id, image, detected_at, ack_at
+       FROM video_plate_alerts
+       WHERE (? = 0 OR ack_at IS NULL)
+       ORDER BY detected_at DESC
+       LIMIT ?`,
+    )
+    .all(unreadOnly ? 1 : 0, max);
+
+  // Les noms de caméras viennent d'une seconde lecture : une base sans table
+  // `cameras` (tests) reste lisible.
+  const names = new Map();
+  try {
+    for (const camera of db.prepare('SELECT id, name FROM cameras').all()) {
+      names.set(camera.id, camera.name);
+    }
+  } catch {
+    /* pas de noms : la caméra s'affiche par son numéro */
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    plate: formatPlate(row.plate),
+    plateRaw: row.plate,
+    cameraId: row.camera_id,
+    cameraName: names.get(row.camera_id) || null,
+    image: row.image || null,
+    detectedAt: row.detected_at,
+    ackAt: row.ack_at || null,
+  }));
+}
+
+/** Nombre d'alertes pas encore vues. */
+export function countPlateAlerts(db) {
+  try {
+    return db.prepare('SELECT COUNT(*) AS n FROM video_plate_alerts WHERE ack_at IS NULL').get().n;
+  } catch {
+    return 0;
+  }
+}
+
+/** Marque une alerte comme vue. Rend le nombre de lignes changées. */
+export function ackPlateAlert(db, id, at = new Date().toISOString()) {
+  const wanted = Number.parseInt(id, 10);
+  if (!Number.isInteger(wanted) || wanted <= 0) throw new Error('Alerte invalide');
+  return db
+    .prepare('UPDATE video_plate_alerts SET ack_at = ? WHERE id = ? AND ack_at IS NULL')
+    .run(at, wanted).changes;
+}
+
+/** Marque toutes les alertes comme vues. */
+export function ackAllPlateAlerts(db, at = new Date().toISOString()) {
+  return db.prepare('UPDATE video_plate_alerts SET ack_at = ? WHERE ack_at IS NULL').run(at)
+    .changes;
+}
+
 /** Texte de fiche : espaces réduits, longueur bornée, vide devient null. */
 export function cleanLabel(value) {
   if (value === null || value === undefined) return null;

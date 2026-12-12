@@ -188,6 +188,41 @@ export function registerVideoMethods(ApiClient) {
     return data.mark;
   };
 
+  // Plages horaires des alertes de plaques.
+  ApiClient.prototype.getPlateAlertWindows = async function () {
+    const data = await this.request('/video/plate-alert-windows');
+    return { windows: data.windows || [], defaults: data.defaults || [] };
+  };
+
+  ApiClient.prototype.savePlateAlertWindows = async function (windows) {
+    return this.request('/video/plate-alert-windows', {
+      method: 'PUT',
+      body: JSON.stringify({ windows }),
+    });
+  };
+
+  // Plaques suivies vues récemment : liste et nombre pas encore vus.
+  ApiClient.prototype.getPlateAlerts = async function () {
+    const data = await this.request('/video/plate-alerts');
+    return { alerts: data.alerts || [], unread: data.unread || 0 };
+  };
+
+  // Image fixe d'une alerte de suivi.
+  ApiClient.prototype.getPlateAlertImage = async function (id) {
+    const blob = await this.requestBlob(`/video/plate-alerts/${id}/image`);
+    return URL.createObjectURL(blob);
+  };
+
+  // Marque une alerte comme vue.
+  ApiClient.prototype.ackPlateAlert = async function (id) {
+    return this.request(`/video/plate-alerts/${id}/ack`, { method: 'POST' });
+  };
+
+  // Marque toutes les alertes comme vues.
+  ApiClient.prototype.ackAllPlateAlerts = async function () {
+    return this.request('/video/plate-alerts/ack-all', { method: 'POST' });
+  };
+
   // Active ou arrête l'alerte de suivi d'une plaque.
   ApiClient.prototype.setPlateAlert = async function (id, active) {
     const data = await this.request(`/video/plates/${id}/alert`, {

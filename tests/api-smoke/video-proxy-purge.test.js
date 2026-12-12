@@ -4,7 +4,10 @@
  *
  * Une caméra supprimée avant le correctif de nettoyage laisse ses paths dans
  * MediaMTX, dont le chemin d'enregistrement `cam-<id>-sub`. La purge lancée au
- * chargement du module Vidéo doit les reconnaître et les retirer.
+ * chargement du module Vidéo doit retirer les chemins de son préfixe.
+ *
+ * Ce chemin d'enregistrement n'a pas de préfixe : DEV et PROD le partagent. La
+ * purge ne doit donc pas le supprimer d'elle-même, seulement le signaler.
  *
  * Le proxy est remplacé par un faux serveur local : il rend une liste de
  * paths, et note les suppressions reçues. Aucun accès réseau externe.
@@ -26,12 +29,11 @@ const PATHS = [
   'dev-cam-1', // caméra vivante : gardée
   'dev-cam-2', // caméra 2 supprimée : retirée
   'dev-playback-2', // relecture de la caméra 2 supprimée : retirée
-  'cam-3-sub', // enregistrement de la caméra 3 supprimée : retiré
+  'cam-3-sub', // enregistrement de la caméra 3 supprimée : signalé seulement
   'cam-1-sub', // enregistrement de la caméra 1 vivante : gardé
   'prod-cam-4', // autre environnement : gardé
   'dev-camix-5', // nom inconnu : gardé
 ];
-const EXPECTED_ORPHANS = ['cam-3-sub', 'dev-cam-2', 'dev-playback-2'];
 
 const deleted = [];
 let server;
@@ -64,17 +66,37 @@ after(async () => {
 });
 
 describe('purgeOrphanStreamPaths — chemins laissés par les caméras supprimées', () => {
-  it('retire le chemin d’enregistrement cam-<id>-sub et garde les autres', async () => {
+  it('ne retire que les chemins de son préfixe et signale l’archive partagée', async () => {
+    process.env.VIDEO_STREAM_PREFIX = 'dev';
+    deleted.length = 0;
+
     const result = await purgeOrphanStreamPaths([1]);
 
     assert.equal(result.scanned, PATHS.length);
-    assert.deepEqual([...result.orphans].sort(), EXPECTED_ORPHANS);
-    assert.deepEqual([...result.removed].sort(), EXPECTED_ORPHANS);
-    assert.deepEqual(result.failed, []);
+    assert.deepEqual([...result.orphans].sort(), ['dev-cam-2', 'dev-playback-2']);
+    assert.deepEqual([...result.removed].sort(), ['dev-cam-2', 'dev-playback-2']);
     assert.deepEqual(
-      [...deleted].sort(),
-      EXPECTED_ORPHANS,
-      'seuls les orphelins sont supprimés dans MediaMTX',
+      result.skipped,
+      [{ streamName: 'cam-3-sub', cameraId: '3' }],
+      'cam-3-sub appartient peut-être à PROD : il est signalé, pas supprimé',
     );
+    assert.deepEqual(result.failed, []);
+    assert.deepEqual([...deleted].sort(), ['dev-cam-2', 'dev-playback-2']);
+  });
+
+  it('retire cam-<id>-sub quand aucun préfixe n’est configuré', async () => {
+    // Sans préfixe, un seul environnement : le nom d'archive ne peut pas être
+    // celui de l'autre environnement.
+    process.env.VIDEO_STREAM_PREFIX = '';
+    deleted.length = 0;
+
+    const result = await purgeOrphanStreamPaths([1]);
+
+    assert.deepEqual(result.orphans, ['cam-3-sub']);
+    assert.deepEqual(result.removed, ['cam-3-sub']);
+    assert.deepEqual(result.skipped, []);
+    assert.deepEqual(deleted, ['cam-3-sub']);
+
+    process.env.VIDEO_STREAM_PREFIX = 'dev';
   });
 });

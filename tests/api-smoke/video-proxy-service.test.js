@@ -24,6 +24,7 @@ import {
   getStreamPrefix,
   isBlockedIP,
   normalizeStreamPrefix,
+  parseSharedArchiveName,
   parseStreamName,
   streamNameFor,
 } from '../../apps/api/videoProxyService.js';
@@ -284,16 +285,26 @@ describe('videoProxyService — préfixe des flux (séparation DEV / PROD)', () 
     assert.equal(parseStreamName('dev-cam-12', ''), null);
   });
 
-  it('reconnaît le chemin d’enregistrement cam-<id>-sub', () => {
-    // Nom fixé par videoArchiveService : il n'a pas de préfixe, mais il est
-    // reconnu quand même, sinon les caméras supprimées avant le correctif
-    // laissent leur chemin d'enregistrement pour toujours.
-    assert.equal(parseStreamName('cam-12-sub', 'dev-'), '12');
-    assert.equal(parseStreamName('cam-12-sub', ''), '12');
+  it('reconnaît le chemin d’enregistrement <prefix>cam-<id>-sub', () => {
     assert.equal(parseStreamName('dev-cam-12-sub', 'dev-'), '12');
-    assert.equal(parseStreamName('cam-12-subx', 'dev-'), null);
+    assert.equal(parseStreamName('cam-12-sub', ''), '12');
+    assert.equal(
+      parseStreamName('cam-12-sub', 'dev-'),
+      null,
+      'sans préfixe : voir parseSharedArchiveName',
+    );
     assert.equal(parseStreamName('prod-cam-12-sub', 'dev-'), null, 'autre préfixe');
-    assert.equal(parseStreamName('cam-12', 'dev-'), null, 'ancien nom sans préfixe');
+    assert.equal(parseStreamName('dev-cam-12-subx', 'dev-'), null);
+  });
+
+  it('reconnaît le nom d’archive partagé cam-<id>-sub', () => {
+    // Nom fixé par videoArchiveService, sans préfixe : DEV et PROD peuvent le
+    // partager. La purge ne le supprime pas, elle le signale.
+    assert.equal(parseSharedArchiveName('cam-12-sub'), '12');
+    assert.equal(parseSharedArchiveName('dev-cam-12-sub'), null);
+    assert.equal(parseSharedArchiveName('cam-12'), null);
+    assert.equal(parseSharedArchiveName('cam-12-subx'), null);
+    assert.equal(parseSharedArchiveName(''), null);
   });
 });
 

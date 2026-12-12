@@ -454,6 +454,36 @@ export async function openArchiveSegment(cameraId, start, duration) {
   throw new Error(`Archive: segment indisponible (${lastStatus})`);
 }
 
+/**
+ * Chemins d'enregistrement attendus qui manquent dans MediaMTX.
+ *
+ * Un chemin peut disparaître sans que l'API le sache : purge, suppression
+ * manuelle, retour à une configuration antérieure. L'enregistrement s'arrête
+ * alors sans bruit. La surveillance compare la liste réelle du proxy aux
+ * chemins attendus pour les caméras données.
+ *
+ * Sans enregistrement local (`VIDEO_ARCHIVE_ENABLED=false`), il n'y a rien à
+ * surveiller : la liste attendue est vide.
+ *
+ * @returns {Promise<{expected: string[], missing: string[]}>}
+ */
+export async function missingArchivePaths(cameraIds = []) {
+  if (!archiveRecordingEnabled()) return { expected: [], missing: [] };
+  const expected = cameraIds.map((id) => archiveStreamName(id));
+  if (!expected.length) return { expected: [], missing: [] };
+
+  const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/list`, {
+    headers: mtxHeaders(),
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!res.ok) {
+    throw new Error(`liste des chemins indisponible (HTTP ${res.status})`);
+  }
+  const items = (await res.json()).items || [];
+  const present = new Set(items.map((item) => item.name));
+  return { expected, missing: expected.filter((name) => !present.has(name)) };
+}
+
 /** État de l'archive : espace, chemins enregistrés, caméras suivies. */
 export async function archiveStatus(cameras = []) {
   const free = await freeSpaceGb();

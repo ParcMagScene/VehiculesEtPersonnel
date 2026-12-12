@@ -73,6 +73,10 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   La purge couvre aussi le dossier de l’environnement qui n’enregistre plus :
   sans elle, ses segments resteraient pour toujours. Quand l’enregistrement est
   actif, MediaMTX s’en charge et la purge ne touche pas au dossier préfixé.
+  Les chemins d’enregistrement sont surveillés : toutes les 5 min, l’API
+  compare les chemins attendus à la liste de MediaMTX. Un chemin manquant écrit
+  `⚠️ Chemin(s) d’enregistrement disparu(s) dans MediaMTX`. Rien n’est recréé
+  automatiquement : un redémarrage de l’API le fait.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

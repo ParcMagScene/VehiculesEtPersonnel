@@ -7,7 +7,11 @@
 
 import db from './database.js';
 import logger from './logger.js';
-import { purgeLegacyArchiveSegments } from './videoArchiveService.js';
+import {
+  archiveRecordingEnabled,
+  missingArchivePaths,
+  purgeLegacyArchiveSegments,
+} from './videoArchiveService.js';
 
 // Réglages : surchargeables par l'environnement.
 export const SESSION_MAX_AGE_HOURS = Number(process.env.VIDEO_SESSION_MAX_AGE_HOURS) || 24;
@@ -16,10 +20,18 @@ export const LOG_RETENTION_DAYS = Number(process.env.VIDEO_LOG_RETENTION_DAYS) |
 const SESSION_SWEEP_MS = 30 * 60 * 1000; // 30 min
 const LOG_SWEEP_MS = 24 * 60 * 60 * 1000; // 24 h
 const ARCHIVE_SWEEP_MS = 24 * 60 * 60 * 1000; // 24 h
+// Surveillance des chemins d'enregistrement : toutes les 5 min, premier passage
+// 90 s après le démarrage (le temps que la synchronisation crée les chemins).
+const ARCHIVE_WATCH_MS = 5 * 60 * 1000;
+const ARCHIVE_WATCH_FIRST_MS = 90 * 1000;
 
 let sessionTimer = null;
 let logTimer = null;
 let archiveTimer = null;
+let archiveWatchTimer = null;
+let archiveWatchFirstTimer = null;
+// Dernier état signalé : évite une alerte toutes les 5 min pour le même chemin.
+let watchedMissing = null;
 
 /** Index utiles aux purges. Idempotent. */
 export function ensureVideoRetentionIndexes() {
@@ -95,6 +107,56 @@ export function purgeOldArchiveSegments() {
   });
 }
 
+/**
+ * Compare les chemins d'enregistrement attendus à ceux du proxy MediaMTX.
+ * Écrit une alerte quand un chemin disparaît, et une ligne de retour quand ils
+ * sont tous revenus. Rien n'est recréé : le redémarrage de l'API le fait.
+ * @returns {Promise<string[]|null>} chemins manquants, ou null si la liste est illisible
+ */
+export async function checkArchivePaths() {
+  let ids;
+  try {
+    ids = db
+      .prepare('SELECT id FROM cameras WHERE enabled = 1')
+      .all()
+      .map((row) => row.id);
+  } catch (e) {
+    logger.warn(`Surveillance archive : lecture des caméras impossible (${e.message})`);
+    return null;
+  }
+  if (!archiveRecordingEnabled()) {
+    if (watchedMissing === null) {
+      watchedMissing = '';
+      logger.info(
+        '📼 Surveillance des chemins d’enregistrement sans objet : enregistrement local désactivé',
+      );
+    }
+    return [];
+  }
+  let missing;
+  let expected;
+  try {
+    ({ missing, expected } = await missingArchivePaths(ids));
+  } catch (e) {
+    logger.warn(`Surveillance archive : ${e.message}`);
+    return null;
+  }
+  const key = missing.join(',');
+  if (key === watchedMissing) return missing;
+  watchedMissing = key;
+  if (!missing.length) {
+    logger.info(
+      `📼 Chemins d’enregistrement : ${expected.length}/${expected.length} présents dans MediaMTX`,
+    );
+  } else {
+    logger.warn(
+      `⚠️ Chemin(s) d’enregistrement disparu(s) dans MediaMTX : ${missing.join(', ')} — ` +
+        'enregistrement arrêté, redémarrer l’API pour les recréer',
+    );
+  }
+  return missing;
+}
+
 /** Démarre l'entretien : une passe au démarrage, puis des passages réguliers. */
 export function startVideoRetention() {
   ensureVideoRetentionIndexes();
@@ -137,6 +199,13 @@ export function startVideoRetention() {
     purgeOldArchiveSegments();
   }, ARCHIVE_SWEEP_MS);
   archiveTimer.unref?.();
+
+  archiveWatchFirstTimer = setTimeout(() => {
+    checkArchivePaths();
+    archiveWatchTimer = setInterval(checkArchivePaths, ARCHIVE_WATCH_MS);
+    archiveWatchTimer.unref?.();
+  }, ARCHIVE_WATCH_FIRST_MS);
+  archiveWatchFirstTimer.unref?.();
 }
 
 /** Arrête les passages réguliers (arrêt du serveur, tests). */
@@ -152,5 +221,13 @@ export function stopVideoRetention() {
   if (archiveTimer) {
     clearInterval(archiveTimer);
     archiveTimer = null;
+  }
+  if (archiveWatchFirstTimer) {
+    clearTimeout(archiveWatchFirstTimer);
+    archiveWatchFirstTimer = null;
+  }
+  if (archiveWatchTimer) {
+    clearInterval(archiveWatchTimer);
+    archiveWatchTimer = null;
   }
 }

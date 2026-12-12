@@ -121,18 +121,28 @@ describe('videoArchiveService — chemin d’enregistrement préfixé', () => {
     assert.equal(readOnly.config.sourceOnDemand, true);
   });
 
-  it('ne touche pas un ancien chemin qui enregistre encore', async () => {
-    // L'autre environnement enregistre encore sous ce nom.
+  it('repasse en lecture seule un ancien chemin qui enregistre encore', async () => {
+    // Ancien chemin créé avant le préfixe, ou remis en enregistrement par
+    // l'ancien code de l'autre environnement : il doublerait l'enregistrement.
     configured.set('cam-9-sub', { name: 'cam-9-sub', record: true, source: 'rtsp://cam/9' });
     await mkdir(join(root, 'cam-9-sub'), { recursive: true });
-    const before = added.length;
 
     const result = await archive.ensureArchiveReadPath(9, 'rtsp://cam/9');
-    assert.deepEqual(result, { created: false, exists: true });
-    assert.equal(added.length, before, 'aucune écriture');
+    assert.deepEqual(result, { created: false, exists: true, patched: true });
+    const patched = added.find((a) => a.name === 'cam-9-sub' && a.config.record === false);
+    assert.ok(patched, 'enregistrement arrêté sur l’ancien nom');
+    assert.equal(patched.config.sourceOnDemand, true, 'source non tirée pour rien');
+    assert.equal(configured.get('cam-9-sub').record, false);
 
+    // Deuxième passage : le chemin est déjà inactif, rien à refaire.
+    const before = added.length;
+    const again = await archive.ensureArchiveReadPath(9, 'rtsp://cam/9');
+    assert.deepEqual(again, { created: false, exists: true });
+    assert.equal(added.length, before, 'aucune écriture inutile');
+
+    // La suppression d'une caméra ne retire jamais ce chemin partagé.
     await archive.removeArchivePath(9);
-    assert.ok(!deleted.includes('cam-9-sub'), 'chemin enregistreur conservé');
+    assert.ok(!deleted.includes('cam-9-sub'), 'chemin partagé conservé');
     assert.ok(deleted.includes('dev-cam-9-sub'), 'chemin préfixé retiré');
   });
 
@@ -167,8 +177,9 @@ describe('videoArchiveService — chemin d’enregistrement préfixé', () => {
   });
 
   it('annonce indisponible quand aucun chemin ne répond', async () => {
-    // Les deux chemins retirés : le proxy répond 400, comme MediaMTX.
-    await archive.removeArchivePath(8);
+    // Camera jamais archivee : aucun chemin declare, le proxy repond 400.
+    configured.delete('dev-cam-8-sub');
+    configured.delete('cam-8-sub');
     const list = await archive.listArchiveSegments(8, '2026-12-13');
     assert.equal(list.available, false);
     assert.deepEqual(list.segments, []);

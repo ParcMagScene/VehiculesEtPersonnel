@@ -55,10 +55,13 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   seul MediaMTX, et un nettoyage lancé depuis DEV ne peut plus supprimer les
   paths de PROD.
   Le chemin d’enregistrement est préfixé comme les autres
-  (`<prefix>cam-<id>-sub`) et il enregistre. L’ancien nom `cam-<id>-sub` reste
+  (`<prefix>cam-<id>-sub`) et il enregistre. L’ancien nom `cam-<id>-sub` est
   déclaré sans enregistrement (`record: false`) : il sert seulement à relire
-  les segments écrits avant. La purge au démarrage ne supprime que les chemins
-  de son préfixe ; elle signale l’ancien nom sans y toucher.
+  les segments écrits avant. S’il enregistre encore (chemin créé avant le
+  préfixe, ou remis par l’ancien code de l’autre environnement), la
+  synchronisation le repasse en lecture seule : plus de double enregistrement,
+  et aucun fichier n’est touché. La purge au démarrage ne supprime que les
+  chemins de son préfixe ; elle signale l’ancien nom sans y toucher.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

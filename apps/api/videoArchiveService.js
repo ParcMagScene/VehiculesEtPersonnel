@@ -172,7 +172,28 @@ export async function ensureArchiveReadPath(cameraId, subRtspUrl) {
       headers: mtxHeaders(),
       signal: AbortSignal.timeout(2000),
     });
-    if (current.ok) return { created: false, exists: true };
+    if (current.ok) {
+      const config = await current.json().catch(() => null);
+      // Enregistrement encore actif, ou source tirée en continu : les deux
+      // doivent être arrêtés. Sinon le chemin ne sert plus qu'à la relecture.
+      const idle = config && !config.record && config.sourceOnDemand === true;
+      if (idle) return { created: false, exists: true };
+      // Le chemin enregistre encore : il doublerait le chemin préfixé. On le
+      // repasse en lecture seule, sans toucher aux fichiers déjà écrits.
+      // `sourceOnDemand` évite de tirer le flux de la caméra pour rien : la
+      // relecture lit les fichiers, elle n'a pas besoin de la source.
+      const patched = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${name}`, {
+        method: 'PATCH',
+        headers: mtxHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ record: false, sourceOnDemand: true }),
+      });
+      if (!patched.ok) {
+        logger.warn(`Archive ${name}: passage en lecture seule impossible (${patched.status})`);
+        return { created: false, exists: true, patched: false };
+      }
+      logger.info(`📼 Archive ${name} repassée en lecture seule (plus de double enregistrement)`);
+      return { created: false, exists: true, patched: true };
+    }
     const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/add/${name}`, {
       method: 'POST',
       headers: mtxHeaders({ 'Content-Type': 'application/json' }),
@@ -200,38 +221,23 @@ export async function ensureArchiveReadPath(cameraId, subRtspUrl) {
  * Sans cela, MediaMTX continue d'écrire dans le dossier supprimé et le recrée.
  */
 export async function removeArchivePath(cameraId) {
-  const legacyName = legacyArchiveStreamName(cameraId);
-  const results = [];
-  for (const name of readNames(cameraId)) {
-    try {
-      if (name === legacyName) {
-        // L'ancien nom peut encore enregistrer dans l'autre environnement :
-        // on ne le retire que s'il est en lecture seule.
-        const current = await fetch(`${MEDIAMTX_API}/v3/config/paths/get/${name}`, {
-          headers: mtxHeaders(),
-          signal: AbortSignal.timeout(2000),
-        });
-        if (!current.ok) continue;
-        const config = await current.json().catch(() => null);
-        if (!config || config.record) continue;
-      }
-      const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${name}`, {
-        method: 'DELETE',
-        headers: mtxHeaders(),
-        signal: AbortSignal.timeout(2000),
-      });
-      if (res.ok) {
-        results.push({ streamName: name, removed: true });
-      } else if (res.status !== 404) {
-        logger.warn(`Archive ${name}: retrait impossible (${res.status})`);
-        results.push({ streamName: name, removed: false, status: res.status });
-      }
-    } catch (error) {
-      logger.warn(`Archive ${name}: MediaMTX injoignable (${error.message})`);
-      results.push({ streamName: name, removed: false, error: error.message });
-    }
+  // L'ancien nom `cam-<id>-sub` n'est jamais retiré : il est commun à DEV et
+  // PROD, et il sert à relire les segments écrits avant le préfixe.
+  const name = archiveStreamName(cameraId);
+  try {
+    const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/delete/${name}`, {
+      method: 'DELETE',
+      headers: mtxHeaders(),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (res.ok) return { removed: true };
+    if (res.status === 404) return { removed: false };
+    logger.warn(`Archive ${name}: retrait impossible (${res.status})`);
+    return { removed: false, status: res.status };
+  } catch (error) {
+    logger.warn(`Archive ${name}: MediaMTX injoignable (${error.message})`);
+    return { removed: false, error: error.message };
   }
-  return { removed: results.some((r) => r.removed), paths: results };
 }
 
 /**

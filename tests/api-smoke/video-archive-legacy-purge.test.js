@@ -66,11 +66,7 @@ describe('purgeLegacyArchiveSegments — ancien dossier au-delà de la conservat
     assert.equal(existsSync(join(root, 'cam-1-sub', OLD)), false, 'segment purgé');
     assert.equal(existsSync(join(root, 'cam-1-sub', RECENT)), true, 'segment récent gardé');
     assert.equal(existsSync(join(root, 'cam-1-sub', 'note.txt')), true, 'fichier inconnu gardé');
-    assert.equal(
-      existsSync(join(root, 'dev-cam-1-sub', OLD)),
-      true,
-      'dossier préfixé non touché',
-    );
+    assert.equal(existsSync(join(root, 'dev-cam-1-sub', OLD)), true, 'dossier préfixé non touché');
   });
 
   it('ignore une caméra sans ancien dossier', async () => {
@@ -88,5 +84,43 @@ describe('purgeLegacyArchiveSegments — ancien dossier au-delà de la conservat
     assert.equal(archive.segmentStartFromName(OLD).toISOString().slice(0, 10), '2026-12-10');
     assert.equal(archive.segmentStartFromName('inconnu.mp4'), null);
     assert.equal(archive.segmentStartFromName('note.txt'), null);
+  });
+});
+
+describe('purgeLegacyArchiveSegments — dossier préfixé sans enregistrement', () => {
+  it('purge aussi archive/<prefix>cam-<id>-sub quand l’environnement n’enregistre plus', async () => {
+    // DEV n'enregistre plus : MediaMTX ne nettoie plus son dossier préfixé.
+    process.env.VIDEO_ARCHIVE_ENABLED = 'false';
+    await mkdir(join(root, 'dev-cam-3-sub'), { recursive: true });
+    await writeFile(join(root, 'dev-cam-3-sub', OLD), 'vieux');
+    await writeFile(join(root, 'dev-cam-3-sub', RECENT), 'recent');
+
+    const result = await archive.purgeLegacyArchiveSegments([3], {
+      now: NOW,
+      retentionHours: RETENTION,
+    });
+
+    assert.deepEqual(result.removed, [`dev-cam-3-sub/${OLD}`], 'seul le segment trop vieux part');
+    assert.equal(result.kept, 1, 'segment dans la durée de conservation');
+    assert.deepEqual(result.dirs, ['dev-cam-3-sub']);
+    assert.equal(existsSync(join(root, 'dev-cam-3-sub', OLD)), false, 'segment purgé');
+    assert.equal(existsSync(join(root, 'dev-cam-3-sub', RECENT)), true, 'segment récent gardé');
+
+    delete process.env.VIDEO_ARCHIVE_ENABLED;
+  });
+
+  it('laisse le dossier préfixé quand l’environnement enregistre', async () => {
+    // Enregistrement actif : MediaMTX applique recordDeleteAfter, la purge
+    // ne doit pas doubler son travail.
+    await writeFile(join(root, 'dev-cam-3-sub', OLD), 'vieux');
+
+    const result = await archive.purgeLegacyArchiveSegments([3], {
+      now: NOW,
+      retentionHours: RETENTION,
+    });
+
+    assert.deepEqual(result.removed, [], 'dossier préfixé non touché');
+    assert.equal(result.scanned, 0);
+    assert.equal(existsSync(join(root, 'dev-cam-3-sub', OLD)), true, 'segment laissé à MediaMTX');
   });
 });

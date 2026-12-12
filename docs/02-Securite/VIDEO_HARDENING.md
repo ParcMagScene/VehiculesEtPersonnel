@@ -70,6 +70,9 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   son chemin `<prefix>cam-<id>-sub` ne s’enregistre pas (`record: false`) et ne
   tire pas la source. PROD garde l’enregistrement. Le disque ne porte donc
   qu’une copie du flux.
+  La purge couvre aussi le dossier de l’environnement qui n’enregistre plus :
+  sans elle, ses segments resteraient pour toujours. Quand l’enregistrement est
+  actif, MediaMTX s’en charge et la purge ne touche pas au dossier préfixé.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

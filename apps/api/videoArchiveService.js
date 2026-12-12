@@ -323,8 +323,13 @@ export function segmentStartFromName(name) {
  * avant le préfixe resteraient sur le disque pour toujours.
  *
  * Seuls les fichiers dont le début dépasse la conservation sont supprimés. Un
- * fichier au nom inconnu est signalé (`skipped`), jamais effacé. Le dossier
- * préfixé n'est pas touché : MediaMTX le purge lui-même.
+ * fichier au nom inconnu est signalé (`skipped`), jamais effacé.
+ *
+ * Le dossier préfixé `archive/<prefix>cam-<id>-sub` suit le même sort quand cet
+ * environnement n'enregistre plus (`VIDEO_ARCHIVE_ENABLED=false`) : MediaMTX
+ * n'y applique plus `recordDeleteAfter`, donc personne d'autre ne le nettoie.
+ * Quand l'enregistrement est actif, le dossier préfixé n'est pas touché :
+ * MediaMTX s'en charge.
  */
 export async function purgeLegacyArchiveSegments(
   cameraIds = [],
@@ -340,39 +345,45 @@ export async function purgeLegacyArchiveSegments(
     failed: [],
     dirs: [],
   };
+  // Un environnement qui n'enregistre plus ne peut plus compter sur MediaMTX :
+  // son dossier préfixé est purgé comme l'ancien.
+  const recording = archiveRecordingEnabled();
   for (const cameraId of new Set(cameraIds.map((id) => String(id)))) {
-    const name = legacyArchiveStreamName(cameraId);
-    const dir = archiveDirForName(name);
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch (error) {
-      // Dossier absent : la caméra n'a jamais été archivée avant le préfixe.
-      if (error.code === 'ENOENT') continue;
-      result.failed.push({ file: name, error: error.message });
-      continue;
-    }
-    result.dirs.push(name);
-    for (const entry of entries) {
-      if (!entry.isFile()) continue;
-      const file = `${name}/${entry.name}`;
-      result.scanned += 1;
-      const start = segmentStartFromName(entry.name);
-      if (!start) {
-        // Nom inconnu : ce n'est pas un segment, un humain décide.
-        result.skipped.push(file);
-        continue;
-      }
-      if (start.getTime() >= cutoff) {
-        result.kept += 1;
-        continue;
-      }
+    const names = [legacyArchiveStreamName(cameraId)];
+    if (!recording) names.push(archiveStreamName(cameraId));
+    for (const name of names) {
+      const dir = archiveDirForName(name);
+      let entries;
       try {
-        await rm(join(dir, entry.name), { force: true });
-        result.removed.push(file);
+        entries = await readdir(dir, { withFileTypes: true });
       } catch (error) {
-        result.failed.push({ file, error: error.message });
-        logger.warn(`Archive ${file}: suppression impossible (${error.message})`);
+        // Dossier absent : cette caméra n'a jamais été archivée là.
+        if (error.code === 'ENOENT') continue;
+        result.failed.push({ file: name, error: error.message });
+        continue;
+      }
+      result.dirs.push(name);
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const file = `${name}/${entry.name}`;
+        result.scanned += 1;
+        const start = segmentStartFromName(entry.name);
+        if (!start) {
+          // Nom inconnu : ce n'est pas un segment, un humain décide.
+          result.skipped.push(file);
+          continue;
+        }
+        if (start.getTime() >= cutoff) {
+          result.kept += 1;
+          continue;
+        }
+        try {
+          await rm(join(dir, entry.name), { force: true });
+          result.removed.push(file);
+        } catch (error) {
+          result.failed.push({ file, error: error.message });
+          logger.warn(`Archive ${file}: suppression impossible (${error.message})`);
+        }
       }
     }
   }

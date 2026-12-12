@@ -1,0 +1,98 @@
+# 🗺️ Plan de développement — IA vidéo
+
+> Ce qui existe, ce qui manque, et dans quel ordre le faire.
+> Mesures faites le 12/12/2026 sur le serveur de production.
+
+---
+
+## Mesures de départ
+
+| Élément | Valeur mesurée |
+| --- | --- |
+| Archive des caméras | 352 × 288, 6 images/s, 162 kb/s |
+| Volume de l'archive | 21 Go pour 14 jours, 16 caméras |
+| Flux principal (direct) | 1920 × 1080, 25 images/s, environ 4,3 Mb/s |
+| Coût du flux principal | environ 37 Go par caméra et par jour, soit 590 Go pour 16 caméras |
+| Disque libre | 363 Go |
+| Détection de personnes | modèle YOLOX-s local, analyse manuelle, environ 12 s par minute |
+| Lecture des plaques | absente |
+
+## Décision de conception
+
+- On n'enregistre pas le flux principal en continu : 590 Go par jour ne tiennent pas
+  sur le disque, et la conservation de 14 jours serait perdue.
+- L'image haute définition se prend **à la demande**, ou **autour d'un événement**.
+  Un extrait de 15 s en 1080p pèse environ 8 Mo.
+- Le zoom sur une personne de l'archive reste limité par la définition de l'archive
+  (352 × 288). On le dit dans l'interface, et on l'améliore sans fausse promesse.
+
+## Étape 1 — Qualité du zoom (en cours)
+
+**But** : un zoom net, sans réduction intermédiaire.
+
+- Le recadrage se faisait dans le carré de 640 px du modèle, après réduction de
+  l'image : un détail de 352 px était agrandi deux fois.
+- Le recadrage se fait maintenant dans l'image d'origine, puis un seul agrandissement
+  (lanczos) de 1 à 6 fois.
+- `zoomCropBox` (`apps/api/videoDetections.js`) défait la réduction et les bandes du
+  carré du modèle. `cropImage` sonde la taille réelle du fichier, une fois par fichier.
+- Test : `tests/video-zoom.test.js`, 6 cas.
+
+**Reste à faire** : montrer la définition d'origine dans l'interface, pour que
+l'utilisateur sache ce qu'il regarde.
+
+## Étape 2 — Image haute définition à la demande
+
+**But** : une image 1080p nette, sans coût disque.
+
+- Nouvelle fonction `captureLiveFrame(cameraId)` : lit le flux principal publié
+  (`<prefix>cam-<id>`) et rend un JPEG 1920 × 1080.
+- Route `GET /api/video/cameras/:id/frame` (admin), avec un cache de quelques secondes.
+- Sert à la preuve (constat, export) et prépare la lecture des plaques.
+
+**Preuve attendue** : une image 1920 × 1080 sur trois caméras, texte lisible.
+
+## Étape 3 — Détection de personnes automatique
+
+**But** : ne plus lancer l'analyse à la main.
+
+- Analyse du flux principal à une image par seconde, en tâche de fond, caméra par caméra.
+- À chaque nouvelle personne : un extrait de 15 s en 1080p autour de l'événement
+  (environ 8 Mo), gardé avec la détection.
+- Le zoom devient net pour les événements récents. L'archive reste en 352 × 288.
+- Garde-fous : une analyse à la fois, arrêt si le processeur dépasse un seuil,
+  purge des extraits après 30 jours.
+
+**Risque** : le processeur. Mesure à faire sur une caméra avant généralisation.
+
+## Étape 4 — Détection et lecture des plaques
+
+**But** : retrouver un véhicule par sa plaque.
+
+- Deux modèles locaux : un qui trouve la plaque, un qui lit les caractères (OCR).
+  Aucune image ne sort du réseau. Licence à vérifier avant installation.
+- Source : image 1080p de l'étape 2, plus les extraits de l'étape 3. Une plaque lue
+  sur l'archive en 352 × 288 n'est pas fiable.
+- Table `video_plates` : caméra, heure, plaque, confiance, image, véhicule lié.
+- Déduplication : une même plaque vue 10 fois en 30 s donne une seule ligne.
+- Contrôle de forme des plaques françaises (AB-123-CD, et anciennes) pour écarter
+  les lectures fausses.
+
+**Valeur** : la plus forte pour l'entreprise. Entrée et sortie de véhicules,
+rapprochement avec les réservations et les affaires.
+
+## Étape 5 — Recherche et alertes
+
+- Recherche par plaque, par caméra et par heure, avec la photo.
+- Alerte quand un véhicule attendu passe devant une caméra.
+- Rapport journalier : passages, plaques inconnues, caméras muettes.
+- Lien avec la surveillance de l'archive : une caméra qui n'écrit plus ne lit plus
+  de plaque.
+
+## Ordre et raisons
+
+1. Zoom : déjà là, correction courte, gain immédiat.
+2. Image 1080p à la demande : petite brique, aucun coût disque, utile aux étapes 3 et 4.
+3. Détection automatique : rend la fonction utilisable sans opérateur.
+4. Plaques : dépend de la définition, donc après l'étape 2.
+5. Recherche et alertes : ne sert à rien avant d'avoir des plaques fiables.

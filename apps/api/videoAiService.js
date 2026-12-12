@@ -14,7 +14,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import logger from './logger.js';
-import { DETECTION_FRAME_SIZE as INPUT_SIZE } from './videoDetections.js';
+import {
+  DETECTION_FRAME_SIZE as INPUT_SIZE,
+  zoomCropBox,
+  zoomOutputWidth,
+} from './videoDetections.js';
 
 const require = createRequire(import.meta.url);
 const ffmpegPath = require('ffmpeg-static');
@@ -244,8 +248,58 @@ function runFfmpeg(args, input = null) {
   });
 }
 
-/** Image d'une personne, recadrée et agrandie (zoom). */
-export function cropImage(filePath, timeSec, bbox, scale = 3) {
+// Taille réelle d'une image, gardée par fichier : une même caméra écrit
+// toujours la même résolution, et la sonde coûte un lancement de ffmpeg.
+// Le cache est borné : un fichier d'archive par minute et par caméra
+// remplirait la mémoire sans limite sur quatorze jours.
+const FRAME_SIZE_CACHE_MAX = 200;
+const frameSizeCache = new Map();
+
+/** Garde la taille d'un fichier, et retire la plus ancienne au-delà du plafond. */
+function rememberFrameSize(filePath, size) {
+  frameSizeCache.set(filePath, size);
+  while (frameSizeCache.size > FRAME_SIZE_CACHE_MAX) {
+    frameSizeCache.delete(frameSizeCache.keys().next().value);
+  }
+}
+
+/** Taille réelle de l'image d'un fichier (`null` si ffmpeg ne la donne pas). */
+async function probeFrameSize(filePath) {
+  if (frameSizeCache.has(filePath)) return frameSizeCache.get(filePath);
+  const size = await new Promise((done) => {
+    const child = spawn(
+      ffmpegPath,
+      ['-hide_banner', '-i', filePath, '-frames:v', '1', '-f', 'null', '-'],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    );
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    child.on('error', () => done(null));
+    child.on('close', () => {
+      const match = stderr.match(/Video:.*?,\s*(\d{2,5})x(\d{2,5})/);
+      done(match ? { width: Number(match[1]), height: Number(match[2]) } : null);
+    });
+  });
+  rememberFrameSize(filePath, size);
+  return size;
+}
+
+/**
+ * Image d'une personne, recadrée et agrandie (zoom).
+ *
+ * Le recadrage se fait dans le fichier d'origine, à sa taille réelle, puis
+ * l'image est agrandie une seule fois. Passer par le carré de 640 px du
+ * modèle ajoutait une réduction puis une bande vide : le détail était perdu
+ * avant même l'agrandissement.
+ */
+export async function cropImage(filePath, timeSec, bbox, scale = 3) {
+  const size = await probeFrameSize(filePath);
+  const box = size ? zoomCropBox(bbox, size.width, size.height) : null;
+  // Le curseur multiplie une largeur de base : chaque cran agrandit l'image,
+  // même quand la découpe ne fait qu'une vingtaine de pixels de large.
+  const width = box ? zoomOutputWidth(box.w, scale) : 0;
   return runFfmpeg([
     '-ss',
     String(Math.max(0, timeSec)),
@@ -254,7 +308,9 @@ export function cropImage(filePath, timeSec, bbox, scale = 3) {
     '-frames:v',
     '1',
     '-vf',
-    cropFilter(bbox, Math.min(Math.max(scale, 1), 6)),
+    box
+      ? `crop=${box.w}:${box.h}:${box.x}:${box.y},scale=${width}:-2:flags=lanczos`
+      : cropFilter(bbox, Math.min(Math.max(scale, 1), 6)),
     '-q:v',
     '2',
     '-f',

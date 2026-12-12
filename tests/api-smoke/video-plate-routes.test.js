@@ -411,6 +411,7 @@ describe('alertes de suivi', () => {
 
     const list = await send(baseUrl, 'GET', '/api/video/plate-alerts');
     assert.equal(list.body.unread, 1);
+    assert.equal(list.body.blocked, 0);
     assert.equal(list.body.alerts[0].plate, 'XX-999-XX');
     assert.equal(list.body.alerts[0].kind, 'unknown');
 

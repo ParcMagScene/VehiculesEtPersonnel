@@ -224,6 +224,7 @@ const PlatesPanel = () => {
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [alerts, setAlerts] = useState([]);
+  const [blocked, setBlocked] = useState(0);
   const [windows, setWindows] = useState([]);
   const [windowsOpen, setWindowsOpen] = useState(false);
   const [windowsDraft, setWindowsDraft] = useState([]);
@@ -258,10 +259,16 @@ const PlatesPanel = () => {
     api
       .getPlateAlerts()
       .then((data) => {
-        if (alive) setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
+        if (alive) {
+          setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
+          setBlocked(Number(data.blocked) || 0);
+        }
       })
       .catch(() => {
-        if (alive) setAlerts([]);
+        if (alive) {
+          setAlerts([]);
+          setBlocked(0);
+        }
       });
     return () => {
       alive = false;
@@ -444,6 +451,14 @@ const PlatesPanel = () => {
           <Clock size={14} /> Horaires
         </Button>
       </div>
+
+      {blocked > 0 && (
+        <p className="plates__cap" role="status">
+          <AlertTriangle size={14} /> Plafond d&apos;alertes atteint : {blocked} plaque
+          {blocked > 1 ? 's' : ''} inconnue{blocked > 1 ? 's' : ''} non signalée
+          {blocked > 1 ? 's' : ''} cette heure. Les plaques suivies restent signalées.
+        </p>
+      )}
 
       {alerts.length > 0 && (
         <section className="plates__alerts" aria-label="Alertes de plaques">

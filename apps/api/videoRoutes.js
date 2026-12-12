@@ -73,6 +73,7 @@ import {
   parkIndex,
   setPlateMark,
 } from './videoPlateMarks.js';
+import { countBlockedPlateAlerts, ensurePlateAlertBlocksTable } from './videoPlateAlertBlocks.js';
 import {
   DEFAULT_ALERT_WINDOWS,
   readAlertWindows,
@@ -310,6 +311,7 @@ export function setupVideoRoutes(
   ensurePlatesTable(db);
   ensurePlateMarksTable(db);
   ensurePlateAlertsTable(db);
+  ensurePlateAlertBlocksTable(db);
 
   // Surveillance du direct : ne démarre que si VIDEO_AI_LIVE=1.
   startLiveWatcher();
@@ -1337,7 +1339,13 @@ export function setupVideoRoutes(
     try {
       const unreadOnly = String(req.query.unread ?? '1') !== '0';
       const alerts = listPlateAlerts(db, { limit: req.query.limit, unreadOnly });
-      res.json({ success: true, unread: countPlateAlerts(db), alerts });
+      res.json({
+        success: true,
+        unread: countPlateAlerts(db),
+        // Plaques inconnues bloquées par le plafond pendant cette heure.
+        blocked: countBlockedPlateAlerts(db),
+        alerts,
+      });
     } catch (error) {
       logger.error('GET /api/video/plate-alerts:', error);
       res.status(500).json({ success: false, error: 'Erreur serveur' });

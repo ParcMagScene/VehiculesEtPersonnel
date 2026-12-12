@@ -204,7 +204,12 @@ export function registerVideoMethods(ApiClient) {
   // Plaques suivies vues récemment : liste et nombre pas encore vus.
   ApiClient.prototype.getPlateAlerts = async function () {
     const data = await this.request('/video/plate-alerts');
-    return { alerts: data.alerts || [], unread: data.unread || 0 };
+    return {
+      alerts: data.alerts || [],
+      unread: data.unread || 0,
+      // Plaques inconnues arrêtées par le plafond horaire.
+      blocked: Number(data.blocked) || 0,
+    };
   };
 
   // Image fixe d'une alerte de suivi.

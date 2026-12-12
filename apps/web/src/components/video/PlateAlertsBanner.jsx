@@ -19,6 +19,7 @@ const POLL_MS = 60_000;
 export default function PlateAlertsBanner({ onOpen }) {
   const [alerts, setAlerts] = useState([]);
   const [unread, setUnread] = useState(0);
+  const [blocked, setBlocked] = useState(0);
 
   const load = useCallback(() => {
     let alive = true;
@@ -28,6 +29,7 @@ export default function PlateAlertsBanner({ onOpen }) {
         if (!alive) return;
         setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
         setUnread(Number(data.unread) || 0);
+        setBlocked(Number(data.blocked) || 0);
       })
       .catch(() => {
         /* écran informatif : une erreur ne bloque rien */
@@ -49,7 +51,30 @@ export default function PlateAlertsBanner({ onOpen }) {
     };
   }, [load]);
 
-  if (unread === 0) return null;
+  // Rien à montrer : aucune alerte et aucun blocage.
+  if (unread === 0 && blocked === 0) return null;
+
+  // Le plafond a arrêté des alertes : le bandeau le dit, même sans alerte.
+  if (unread === 0 && blocked > 0) {
+    return (
+      <div className="video-plate-alert" role="status">
+        <span className="video-plate-alert__icon">
+          <AlertTriangle size={14} />
+        </span>
+        <span className="video-plate-alert__text">
+          <strong>Plafond d&apos;alertes atteint</strong>
+          <span className="video-plate-alert__detail">
+            {' '}
+            — {blocked} plaque{blocked > 1 ? 's' : ''} inconnue{blocked > 1 ? 's' : ''} non signalée
+            {blocked > 1 ? 's' : ''} cette heure
+          </span>
+        </span>
+        <Button variant="secondary" size="sm" onClick={onOpen} className="video-plate-alert__open">
+          <Eye size={14} /> Voir
+        </Button>
+      </div>
+    );
+  }
 
   const last = alerts[0];
   const unknown = alerts.filter((alert) => alert.kind === 'unknown').length;
@@ -79,11 +104,18 @@ export default function PlateAlertsBanner({ onOpen }) {
       </span>
       <span className="video-plate-alert__text">
         <strong>{title}</strong>
-        {last?.kind === 'unknown' ? (
+        {unread === 1 && last?.kind === 'unknown' ? (
           <span className="video-plate-alert__detail"> — absente du parc</span>
         ) : null}
         {places ? <span className="video-plate-alert__detail"> — {places}</span> : null}
         {unread > 1 ? <span className="video-plate-alert__detail"> (voir la liste)</span> : null}
+        {blocked > 0 ? (
+          <span className="video-plate-alert__detail">
+            {' '}
+            — plafond atteint : {blocked} plaque{blocked > 1 ? 's' : ''} non signalée
+            {blocked > 1 ? 's' : ''}
+          </span>
+        ) : null}
       </span>
       <Button variant="secondary" size="sm" onClick={onOpen} className="video-plate-alert__open">
         <Eye size={14} /> Voir

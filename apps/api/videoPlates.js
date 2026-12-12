@@ -5,6 +5,7 @@
 // proches, écriture en base. Aucun modèle n'est installé. Le jour où un
 // modèle lira une image 1080p, il appellera `recordPlate`.
 
+import { noteBlockedPlateAlert } from './videoPlateAlertBlocks.js';
 import { alertWindowOpen } from './videoPlateAlertWindows.js';
 
 /** Fenêtre pendant laquelle deux lectures identiques ne font qu'une ligne. */
@@ -118,7 +119,11 @@ function notePlateAlert(db, { plate, cameraId, image, detectedAt, kind }) {
            WHERE kind = 'unknown' AND detected_at >= ? AND detected_at <= ?`,
         )
         .get(hourAgo, detectedAt).n;
-      if (count >= UNKNOWN_ALERT_MAX_PER_HOUR) return null;
+      if (count >= UNKNOWN_ALERT_MAX_PER_HOUR) {
+        // L'écran doit dire qu'une plaque est passée sans alerte.
+        noteBlockedPlateAlert(db, detectedAt);
+        return null;
+      }
     }
     db.prepare(
       `INSERT INTO video_plate_alerts (plate, camera_id, image, kind, detected_at, created_at)

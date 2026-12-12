@@ -12,6 +12,10 @@ import {
   setPlateMark,
 } from '../apps/api/videoPlateMarks.js';
 import { UNKNOWN_ALERT_MAX_PER_HOUR, recordPlate } from '../apps/api/videoPlates.js';
+import {
+  countBlockedPlateAlerts,
+  noteBlockedPlateAlert,
+} from '../apps/api/videoPlateAlertBlocks.js';
 import { saveAlertWindows } from '../apps/api/videoPlateAlertWindows.js';
 
 const CAMERA_ID = 71;
@@ -131,6 +135,10 @@ test('plafond : pas plus de 12 plaques inconnues par heure', () => {
   }
   assert.equal(listPlateAlerts(db).length, UNKNOWN_ALERT_MAX_PER_HOUR);
 
+  // Le blocage est compté pour l'écran.
+  assert.equal(countBlockedPlateAlerts(db, at(3)), 2);
+  assert.equal(countBlockedPlateAlerts(db, at(4)), 0);
+
   // Une heure plus tard, la place est libre de nouveau.
   const later = recordPlate(db, {
     cameraId: CAMERA_ID,
@@ -139,6 +147,17 @@ test('plafond : pas plus de 12 plaques inconnues par heure', () => {
   });
   assert.equal(later.alert, true);
   assert.equal(later.alertKind, 'unknown');
+});
+
+test('compteur de blocage : une ligne par heure', () => {
+  const db = memoryDb();
+  noteBlockedPlateAlert(db, at(3, 5));
+  noteBlockedPlateAlert(db, at(3, 15));
+  noteBlockedPlateAlert(db, at(4, 5));
+
+  assert.equal(countBlockedPlateAlerts(db, at(3, 30)), 2);
+  assert.equal(countBlockedPlateAlerts(db, at(4, 30)), 1);
+  assert.equal(countBlockedPlateAlerts(db, at(5)), 0);
 });
 
 test('sans plage horaire, la plaque inconnue passe toute la journée', () => {

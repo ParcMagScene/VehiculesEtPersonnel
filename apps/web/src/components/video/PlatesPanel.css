@@ -291,6 +291,20 @@
   opacity: 0.75;
 }
 
+/* ── Plafond des alertes ── */
+
+.plates__cap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--feedback-warning-border, rgba(224, 164, 45, 0.5));
+  border-radius: var(--radius-md, 8px);
+  background: var(--feedback-warning-bg, rgba(224, 164, 45, 0.12));
+  font-size: var(--font-sm);
+}
+
 /* ── Plages horaires des alertes ── */
 
 .plates__windows {

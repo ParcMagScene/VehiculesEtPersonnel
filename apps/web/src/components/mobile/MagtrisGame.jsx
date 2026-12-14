@@ -1024,10 +1024,14 @@ function MagtrisGame({ currentUser, onBack }) {
           // Le duel n'est plus à reprendre : le menu ne doit pas le proposer.
           setResumeMatch(null);
           const iAmHost = fresh.hostId === myId;
+          // Un duel annule garde le statut termine sans vainqueur.
+          const cancelled = !fresh.winnerId;
           setBattleResult({
-            won: fresh.winnerId === myId,
-            winnerName:
-              fresh.winnerId === myId
+            won: !cancelled && fresh.winnerId === myId,
+            cancelled,
+            winnerName: cancelled
+              ? ''
+              : fresh.winnerId === myId
                 ? 'Vous'
                 : fresh.winnerId === fresh.hostId
                   ? fresh.hostName
@@ -1703,11 +1707,19 @@ function MagtrisGame({ currentUser, onBack }) {
             <ArrowLeft size={18} />
           </Button>
           <div>
-            <h2>{battleResult.won ? 'Duel gagné' : 'Duel perdu'}</h2>
+            <h2>
+              {battleResult.cancelled
+                ? 'Duel annulé'
+                : battleResult.won
+                  ? 'Duel gagné'
+                  : 'Duel perdu'}
+            </h2>
             <p>
-              {battleResult.won
-                ? 'Vous remportez le duel'
-                : `Victoire de ${battleResult.winnerName}`}
+              {battleResult.cancelled
+                ? 'Aucun joueur ne gagne.'
+                : battleResult.won
+                  ? 'Vous remportez le duel'
+                  : 'Victoire de ' + battleResult.winnerName}
             </p>
           </div>
         </header>

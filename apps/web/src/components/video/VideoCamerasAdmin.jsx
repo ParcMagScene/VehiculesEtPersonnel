@@ -68,6 +68,8 @@ const VideoCamerasAdmin = () => {
   }, [cameras, query]);
 
   const withPassword = cameras.filter((cam) => cam.hasPassword).length;
+  // Identifiant du compte NVR, repris de la premiere camera qui en a un.
+  const passwordUser = cameras.find((cam) => cam.username)?.username || 'camera';
 
   const handleCommonPassword = useCallback(
     async (event) => {
@@ -189,6 +191,19 @@ const VideoCamerasAdmin = () => {
               : ' Aucun mot de passe enregistré.'}
           </span>
         </div>
+        {/* Chrome attend un champ identifiant dans un formulaire de mot de
+            passe. Le NVR n'ouvre qu'un compte commun : ce champ porte cet
+            identifiant et reste hors de la vue. */}
+        <input
+          type="text"
+          name="username"
+          className="cam-admin__password-user"
+          autoComplete="username"
+          value={passwordUser}
+          readOnly
+          tabIndex={-1}
+          aria-hidden="true"
+        />
         <input
           type="password"
           value={commonPassword}

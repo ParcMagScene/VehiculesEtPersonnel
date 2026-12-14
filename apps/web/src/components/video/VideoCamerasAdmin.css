@@ -131,6 +131,21 @@
   border-color: var(--theme-primary, var(--accent-violet));
 }
 
+/* Champ identifiant du formulaire : present pour Chrome, hors de la vue. */
+.cam-admin__password .cam-admin__password-user {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .cam-admin__search {
   display: flex;
   align-items: center;

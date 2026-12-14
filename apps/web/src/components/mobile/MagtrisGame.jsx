@@ -549,6 +549,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [battleLevel, setBattleLevel] = useState('vl');
   const [battleResult, setBattleResult] = useState(null);
   const [inviteNow, setInviteNow] = useState(() => Date.now());
+  const [resumeMatch, setResumeMatch] = useState(null);
 
   const startedAt = useRef(0);
   const matchRef = useRef(null);
@@ -616,16 +617,25 @@ function MagtrisGame({ currentUser, onBack }) {
     };
   }, []);
 
-  // ─── Une invitation déjà reçue ouvre l'écran de défi ─────────────
+  // ─── Invitation déjà reçue ou duel déjà accepté ─────────────────
   useEffect(() => {
     let cancelled = false;
     api
-      .request('/magtris/inbox')
+      .request('/magtris/matches')
       .then((data) => {
-        const first = (data?.invites || [])[0];
-        if (cancelled || !first) return;
-        setMatch(first);
-        setScreen('battle-invite');
+        if (cancelled) return;
+        const matches = data?.matches || [];
+        const invite = matches.find((item) => item.status === 'pending' && item.guestId === myId);
+        if (invite) {
+          setMatch(invite);
+          setScreen('battle-invite');
+          return;
+        }
+        // Un duel accepté pendant que l'hôte était ailleurs se reprend ici.
+        const running = matches.find(
+          (item) => item.status === 'playing' && (item.hostId === myId || item.guestId === myId),
+        );
+        if (running) setResumeMatch(running);
       })
       .catch(() => {
         /* silencieux : le menu reste utilisable */
@@ -633,7 +643,7 @@ function MagtrisGame({ currentUser, onBack }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [myId]);
 
   const openPlayers = useCallback(async () => {
     setBusy(true);
@@ -1092,6 +1102,18 @@ function MagtrisGame({ currentUser, onBack }) {
         {error && <p className="magtris-error">{error}</p>}
 
         <div className="magtris-actions">
+          {resumeMatch && (
+            <Button
+              className="magtris-btn primary"
+              onClick={() => {
+                const gameLevel =
+                  MAGTRIS_LEVELS.find((item) => item.id === resumeMatch.level) || MAGTRIS_LEVELS[0];
+                startGame(gameLevel, 'battle', resumeMatch);
+              }}
+            >
+              <Play size={16} /> Reprendre le duel en cours
+            </Button>
+          )}
           <Button className="magtris-btn primary" onClick={() => setScreen('levels')}>
             <Play size={16} /> Jouer seul
           </Button>

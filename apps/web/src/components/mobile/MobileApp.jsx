@@ -198,10 +198,34 @@ function MobileApp({ onSwitchToDesktop }) {
     },
     [userPrefsRef],
   );
+  const handleMagtrisStarted = useCallback(
+    (matches) => {
+      const prefs = userPrefsRef.current;
+      const first = matches[0];
+      if (!first) return;
+      const label =
+        matches.length > 1
+          ? `${matches.length} défis Magtris ont démarré`
+          : `${first.guestName} a accepté votre défi (${first.levelLabel})`;
+
+      if (prefs.soundEnabled !== false) playNotificationVariant(prefs.notificationSoundVariant);
+      if (prefs.vibrationEnabled !== false) vibrate('notification');
+
+      if (magtrisToastTimerRef.current) clearTimeout(magtrisToastTimerRef.current);
+      setMagtrisToast(label);
+      magtrisToastTimerRef.current = setTimeout(() => setMagtrisToast(null), 6000);
+
+      if (prefs.notificationsEnabled) {
+        showBrowserNotification('Défi accepté', { body: label, tag: 'emag-magtris' });
+      }
+    },
+    [userPrefsRef],
+  );
   const { inviteCount: magtrisInviteCount } = useMagtrisInvites({
     currentUser: isAuthenticated ? currentUser : null,
     enabled: Boolean(currentUser?.isAdmin || magtrisPublic),
     onInvites: handleMagtrisInvites,
+    onStarted: handleMagtrisStarted,
   });
 
   const { unreadMsgCount } = useMessagingStream({

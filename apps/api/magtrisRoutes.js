@@ -274,7 +274,18 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
          ORDER BY id DESC LIMIT 10`,
       )
       .all(req.user.id);
-    res.json({ count: rows.length, invites: rows.map(matchView) });
+    const started = db
+      .prepare(
+        `SELECT * FROM magtris_matches
+         WHERE status = 'playing' AND host_id = ? AND updated_at >= datetime('now', '-10 minutes')
+         ORDER BY id DESC LIMIT 5`,
+      )
+      .all(req.user.id);
+    res.json({
+      count: rows.length,
+      invites: rows.map(matchView),
+      started: started.map(matchView),
+    });
   });
 
   // ─── Créer un duel ───

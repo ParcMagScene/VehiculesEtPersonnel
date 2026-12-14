@@ -362,10 +362,25 @@ function AppContent() {
     },
     [toast],
   );
+  const handleMagtrisStarted = useCallback(
+    (matches) => {
+      const first = matches[0];
+      if (!first) return;
+      const label =
+        matches.length > 1
+          ? `${matches.length} défis Magtris ont démarré`
+          : `${first.guestName} a accepté votre défi (${first.levelLabel})`;
+      playNotificationSound();
+      toast.info(`🎮 ${label}`);
+      showBrowserNotification('Défi accepté', { body: label, tag: 'emag-magtris' });
+    },
+    [toast],
+  );
   const { inviteCount: magtrisInviteCount } = useMagtrisInvites({
     currentUser,
     enabled: magtrisAccess,
     onInvites: handleMagtrisInvites,
+    onStarted: handleMagtrisStarted,
   });
 
   // ═══ Mobile detection ═══

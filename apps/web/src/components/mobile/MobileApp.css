@@ -263,6 +263,32 @@
   }
 }
 
+/* Écran verrouillé : le jeu est réservé aux administrateurs. */
+.mobile-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 60vh;
+  padding: 24px;
+  color: var(--theme-text);
+  text-align: center;
+}
+
+.mobile-locked h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.mobile-locked p {
+  max-width: 320px;
+  margin: 0;
+  color: var(--theme-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
 /* Toast */
 /* stylelint-disable-next-line no-duplicate-selectors */
 .mobile-msg-toast {

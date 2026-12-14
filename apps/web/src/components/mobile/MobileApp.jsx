@@ -4,6 +4,7 @@ import {
   Bell,
   ClipboardList,
   LayoutGrid,
+  Lock,
   LogOut,
   MessageSquare,
   Monitor,
@@ -870,11 +871,24 @@ function MobileApp({ onSwitchToDesktop }) {
           </Suspense>
         )}
 
-        {currentScreen === 'magtris' && (
-          <Suspense fallback={<MobileScreenFallback />}>
-            <MagtrisGame currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
-          </Suspense>
-        )}
+        {currentScreen === 'magtris' &&
+          (currentUser?.isAdmin || magtrisPublic ? (
+            <Suspense fallback={<MobileScreenFallback />}>
+              <MagtrisGame currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+            </Suspense>
+          ) : (
+            /* Lien direct ouvert par un non-admin : un message clair
+               remplace le jeu, que l’API refuse de toute façon. */
+            <div className="mobile-locked">
+              <Lock size={32} />
+              <h2>Jeu Magtris</h2>
+              <p>
+                Ce jeu est réservé aux administrateurs. Un administrateur peut l’ouvrir à tous
+                depuis les paramètres d’eMag.
+              </p>
+              <Button onClick={() => setCurrentScreen('home')}>Retour à l’accueil</Button>
+            </div>
+          ))}
       </main>
 
       {/* Toast notification messages */}

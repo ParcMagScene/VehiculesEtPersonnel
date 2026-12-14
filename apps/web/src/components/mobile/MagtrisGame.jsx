@@ -54,6 +54,17 @@ const GRAVITY_MS = 750;
 const POLL_MS = 2000;
 const URGENT_SECONDS = 20;
 
+/** Ce que le conducteur dit aux techniciens pour les presser. */
+const DRIVER_LINES = [
+  'Allez ! Hop !',
+  'On se magne !',
+  "Si ça va vite, c'est pas grave !",
+  "J'ai faim…",
+  "C'est pour aujourd'hui ou pour Noël ?",
+  "C'est comme ça que je bossais la dernière fois qu'on m'a viré…",
+  'Dépêchez-vous bande de feignasses !',
+];
+
 const formatScore = (value) => new Intl.NumberFormat('fr-FR').format(value || 0);
 
 /** mm:ss d'un nombre de secondes. */
@@ -298,15 +309,20 @@ function QuaiPreview({ piece }) {
 
 /** Cabine du véhicule, vue de dessus, et conducteur qui attend. */
 function VehicleCab({ kind, urgent }) {
-  const cabWidth = kind === 'semi' ? 52 : 84;
-  const driverX = cabWidth + 4;
+  // Cabine centrée sur l'axe du véhicule ; le conducteur se tient un peu
+  // à côté, sur la droite, à côté de la porte.
+  const cabWidth = kind === 'semi' ? 50 : 78;
+  const cabLeft = (100 - cabWidth) / 2;
+  const cabRight = cabLeft + cabWidth;
+  const driverX = cabRight + 2;
+
   return (
     <svg className="magtris-cab" viewBox="0 0 100 26" aria-hidden="true">
       {/* sol et châssis */}
       <rect x="0" y="21" width="100" height="5" rx="1" fill="#0b1220" />
-      {/* cabine */}
+      {/* cabine, centrée */}
       <rect
-        x="1"
+        x={cabLeft}
         y="4.5"
         width={cabWidth}
         height="16.5"
@@ -316,25 +332,34 @@ function VehicleCab({ kind, urgent }) {
         strokeWidth="0.7"
       />
       {/* capot et pare-brise */}
-      <rect x="3.5" y="6.5" width={cabWidth - 5} height="5.2" rx="2" fill="#93c5fd" />
+      <rect x={cabLeft + 2.5} y="6.5" width={cabWidth - 5} height="5.2" rx="2" fill="#93c5fd" />
       {/* toit, galerie */}
-      <rect x="3.5" y="13" width={cabWidth - 5} height="6.2" rx="1.6" fill="#475569" />
-      <line x1="5" y1="16.1" x2={cabWidth - 1.5} y2="16.1" stroke="#94a3b8" strokeWidth="0.5" />
+      <rect x={cabLeft + 2.5} y="13" width={cabWidth - 5} height="6.2" rx="1.6" fill="#475569" />
+      <line
+        x1={cabLeft + 4}
+        y1="16.1"
+        x2={cabRight - 4}
+        y2="16.1"
+        stroke="#94a3b8"
+        strokeWidth="0.5"
+      />
       {/* phares */}
-      <rect x="3" y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
-      <rect x={cabWidth - 10} y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
+      <rect x={cabLeft + 2} y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
+      <rect x={cabRight - 11} y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
       {/* rétroviseurs */}
-      <rect x={cabWidth} y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
-      <rect x="-1.4" y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
+      <rect x={cabRight} y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
+      <rect x={cabLeft - 2.4} y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
       {/* conducteur, à côté de la cabine */}
       <g transform={`translate(${driverX} 7.5)`}>
         <g className={`magtris-driver ${urgent ? 'is-urgent' : ''}`}>
           <circle cx="5" cy="3" r="2.6" fill="#fcd34d" />
           <rect x="2.6" y="6" width="4.8" height="7.5" rx="2" fill="#3b82f6" />
           <rect x="3.2" y="13.5" width="1.6" height="3.6" fill="#cbd5e1" />
-          <rect x="5.2" y="13.5" width="1.6" height="3.6" fill="#cbd5e1" />
+          <g className="magtris-driver-foot">
+            <rect x="5.2" y="13.5" width="1.6" height="3.6" fill="#cbd5e1" />
+            <rect x="5" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#94a3b8" />
+          </g>
           <rect x="2.2" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#94a3b8" />
-          <rect x="5" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#94a3b8" />
         </g>
       </g>
     </svg>
@@ -423,6 +448,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [summary, setSummary] = useState(null);
   const [deadline, setDeadline] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
+  const [bubble, setBubble] = useState('');
 
   // Duel
   const [match, setMatch] = useState(null);
@@ -686,6 +712,40 @@ function MagtrisGame({ currentUser, onBack }) {
       }
     }, GRAVITY_MS);
     return () => clearInterval(timer);
+  }, [status]);
+
+  // ─── Le conducteur parle aux techniciens ───────────────────────
+  useEffect(() => {
+    if (status !== 'playing') {
+      setBubble('');
+      return undefined;
+    }
+    let showTimer;
+    let hideTimer;
+    let last = -1;
+
+    const schedule = () => {
+      showTimer = setTimeout(
+        () => {
+          let next = Math.floor(Math.random() * DRIVER_LINES.length);
+          if (next === last) next = (next + 1) % DRIVER_LINES.length;
+          last = next;
+          setBubble(DRIVER_LINES[next]);
+          hideTimer = setTimeout(() => {
+            setBubble('');
+            schedule();
+          }, 3200);
+        },
+        3500 + Math.random() * 4500,
+      );
+    };
+
+    schedule();
+    return () => {
+      clearTimeout(showTimer);
+      clearTimeout(hideTimer);
+      setBubble('');
+    };
   }, [status]);
 
   // ─── Compte à rebours avant le départ ───────────────────────────
@@ -996,6 +1056,11 @@ function MagtrisGame({ currentUser, onBack }) {
         <div className="magtris-board-wrap">
           <div className={`magtris-truck magtris-truck--${level?.cab || 'van'}`}>
             <VehicleCab kind={level?.cab || 'van'} urgent={urgent} />
+            {bubble && (
+              <div className="magtris-bubble" role="status">
+                {bubble}
+              </div>
+            )}
             <div className="magtris-cargo">
               <div
                 className="magtris-board"
@@ -1071,7 +1136,6 @@ function MagtrisGame({ currentUser, onBack }) {
                   aria-label={`Charger ${element.label}`}
                 >
                   <QuaiPreview piece={element} />
-                  <span>{element.label}</span>
                 </button>
               ))}
             </div>

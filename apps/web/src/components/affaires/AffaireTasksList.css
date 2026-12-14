@@ -1,0 +1,61 @@
+/* ══════════════════════════════════════════════════════════════
+   AffaireTasksList.css — Liste des tâches planifiées d'une affaire
+   ══════════════════════════════════════════════════════════════ */
+
+.affaire-tasks {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--theme-border-light);
+}
+
+.affaire-tasks__title {
+  margin: 0 0 var(--space-2);
+  color: var(--theme-text-secondary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.affaire-tasks__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.affaire-tasks__item {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 2px var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-left: 2px solid var(--theme-border-light);
+  border-radius: var(--radius-sm);
+  background: var(--theme-bg-darker);
+}
+
+.affaire-tasks__item.is-done {
+  border-left-color: var(--theme-success-border, #22c55e);
+}
+
+.affaire-tasks__item.is-in_progress {
+  border-left-color: var(--theme-warning-border, #f59e0b);
+}
+
+.affaire-tasks__date {
+  color: var(--theme-text-muted);
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.affaire-tasks__label {
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+.affaire-tasks__meta {
+  grid-column: 1 / -1;
+  color: var(--theme-text-muted);
+  font-size: var(--font-xs);
+}

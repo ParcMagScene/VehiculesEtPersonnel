@@ -76,6 +76,7 @@ import api, { getApiUrl } from '../../utils/api';
 import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
 import { capitalizeText } from '../../utils/dateUtils';
 import { formatDateSimple } from '../../utils/formatUtils';
+import AffaireTasksList from './AffaireTasksList';
 import { fetchGoogleEventsByIds } from '../../utils/googleEventsCache';
 import { openAttachmentInBrowserTab } from '../../utils/openAttachmentInBrowser';
 import { refreshBus } from '../../utils/refresh-bus';
@@ -2331,6 +2332,9 @@ const AffaireDetailContent = ({
               )}
             </div>
           ))}
+
+        {/* Toutes les tâches de l'affaire, tous titres confondus. */}
+        <AffaireTasksList tasks={affaireTasks} />
       </section>
 
       {/* ═══ Section 3 : Personnel affecté ═══ */}

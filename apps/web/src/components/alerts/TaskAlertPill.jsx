@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 
 import api from '../../utils/api';
 import { getModalRoot } from '../../utils/modalManager';
+import { vibrate } from '../../utils/notificationSound';
 import { refreshBus } from '../../utils/refresh-bus';
 import { startVisibilityInterval } from '../../utils/visibilityInterval';
 
@@ -38,13 +39,9 @@ function TaskAlertPill({ variant = 'header' }) {
       // Détection des nouvelles alertes -> son + vibration
       const newAlerts = next.filter((a) => !seenIdsRef.current.has(a.taskId));
       if (newAlerts.length > 0) {
-        try {
-          if (typeof navigator.vibrate === 'function') {
-            navigator.vibrate([200, 100, 200, 100, 400]);
-          }
-        } catch {
-          /* ignore */
-        }
+        // Avant le premier geste, le navigateur refuse la vibration : le
+        // helper l'ignore alors, au lieu d'ecrire un avertissement console.
+        vibrate('alert');
 
         if (audioUnlockedRef.current && newAlerts[0].soundPath) {
           try {

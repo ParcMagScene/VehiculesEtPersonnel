@@ -198,6 +198,7 @@ export const playNotificationVariant = (variant) => {
 
 // ── Vibration ─────────────────────────────────────────────────
 const VIBRATION_PATTERNS = {
+  alert: [200, 100, 200, 100, 400],
   notification: [100, 50, 100],
   success: [50],
   error: [100, 30, 100, 30, 100],
@@ -206,13 +207,29 @@ const VIBRATION_PATTERNS = {
   delete: [40, 20, 40],
 };
 
+// Chrome refuse `navigator.vibrate` avant le premier geste de l'utilisateur
+// et ecrit un avertissement dans la console. On interroge donc l'etat
+// d'activation du document quand le navigateur le donne.
+const isUserActive = () => {
+  const activation = typeof navigator !== 'undefined' ? navigator.userActivation : null;
+  if (!activation) return true;
+  return activation.hasBeenActive === true;
+};
+
 /**
- * Vibration haptique (mobile uniquement)
- * @param {'notification'|'success'|'error'|'warning'|'click'|'delete'} type
+ * Vibration haptique (mobile uniquement). Sans geste de l'utilisateur, la
+ * vibration est ignoree : le navigateur la refuserait de toute facon.
+ * @param {'alert'|'notification'|'success'|'error'|'warning'|'click'|'delete'} type
+ * @returns {boolean} true si la vibration a ete demandee au navigateur
  */
 export const vibrate = (type = 'notification') => {
-  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+  if (!isUserActive()) return false;
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false;
+  try {
     navigator.vibrate(VIBRATION_PATTERNS[type] || VIBRATION_PATTERNS.notification);
+    return true;
+  } catch {
+    return false;
   }
 };
 

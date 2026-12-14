@@ -1704,7 +1704,11 @@ function MagtrisGame({ currentUser, onBack }) {
           </Button>
           <div>
             <h2>{battleResult.won ? 'Duel gagné' : 'Duel perdu'}</h2>
-            <p>Victoire de {battleResult.winnerName}</p>
+            <p>
+              {battleResult.won
+                ? 'Vous remportez le duel'
+                : `Victoire de ${battleResult.winnerName}`}
+            </p>
           </div>
         </header>
 

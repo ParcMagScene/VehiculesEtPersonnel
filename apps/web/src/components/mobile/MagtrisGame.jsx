@@ -353,14 +353,20 @@ function VehicleCab({ kind, urgent }) {
       {/* conducteur, à côté de la cabine */}
       <g transform={`translate(${driverX} 7.5)`}>
         <g className={`magtris-driver ${urgent ? 'is-urgent' : ''}`}>
-          <circle cx="5" cy="3" r="2.6" fill="#fcd34d" />
-          <rect x="2.6" y="6" width="4.8" height="7.5" rx="2" fill="#3b82f6" />
-          <rect x="3.2" y="13.5" width="1.6" height="3.6" fill="#cbd5e1" />
+          {/* tête et casquette bleu marine */}
+          <circle cx="5" cy="3.6" r="2.5" fill="#f0c090" />
+          <path d="M2.5 3.4 A2.6 2.6 0 0 1 7.5 3.4 Z" fill="#1e3a8a" />
+          <rect x="7" y="2.9" width="1.8" height="0.9" rx="0.45" fill="#1e3a8a" />
+          {/* polo rouge, col clair */}
+          <rect x="2.6" y="6.2" width="4.8" height="7.3" rx="2" fill="#dc2626" />
+          <rect x="4.4" y="6.2" width="1.2" height="1.4" fill="#fca5a5" />
+          {/* jean et chaussures marron */}
+          <rect x="3.2" y="13.5" width="1.6" height="3.6" fill="#334155" />
           <g className="magtris-driver-foot">
-            <rect x="5.2" y="13.5" width="1.6" height="3.6" fill="#cbd5e1" />
-            <rect x="5" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#94a3b8" />
+            <rect x="5.2" y="13.5" width="1.6" height="3.6" fill="#334155" />
+            <rect x="5" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#78350f" />
           </g>
-          <rect x="2.2" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#94a3b8" />
+          <rect x="2.2" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#78350f" />
         </g>
       </g>
     </svg>
@@ -388,7 +394,10 @@ function RearDoors() {
   );
 }
 
-/** Un technicien vu de dessus : casque jaune, dos vert, bras qui pousse. */
+/**
+ * Un technicien du quai : casque de chantier jaune, gilet fluo à bandes
+ * réfléchissantes, pantalon de travail bleu et chaussures de sécurité.
+ */
 function WorkerFigure({ x = 0, delay = 0 }) {
   return (
     <g transform={`translate(${x} 0)`}>
@@ -399,19 +408,30 @@ function WorkerFigure({ x = 0, delay = 0 }) {
           y1="12"
           x2="10.4"
           y2="13.4"
-          stroke="#22c55e"
+          stroke="#d9f99d"
           strokeWidth="1.9"
           strokeLinecap="round"
         />
-        <circle cx="4.6" cy="5" r="3.2" fill="#fcd34d" />
-        <rect x="2" y="8.4" width="5.4" height="12" rx="2" fill="#22c55e" />
+        {/* tête et casque de chantier */}
+        <circle cx="4.6" cy="5.4" r="3" fill="#f0c090" />
+        <path
+          d="M1.5 5.3 A3.1 3.1 0 0 1 7.7 5.3 Z"
+          fill="#f8fafc"
+          stroke="#94a3b8"
+          strokeWidth="0.35"
+        />
+        {/* gilet fluo à bandes réfléchissantes */}
+        <rect x="2" y="8.4" width="5.4" height="12" rx="2" fill="#d9f99d" />
+        <rect x="2" y="11" width="5.4" height="0.9" fill="#f8fafc" />
+        <rect x="2" y="14.6" width="5.4" height="0.9" fill="#f8fafc" />
+        {/* pantalon de travail */}
         <line
           x1="3.2"
           y1="20"
           x2="2.6"
           y2="30"
-          stroke="#cbd5e1"
-          strokeWidth="1.8"
+          stroke="#1e3a8a"
+          strokeWidth="1.9"
           strokeLinecap="round"
         />
         <line
@@ -419,12 +439,13 @@ function WorkerFigure({ x = 0, delay = 0 }) {
           y1="20"
           x2="7"
           y2="30"
-          stroke="#cbd5e1"
-          strokeWidth="1.8"
+          stroke="#1e3a8a"
+          strokeWidth="1.9"
           strokeLinecap="round"
         />
-        <rect x="1.2" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
-        <rect x="5.8" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
+        {/* chaussures de sécurité */}
+        <rect x="1.2" y="30" width="4.2" height="1.8" rx="0.9" fill="#111827" />
+        <rect x="5.8" y="30" width="4.2" height="1.8" rx="0.9" fill="#111827" />
       </g>
     </g>
   );
@@ -450,15 +471,26 @@ function Porter() {
   return (
     <svg className="magtris-porter" viewBox="0 0 14 34" aria-hidden="true">
       <g className="magtris-porter-walk">
-        <circle cx="5" cy="4" r="2.8" fill="#fcd34d" />
-        <rect x="2.6" y="7" width="5" height="11" rx="2" fill="#22c55e" />
+        {/* tête et casque de chantier */}
+        <circle cx="5" cy="4.3" r="2.7" fill="#f0c090" />
+        <path
+          d="M2.3 4.2 A2.7 2.7 0 0 1 7.7 4.2 Z"
+          fill="#f8fafc"
+          stroke="#94a3b8"
+          strokeWidth="0.3"
+        />
+        {/* gilet fluo à bandes réfléchissantes */}
+        <rect x="2.6" y="7" width="5" height="11" rx="2" fill="#d9f99d" />
+        <rect x="2.6" y="9.4" width="5" height="0.8" fill="#f8fafc" />
+        <rect x="2.6" y="12.4" width="5" height="0.8" fill="#f8fafc" />
+        {/* pantalon de travail */}
         <line
           x1="3.8"
           y1="18"
           x2="3"
           y2="27"
-          stroke="#cbd5e1"
-          strokeWidth="1.6"
+          stroke="#1e3a8a"
+          strokeWidth="1.7"
           strokeLinecap="round"
         />
         <line
@@ -466,12 +498,13 @@ function Porter() {
           y1="18"
           x2="7.4"
           y2="27"
-          stroke="#cbd5e1"
-          strokeWidth="1.6"
+          stroke="#1e3a8a"
+          strokeWidth="1.7"
           strokeLinecap="round"
         />
-        <rect x="1.4" y="27" width="4.4" height="1.8" rx="0.9" fill="#94a3b8" />
-        <rect x="6" y="27" width="4.4" height="1.8" rx="0.9" fill="#94a3b8" />
+        {/* chaussures de sécurité */}
+        <rect x="1.4" y="27" width="4.4" height="1.8" rx="0.9" fill="#111827" />
+        <rect x="6" y="27" width="4.4" height="1.8" rx="0.9" fill="#111827" />
       </g>
     </svg>
   );

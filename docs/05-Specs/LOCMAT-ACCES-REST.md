@@ -94,13 +94,39 @@ un problème de route, ni de cookie. C'est le rôle qui manque.
 
 ## 7. Vérifier l'accès
 
+### Mot de passe : fichier, pas la ligne de commande
+
+Ne mettez **jamais** le mot de passe dans la commande. Sinon il reste dans
+l'historique du shell et dans la liste des processus (`ps`).
+
+Méthode conseillée : un fichier lisible par le seul compte qui lance le script.
+
+```bash
+printf '%s' '<mot de passe>' > ~/.locmat-rest.pw
+chmod 600 ~/.locmat-rest.pw
+```
+
 ```bash
 # Sur le serveur, depuis /Users/ladmin/eM@g
 LOCMAT_REST_URL=http://127.0.0.1:8080 \
 LOCMAT_REST_USER=<identifiant> \
-LOCMAT_REST_PASSWORD=<mot de passe> \
+LOCMAT_REST_PASSWORD_FILE=~/.locmat-rest.pw \
 node scripts/locmat-read-test.mjs
 ```
+
+Le script lit le fichier et retire le saut de ligne final. Si le fichier est
+lisible par d'autres comptes, le script affiche un avertissement.
+
+Autre méthode : une variable d'environnement **déjà exportée**, saisie sans écho.
+
+```bash
+read -rs LOCMAT_REST_PASSWORD && export LOCMAT_REST_PASSWORD
+node scripts/locmat-read-test.mjs
+```
+
+Ordre de lecture : `LOCMAT_REST_PASSWORD_FILE` d'abord, puis
+`LOCMAT_REST_PASSWORD`. Aucune des deux valeurs n'est affichée. Un fichier
+absent arrête le script avec « Fichier de mot de passe illisible ».
 
 Attendu quand tout est en place : `Affaires`, `Articles`, `Vehicules`,
 `Interventions` en **HTTP 200**, code de sortie 0.

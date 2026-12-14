@@ -32,23 +32,50 @@
 // Réglages REST :
 //   LOCMAT_REST_URL         défaut : http://127.0.0.1:8080
 //   LOCMAT_REST_USER        identifiant LocMat (le nom affiché ne suffit pas)
-//   LOCMAT_REST_PASSWORD    mot de passe du compte (vide accepté)
+//   LOCMAT_REST_PASSWORD    mot de passe déjà exporté (pas en argument de commande)
+//   LOCMAT_REST_PASSWORD_FILE  fichier qui contient le mot de passe, mode 600
+//                           conseillé. Ce fichier est prioritaire.
 //   LOCMAT_REST_COOKIE      cookie de session déjà ouvert (pas de connexion)
 //   LOCMAT_REST_CLASSES     classes à essayer, séparées par des virgules
 //
 // Exemples :
-//   LOCMAT_REST_USER=identifiant LOCMAT_REST_PASSWORD=motdepasse \
+//   printf '%s' 'motdepasse' > ~/.locmat.pw && chmod 600 ~/.locmat.pw
+//   LOCMAT_REST_USER=identifiant LOCMAT_REST_PASSWORD_FILE=~/.locmat.pw \
 //     node scripts/locmat-read-test.mjs
 //   LOCMAT_SQL_DSN=LocMat LOCMAT_SQL_USER=lecture LOCMAT_SQL_PASSWORD=secret \
 //     node scripts/locmat-read-test.mjs
 //
 // Codes de sortie : 0 tout va bien, 1 un essai échoue, 2 rien à tester.
 
+import { readFileSync, statSync } from 'node:fs';
+
 const MAX_ROWS = 2000;
 const SQL_WATCHDOG_MS = 60_000;
 const REST_TIMEOUT_MS = 10_000;
 const REST_DEFAULT_URL = 'http://127.0.0.1:8080';
 const REST_DEFAULT_CLASSES = ['Affaires', 'Articles', 'Vehicules', 'Interventions'];
+
+/**
+ * Mot de passe REST. Lu dans un fichier (LOCMAT_REST_PASSWORD_FILE), ou dans
+ * une variable d'environnement déjà exportée (LOCMAT_REST_PASSWORD).
+ * Jamais en argument de commande : la valeur resterait dans l'historique du
+ * shell et dans la liste des processus. La valeur n'est jamais affichée.
+ */
+function restPassword() {
+  const file = process.env.LOCMAT_REST_PASSWORD_FILE;
+  if (!file) return process.env.LOCMAT_REST_PASSWORD || '';
+
+  let mode;
+  try {
+    mode = statSync(file).mode;
+  } catch {
+    throw new Error(`Fichier de mot de passe illisible : ${file}`);
+  }
+  if ((mode & 0o077) !== 0) {
+    console.log(`Attention : ${file} est lisible par d'autres comptes. chmod 600 conseillé.`);
+  }
+  return readFileSync(file, 'utf8').replace(/\r?\n$/, '');
+}
 
 /** Refuse tout ce qui n'est pas un SELECT simple. */
 function selectOnly(sql) {
@@ -251,14 +278,18 @@ async function runRest() {
     // Mode forceLogin : la connexion passe par ds.authentify, avec
     // [identifiant, mot de passe] dans le corps. `$directory/login` ne
     // donne qu'une session invitée : ne pas l'utiliser.
+    let password;
+    try {
+      password = restPassword();
+    } catch (error) {
+      console.log(error.message);
+      return false;
+    }
     try {
       const response = await fetch(`${base}/rest/$catalog/authentify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify([
-          process.env.LOCMAT_REST_USER || '',
-          process.env.LOCMAT_REST_PASSWORD || '',
-        ]),
+        body: JSON.stringify([process.env.LOCMAT_REST_USER || '', password]),
         signal: AbortSignal.timeout(REST_TIMEOUT_MS),
       });
       cookie = sessionCookie(response.headers);

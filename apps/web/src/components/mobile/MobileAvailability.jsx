@@ -5,11 +5,11 @@ import { fr } from 'date-fns/locale';
 import { Calendar, Car, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
-import { Button } from '@/design-system';
+import { Button, InlineAlert } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { toThumbUrl } from '../../utils/photoThumb';
-import { isVehicleAvailableAt } from '../../utils/vehicleAvailability';
+import { isVehicleAvailableAt, nextReservationToday } from '../../utils/vehicleAvailability';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 
 function MobileAvailability({
@@ -20,6 +20,9 @@ function MobileAvailability({
   onCreateReservation,
 }) {
   const [currentDay, setCurrentDay] = useState(startOfDay(new Date()));
+  // Véhicule libre maintenant mais déjà réservé plus tard : on prévient au
+  // moment où l'utilisateur demande à réserver.
+  const [conflict, setConflict] = useState(null);
 
   // Filtrer les véhicules (pas de location)
   const ownVehicles = vehicles.filter((v) => v.type !== 'location');
@@ -64,6 +67,25 @@ function MobileAvailability({
 
   // Obtenir les véhicules disponibles
   const availableVehicles = ownVehicles.filter((v) => isAvailable(v.id));
+
+  // Réservation qui commence après l'instant, le même jour.
+  const laterReservation = (vehicleId) =>
+    isToday ? nextReservationToday(vehicleId, now, reservations) : null;
+
+  const periodLabel = (reservation) =>
+    String(reservation?.startPeriod || reservation?.period || 'AM').toUpperCase() === 'PM'
+      ? 'cet après-midi'
+      : 'ce matin';
+
+  const handleReserve = (vehicle) => {
+    const later = laterReservation(vehicle.id);
+    if (later) {
+      setConflict({ vehicleId: vehicle.id, label: periodLabel(later) });
+      return;
+    }
+    setConflict(null);
+    onCreateReservation?.(vehicle.id, currentDay);
+  };
 
   const goToPreviousDay = () => {
     setCurrentDay(addDays(currentDay, -1));
@@ -134,6 +156,14 @@ function MobileAvailability({
         </div>
       </div>
 
+      {conflict && (
+        <div className="availability-conflict">
+          <InlineAlert>
+            {`Ce véhicule est déjà réservé ${conflict.label}. Choisissez un autre véhicule ou une autre date.`}
+          </InlineAlert>
+        </div>
+      )}
+
       {/* Liste des véhicules */}
       <div className="vehicles-list">
         {availableVehicles.length === 0 ? (
@@ -175,13 +205,18 @@ function MobileAvailability({
                   <span className="vehicle-type-tag">{vehicle.type}</span>
                 </div>
                 <div className="vehicle-registration">{vehicle.registration}</div>
+                {laterReservation(vehicle.id) && (
+                  <span className="vehicle-reserved">
+                    Déjà réservé {periodLabel(laterReservation(vehicle.id))}
+                  </span>
+                )}
               </div>
 
               {onCreateReservation && (
                 <Button
                   variant="ghost"
                   className="reserve-button"
-                  onClick={() => onCreateReservation(vehicle.id, currentDay)}
+                  onClick={() => handleReserve(vehicle)}
                 >
                   <Calendar size={18} />
                   Réserver

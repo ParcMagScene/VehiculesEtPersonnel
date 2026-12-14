@@ -81,6 +81,23 @@ export const isVehicleAvailableAt = (vehicleId, at, data = {}) => {
   );
 };
 
+/**
+ * Réservation déjà posée qui commence plus tard dans la journée de
+ * consultation. Sert à prévenir avant d'ouvrir le formulaire.
+ * @returns {object|null} la réservation la plus proche, ou null
+ */
+export const nextReservationToday = (vehicleId, at, reservations = []) => {
+  const now = instantMinutes(at);
+  if (now == null) return null;
+  const dayEnd = localDayIndex(at) * 1440 + 1440;
+  const candidates = reservations
+    .filter((reservation) => String(reservation.vehicleId) === String(vehicleId))
+    .map((reservation) => ({ reservation, range: reservationMinutes(reservation) }))
+    .filter((item) => item.range && item.range[0] > now && item.range[0] < dayEnd)
+    .sort((a, b) => a.range[0] - b.range[0]);
+  return candidates.length ? candidates[0].reservation : null;
+};
+
 /** Véhicules du parc libres à l'instant donné (les locations sont exclues). */
 export const availableVehiclesAt = (vehicles, at, data = {}) =>
   (vehicles || []).filter(

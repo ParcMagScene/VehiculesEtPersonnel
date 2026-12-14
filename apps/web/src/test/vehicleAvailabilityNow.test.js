@@ -5,6 +5,7 @@ import {
   availableVehiclesAt,
   isVehicleAvailableAt,
   maintenanceCovers,
+  nextReservationToday,
 } from '../utils/vehicleAvailability';
 
 const VEHICLES = [
@@ -77,6 +78,22 @@ describe('disponibilité à un instant', () => {
     ];
 
     expect(isVehicleAvailableAt(2, AT_MORNING, { maintenances })).toBe(true);
+  });
+
+  it('signale la réservation qui commence plus tard dans la journée', () => {
+    const reservations = [
+      {
+        vehicleId: 1,
+        startDate: '2026-12-14',
+        startPeriod: 'PM',
+        endDate: '2026-12-14',
+        endPeriod: 'PM',
+      },
+    ];
+
+    expect(nextReservationToday(1, AT_MORNING, reservations)?.startPeriod).toBe('PM');
+    expect(nextReservationToday(1, AT_EVENING, reservations)).toBeNull();
+    expect(nextReservationToday(2, AT_MORNING, reservations)).toBeNull();
   });
 
   it('liste les véhicules libres sans les locations', () => {

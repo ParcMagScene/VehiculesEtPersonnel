@@ -74,6 +74,15 @@ function MagtrisGame({ currentUser, onBack }) {
   const startedAt = useRef(0);
   const matchRef = useRef(null);
   matchRef.current = match;
+  // Refs lues par le minuteur de gravité : elles évitent qu'il rejoue
+  // une pièce déjà posée par le dépôt rapide.
+  const pieceRef = useRef(null);
+  const boardRef = useRef(null);
+  const lockRef = useRef(null);
+  const lastLockedRef = useRef(null);
+
+  pieceRef.current = piece;
+  boardRef.current = board;
 
   const myId = currentUser?.id;
   const unlocked = profile.unlocked || ['vl'];
@@ -192,31 +201,42 @@ function MagtrisGame({ currentUser, onBack }) {
   );
 
   // ─── Pose de la pièce ────────────────────────────────────────────
-  const lock = useCallback(() => {
-    if (!piece || !board || !level) return;
-    const merged = mergePiece(board, piece);
-    const { board: cleared, lines } = clearFullRows(merged);
-    const gained = scoreForPlacement(piece, lines);
-    const newScore = score + gained;
-    const loaded = rowsLoaded + lines;
+  // `override` : pièce à poser quand l'état React n'est pas encore à jour
+  // (dépôt rapide). Sans lui, la pièce se posait à sa hauteur courante.
+  const lock = useCallback(
+    (override) => {
+      const active = override || piece;
+      if (!active || !board || !level) return;
+      // Même pièce déjà posée (dépôt rapide puis minuteur) : on ignore.
+      if (active === lastLockedRef.current) return;
+      lastLockedRef.current = active;
+      const merged = mergePiece(board, active);
+      const { board: cleared, lines } = clearFullRows(merged);
+      const gained = scoreForPlacement(active, lines);
+      const newScore = score + gained;
+      const loaded = rowsLoaded + lines;
 
-    setBoard(cleared);
-    setScore(newScore);
-    setRowsLoaded(loaded);
-    reportProgress(loaded);
+      setBoard(cleared);
+      setScore(newScore);
+      setRowsLoaded(loaded);
+      reportProgress(loaded);
 
-    if (isLevelDone(loaded, level)) {
-      endGame(true, newScore, loaded);
-      return;
-    }
-    const fresh = spawnPiece(cleared, level.cols, nextPiece);
-    if (!fresh) {
-      endGame(false, newScore, loaded);
-      return;
-    }
-    setPiece(fresh);
-    setNextPiece(createPiece());
-  }, [board, endGame, level, nextPiece, piece, reportProgress, rowsLoaded, score]);
+      if (isLevelDone(loaded, level)) {
+        endGame(true, newScore, loaded);
+        return;
+      }
+      const fresh = spawnPiece(cleared, level.cols, nextPiece);
+      if (!fresh) {
+        endGame(false, newScore, loaded);
+        return;
+      }
+      setPiece(fresh);
+      setNextPiece(createPiece());
+    },
+    [board, endGame, level, nextPiece, piece, reportProgress, rowsLoaded, score],
+  );
+
+  lockRef.current = lock;
 
   const move = useCallback(
     (dx) => {
@@ -254,24 +274,26 @@ function MagtrisGame({ currentUser, onBack }) {
 
   const hardDrop = useCallback(() => {
     if (status !== 'playing' || !piece || !board) return;
-    const y = dropY(board, piece.matrix, piece.x, piece.y);
-    if (y !== piece.y) setPiece({ ...piece, y });
-    lock();
+    const dropped = { ...piece, y: dropY(board, piece.matrix, piece.x, piece.y) };
+    setPiece(dropped);
+    lock(dropped);
   }, [board, lock, piece, status]);
 
   // ─── Gravité ────────────────────────────────────────────────────
   useEffect(() => {
     if (status !== 'playing') return undefined;
     const timer = setInterval(() => {
-      if (!piece || !board) return;
-      if (canPlace(board, piece.matrix, piece.x, piece.y + 1)) {
-        setPiece({ ...piece, y: piece.y + 1 });
+      const current = pieceRef.current;
+      const currentBoard = boardRef.current;
+      if (!current || !currentBoard) return;
+      if (canPlace(currentBoard, current.matrix, current.x, current.y + 1)) {
+        setPiece({ ...current, y: current.y + 1 });
       } else {
-        lock();
+        lockRef.current(current);
       }
     }, GRAVITY_MS);
     return () => clearInterval(timer);
-  }, [board, lock, piece, status]);
+  }, [status]);
 
   // ─── Clavier (bureau et fenêtre réduite) ────────────────────────
   useEffect(() => {
@@ -590,38 +612,44 @@ function MagtrisGame({ currentUser, onBack }) {
               )),
             )}
           </div>
-        </div>
 
-        <div className="magtris-controls">
-          <Button className="magtris-ctrl" onClick={() => move(-1)} aria-label="Gauche">
-            <ChevronLeft size={22} />
-          </Button>
-          <Button className="magtris-ctrl" onClick={rotate} aria-label="Tourner">
-            <RotateCw size={20} />
-          </Button>
-          <Button className="magtris-ctrl" onClick={() => move(1)} aria-label="Droite">
-            <ChevronRight size={22} />
-          </Button>
-          <Button className="magtris-ctrl" onClick={hardDrop} aria-label="Déposer">
-            <ArrowDownToLine size={20} />
-          </Button>
-        </div>
-
-        {status !== 'playing' && summary && (
-          <div className="magtris-result">
-            <h3>{summary.won ? 'Véhicule plein !' : 'Plus de place'}</h3>
-            <p>
-              {formatScore(summary.score)} points · {summary.rowsLoaded} lignes chargées
-            </p>
-            {error && <p className="magtris-error">{error}</p>}
-            <div className="magtris-actions">
-              <Button className="magtris-btn primary" onClick={() => startGame(level, mode, match)}>
-                Rejouer
-              </Button>
-              <Button className="magtris-btn" onClick={goHome}>
-                Menu
-              </Button>
+          {/* Résultat en surimpression : visible sur les petits écrans. */}
+          {status !== 'playing' && summary && (
+            <div className="magtris-result">
+              <h3>{summary.won ? 'Véhicule plein !' : 'Plus de place'}</h3>
+              <p>
+                {formatScore(summary.score)} points · {summary.rowsLoaded} lignes chargées
+              </p>
+              {error && <p className="magtris-error">{error}</p>}
+              <div className="magtris-actions">
+                <Button
+                  className="magtris-btn primary"
+                  onClick={() => startGame(level, mode, match)}
+                >
+                  Rejouer
+                </Button>
+                <Button className="magtris-btn" onClick={goHome}>
+                  Menu
+                </Button>
+              </div>
             </div>
+          )}
+        </div>
+
+        {status === 'playing' && (
+          <div className="magtris-controls">
+            <Button className="magtris-ctrl" onClick={() => move(-1)} aria-label="Gauche">
+              <ChevronLeft size={22} />
+            </Button>
+            <Button className="magtris-ctrl" onClick={rotate} aria-label="Tourner">
+              <RotateCw size={20} />
+            </Button>
+            <Button className="magtris-ctrl" onClick={() => move(1)} aria-label="Droite">
+              <ChevronRight size={22} />
+            </Button>
+            <Button className="magtris-ctrl" onClick={hardDrop} aria-label="Déposer">
+              <ArrowDownToLine size={20} />
+            </Button>
           </div>
         )}
       </div>

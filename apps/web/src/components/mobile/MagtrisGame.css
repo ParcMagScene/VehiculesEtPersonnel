@@ -25,6 +25,11 @@
   font-size: 1.15rem;
 }
 
+.magtris-play-title strong,
+.magtris-play-title span {
+  display: block;
+}
+
 .magtris-head p,
 .magtris-play-title span {
   margin: 2px 0 0;
@@ -81,6 +86,11 @@
 
 .magtris-level.locked {
   opacity: 0.55;
+}
+
+.magtris-level strong,
+.magtris-level span {
+  display: block;
 }
 
 .magtris-level strong {
@@ -162,6 +172,7 @@
 }
 
 .magtris-board-wrap {
+  position: relative;
   display: flex;
   justify-content: center;
 }
@@ -170,7 +181,9 @@
   display: grid;
   gap: 2px;
   width: 100%;
-  max-width: 340px;
+  /* Le plateau garde 10 à 16 lignes : on le limite pour que les
+     commandes et le résultat tiennent dans l'écran. */
+  max-width: min(320px, 33dvh);
   padding: var(--space-2);
   border: 1px solid var(--theme-border-light);
   border-radius: var(--radius-md);
@@ -180,7 +193,8 @@
 .magtris-board .cell {
   aspect-ratio: 1;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--theme-bg) 70%, transparent);
+  /* Case vide visible : sans elle, la grille de chargement est invisible. */
+  background: color-mix(in srgb, #94a3b8 14%, transparent);
 }
 
 .magtris-board .cell.filled {
@@ -238,13 +252,16 @@
 }
 
 .magtris-result {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--theme-border-light);
   border-radius: var(--radius-md);
-  background: var(--theme-bg-darker);
+  background: color-mix(in srgb, #0b1220 92%, transparent);
   text-align: center;
 }
 

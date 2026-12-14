@@ -140,14 +140,17 @@ Quatre interrupteurs par caméra, appliqués sans redémarrage :
 |--------------|-------------------|--------------------------|
 | Enregistrement | `record_enabled` | L'archive MediaMTX de la caméra ne tourne plus ; le chemin reste en lecture seule |
 | Personnes | `person_detect_enabled` | Plus de détection de personnes, donc plus d'événement |
-| Plaques | `plate_detect_enabled` | Plus de lecture de plaques |
+| Plaques | `plate_detect_enabled` | Plus de lecture de plaques, ni sur l'image d'un événement de personne, ni sur l'image prise toutes les 15 s |
 | Notifications | `alert_notify_enabled` | Les lectures restent rangées, aucune alerte n'est créée |
 
 Défaut : les quatre à 1. Les colonnes viennent de
 `apps/api/migrations/video-surveillance-v1.js`. Les helpers
-`surveillanceFlags`, `cameraAnalysable`, `cameraRecords` et `cameraNotifies`
-sont dans `apps/api/videoSurveillance.js` ; ils portent les garde-fous de
-l'archive, de l'analyse et des alertes.
+`surveillanceFlags`, `cameraAnalysable`, `cameraRecords`, `cameraNotifies`,
+`cameraReadsPlates` et `cameraDetectsPersons` sont dans
+`apps/api/videoSurveillance.js` ; ils portent les garde-fous de l'archive, de
+l'analyse et des alertes. C'est `eventPlatesEnabled` (dans
+`apps/api/videoLiveWatcher.js`) qui bloque la lecture des plaques d'un
+événement quand « Plaques » est coupé.
 
 Routes (admin, écriture refusée en lecture seule) :
 
@@ -158,8 +161,13 @@ Routes (admin, écriture refusée en lecture seule) :
   `nextPurgeAt` alimente la date de prochaine purge affichée par l'écran.
 - `PUT /api/video/cameras/:id/surveillance` : corps avec tout ou partie des
   quatre drapeaux, réponse `{ success, camera }`. Un réglage
-  d'enregistrement met l'archive à jour ; un réglage de détection recalcule
-  la liste analysée.
+  d'enregistrement met l'archive à jour. Un changement de « Personnes » ou de
+  « Plaques » arrête puis relance la boucle de la caméra : la boucle lit ses
+  interrupteurs au démarrage, donc une boucle laissée en place garderait les
+  anciens. Une caméra réactivée rentre de nouveau dans la liste surveillée.
+  Aucun redémarrage du serveur n'est nécessaire.
+- `PUT /api/video/cameras/:id` : écrit aussi les quatre drapeaux. La même
+  relance de boucle s'applique quand le corps en contient un.
 
 Le second bloc de l'écran règle la conservation des plaques (jours), le
 plafond horaire et le délai anti-doublon des plaques inconnues. Une purge

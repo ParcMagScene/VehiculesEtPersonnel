@@ -86,15 +86,14 @@ const CameraPlanView = ({ cameras = [], proxyAvailable = true }) => {
     if (position && Number.isFinite(position.x)) setFloor(position.floor);
   };
 
-  if (loadError) {
-    return (
-      <div className="camera-plan">
-        <InlineAlert>{loadError}</InlineAlert>
-      </div>
-    );
-  }
+  const unplaced = useMemo(
+    () => cameras.filter((camera) => !Number.isFinite(positions[camera.id]?.x)),
+    [cameras, positions],
+  );
 
-  if (!zones) {
+  // Un plan indisponible ne doit pas cacher les caméras : on dessine le plan
+  // par défaut, avec le message d'erreur au-dessus.
+  if (!zones && !loadError) {
     return (
       <div className="camera-plan camera-plan--loading">
         <Spinner size="lg" />
@@ -123,6 +122,13 @@ const CameraPlanView = ({ cameras = [], proxyAvailable = true }) => {
           Sélectionnez une caméra sur le plan pour la regarder à droite.
         </p>
       </header>
+
+      {loadError && <InlineAlert>{loadError}</InlineAlert>}
+      <p className="camera-plan__count" role="status">
+        {placedOnFloor.length} caméra{placedOnFloor.length !== 1 ? 's' : ''} placée
+        {placedOnFloor.length !== 1 ? 's' : ''} sur cet étage
+        {unplaced.length > 0 ? ` · ${unplaced.length} sans position dans les paramètres` : ''}
+      </p>
 
       <div className="camera-plan__body">
         <div className="camera-plan__canvas" role="group" aria-label="Plan des caméras">
@@ -232,6 +238,7 @@ const CameraPlanView = ({ cameras = [], proxyAvailable = true }) => {
                         {isPlaced
                           ? `${floorList.find((f) => f.id === position.floor)?.label || position.floor} · ${position.angle}°`
                           : 'Hors plan'}
+                        {camera.location ? ` · ${camera.location}` : ''}
                       </span>
                     </span>
                     <span

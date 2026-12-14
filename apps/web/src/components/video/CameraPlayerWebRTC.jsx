@@ -190,6 +190,12 @@ const CameraPlayerWebRTC = ({
         <div className="camera-player__status">
           <span className="camera-player__dot" style={{ backgroundColor: statusColor }} />
           <span className="camera-player__name">{camera?.name || 'Caméra'}</span>
+          {/* L'emplacement vient de la fiche caméra (Paramètres → Caméras vidéo). */}
+          {camera?.location ? (
+            <span className="camera-player__location" title={camera.location}>
+              {camera.location}
+            </span>
+          ) : null}
           <span className="camera-player__status-text">{statusLabel}</span>
         </div>
         <div className="camera-player__actions">

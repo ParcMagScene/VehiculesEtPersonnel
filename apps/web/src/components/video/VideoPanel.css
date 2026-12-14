@@ -273,6 +273,15 @@
   height: 8px;
   border-radius: var(--radius-full);
 }
+.camera-player__location {
+  max-width: 160px;
+  overflow: hidden;
+  font-size: var(--font-xs);
+  color: var(--theme-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .camera-player__name {
   display: block;
   overflow: hidden;

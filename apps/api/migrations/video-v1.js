@@ -363,6 +363,11 @@ export function runVideoMigrations(db) {
   } catch (_) {
     /* ignore */
   }
+
+  // ─── 8. Table des événements du direct ───
+  // Le veilleur IA peut ne pas démarrer (VIDEO_AI_LIVE désactivé).
+  // La route GET /api/video/live-events a besoin de la table dans tous les cas.
+  ensureLiveEventsTable(db);
 }
 
 /** Ajouter une colonne seulement si elle manque (migration idempotente). */

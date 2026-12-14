@@ -16,13 +16,15 @@ export const SURVEILLANCE_FIELDS = [
 
 /**
  * Vrai sauf valeur explicitement fausse. Une colonne absente vaut « activé » :
- * les caméras créées avant ces réglages gardent leur surveillance.
+ * les caméras créées avant ces réglages gardent leur surveillance. Un réglage
+ * vide ne dit rien d'utile : il coupe la surveillance.
  */
 function flagOn(value) {
-  if (value === undefined || value === null || value === '') return true;
+  if (value === undefined || value === null) return true;
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return value !== 0;
   const text = String(value).trim().toLowerCase();
+  if (text === '') return false;
   if (['0', 'false', 'non', 'no', 'off'].includes(text)) return false;
   return true;
 }

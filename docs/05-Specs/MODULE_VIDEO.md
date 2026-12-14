@@ -150,7 +150,9 @@ Défaut : les quatre à 1. Les colonnes viennent de
 `apps/api/videoSurveillance.js` ; ils portent les garde-fous de l'archive, de
 l'analyse et des alertes. C'est `eventPlatesEnabled` (dans
 `apps/api/videoLiveWatcher.js`) qui bloque la lecture des plaques d'un
-événement quand « Plaques » est coupé.
+événement quand « Plaques » est coupé. Une colonne absente vaut 1 : une caméra
+créée avant ces réglages reste surveillée. Un réglage vide (`''`) vaut 0 : il
+coupe la surveillance de ce champ.
 
 Routes (admin, écriture refusée en lecture seule) :
 

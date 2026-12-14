@@ -18,8 +18,14 @@ process.env.MEDIAMTX_API_URL = 'http://127.0.0.1:1';
 process.env.MEDIAMTX_WEBRTC_URL = 'http://127.0.0.1:1';
 
 const { default: db } = await import('../apps/api/database.js');
-const { cameraDetectsPersons, cameraReadsPlates } =
-  await import('../apps/api/videoSurveillance.js');
+const {
+  cameraAnalysable,
+  cameraDetectsPersons,
+  cameraNotifies,
+  cameraReadsPlates,
+  cameraRecords,
+  surveillancePatch,
+} = await import('../apps/api/videoSurveillance.js');
 const { eventPlatesEnabled, refreshCameraWatch, watchIdsAfterFlagChange } =
   await import('../apps/api/videoLiveWatcher.js');
 
@@ -61,6 +67,32 @@ describe('interrupteurs de surveillance', () => {
 
   it('liste inconnue : la camera modifiee est gardee', () => {
     assert.deepEqual(watchIdsAfterFlagChange(null, 2), [2]);
+  });
+
+  it('un reglage vide coupe les quatre interrupteurs', () => {
+    const vide = {
+      record_enabled: '',
+      person_detect_enabled: '',
+      plate_detect_enabled: '',
+      alert_notify_enabled: '',
+    };
+    assert.equal(cameraRecords(vide), false);
+    assert.equal(cameraDetectsPersons(vide), false);
+    assert.equal(cameraReadsPlates(vide), false);
+    assert.equal(cameraNotifies(vide), false);
+    assert.equal(cameraAnalysable(vide), false);
+    // Des espaces seuls comptent aussi comme un reglage vide.
+    assert.equal(cameraReadsPlates({ plate_detect_enabled: '   ' }), false);
+    // Colonne absente : la camera reste surveillee comme avant.
+    assert.equal(cameraAnalysable({}), true);
+  });
+
+  it('un reglage vide est range a 0 en base', () => {
+    assert.deepEqual(
+      surveillancePatch({ plateDetectEnabled: '', personDetectEnabled: '  ' }),
+      { plate_detect_enabled: 0, person_detect_enabled: 0 }
+    );
+    assert.deepEqual(surveillancePatch({ recordEnabled: null }), {});
   });
 
   it('surveillance arretee : rien ne demarre', () => {

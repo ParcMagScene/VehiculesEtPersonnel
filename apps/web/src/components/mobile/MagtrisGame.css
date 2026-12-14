@@ -268,6 +268,8 @@
   padding: var(--space-2);
   border: 2px solid #7c5a34;
   border-radius: 0 0 var(--radius-md) var(--radius-md);
+  /* Les éléments arrivent de l'extérieur : on les voit entrer. */
+  overflow: hidden;
   background:
     repeating-linear-gradient(
       90deg,
@@ -309,6 +311,7 @@
 }
 
 .magtris-quai-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -346,6 +349,126 @@
 
 .magtris-tech-figure {
   animation: magtris-push 1.6s ease-in-out infinite;
+}
+
+/* Le bras pousse l'élément, comme sur un quai de chargement. */
+.magtris-tech-arm {
+  animation: magtris-arm 1.3s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 6.4px 12px;
+}
+
+/* Technicien qui apporte un élément depuis l'extérieur du quai. */
+.magtris-porter {
+  position: absolute;
+  bottom: 8px;
+  width: 12px;
+  height: 30px;
+  pointer-events: none;
+}
+
+.from-left .magtris-porter {
+  left: -13px;
+}
+
+.from-right .magtris-porter {
+  right: -13px;
+  transform: scaleX(-1);
+}
+
+.from-front .magtris-porter {
+  left: 50%;
+  bottom: -13px;
+  margin-left: -6px;
+}
+
+.magtris-porter-walk {
+  animation: magtris-walk 320ms ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: center bottom;
+}
+
+/* L'élément entre dans le quai avec son porteur. */
+.magtris-quai-item.is-arriving.from-left {
+  animation: magtris-arrive-left 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.magtris-quai-item.is-arriving.from-right {
+  animation: magtris-arrive-right 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.magtris-quai-item.is-arriving.from-front {
+  animation: magtris-arrive-front 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes magtris-arrive-left {
+  0% {
+    transform: translateX(-170%);
+    opacity: 0.2;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes magtris-arrive-right {
+  0% {
+    transform: translateX(170%);
+    opacity: 0.2;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes magtris-arrive-front {
+  0% {
+    transform: translateY(150%);
+    opacity: 0.2;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes magtris-arm {
+  0%,
+  100% {
+    transform: rotate(-10deg);
+  }
+
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes magtris-walk {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+
+  50% {
+    transform: translateY(-1.2px) rotate(3deg);
+  }
 }
 
 .magtris-tech--right .magtris-tech-figure {
@@ -442,6 +565,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .magtris-tech-figure,
+  .magtris-tech-arm,
+  .magtris-porter-walk,
+  .magtris-quai-item.is-arriving,
   .magtris-driver,
   .magtris-driver-foot,
   .magtris-bubble,

@@ -27,7 +27,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/design-system';
 
@@ -387,6 +387,48 @@ function RearDoors() {
   );
 }
 
+/** Un technicien vu de dessus : casque jaune, dos vert, bras qui pousse. */
+function WorkerFigure({ x = 0, delay = 0 }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <g className="magtris-tech-figure" style={{ animationDelay: `${delay}s` }}>
+        <line
+          className="magtris-tech-arm"
+          x1="6.4"
+          y1="12"
+          x2="10.4"
+          y2="13.4"
+          stroke="#22c55e"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+        />
+        <circle cx="4.6" cy="5" r="3.2" fill="#fcd34d" />
+        <rect x="2" y="8.4" width="5.4" height="12" rx="2" fill="#22c55e" />
+        <line
+          x1="3.2"
+          y1="20"
+          x2="2.6"
+          y2="30"
+          stroke="#cbd5e1"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <line
+          x1="6.2"
+          y1="20"
+          x2="7"
+          y2="30"
+          stroke="#cbd5e1"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <rect x="1.2" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
+        <rect x="5.8" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
+      </g>
+    </g>
+  );
+}
+
 /** Techniciens du quai : ils poussent les éléments vers le véhicule. */
 function Technicians({ side }) {
   return (
@@ -396,34 +438,40 @@ function Technicians({ side }) {
       preserveAspectRatio="xMidYMax meet"
       aria-hidden="true"
     >
-      {[0, 11].map((offset, index) => (
-        <g key={offset} transform={`translate(${offset} 0)`}>
-          <g className="magtris-tech-figure" style={{ animationDelay: `${index * 0.4}s` }}>
-            <circle cx="4.6" cy="5" r="3.2" fill="#fcd34d" />
-            <rect x="2" y="8.4" width="5.4" height="12" rx="2" fill="#22c55e" />
-            <line
-              x1="3.2"
-              y1="20"
-              x2="2.6"
-              y2="30"
-              stroke="#cbd5e1"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-            <line
-              x1="6.2"
-              y1="20"
-              x2="7"
-              y2="30"
-              stroke="#cbd5e1"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-            <rect x="1.2" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
-            <rect x="5.8" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
-          </g>
-        </g>
-      ))}
+      <WorkerFigure x={0} delay={0} />
+      <WorkerFigure x={11} delay={0.45} />
+    </svg>
+  );
+}
+
+/** Technicien qui apporte un élément depuis l'extérieur du quai. */
+function Porter() {
+  return (
+    <svg className="magtris-porter" viewBox="0 0 14 34" aria-hidden="true">
+      <g className="magtris-porter-walk">
+        <circle cx="5" cy="4" r="2.8" fill="#fcd34d" />
+        <rect x="2.6" y="7" width="5" height="11" rx="2" fill="#22c55e" />
+        <line
+          x1="3.8"
+          y1="18"
+          x2="3"
+          y2="27"
+          stroke="#cbd5e1"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <line
+          x1="6.4"
+          y1="18"
+          x2="7.4"
+          y2="27"
+          stroke="#cbd5e1"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <rect x="1.4" y="27" width="4.4" height="1.8" rx="0.9" fill="#94a3b8" />
+        <rect x="6" y="27" width="4.4" height="1.8" rx="0.9" fill="#94a3b8" />
+      </g>
     </svg>
   );
 }
@@ -449,6 +497,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [deadline, setDeadline] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
   const [bubble, setBubble] = useState('');
+  const [carry, setCarry] = useState(null);
 
   // Duel
   const [match, setMatch] = useState(null);
@@ -466,6 +515,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const lockRef = useRef(null);
   const endGameRef = useRef(null);
   const lastLockedRef = useRef(null);
+  const quaiUids = useRef([]);
   const scoreRef = useRef(0);
   const rowsRef = useRef(0);
   const statusRef = useRef('idle');
@@ -747,6 +797,19 @@ function MagtrisGame({ currentUser, onBack }) {
       setBubble('');
     };
   }, [status]);
+
+  // ─── Un technicien apporte le nouvel élément depuis l'extérieur ──
+  useLayoutEffect(() => {
+    const previous = quaiUids.current;
+    quaiUids.current = quai.map((element) => element.uid);
+    if (status !== 'playing' || previous.length === 0) return undefined;
+    const index = quai.findIndex((element, position) => previous[position] !== element.uid);
+    if (index === -1) return undefined;
+    const side = index === 0 ? 'left' : index === quai.length - 1 ? 'right' : 'front';
+    setCarry({ index, side });
+    const timer = setTimeout(() => setCarry(null), 1300);
+    return () => clearTimeout(timer);
+  }, [quai, status]);
 
   // ─── Compte à rebours avant le départ ───────────────────────────
   useEffect(() => {
@@ -1136,12 +1199,15 @@ function MagtrisGame({ currentUser, onBack }) {
                 <button
                   key={element.uid}
                   type="button"
-                  className="magtris-quai-item"
+                  className={`magtris-quai-item ${
+                    carry && carry.index === index ? `is-arriving from-${carry.side}` : ''
+                  }`}
                   onClick={() => chooseFromQuai(index)}
                   disabled={!running || Boolean(piece)}
                   aria-label={`Charger ${element.label}`}
                 >
                   <QuaiPreview piece={element} />
+                  {carry && carry.index === index && <Porter />}
                 </button>
               ))}
             </div>

@@ -14,11 +14,7 @@ function MagtrisLocked({ onBack, backLabel = 'Retour' }) {
   return (
     <div className="magtris-locked">
       <Lock size={32} />
-      <h2>Jeu Magtris</h2>
-      <p>
-        Ce jeu est réservé aux administrateurs. Un administrateur peut l’ouvrir à tous depuis les
-        paramètres d’eMag.
-      </p>
+      <h2>Bientôt !</h2>
       <Button onClick={onBack}>{backLabel}</Button>
     </div>
   );

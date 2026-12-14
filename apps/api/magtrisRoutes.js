@@ -90,7 +90,7 @@ const DEFAULT_SETTINGS = {
     "C'est comme ça que je bossais la dernière fois qu'on m'a viré…",
     'Dépêchez-vous bande de feignasses !',
   ],
-  options: { gravityMs: 750, extraSeconds: 0 },
+  options: { gravityMs: 750, extraSeconds: 0, publicAccess: false },
 };
 
 /** Lit les reglages ; les valeurs manquantes prennent celles par defaut. */
@@ -118,6 +118,23 @@ function writeSettings(settings) {
   ).run(JSON.stringify(settings));
 }
 
+/** Vrai si l'utilisateur connecte est administrateur. */
+function isAdminUser(req) {
+  if (req.user?.isAdmin) return true;
+  const row = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(req.user?.id);
+  return Boolean(row && row.is_admin);
+}
+
+/**
+ * Le jeu est reserve aux administrateurs par defaut. Les parametres
+ * peuvent l'ouvrir a tous les utilisateurs (options.publicAccess).
+ */
+function requireGameAccess(req, res, next) {
+  if (isAdminUser(req)) return next();
+  if (readSettings().options.publicAccess) return next();
+  return res.status(403).json({ error: 'Jeu reserve aux administrateurs' });
+}
+
 export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   // ─── Reglages du jeu : phrases du conducteur et options ───
   app.get('/api/magtris/settings', authenticateToken, (req, res) => {
@@ -143,6 +160,9 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
       if (Number.isFinite(gravity)) options.gravityMs = Math.min(2000, Math.max(300, gravity));
       const extra = Number.parseInt(body.options.extraSeconds, 10);
       if (Number.isFinite(extra)) options.extraSeconds = Math.min(180, Math.max(-60, extra));
+      if (typeof body.options.publicAccess === 'boolean') {
+        options.publicAccess = body.options.publicAccess;
+      }
     }
 
     const settings = { phrases, options };
@@ -150,7 +170,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     res.json({ settings });
   });
   // ─── État du joueur : scores, véhicules terminés, déblocage ───
-  app.get('/api/magtris/state', authenticateToken, (req, res) => {
+  app.get('/api/magtris/state', authenticateToken, requireGameAccess, (req, res) => {
     const state = playerState(req.user.id);
     const recent = db
       .prepare(
@@ -168,7 +188,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Fin de partie : enregistrement automatique ───
-  app.post('/api/magtris/scores', authenticateToken, (req, res) => {
+  app.post('/api/magtris/scores', authenticateToken, requireGameAccess, (req, res) => {
     const level = levelOf(req.body?.level);
     if (!level) return res.status(400).json({ error: 'Véhicule inconnu' });
 
@@ -192,7 +212,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Meilleurs scores, tous utilisateurs ───
-  app.get('/api/magtris/leaderboard', authenticateToken, (req, res) => {
+  app.get('/api/magtris/leaderboard', authenticateToken, requireGameAccess, (req, res) => {
     const leaderboard = {};
     MAGTRIS_LEVELS.forEach((level) => {
       leaderboard[level.id] = db
@@ -208,7 +228,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Joueurs qu'on peut inviter ───
-  app.get('/api/magtris/players', authenticateToken, (req, res) => {
+  app.get('/api/magtris/players', authenticateToken, requireGameAccess, (req, res) => {
     const players = db
       .prepare(
         `SELECT id, COALESCE(NULLIF(name, ''), email) AS name FROM users
@@ -219,7 +239,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Créer un duel ───
-  app.post('/api/magtris/matches', authenticateToken, (req, res) => {
+  app.post('/api/magtris/matches', authenticateToken, requireGameAccess, (req, res) => {
     const level = levelOf(req.body?.level);
     const opponentId = Number.parseInt(req.body?.opponentId, 10);
     if (!level) return res.status(400).json({ error: 'Véhicule inconnu' });
@@ -252,7 +272,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Duels en attente ou en cours pour moi ───
-  app.get('/api/magtris/matches', authenticateToken, (req, res) => {
+  app.get('/api/magtris/matches', authenticateToken, requireGameAccess, (req, res) => {
     const rows = db
       .prepare(
         `SELECT * FROM magtris_matches
@@ -264,7 +284,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Accepter l'invitation ───
-  app.post('/api/magtris/matches/:id/accept', authenticateToken, (req, res) => {
+  app.post('/api/magtris/matches/:id/accept', authenticateToken, requireGameAccess, (req, res) => {
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
     if (!match) return res.status(404).json({ error: 'Duel introuvable' });
     if (match.status !== 'pending') return res.status(409).json({ error: 'Duel déjà lancé' });
@@ -282,44 +302,48 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Progression : lignes chargées ───
-  app.post('/api/magtris/matches/:id/progress', authenticateToken, (req, res) => {
-    const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
-    if (!match) return res.status(404).json({ error: 'Duel introuvable' });
-    if (match.status !== 'playing') return res.status(409).json({ error: 'Duel non lancé' });
+  app.post(
+    '/api/magtris/matches/:id/progress',
+    authenticateToken,
+    requireGameAccess,
+    (req, res) => {
+      const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
+      if (!match) return res.status(404).json({ error: 'Duel introuvable' });
+      if (match.status !== 'playing') return res.status(409).json({ error: 'Duel non lancé' });
 
-    const isHost = match.host_id === req.user.id;
-    const isGuest = match.guest_id === req.user.id;
-    if (!isHost && !isGuest) return res.status(403).json({ error: 'Duel réservé aux joueurs' });
+      const isHost = match.host_id === req.user.id;
+      const isGuest = match.guest_id === req.user.id;
+      if (!isHost && !isGuest) return res.status(403).json({ error: 'Duel réservé aux joueurs' });
 
-    const level = levelOf(match.level);
-    const rows = toInt(req.body?.rowsLoaded, level ? level.target : 0);
-    const done = Boolean(level) && rows >= level.target;
+      const level = levelOf(match.level);
+      const rows = toInt(req.body?.rowsLoaded, level ? level.target : 0);
+      const done = Boolean(level) && rows >= level.target;
 
-    if (isHost) {
-      db.prepare(
-        'UPDATE magtris_matches SET host_rows = MAX(host_rows, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-      ).run(rows, match.id);
-    } else {
-      db.prepare(
-        'UPDATE magtris_matches SET guest_rows = MAX(guest_rows, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-      ).run(rows, match.id);
-    }
+      if (isHost) {
+        db.prepare(
+          'UPDATE magtris_matches SET host_rows = MAX(host_rows, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        ).run(rows, match.id);
+      } else {
+        db.prepare(
+          'UPDATE magtris_matches SET guest_rows = MAX(guest_rows, ?), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        ).run(rows, match.id);
+      }
 
-    if (done) {
-      db.prepare("UPDATE magtris_matches SET status = 'finished', winner_id = ? WHERE id = ?").run(
-        req.user.id,
-        match.id,
-      );
-      logger.info(`🏁 Magtris : duel ${match.id} gagné par ${req.user.id}`);
-    }
+      if (done) {
+        db.prepare(
+          "UPDATE magtris_matches SET status = 'finished', winner_id = ? WHERE id = ?",
+        ).run(req.user.id, match.id);
+        logger.info(`🏁 Magtris : duel ${match.id} gagné par ${req.user.id}`);
+      }
 
-    res.json({
-      match: matchView(db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(match.id)),
-    });
-  });
+      res.json({
+        match: matchView(db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(match.id)),
+      });
+    },
+  );
 
   // ─── État d'un duel (sondage) ───
-  app.get('/api/magtris/matches/:id', authenticateToken, (req, res) => {
+  app.get('/api/magtris/matches/:id', authenticateToken, requireGameAccess, (req, res) => {
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
     if (!match) return res.status(404).json({ error: 'Duel introuvable' });
     if (match.host_id !== req.user.id && match.guest_id !== req.user.id) {
@@ -329,7 +353,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // ─── Annuler ou abandonner ───
-  app.post('/api/magtris/matches/:id/cancel', authenticateToken, (req, res) => {
+  app.post('/api/magtris/matches/:id/cancel', authenticateToken, requireGameAccess, (req, res) => {
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
     if (!match) return res.status(404).json({ error: 'Duel introuvable' });
     if (match.host_id !== req.user.id && match.guest_id !== req.user.id) {

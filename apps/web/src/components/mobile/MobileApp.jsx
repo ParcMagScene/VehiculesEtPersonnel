@@ -68,6 +68,8 @@ function MobileScreenFallback() {
 function MobileApp({ onSwitchToDesktop }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
+  // Magtris : ouvert a tous seulement si les parametres le disent.
+  const [magtrisPublic, setMagtrisPublic] = useState(false);
   const {
     currentScreen,
     qrUid: routerQrUid,
@@ -357,6 +359,23 @@ function MobileApp({ onSwitchToDesktop }) {
     setCurrentUser(user);
   };
 
+  // Magtris : ouvert a tous seulement si les parametres le disent.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let cancelled = false;
+    api
+      .request('/magtris/settings')
+      .then((data) => {
+        if (!cancelled) setMagtrisPublic(Boolean(data?.settings?.options?.publicAccess));
+      })
+      .catch(() => {
+        /* pas de reglages : la tuile reste cachee */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
   // Charge les réglages du compte à la connexion.
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -635,6 +654,7 @@ function MobileApp({ onSwitchToDesktop }) {
             maintenances={maintenances}
             onNavigate={setCurrentScreen}
             currentUser={currentUser}
+            magtrisPublic={magtrisPublic}
           />
         )}
 

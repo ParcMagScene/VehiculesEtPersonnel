@@ -39,7 +39,7 @@ export const DESKTOP_MODULES = [
   { id: 'annuaire', label: 'Annuaire', icon: Building2 },
   { id: 'video', label: 'Vidéo', icon: Video, adminOnly: true },
   { id: 'controles', label: 'Contrôles', icon: ShieldCheck },
-  { id: 'magtris', label: 'Magtris', icon: Gamepad2 },
+  { id: 'magtris', label: 'Magtris', icon: Gamepad2, adminOnly: true, publicFlag: 'magtrisPublic' },
 ];
 
 /**
@@ -54,7 +54,11 @@ export const ALLOWED_MODULES = new Set([...DESKTOP_MODULES.map((m) => m.id), 'so
  * dont les routes répondent 403.
  */
 export function isModuleAllowed(module, user) {
-  return !module?.adminOnly || Boolean(user?.isAdmin);
+  if (!module?.adminOnly) return true;
+  if (user?.isAdmin) return true;
+  // Un module admin-only peut etre ouvert a tous depuis les parametres
+  // (Magtris : options.publicAccess).
+  return Boolean(module.publicFlag && user?.[module.publicFlag]);
 }
 
 /**

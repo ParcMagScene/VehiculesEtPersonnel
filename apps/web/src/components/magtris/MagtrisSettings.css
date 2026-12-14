@@ -114,6 +114,19 @@
   font-size: 0.85rem;
 }
 
+.magtris-settings-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.magtris-settings-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--theme-primary, #3b82f6);
+}
+
 .magtris-settings-actions {
   display: flex;
   gap: 8px;

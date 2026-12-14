@@ -117,6 +117,29 @@ function AppContent() {
     updatePreferences,
   } = useAuth();
 
+  // Magtris : le jeu est reserve aux administrateurs, sauf si les
+  // parametres l'ouvrent a tous. Le drapeau vient de l'API.
+  const [magtrisPublic, setMagtrisPublic] = useState(false);
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let cancelled = false;
+    api
+      .request('/magtris/settings')
+      .then((data) => {
+        if (!cancelled) setMagtrisPublic(Boolean(data?.settings?.options?.publicAccess));
+      })
+      .catch(() => {
+        /* pas de reglages : le jeu reste reserve aux admins */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+  const moduleUser = useMemo(
+    () => (currentUser ? { ...currentUser, magtrisPublic } : currentUser),
+    [currentUser, magtrisPublic],
+  );
+
   // ═══ Silent Refresh (renouvellement automatique du token JWT) ═══
   useSilentRefresh(isAuthenticated, updateUser);
 
@@ -197,12 +220,12 @@ function AppContent() {
   // Un accès direct à un module admin-only (?module=video) est ramené au module
   // par défaut dès que le profil est connu, plutôt que d'afficher un panneau vide.
   useEffect(() => {
-    if (!currentUser) return;
+    if (!moduleUser) return;
     const activeModuleConfig = DESKTOP_MODULES.find((m) => m.id === activeModule);
-    if (activeModuleConfig && !isModuleAllowed(activeModuleConfig, currentUser)) {
+    if (activeModuleConfig && !isModuleAllowed(activeModuleConfig, moduleUser)) {
       setActiveModule(DEFAULT_MODULE);
     }
-  }, [currentUser, activeModule, setActiveModule]);
+  }, [moduleUser, activeModule, setActiveModule]);
 
   // [Sprint B] Miroir localStorage (utile si l'utilisateur ouvre un nouvel onglet
   // depuis un bookmark sans search param). N'est PLUS la source de vérité.
@@ -659,7 +682,7 @@ function AppContent() {
       setMaintenanceToEdit(maintenanceId);
     },
     onScheduleMaintenance: handleScheduleMaintenance,
-    currentUser,
+    currentUser: moduleUser,
     onLogout: logout,
     onUserUpdate: updateUser,
     onUpdateMaintenance: data.handleUpdateIntervention,
@@ -705,7 +728,7 @@ function AppContent() {
                 currentDate={currentDate}
                 setCurrentDate={setCurrentDate}
                 data={data}
-                currentUser={currentUser}
+                currentUser={moduleUser}
                 stockSubTab={stockSubTab}
                 setStockSubTab={setStockSubTab}
                 allGoogleEvents={allGoogleEvents}
@@ -782,7 +805,7 @@ function AppContent() {
                   globalAffaireDialog={globalAffaireDialog}
                   setGlobalAffaireDialog={setGlobalAffaireDialog}
                   data={data}
-                  currentUser={currentUser}
+                  currentUser={moduleUser}
                   handleRequestMaintenance={handleRequestMaintenance}
                   handleReportBreakdown={handleReportBreakdown}
                   handleScheduleMaintenance={handleScheduleMaintenance}

@@ -35,6 +35,7 @@ function MagtrisSettings() {
   const [phrases, setPhrases] = useState(DEFAULT_PHRASES);
   const [gravityMs, setGravityMs] = useState(750);
   const [extraSeconds, setExtraSeconds] = useState(0);
+  const [publicAccess, setPublicAccess] = useState(false);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -51,6 +52,7 @@ function MagtrisSettings() {
         setPhrases(settings.phrases?.length ? settings.phrases : DEFAULT_PHRASES);
         setGravityMs(settings.options?.gravityMs ?? 750);
         setExtraSeconds(settings.options?.extraSeconds ?? 0);
+        setPublicAccess(Boolean(settings.options?.publicAccess));
       }
       setError('');
     } catch {
@@ -84,13 +86,14 @@ function MagtrisSettings() {
     try {
       const data = await api.request('/magtris/settings', {
         method: 'PUT',
-        body: JSON.stringify({ phrases, options: { gravityMs, extraSeconds } }),
+        body: JSON.stringify({ phrases, options: { gravityMs, extraSeconds, publicAccess } }),
       });
       const settings = data?.settings;
       if (settings) {
         setPhrases(settings.phrases?.length ? settings.phrases : phrases);
         setGravityMs(settings.options?.gravityMs ?? gravityMs);
         setExtraSeconds(settings.options?.extraSeconds ?? extraSeconds);
+        setPublicAccess(Boolean(settings.options?.publicAccess));
       }
       setMessage('Réglages enregistrés.');
     } catch (err) {
@@ -149,6 +152,21 @@ function MagtrisSettings() {
             <Plus size={14} /> Ajouter
           </Button>
         </div>
+      </section>
+
+      <section className="magtris-settings-block">
+        <h4>Accès au jeu</h4>
+        <label className="magtris-settings-check">
+          <input
+            type="checkbox"
+            checked={publicAccess}
+            onChange={(event) => setPublicAccess(event.target.checked)}
+          />
+          <span>Accessible à tous les utilisateurs</span>
+        </label>
+        <p className="magtris-settings-hint">
+          Décoché, le jeu n’apparaît que pour les administrateurs.
+        </p>
       </section>
 
       <section className="magtris-settings-block">

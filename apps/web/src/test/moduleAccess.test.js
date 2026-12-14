@@ -34,6 +34,15 @@ describe('accès aux modules', () => {
     expect(next.indexOf('video')).toBeGreaterThan(next.indexOf('controles'));
   });
 
+  it('cache Magtris aux utilisateurs sauf si les paramètres l’ouvrent', () => {
+    const magtris = DESKTOP_MODULES.find((m) => m.id === 'magtris');
+
+    expect(isModuleAllowed(magtris, { isAdmin: false })).toBe(false);
+    expect(isModuleAllowed(magtris, null)).toBe(false);
+    expect(isModuleAllowed(magtris, { isAdmin: true })).toBe(true);
+    expect(isModuleAllowed(magtris, { isAdmin: false, magtrisPublic: true })).toBe(true);
+  });
+
   it('ne déplace pas un onglet admin-only pour un utilisateur standard', () => {
     const order = DESKTOP_MODULES.map((m) => m.id);
 

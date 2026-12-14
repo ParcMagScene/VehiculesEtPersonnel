@@ -395,6 +395,38 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     },
   );
 
+  // ─── Historique des duels terminés ───
+  app.get('/api/magtris/matches/history', authenticateToken, requireGameAccess, (req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT * FROM magtris_matches
+         WHERE status = 'finished' AND (host_id = ? OR guest_id = ?)
+         ORDER BY updated_at DESC, id DESC LIMIT 20`,
+      )
+      .all(req.user.id, req.user.id);
+
+    res.json({
+      matches: rows.map((match) => {
+        const isHost = match.host_id === req.user.id;
+        const opponentId = isHost ? match.guest_id : match.host_id;
+        const level = levelOf(match.level);
+        return {
+          id: match.id,
+          level: match.level,
+          levelLabel: level ? level.label : match.level,
+          target: level ? level.target : 0,
+          opponentId,
+          opponentName: opponentId ? userName(opponentId) : 'Adversaire',
+          winnerId: match.winner_id,
+          won: match.winner_id === req.user.id,
+          myRows: isHost ? match.host_rows : match.guest_rows,
+          theirRows: isHost ? match.guest_rows : match.host_rows,
+          playedAt: match.updated_at || match.created_at,
+        };
+      }),
+    });
+  });
+
   // ─── État d'un duel (sondage) ───
   app.get('/api/magtris/matches/:id', authenticateToken, requireGameAccess, (req, res) => {
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);

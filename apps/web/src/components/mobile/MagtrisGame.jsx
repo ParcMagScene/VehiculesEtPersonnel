@@ -21,9 +21,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  History,
   Lock,
   Pause,
   Play,
+  Repeat,
   RotateCw,
   Trophy,
   Users,
@@ -85,6 +87,13 @@ const formatTime = (seconds) => {
   const minutes = Math.floor(safe / 60);
   const rest = safe % 60;
   return `${minutes}:${String(rest).padStart(2, '0')}`;
+};
+
+/** « 2026-12-14 08:00:00 » (UTC) → « 14/12/2026 ». */
+const formatDay = (value) => {
+  const ms = Date.parse(String(value || '').replace(' ', 'T') + 'Z');
+  if (!Number.isFinite(ms)) return '';
+  return new Date(ms).toLocaleDateString('fr-FR');
 };
 
 /**
@@ -550,6 +559,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [opponentId, setOpponentId] = useState('');
   const [battleLevel, setBattleLevel] = useState('vl');
   const [battleResult, setBattleResult] = useState(null);
+  const [duelHistory, setDuelHistory] = useState([]);
   const [inviteNow, setInviteNow] = useState(() => Date.now());
   const [resumeMatch, setResumeMatch] = useState(null);
   const [savedSolo, setSavedSolo] = useState(null);
@@ -1113,6 +1123,38 @@ function MagtrisGame({ currentUser, onBack }) {
     }
   }, [myId]);
 
+  // ─── Historique des duels et revanche ───────────────────────────
+  const openHistory = useCallback(async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api.request('/magtris/matches/history');
+      setDuelHistory(data.matches || []);
+      setScreen('battle-history');
+    } catch {
+      setError('Historique indisponible.');
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const rematch = useCallback(async (item) => {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api.request('/magtris/matches', {
+        method: 'POST',
+        body: JSON.stringify({ opponentId: item.opponentId, level: item.level }),
+      });
+      setMatch(data.match);
+      setScreen('battle-wait');
+    } catch (error_) {
+      setError(error_?.message || 'Revanche refusée. Un duel est peut-être déjà en cours.');
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   // ─── Vue du véhicule ────────────────────────────────────────────
   const displayBoard = useMemo(() => {
     if (!board) return [];
@@ -1251,6 +1293,9 @@ function MagtrisGame({ currentUser, onBack }) {
           </Button>
           <Button className="magtris-btn" onClick={openInvites} disabled={busy}>
             <Users size={16} /> Mes invitations
+          </Button>
+          <Button className="magtris-btn" onClick={openHistory} disabled={busy}>
+            <History size={16} /> Historique des duels
           </Button>
           <Button className="magtris-btn" onClick={openLeaderboard} disabled={busy}>
             <Trophy size={16} /> Classement
@@ -1663,6 +1708,52 @@ function MagtrisGame({ currentUser, onBack }) {
             Menu
           </Button>
         </div>
+      </div>
+    );
+  }
+
+  // ─── Historique des duels ───────────────────────────────────────
+  if (screen === 'battle-history') {
+    return (
+      <div className="magtris">
+        <header className="magtris-head">
+          <Button variant="ghost" className="magtris-back" onClick={goHome} aria-label="Menu">
+            <ArrowLeft size={18} />
+          </Button>
+          <div>
+            <h2>Historique des duels</h2>
+            <p>Les duels terminés. Relance une revanche d'un clic.</p>
+          </div>
+        </header>
+
+        {error && <p className="magtris-error">{error}</p>}
+
+        {duelHistory.length === 0 ? (
+          <p className="magtris-empty">Aucun duel terminé pour le moment.</p>
+        ) : (
+          <ul className="magtris-levels">
+            {duelHistory.map((item) => (
+              <li key={item.id} className="magtris-level">
+                <div>
+                  <strong>
+                    {item.won ? 'Gagné' : item.winnerId ? 'Perdu' : 'Annulé'} · {item.opponentName}
+                  </strong>
+                  <span>
+                    {item.levelLabel} · {item.myRows} / {item.target} lignes contre {item.theirRows}{' '}
+                    · {formatDay(item.playedAt)}
+                  </span>
+                </div>
+                <Button className="magtris-revanche" onClick={() => rematch(item)} disabled={busy}>
+                  <Repeat size={14} /> Revanche
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <Button className="magtris-btn" onClick={goHome}>
+          Menu
+        </Button>
       </div>
     );
   }

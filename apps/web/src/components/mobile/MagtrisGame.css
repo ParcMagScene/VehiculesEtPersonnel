@@ -769,3 +769,11 @@
 .magtris-pause-overlay button {
   margin-top: 6px;
 }
+
+/* ─── Historique des duels : résultat et revanche ─────────────────── */
+
+.magtris-revanche {
+  align-self: center;
+  gap: 4px;
+  white-space: nowrap;
+}

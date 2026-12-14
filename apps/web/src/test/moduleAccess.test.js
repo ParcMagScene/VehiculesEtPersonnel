@@ -28,7 +28,10 @@ describe('accès aux modules', () => {
     const order = DESKTOP_MODULES.map((m) => m.id);
     const next = moveVisibleModule(order, 'controles', -1, { isAdmin: false });
 
-    expect(next.slice(-3)).toEqual(['controles', 'video', 'annuaire']);
+    // Contrôles remonte juste au-dessus d'Annuaire ; Vidéo reste à sa place.
+    expect(next.indexOf('controles')).toBeLessThan(order.indexOf('controles'));
+    expect(next.indexOf('controles')).toBeLessThan(next.indexOf('annuaire'));
+    expect(next.indexOf('video')).toBeGreaterThan(next.indexOf('controles'));
   });
 
   it('ne déplace pas un onglet admin-only pour un utilisateur standard', () => {

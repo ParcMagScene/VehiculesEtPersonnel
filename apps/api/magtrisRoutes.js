@@ -79,7 +79,76 @@ function matchView(match) {
   };
 }
 
-export function setupMagtrisRoutes(app, authenticateToken) {
+/** Reglages par defaut du jeu. */
+const DEFAULT_SETTINGS = {
+  phrases: [
+    'Allez ! Hop !',
+    'On se magne !',
+    "Si ça va vite, c'est pas grave !",
+    "J'ai faim…",
+    "C'est pour aujourd'hui ou pour Noël ?",
+    "C'est comme ça que je bossais la dernière fois qu'on m'a viré…",
+    'Dépêchez-vous bande de feignasses !',
+  ],
+  options: { gravityMs: 750, extraSeconds: 0 },
+};
+
+/** Lit les reglages ; les valeurs manquantes prennent celles par defaut. */
+function readSettings() {
+  let stored = {};
+  try {
+    const row = db.prepare('SELECT settings FROM magtris_settings WHERE id = 1').get();
+    if (row && row.settings) stored = JSON.parse(row.settings);
+  } catch {
+    stored = {};
+  }
+  const phrases =
+    Array.isArray(stored.phrases) && stored.phrases.length
+      ? stored.phrases.filter((value) => typeof value === 'string' && value.trim())
+      : DEFAULT_SETTINGS.phrases;
+  const options = { ...DEFAULT_SETTINGS.options, ...(stored.options || {}) };
+  return { phrases, options };
+}
+
+/** Enregistre les reglages (une seule ligne). */
+function writeSettings(settings) {
+  db.prepare(
+    `INSERT INTO magtris_settings (id, settings, updated_at) VALUES (1, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated_at = CURRENT_TIMESTAMP`,
+  ).run(JSON.stringify(settings));
+}
+
+export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
+  // ─── Reglages du jeu : phrases du conducteur et options ───
+  app.get('/api/magtris/settings', authenticateToken, (req, res) => {
+    res.json({ settings: readSettings() });
+  });
+
+  app.put('/api/magtris/settings', authenticateToken, requireAdmin, (req, res) => {
+    const current = readSettings();
+    const body = req.body || {};
+
+    let phrases = current.phrases;
+    if (Array.isArray(body.phrases)) {
+      phrases = body.phrases
+        .map((value) => String(value || '').trim())
+        .filter((value) => value.length > 0 && value.length <= 160)
+        .slice(0, 30);
+      if (phrases.length === 0) phrases = DEFAULT_SETTINGS.phrases;
+    }
+
+    const options = { ...current.options };
+    if (body.options && typeof body.options === 'object') {
+      const gravity = Number.parseInt(body.options.gravityMs, 10);
+      if (Number.isFinite(gravity)) options.gravityMs = Math.min(2000, Math.max(300, gravity));
+      const extra = Number.parseInt(body.options.extraSeconds, 10);
+      if (Number.isFinite(extra)) options.extraSeconds = Math.min(180, Math.max(-60, extra));
+    }
+
+    const settings = { phrases, options };
+    writeSettings(settings);
+    res.json({ settings });
+  });
   // ─── État du joueur : scores, véhicules terminés, déblocage ───
   app.get('/api/magtris/state', authenticateToken, (req, res) => {
     const state = playerState(req.user.id);
@@ -175,13 +244,11 @@ export function setupMagtrisRoutes(app, authenticateToken) {
       .run(level.id, req.user.id, opponentId);
 
     logger.info(`🎮 Magtris : duel ${info.lastInsertRowid} (${level.id}) créé par ${req.user.id}`);
-    res
-      .status(201)
-      .json({
-        match: matchView(
-          db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(info.lastInsertRowid),
-        ),
-      });
+    res.status(201).json({
+      match: matchView(
+        db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(info.lastInsertRowid),
+      ),
+    });
   });
 
   // ─── Duels en attente ou en cours pour moi ───

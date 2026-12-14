@@ -9,6 +9,7 @@ import {
   Download,
   Edit2,
   Fingerprint,
+  Gamepad2,
   Gauge,
   GripVertical,
   Lock,
@@ -63,6 +64,7 @@ const VideoCamerasAdmin = React.lazy(() => import('../video/VideoCamerasAdmin'))
 const SurveillanceSettings = React.lazy(() => import('../video/SurveillanceSettings'));
 const AnnuaireSettings = React.lazy(() => import('../annuaire/AnnuaireSettings'));
 const DashboardTvSettings = React.lazy(() => import('../DisplayDashboard/DashboardTvSettings'));
+const MagtrisSettings = React.lazy(() => import('../magtris/MagtrisSettings'));
 
 import { ACCENT_COLORS, MANAGEMENT_PALETTE, STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -380,6 +382,12 @@ const ManagementPanel = ({
                 label: 'Surveillance vidéo',
                 icon: ScanEye,
                 color: ACCENT_COLORS.violetLight,
+              },
+              {
+                id: 'manage-magtris',
+                label: 'Jeu Magtris',
+                icon: Gamepad2,
+                color: STATUS_COLORS.info,
               },
               // Configuration réservée aux admins : les routes d'écriture du
               // Dashboard TV exigent le rôle admin.
@@ -1452,7 +1460,8 @@ const ManagementPanel = ({
             activeTab === 'manage-equipment' ||
             activeTab === 'manage-stock' ||
             activeTab === 'manage-video' ||
-            activeTab === 'manage-surveillance') && (
+            activeTab === 'manage-surveillance' ||
+            activeTab === 'manage-magtris') && (
             <Suspense fallback={<Spinner size="lg" />}>
               {activeTab === 'manage-annuaire' && <AnnuaireSettings currentUser={currentUser} />}
               {activeTab === 'manage-equipment' && (
@@ -1461,6 +1470,7 @@ const ManagementPanel = ({
               {activeTab === 'manage-stock' && <StockManagement />}
               {activeTab === 'manage-video' && <VideoCamerasAdmin />}
               {activeTab === 'manage-surveillance' && <SurveillanceSettings />}
+              {activeTab === 'manage-magtris' && <MagtrisSettings />}
             </Suspense>
           )}
 

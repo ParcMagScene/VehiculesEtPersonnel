@@ -24,6 +24,7 @@ const AnnuairePanel = lazy(() => import('../annuaire/AnnuairePanel'));
 const VideoPanel = lazy(() => import('../video/VideoPanel'));
 const SonosPanel = lazy(() => import('../sonos/SonosPanel'));
 const ControlsDashboard = lazy(() => import('../controles/ControlsDashboard'));
+const MagtrisGame = lazy(() => import('../mobile/MagtrisGame'));
 
 function ModuleHost({
   activeModule,
@@ -66,9 +67,17 @@ function ModuleHost({
   setShowManagement,
   setVehicleForManagementEdit,
   toast,
+  onOpenModule,
 }) {
   return (
     <>
+      {activeModule === 'magtris' && (
+        <Suspense fallback={<LoadingOverlay label="Chargement du jeu..." />}>
+          <div className="magtris-desktop-wrap">
+            <MagtrisGame currentUser={currentUser} onBack={() => onOpenModule('vehicles')} />
+          </div>
+        </Suspense>
+      )}
       {activeModule === 'vehicles' && (
         <>
           {view === 'planning' ? (

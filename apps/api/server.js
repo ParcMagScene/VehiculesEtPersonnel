@@ -585,7 +585,7 @@ setupSonosRoutes(app, authenticateToken, requireAdmin);
 setupTaskAlertRoutes(app, authenticateToken, requireAdmin);
 
 // Routes Jeu Magtris (scores et duels entre utilisateurs)
-setupMagtrisRoutes(app, authenticateToken);
+setupMagtrisRoutes(app, authenticateToken, requireAdmin);
 
 // Routes Module Annuaire (Clients enrichis, Fournisseurs enrichis, Prestataires, Contacts, Référentiels, Import CSV)
 setupAnnuaireClientsRoutes(app, authenticateToken, requireAdmin);

@@ -51,6 +51,7 @@ import {
 } from '../../utils/magtris';
 
 const GRAVITY_MS = 750;
+const DEFAULT_OPTIONS = { gravityMs: GRAVITY_MS, extraSeconds: 0 };
 const POLL_MS = 2000;
 const URGENT_SECONDS = 20;
 
@@ -498,6 +499,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [timeLeft, setTimeLeft] = useState(0);
   const [bubble, setBubble] = useState('');
   const [carry, setCarry] = useState(null);
+  const [settings, setSettings] = useState({ phrases: DRIVER_LINES, options: DEFAULT_OPTIONS });
 
   // Duel
   const [match, setMatch] = useState(null);
@@ -528,6 +530,8 @@ function MagtrisGame({ currentUser, onBack }) {
 
   const myId = currentUser?.id;
   const unlocked = profile.unlocked || ['vl'];
+  const driverLines = settings.phrases?.length ? settings.phrases : DRIVER_LINES;
+  const gravityMs = settings.options?.gravityMs || GRAVITY_MS;
 
   // ─── Données du joueur ───────────────────────────────────────────
   const loadProfile = useCallback(async () => {
@@ -547,6 +551,27 @@ function MagtrisGame({ currentUser, onBack }) {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  // Réglages du jeu (phrases, vitesse, temps) : ils viennent de l'API et
+  // valent pour tous les joueurs. Les valeurs par défaut servent de repli.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .request('/magtris/settings')
+      .then((data) => {
+        if (cancelled || !data?.settings) return;
+        setSettings({
+          phrases: data.settings.phrases?.length ? data.settings.phrases : DRIVER_LINES,
+          options: { ...DEFAULT_OPTIONS, ...(data.settings.options || {}) },
+        });
+      })
+      .catch(() => {
+        /* les réglages par défaut suffisent */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openPlayers = useCallback(async () => {
     setBusy(true);
@@ -577,25 +602,30 @@ function MagtrisGame({ currentUser, onBack }) {
   }, []);
 
   // ─── Démarrage d'une partie ──────────────────────────────────────
-  const startGame = useCallback((gameLevel, gameMode, activeMatch = null) => {
-    setLevel(gameLevel);
-    setBoard(createBoard(gameLevel.cols, gameLevel.rows));
-    setPiece(null);
-    setQuai(createQuai(QUAI_SIZE));
-    setRowsLoaded(0);
-    setScore(0);
-    setStatus('playing');
-    setMode(gameMode);
-    setSummary(null);
-    setBattleResult(null);
-    lastLockedRef.current = null;
-    setDeadline(Date.now() + gameLevel.timeLimit * 1000);
-    setTimeLeft(gameLevel.timeLimit);
-    if (activeMatch) setMatch(activeMatch);
-    if (!activeMatch) setMatch(null);
-    startedAt.current = Date.now();
-    setScreen(gameMode === 'battle' ? 'battle-play' : 'play');
-  }, []);
+  const startGame = useCallback(
+    (gameLevel, gameMode, activeMatch = null) => {
+      setLevel(gameLevel);
+      setBoard(createBoard(gameLevel.cols, gameLevel.rows));
+      setPiece(null);
+      setQuai(createQuai(QUAI_SIZE));
+      setRowsLoaded(0);
+      setScore(0);
+      setStatus('playing');
+      setMode(gameMode);
+      setSummary(null);
+      setBattleResult(null);
+      lastLockedRef.current = null;
+      // Les réglages peuvent ajouter ou retirer du temps avant le départ.
+      const seconds = Math.max(30, gameLevel.timeLimit + (settings.options?.extraSeconds || 0));
+      setDeadline(Date.now() + seconds * 1000);
+      setTimeLeft(seconds);
+      if (activeMatch) setMatch(activeMatch);
+      if (!activeMatch) setMatch(null);
+      startedAt.current = Date.now();
+      setScreen(gameMode === 'battle' ? 'battle-play' : 'play');
+    },
+    [settings],
+  );
 
   // ─── Envoi de la progression en duel ─────────────────────────────
   const reportProgress = useCallback(async (loaded) => {
@@ -760,9 +790,9 @@ function MagtrisGame({ currentUser, onBack }) {
       } else {
         lockRef.current(current);
       }
-    }, GRAVITY_MS);
+    }, gravityMs);
     return () => clearInterval(timer);
-  }, [status]);
+  }, [gravityMs, status]);
 
   // ─── Le conducteur parle aux techniciens ───────────────────────
   useEffect(() => {
@@ -777,10 +807,10 @@ function MagtrisGame({ currentUser, onBack }) {
     const schedule = () => {
       showTimer = setTimeout(
         () => {
-          let next = Math.floor(Math.random() * DRIVER_LINES.length);
-          if (next === last) next = (next + 1) % DRIVER_LINES.length;
+          let next = Math.floor(Math.random() * driverLines.length);
+          if (next === last) next = (next + 1) % driverLines.length;
           last = next;
-          setBubble(DRIVER_LINES[next]);
+          setBubble(driverLines[next]);
           hideTimer = setTimeout(() => {
             setBubble('');
             schedule();
@@ -796,7 +826,7 @@ function MagtrisGame({ currentUser, onBack }) {
       clearTimeout(hideTimer);
       setBubble('');
     };
-  }, [status]);
+  }, [status, driverLines]);
 
   // ─── Un technicien apporte le nouvel élément depuis l'extérieur ──
   useLayoutEffect(() => {

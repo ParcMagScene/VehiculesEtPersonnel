@@ -41,6 +41,13 @@ export function runMagtrisMigrations(db) {
     db.exec(
       'CREATE INDEX IF NOT EXISTS idx_magtris_matches_status ON magtris_matches (status, guest_id)',
     );
+    // Reglages du jeu : une seule ligne, stockee en JSON.
+    db.exec(`CREATE TABLE IF NOT EXISTS magtris_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      settings TEXT NOT NULL DEFAULT '{}',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+    db.prepare('INSERT OR IGNORE INTO magtris_settings (id, settings) VALUES (1, ?)').run('{}');
   } catch (e) {
     logger.warn('Migration magtris:', e.message);
   }

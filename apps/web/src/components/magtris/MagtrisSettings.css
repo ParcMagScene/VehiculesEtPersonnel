@@ -1,0 +1,127 @@
+/* MagtrisSettings.css — réglages du jeu dans les Paramètres */
+
+.magtris-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+  padding: 4px 8px;
+  color: var(--theme-text);
+}
+
+.magtris-settings-intro {
+  margin: 0;
+  color: var(--theme-text-muted);
+  font-size: 0.85rem;
+}
+
+.magtris-settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--theme-border-light);
+  border-radius: var(--radius-md);
+  background: var(--theme-bg-darker);
+}
+
+.magtris-settings-block h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.magtris-settings-block p {
+  margin: 0;
+  color: var(--theme-text-muted);
+  font-size: 0.8rem;
+}
+
+.magtris-settings-phrases {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.magtris-settings-phrases li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--theme-bg);
+  font-size: 0.85rem;
+}
+
+.magtris-settings-add {
+  display: flex;
+  gap: 8px;
+}
+
+.magtris-settings-input {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--theme-border-light);
+  border-radius: var(--radius-sm);
+  background: var(--theme-bg);
+  color: var(--theme-text);
+  font-size: 0.85rem;
+}
+
+.magtris-settings-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.85rem;
+}
+
+.magtris-settings-field select,
+.magtris-settings-field input {
+  width: 150px;
+  flex: none;
+}
+
+.magtris-settings-field select {
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--theme-border-light);
+  border-radius: var(--radius-sm);
+  background: var(--theme-bg);
+  color: var(--theme-text);
+}
+
+.magtris-settings-hint,
+.magtris-settings-empty {
+  margin: 0;
+  color: var(--theme-text-muted);
+  font-size: 0.78rem;
+}
+
+.magtris-settings-ok {
+  margin: 0;
+  color: #22c55e;
+  font-size: 0.85rem;
+}
+
+.magtris-settings-error {
+  margin: 0;
+  color: #ef4444;
+  font-size: 0.85rem;
+}
+
+.magtris-settings-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Le jeu dans l'interface bureau. */
+.magtris-desktop-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+}

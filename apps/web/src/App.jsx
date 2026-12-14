@@ -699,6 +699,7 @@ function AppContent() {
             <main id="main-content">
               <ModuleHost
                 activeModule={activeModule}
+                onOpenModule={setActiveModule}
                 view={view}
                 setView={setView}
                 currentDate={currentDate}

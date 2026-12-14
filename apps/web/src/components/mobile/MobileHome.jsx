@@ -2,6 +2,7 @@ import './MobileHome.css';
 
 import {
   Briefcase,
+  Camera,
   ClipboardList,
   FileText,
   Map,
@@ -10,6 +11,7 @@ import {
   ShoppingCart,
   Truck,
   Users,
+  Video,
   Wrench,
 } from 'lucide-react';
 
@@ -20,6 +22,7 @@ import { userHasPermission } from '../../utils/permissions';
 function MobileHome({ onNavigate, currentUser }) {
   const canManageEquipment = userHasPermission(currentUser, 'canManageEquipmentMaintenance');
   const canManageCatalog = userHasPermission(currentUser, 'canManageCatalog');
+  const isAdmin = !!currentUser?.isAdmin || currentUser?.role === 'admin';
 
   return (
     <div className="mobile-home">
@@ -97,6 +100,26 @@ function MobileHome({ onNavigate, currentUser }) {
           <Map size={28} />
           <span>Plan</span>
         </Button>
+        {isAdmin && (
+          <Button
+            type="button"
+            className="home-grid-item video"
+            onClick={() => onNavigate('video')}
+          >
+            <Video size={28} />
+            <span>Caméras</span>
+          </Button>
+        )}
+        {isAdmin && (
+          <Button
+            type="button"
+            className="home-grid-item sneaky"
+            onClick={() => onNavigate('sneaky')}
+          >
+            <Camera size={28} />
+            <span>Photo furtive</span>
+          </Button>
+        )}
       </div>
     </div>
   );

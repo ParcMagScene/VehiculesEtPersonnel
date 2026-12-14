@@ -120,6 +120,8 @@ export const MOBILE_ROUTES = {
   location: '/mobile/location',
   sonos: '/mobile/sonos',
   suivi: '/mobile/suivi',
+  video: '/mobile/video',
+  sneaky: '/mobile/sneaky',
 };
 
 /** Index inverse path → screen, calculé une fois au load. */

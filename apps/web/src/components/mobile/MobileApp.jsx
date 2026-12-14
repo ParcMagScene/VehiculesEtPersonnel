@@ -51,6 +51,8 @@ const MobileInventory = lazy(() => import('./MobileInventory'));
 const MobileLocation = lazy(() => import('./MobileLocation'));
 const MobileSonos = lazy(() => import('./MobileSonos'));
 const MobileSuivi = lazy(() => import('./MobileSuivi'));
+const MobileVideo = lazy(() => import('./MobileVideo'));
+const MobileSneakyPhoto = lazy(() => import('./MobileSneakyPhoto'));
 
 const supportsBrowserNotif = typeof window !== 'undefined' && 'Notification' in window;
 
@@ -832,6 +834,18 @@ function MobileApp({ onSwitchToDesktop }) {
               initialDate={routerParams?.date || null}
               initialPersonId={routerParams?.person || null}
             />
+          </Suspense>
+        )}
+
+        {currentScreen === 'video' && (
+          <Suspense fallback={<MobileScreenFallback />}>
+            <MobileVideo currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+          </Suspense>
+        )}
+
+        {currentScreen === 'sneaky' && (
+          <Suspense fallback={<MobileScreenFallback />}>
+            <MobileSneakyPhoto currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
           </Suspense>
         )}
       </main>

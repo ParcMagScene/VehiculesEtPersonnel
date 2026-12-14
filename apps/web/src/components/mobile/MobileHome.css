@@ -77,6 +77,12 @@
 .home-grid-item.suivi {
   color: var(--theme-accent, var(--theme-primary));
 }
+.home-grid-item.video {
+  color: var(--theme-cyan);
+}
+.home-grid-item.sneaky {
+  color: var(--theme-purple-accent);
+}
 
 .module-card {
   background: var(--theme-bg-card);

@@ -16,6 +16,7 @@ import {
 import { Button } from '@/design-system';
 
 import { STATUS } from '../../constants';
+import { availableVehiclesAt } from '../../utils/vehicleAvailability';
 
 function MobileParcDashboard({
   vehicles,
@@ -26,21 +27,13 @@ function MobileParcDashboard({
   onCreateReservation,
   onCreateMaintenance,
 }) {
-  const ownVehicles = vehicles.filter((v) => v.type !== 'location');
   const now = new Date();
 
-  const availableVehicles = ownVehicles.filter((v) => {
-    const hasReservation = reservations.some(
-      (r) => r.vehicleId === v.id && new Date(r.endDate) >= now && new Date(r.date) <= now,
-    );
-    const hasMaintenance = maintenances.some(
-      (m) =>
-        m.vehicleId === v.id &&
-        m.status !== STATUS.COMPLETED &&
-        m.startDate &&
-        new Date(m.endDate || m.startDate) >= now,
-    );
-    return !hasReservation && !hasMaintenance;
+  // Disponible à l'instant de consultation : une réservation du soir ne
+  // rend pas le véhicule indisponible le matin.
+  const availableVehicles = availableVehiclesAt(vehicles, now, {
+    reservations,
+    maintenances,
   }).length;
 
   const activeReservations = reservations.filter((r) => new Date(r.endDate) >= now).length;

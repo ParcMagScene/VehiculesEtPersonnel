@@ -9,6 +9,7 @@ import { Button } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { toThumbUrl } from '../../utils/photoThumb';
+import { isVehicleAvailableAt } from '../../utils/vehicleAvailability';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 
 function MobileAvailability({
@@ -51,8 +52,18 @@ function MobileAvailability({
     return !hasMaintenance;
   };
 
-  // Obtenir les véhicules disponibles pour le jour actuel
-  const availableVehicles = ownVehicles.filter((v) => isVehicleAvailable(v.id, currentDay));
+  // Aujourd'hui, la disponibilité se lit à l'instant de consultation.
+  // Les autres jours restent lus sur la journée entière.
+  const now = new Date();
+  const isToday = startOfDay(now).getTime() === currentDay.getTime();
+
+  const isAvailable = (vehicleId) =>
+    isToday
+      ? isVehicleAvailableAt(vehicleId, now, { reservations, maintenances })
+      : isVehicleAvailable(vehicleId, currentDay);
+
+  // Obtenir les véhicules disponibles
+  const availableVehicles = ownVehicles.filter((v) => isAvailable(v.id));
 
   const goToPreviousDay = () => {
     setCurrentDay(addDays(currentDay, -1));
@@ -65,8 +76,6 @@ function MobileAvailability({
   const goToToday = () => {
     setCurrentDay(startOfDay(new Date()));
   };
-
-  const isToday = startOfDay(new Date()).getTime() === currentDay.getTime();
 
   return (
     <div className="mobile-availability">
@@ -109,11 +118,15 @@ function MobileAvailability({
         </Button>
       )}
 
+      {isToday && (
+        <p className="availability-now">Disponibilités à {format(now, 'HH:mm')}, maintenant</p>
+      )}
+
       {/* Statistiques */}
       <div className="availability-stats">
         <div className="stat available">
           <span className="stat-value">{availableVehicles.length}</span>
-          <span className="stat-label">disponibles</span>
+          <span className="stat-label">{isToday ? 'disponibles maintenant' : 'disponibles'}</span>
         </div>
         <div className="stat total">
           <span className="stat-value">{ownVehicles.length}</span>
@@ -126,7 +139,11 @@ function MobileAvailability({
         {availableVehicles.length === 0 ? (
           <div className="empty-state">
             <Car size={48} />
-            <p>Aucun véhicule disponible ce jour</p>
+            <p>
+              {isToday
+                ? 'Aucun véhicule disponible maintenant'
+                : 'Aucun véhicule disponible ce jour'}
+            </p>
           </div>
         ) : (
           availableVehicles.map((vehicle) => (
@@ -181,7 +198,7 @@ function MobileAvailability({
           <h3>Véhicules occupés ({ownVehicles.length - availableVehicles.length})</h3>
           <div className="unavailable-list">
             {ownVehicles
-              .filter((v) => !isVehicleAvailable(v.id, currentDay))
+              .filter((v) => !isAvailable(v.id))
               .map((vehicle) => {
                 // Trouver la raison
                 const reservation = reservations.find((r) => {

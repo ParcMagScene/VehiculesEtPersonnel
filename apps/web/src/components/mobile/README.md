@@ -28,6 +28,18 @@ Le routing reste **basé sur le hash** (`#/mobile/<screen>`) via [`useMobileRout
 
 L'onglet **Profil** n'est pas un écran : il déclenche l'ouverture du `BottomSheet` existant (thème, palette, déconnexion, bascule desktop) géré par `showUserMenu` dans `MobileApp`.
 
+## Écrans administrateur
+
+Deux tuiles de l'Accueil sont visibles seulement pour un administrateur :
+
+| Tuile         | Écran    | Composant           | Contenu                                    |
+| ------------- | -------- | ------------------- | ------------------------------------------ |
+| Caméras    | `video`  | `MobileVideo`       | Directs WebRTC et enregistrements du jour  |
+| Photo furtive | `sneaky` | `MobileSneakyPhoto` | Envoi, statut et retrait de la photo furtive |
+
+Les deux écrans sont refusés aux autres comptes par l'API. Les routes sont
+déclarées dans `MOBILE_ROUTES` (`/mobile/video`, `/mobile/sneaky`).
+
 ## Surlignage
 
 Le mapping `SCREEN_TO_TAB` dans [`MobileTabBar.jsx`](./MobileTabBar.jsx) détermine quel onglet est mis en évidence selon l'écran courant. Les écrans secondaires accessibles depuis la grille de l'Accueil (réservations, maintenances, affaires, équipement…) sont rattachés à l'onglet **Parc**. Les écrans transverses (tâches, personnel, congés, messagerie, sonos) ne surlignent aucun onglet.

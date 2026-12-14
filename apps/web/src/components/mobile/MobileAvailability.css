@@ -374,3 +374,12 @@
   background: var(--scrollbar-thumb);
   border-radius: var(--scrollbar-radius);
 }
+
+/* Instant de consultation : la journée du jour se lit en direct. */
+.availability-now {
+  margin: 0;
+  padding: 0 var(--space-3);
+  color: var(--theme-text-secondary);
+  font-size: var(--font-sm);
+  text-align: center;
+}

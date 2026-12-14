@@ -1,21 +1,70 @@
 // ═══════════════════════════════════════════════════════════════════
 // magtris.js — Logique du jeu Magtris (chargement de véhicules)
 // ═══════════════════════════════════════════════════════════════════
-// La grille est l'espace de chargement d'un véhicule. Les pièces sont
-// des flight-cases (rectangles) et des poutres alu (longues). Une ligne
-// pleine est chargée et quitte le véhicule. Le niveau est gagné quand le
-// nombre de lignes chargées atteint la capacité du véhicule.
+// La grille est l'espace de chargement d'un véhicule vu de dessus : la
+// cabine est en haut, les portes arrière en bas. Les éléments entrent
+// donc par le bas et montent vers la cabine. Une ligne pleine est
+// chargée et libère la place.
 //
-// Le joueur choisit chaque élément dans un sas (voir `takeFromSas`).
+// Les éléments attendent sur un quai, collé aux portes arrière (voir
+// `createQuai`). Le joueur choisit celui qu'il pousse dans le véhicule.
+// La partie est gagnée quand assez de lignes sont chargées avant le
+// départ du véhicule (`timeLimit`).
+//
 // Aucun accès au DOM : tout est testable.
 
 /** Véhicules jouables, du plus petit au plus grand. */
 export const MAGTRIS_LEVELS = [
-  { id: 'vl', label: 'VL', detail: 'Fourgon 4,20 m', cols: 6, rows: 10, target: 6 },
-  { id: 'vl17', label: 'VL 17 m³', detail: 'Fourgon 3,5 T', cols: 7, rows: 12, target: 8 },
-  { id: 'vl20', label: 'VL 20 m³', detail: 'Grand fourgon', cols: 8, rows: 12, target: 10 },
-  { id: 'porteur', label: 'Porteur 19T', detail: 'Caisse 7,50 m', cols: 9, rows: 14, target: 12 },
-  { id: 'semi', label: 'Semi-remorque', detail: '13,60 m', cols: 10, rows: 16, target: 14 },
+  {
+    id: 'vl',
+    label: 'VL',
+    detail: 'Fourgon 4,20 m',
+    cols: 6,
+    rows: 10,
+    target: 6,
+    timeLimit: 150,
+    cab: 'van',
+  },
+  {
+    id: 'vl17',
+    label: 'VL 17 m³',
+    detail: 'Fourgon 3,5 T',
+    cols: 7,
+    rows: 12,
+    target: 8,
+    timeLimit: 165,
+    cab: 'van',
+  },
+  {
+    id: 'vl20',
+    label: 'VL 20 m³',
+    detail: 'Grand fourgon',
+    cols: 8,
+    rows: 12,
+    target: 10,
+    timeLimit: 175,
+    cab: 'van',
+  },
+  {
+    id: 'porteur',
+    label: 'Porteur 19T',
+    detail: 'Caisse 7,50 m',
+    cols: 9,
+    rows: 14,
+    target: 12,
+    timeLimit: 190,
+    cab: 'truck',
+  },
+  {
+    id: 'semi',
+    label: 'Semi-remorque',
+    detail: '13,60 m',
+    cols: 10,
+    rows: 16,
+    target: 14,
+    timeLimit: 200,
+    cab: 'semi',
+  },
 ];
 
 export const MAGTRIS_LEVEL_IDS = MAGTRIS_LEVELS.map((level) => level.id);
@@ -24,8 +73,15 @@ export const MAGTRIS_LEVEL_IDS = MAGTRIS_LEVELS.map((level) => level.id);
 export const findLevel = (id) => MAGTRIS_LEVELS.find((level) => level.id === id) || null;
 
 /**
+ * Secondes accordées par ligne à charger. Elle baisse quand la
+ * difficulté monte, même si le temps total augmente.
+ */
+export const secondsPerLine = (level) =>
+  level ? Math.round((level.timeLimit / level.target) * 10) / 10 : 0;
+
+/**
  * Éléments chargés. `matrix` : 1 = case occupée.
- *   - `case`  : flight-case (rectangle ou carré, vue de dessus).
+ *   - `case`  : flight-case en bois (rectangle ou carré, vue de dessus).
  *   - `beam`  : poutre alu de pont (longue et fine).
  */
 export const MAGTRIS_PIECES = [
@@ -60,7 +116,7 @@ export const MAGTRIS_PIECES = [
   { id: 'beam-h4', label: 'Poutre alu 4 m', kind: 'beam', tone: 'beam-a', matrix: [[1, 1, 1, 1]] },
   {
     id: 'beam-v4',
-    label: 'Poutre alu debout',
+    label: 'Poutre debout',
     kind: 'beam',
     tone: 'beam-b',
     matrix: [[1], [1], [1], [1]],
@@ -129,8 +185,8 @@ export const canPlace = (board, matrix, x, y) => {
       if (!matrix[row][col]) continue;
       const boardRow = y + row;
       const boardCol = x + col;
-      if (boardCol < 0 || boardCol >= cols || boardRow >= rows) return false;
-      if (boardRow >= 0 && board[boardRow][boardCol]) return false;
+      if (boardCol < 0 || boardCol >= cols || boardRow >= rows || boardRow < 0) return false;
+      if (board[boardRow][boardCol]) return false;
     }
   }
   return true;
@@ -153,26 +209,34 @@ export const mergePiece = (board, piece) => {
   return next;
 };
 
-/** Retire les lignes pleines. Les lignes vides arrivent par le haut. */
+/**
+ * Retire les lignes pleines. Elles quittent le véhicule et les lignes
+ * placées devant glissent vers l'arrière ; des lignes vides arrivent
+ * donc par le bas (côté portes).
+ */
 export const clearFullRows = (board) => {
   const kept = board.filter((row) => row.some((cell) => !cell));
   const lines = board.length - kept.length;
   if (!lines) return { board: board.map((row) => row.slice()), lines: 0 };
   const empty = Array.from({ length: lines }, () => board[0].map(() => null));
-  return { board: [...empty, ...kept], lines };
+  return { board: [...kept, ...empty], lines };
 };
 
-/** Place un élément neuf en haut de la grille. `null` si la place manque. */
+/**
+ * Place un élément neuf devant les portes arrière (en bas de la grille).
+ * `null` si la place manque.
+ */
 export const spawnPiece = (board, cols, piece) => {
   const x = centeredX(cols, piece.matrix);
-  if (!canPlace(board, piece.matrix, x, 0)) return null;
-  return { ...piece, matrix: cloneMatrix(piece.matrix), x, y: 0 };
+  const y = board.length - pieceHeight(piece.matrix);
+  if (y < 0 || !canPlace(board, piece.matrix, x, y)) return null;
+  return { ...piece, matrix: cloneMatrix(piece.matrix), x, y };
 };
 
-/** Position la plus basse atteignable depuis `y`. */
-export const dropY = (board, matrix, x, y) => {
+/** Position la plus avancée vers la cabine, atteignable depuis `y`. */
+export const pushY = (board, matrix, x, y) => {
   let target = y;
-  while (canPlace(board, matrix, x, target + 1)) target += 1;
+  while (canPlace(board, matrix, x, target - 1)) target -= 1;
   return target;
 };
 
@@ -188,7 +252,7 @@ export const isLevelDone = (rowsLoaded, level) => rowsLoaded >= level.target;
 /**
  * Regroupe les cases par élément : un rectangle par flight-case ou poutre.
  * Sert à dessiner chaque élément d'un seul tenant (contour, traverses).
- * @returns {Array<{uid:number, tone:string, kind:string, x:number, y:number, w:number, h:number}>}
+ * @returns {Array<{uid:number, tone:string, kind:string, x:number, y:number, w:number, h:number, cells:number[][]}>}
  */
 export const groupPieces = (board) => {
   const groups = new Map();
@@ -220,26 +284,26 @@ export const groupPieces = (board) => {
   }));
 };
 
-// ─── Sas : les techniciens amènent les éléments un par un ────────────
+// ─── Quai : les techniciens amènent les éléments un par un ───────────
 
-/** Nombre d'éléments visibles dans le sas. */
-export const SAS_SIZE = 3;
+/** Nombre d'éléments visibles sur le quai. */
+export const QUAI_SIZE = 3;
 
-/** Remplit un sas vide. */
-export const createSas = (size = SAS_SIZE, rand = Math.random) =>
+/** Remplit un quai vide. */
+export const createQuai = (size = QUAI_SIZE, rand = Math.random) =>
   Array.from({ length: size }, () => createPiece(null, rand));
 
 /**
- * Le joueur prend l'élément choisi. Le technicien en apporte un autre
- * à la place.
- * @returns {{ piece: object|null, sas: object[] }}
+ * Le joueur pousse l'élément choisi dans le véhicule. Le technicien en
+ * amène un autre à la place.
+ * @returns {{ piece: object|null, quai: object[] }}
  */
-export const takeFromSas = (sas, index, rand = Math.random) => {
-  if (!Array.isArray(sas) || index < 0 || index >= sas.length) return { piece: null, sas };
-  const piece = sas[index];
-  const next = sas.slice();
+export const takeFromQuai = (quai, index, rand = Math.random) => {
+  if (!Array.isArray(quai) || index < 0 || index >= quai.length) return { piece: null, quai };
+  const piece = quai[index];
+  const next = quai.slice();
   next[index] = createPiece(null, rand);
-  return { piece, sas: next };
+  return { piece, quai: next };
 };
 
 /**

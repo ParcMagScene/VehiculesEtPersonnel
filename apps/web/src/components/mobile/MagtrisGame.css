@@ -125,9 +125,41 @@
 
 .magtris-play-title {
   flex: 1;
+  min-width: 0;
 }
 
-/* ─── Véhicule et grille ─────────────────────────────────────────── */
+/* ─── Compte à rebours avant le départ ───────────────────────────── */
+
+.magtris-clock {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--theme-border-light);
+  border-radius: 999px;
+  background: color-mix(in srgb, #0b1220 70%, transparent);
+  color: var(--theme-text);
+}
+
+.magtris-clock strong {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.magtris-clock span {
+  color: var(--theme-text-muted);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+
+.magtris-clock.is-urgent {
+  border-color: #ef4444;
+  background: color-mix(in srgb, #ef4444 25%, transparent);
+  animation: magtris-alert 1s ease-in-out infinite;
+}
+
+/* ─── Véhicule : cabine, caisse, portes ──────────────────────────── */
 
 .magtris-board-wrap {
   position: relative;
@@ -135,16 +167,26 @@
   justify-content: center;
 }
 
-.magtris-vehicle {
-  /* Largeur explicite : dans un conteneur flex, la largeur 100 % du
-     plateau se réduisait à rien. */
-  width: 100%;
-  /* Le plateau garde 10 à 16 lignes : on le limite pour que le sas,
+.magtris-truck {
+  display: flex;
+  flex-direction: column;
+  /* Le plateau garde 10 à 16 lignes : on le limite pour que le quai,
      les commandes et le résultat tiennent dans l'écran. */
-  max-width: min(300px, 30dvh);
-  padding: 6px;
+  width: 100%;
+  max-width: min(240px, 26dvh);
+}
+
+.magtris-cab {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.magtris-cargo {
+  padding: 3px;
   border: 2px solid var(--theme-border-light);
-  border-radius: var(--radius-md);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
   background: color-mix(in srgb, #0f172a 70%, transparent);
 }
 
@@ -170,65 +212,173 @@
   pointer-events: none;
 }
 
-/* ─── Sas ────────────────────────────────────────────────────────── */
+.magtris-doors {
+  display: block;
+  width: 100%;
+  height: 10px;
+}
 
-.magtris-sas {
+/* ─── Quai collé aux portes arrière ──────────────────────────────── */
+
+.magtris-quai {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 4px;
+  width: 100%;
+  /* Le quai est un peu plus large que le véhicule : c'est la plate-forme
+     de chargement, collée aux portes arrière. */
+  max-width: min(320px, 38dvh);
+  margin: -2px auto 0;
   padding: var(--space-2);
-  border: 1px dashed var(--theme-border-light);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--theme-bg-darker) 80%, transparent);
+  border: 2px solid #7c5a34;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, #7c5a34 22%, transparent) 0 2px,
+      transparent 2px 12px
+    ),
+    color-mix(in srgb, #1b2432 92%, transparent);
 }
 
-.magtris-sas.is-busy {
-  opacity: 0.65;
+.magtris-quai.is-busy {
+  opacity: 0.7;
 }
 
-.magtris-sas-head {
+.magtris-quai-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--theme-text-muted);
-  font-size: 0.72rem;
-  text-transform: uppercase;
+  color: #f5d9a8;
+  font-size: 0.7rem;
   letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
-.magtris-sas-list {
+.magtris-quai-row {
+  display: grid;
+  grid-template-columns: 18px 1fr 18px;
+  gap: 3px;
+  align-items: end;
+}
+
+.magtris-quai-list {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-2);
 }
 
-.magtris-sas-item {
+.magtris-quai-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: var(--space-2) 4px;
+  gap: 2px;
+  padding: 5px 3px;
   border: 1px solid var(--theme-border-light);
   border-radius: var(--radius-sm);
   background: var(--theme-bg);
   color: var(--theme-text);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   line-height: 1.1;
   cursor: pointer;
 }
 
-.magtris-sas-item:disabled {
+.magtris-quai-item:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
-.magtris-sas-item:not(:disabled):active {
+.magtris-quai-item:not(:disabled):active {
   transform: scale(0.97);
 }
 
-.magtris-sas-svg {
+.magtris-quai-svg {
   width: 100%;
-  height: 42px;
+  height: 44px;
+}
+
+/* ─── Techniciens qui poussent ───────────────────────────────────── */
+
+.magtris-tech {
+  width: 100%;
+  height: 40px;
+}
+
+.magtris-tech-figure {
+  animation: magtris-push 1.6s ease-in-out infinite;
+}
+
+.magtris-tech--right .magtris-tech-figure {
+  animation-name: magtris-push-left;
+}
+
+/* ─── Conducteur impatient ───────────────────────────────────────── */
+
+.magtris-driver {
+  animation: magtris-tap 1.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.magtris-driver.is-urgent {
+  animation-duration: 0.5s;
+}
+
+@keyframes magtris-push {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  50% {
+    transform: translateX(1.8px);
+  }
+}
+
+@keyframes magtris-push-left {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  50% {
+    transform: translateX(-1.8px);
+  }
+}
+
+@keyframes magtris-tap {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  70% {
+    transform: translateY(-0.5px) rotate(-2deg);
+  }
+
+  85% {
+    transform: translateY(0) rotate(2deg);
+  }
+}
+
+@keyframes magtris-alert {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .magtris-tech-figure,
+  .magtris-driver,
+  .magtris-clock.is-urgent {
+    animation: none;
+  }
 }
 
 /* ─── Commandes ──────────────────────────────────────────────────── */
@@ -275,7 +425,7 @@
   padding: var(--space-3);
   border: 1px solid var(--theme-border-light);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, #0b1220 92%, transparent);
+  background: color-mix(in srgb, #0b1220 94%, transparent);
   text-align: center;
 }
 

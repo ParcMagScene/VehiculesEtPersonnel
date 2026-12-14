@@ -2,9 +2,12 @@
 // MagtrisGame.jsx — Magtris, chargement de véhicules (mobile et bureau)
 // ═══════════════════════════════════════════════════════════════════
 // Jeu 2D inspiré de Tetris, vu de dessus. Les techniciens amènent les
-// éléments dans un sas : flight-cases (rectangles) et poutres alu
-// (longues). Le joueur choisit l'élément à charger, il descend dans le
-// véhicule. Une ligne pleine est chargée et sort du véhicule.
+// éléments sur un quai collé aux portes arrière du véhicule : des
+// flight-cases en bois et des poutres alu. Le joueur choisit l'élément
+// à pousser ; il entre par l'arrière (en bas) et monte vers la cabine.
+//
+// Le conducteur attend à côté de la cabine : il faut remplir le véhicule
+// avant l'heure du départ (compte à rebours).
 //
 // Solo : 5 véhicules à débloquer, scores enregistrés automatiquement.
 // Duel : on invite un utilisateur ; le premier qui remplit son véhicule
@@ -13,10 +16,11 @@
 import './MagtrisGame.css';
 
 import {
-  ArrowDownToLine,
   ArrowLeft,
+  ArrowUpToLine,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Lock,
   Play,
   RotateCw,
@@ -32,36 +36,50 @@ import {
   canPlace,
   clearFullRows,
   createBoard,
-  createSas,
-  dropY,
+  createQuai,
   groupPieces,
   isLevelDone,
   MAGTRIS_LEVELS,
   mergePiece,
+  pieceHeight,
+  pushY,
+  QUAI_SIZE,
   rotateMatrix,
   scoreForPlacement,
   spawnPiece,
-  takeFromSas,
+  takeFromQuai,
 } from '../../utils/magtris';
 
-const GRAVITY_MS = 650;
+const GRAVITY_MS = 750;
 const POLL_MS = 2000;
+const URGENT_SECONDS = 20;
 
 const formatScore = (value) => new Intl.NumberFormat('fr-FR').format(value || 0);
 
-/** Couleurs vues de dessus : flight-case graphite, poutre alu claire. */
+/** mm:ss d'un nombre de secondes. */
+const formatTime = (seconds) => {
+  const safe = Math.max(0, Math.round(seconds || 0));
+  const minutes = Math.floor(safe / 60);
+  const rest = safe % 60;
+  return `${minutes}:${String(rest).padStart(2, '0')}`;
+};
+
+/**
+ * Couleurs vues de dessus : flight-case en bois clair, cornières et
+ * fermetures métal, poutre alu avec lisses et traverses.
+ */
 const TONES = {
-  'case-a': { body: '#2a3444', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
-  'case-b': { body: '#313e52', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
-  'case-c': { body: '#283646', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
-  'case-d': { body: '#35435a', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
+  'case-a': { body: '#7a5130', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
+  'case-b': { body: '#8a5d36', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
+  'case-c': { body: '#6b4527', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
+  'case-d': { body: '#96683c', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
   'beam-a': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
   'beam-b': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
   'beam-c': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
   'beam-d': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
 };
 
-/** Flight-case vu de dessus : corps, couvercle, cornières, fermetures. */
+/** Flight-case vu de dessus : bois, couvercle, cornières, fermetures. */
 function CaseTop({ piece }) {
   const { x, y, w, h, tone } = piece;
   const colors = TONES[tone] || TONES['case-a'];
@@ -89,6 +107,11 @@ function CaseTop({ piece }) {
         [left + width - 0.08, top + height / 2 - latchW / 2, 0.1, latchW],
       ];
 
+  // Veines du bois : deux traits clairs dans le sens de la longueur.
+  const grain = horizontal
+    ? [0.35, 0.65].map((ratio) => [left, top + height * ratio, left + width, top + height * ratio])
+    : [0.35, 0.65].map((ratio) => [left + width * ratio, top, left + width * ratio, top + height]);
+
   return (
     <g>
       <rect
@@ -101,6 +124,18 @@ function CaseTop({ piece }) {
         stroke={colors.edge}
         strokeWidth={0.05}
       />
+      {grain.map(([x1, y1, x2, y2], index) => (
+        <line
+          key={`grain-${index}`}
+          x1={x1}
+          y1={y1}
+          x2={x2}
+          y2={y2}
+          stroke={colors.lid}
+          strokeWidth={0.03}
+          opacity={0.4}
+        />
+      ))}
       <rect
         x={left + 0.1}
         y={top + 0.1}
@@ -235,13 +270,13 @@ function PieceDrawing({ piece }) {
   );
 }
 
-/** Aperçu d'un élément du sas, à l'échelle. */
-function SasPreview({ piece }) {
+/** Aperçu d'un élément du quai, à l'échelle. */
+function QuaiPreview({ piece }) {
   const width = piece.matrix[0].length;
   const height = piece.matrix.length;
   return (
     <svg
-      className="magtris-sas-svg"
+      className="magtris-quai-svg"
       viewBox={`-0.1 -0.1 ${width + 0.2} ${height + 0.2}`}
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
@@ -261,6 +296,113 @@ function SasPreview({ piece }) {
   );
 }
 
+/** Cabine du véhicule, vue de dessus, et conducteur qui attend. */
+function VehicleCab({ kind, urgent }) {
+  const cabWidth = kind === 'semi' ? 52 : 84;
+  const driverX = cabWidth + 4;
+  return (
+    <svg className="magtris-cab" viewBox="0 0 100 26" aria-hidden="true">
+      {/* sol et châssis */}
+      <rect x="0" y="21" width="100" height="5" rx="1" fill="#0b1220" />
+      {/* cabine */}
+      <rect
+        x="1"
+        y="4.5"
+        width={cabWidth}
+        height="16.5"
+        rx="3.4"
+        fill="#334155"
+        stroke="#0f172a"
+        strokeWidth="0.7"
+      />
+      {/* capot et pare-brise */}
+      <rect x="3.5" y="6.5" width={cabWidth - 5} height="5.2" rx="2" fill="#93c5fd" />
+      {/* toit, galerie */}
+      <rect x="3.5" y="13" width={cabWidth - 5} height="6.2" rx="1.6" fill="#475569" />
+      <line x1="5" y1="16.1" x2={cabWidth - 1.5} y2="16.1" stroke="#94a3b8" strokeWidth="0.5" />
+      {/* phares */}
+      <rect x="3" y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
+      <rect x={cabWidth - 10} y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
+      {/* rétroviseurs */}
+      <rect x={cabWidth} y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
+      <rect x="-1.4" y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
+      {/* conducteur, à côté de la cabine */}
+      <g transform={`translate(${driverX} 7.5)`}>
+        <g className={`magtris-driver ${urgent ? 'is-urgent' : ''}`}>
+          <circle cx="5" cy="3" r="2.6" fill="#fcd34d" />
+          <rect x="2.6" y="6" width="4.8" height="7.5" rx="2" fill="#3b82f6" />
+          <rect x="3.2" y="13.5" width="1.6" height="3.6" fill="#cbd5e1" />
+          <rect x="5.2" y="13.5" width="1.6" height="3.6" fill="#cbd5e1" />
+          <rect x="2.2" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#94a3b8" />
+          <rect x="5" y="17.1" width="2.8" height="1.2" rx="0.6" fill="#94a3b8" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/** Portes arrière ouvertes : le quai est collé juste derrière. */
+function RearDoors() {
+  return (
+    <svg className="magtris-doors" viewBox="0 0 100 8" aria-hidden="true">
+      <rect x="0" y="0" width="100" height="1.4" fill="#94a3b8" opacity="0.5" />
+      <polygon
+        points="0,0.6 5,0.6 14,7.4 9,7.4"
+        fill="#475569"
+        stroke="#0f172a"
+        strokeWidth="0.4"
+      />
+      <polygon
+        points="100,0.6 95,0.6 86,7.4 91,7.4"
+        fill="#475569"
+        stroke="#0f172a"
+        strokeWidth="0.4"
+      />
+    </svg>
+  );
+}
+
+/** Techniciens du quai : ils poussent les éléments vers le véhicule. */
+function Technicians({ side }) {
+  return (
+    <svg
+      className={`magtris-tech magtris-tech--${side}`}
+      viewBox="0 0 24 42"
+      preserveAspectRatio="xMidYMax meet"
+      aria-hidden="true"
+    >
+      {[0, 11].map((offset, index) => (
+        <g key={offset} transform={`translate(${offset} 0)`}>
+          <g className="magtris-tech-figure" style={{ animationDelay: `${index * 0.4}s` }}>
+            <circle cx="4.6" cy="5" r="3.2" fill="#fcd34d" />
+            <rect x="2" y="8.4" width="5.4" height="12" rx="2" fill="#22c55e" />
+            <line
+              x1="3.2"
+              y1="20"
+              x2="2.6"
+              y2="30"
+              stroke="#cbd5e1"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <line
+              x1="6.2"
+              y1="20"
+              x2="7"
+              y2="30"
+              stroke="#cbd5e1"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <rect x="1.2" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
+            <rect x="5.8" y="30" width="4.2" height="1.6" rx="0.8" fill="#94a3b8" />
+          </g>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 function MagtrisGame({ currentUser, onBack }) {
   const [screen, setScreen] = useState('menu');
   const [profile, setProfile] = useState({ levels: MAGTRIS_LEVELS, best: {}, unlocked: ['vl'] });
@@ -273,12 +415,14 @@ function MagtrisGame({ currentUser, onBack }) {
   const [level, setLevel] = useState(null);
   const [board, setBoard] = useState(null);
   const [piece, setPiece] = useState(null);
-  const [sas, setSas] = useState([]);
+  const [quai, setQuai] = useState([]);
   const [rowsLoaded, setRowsLoaded] = useState(0);
   const [score, setScore] = useState(0);
   const [status, setStatus] = useState('idle'); // idle | playing | won | lost
   const [mode, setMode] = useState('solo');
   const [summary, setSummary] = useState(null);
+  const [deadline, setDeadline] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(0);
 
   // Duel
   const [match, setMatch] = useState(null);
@@ -289,15 +433,22 @@ function MagtrisGame({ currentUser, onBack }) {
   const startedAt = useRef(0);
   const matchRef = useRef(null);
   matchRef.current = match;
-  // Refs lues par le minuteur de gravité : elles évitent qu'il rejoue un
-  // élément déjà posé par la commande « Déposer ».
+  // Refs lues par les minuteurs : elles évitent qu'ils rejouent un
+  // élément déjà posé ou une partie déjà finie.
   const pieceRef = useRef(null);
   const boardRef = useRef(null);
   const lockRef = useRef(null);
+  const endGameRef = useRef(null);
   const lastLockedRef = useRef(null);
+  const scoreRef = useRef(0);
+  const rowsRef = useRef(0);
+  const statusRef = useRef('idle');
 
   pieceRef.current = piece;
   boardRef.current = board;
+  scoreRef.current = score;
+  rowsRef.current = rowsLoaded;
+  statusRef.current = status;
 
   const myId = currentUser?.id;
   const unlocked = profile.unlocked || ['vl'];
@@ -354,7 +505,7 @@ function MagtrisGame({ currentUser, onBack }) {
     setLevel(gameLevel);
     setBoard(createBoard(gameLevel.cols, gameLevel.rows));
     setPiece(null);
-    setSas(createSas());
+    setQuai(createQuai(QUAI_SIZE));
     setRowsLoaded(0);
     setScore(0);
     setStatus('playing');
@@ -362,7 +513,10 @@ function MagtrisGame({ currentUser, onBack }) {
     setSummary(null);
     setBattleResult(null);
     lastLockedRef.current = null;
+    setDeadline(Date.now() + gameLevel.timeLimit * 1000);
+    setTimeLeft(gameLevel.timeLimit);
     if (activeMatch) setMatch(activeMatch);
+    if (!activeMatch) setMatch(null);
     startedAt.current = Date.now();
     setScreen(gameMode === 'battle' ? 'battle-play' : 'play');
   }, []);
@@ -384,7 +538,9 @@ function MagtrisGame({ currentUser, onBack }) {
 
   // ─── Fin de partie : score enregistré tout seul ──────────────────
   const endGame = useCallback(
-    async (won, finalScore, loaded) => {
+    async (won, finalScore, loaded, reason = 'full') => {
+      if (statusRef.current !== 'playing') return;
+      statusRef.current = won ? 'won' : 'lost';
       setStatus(won ? 'won' : 'lost');
       setPiece(null);
       const payload = {
@@ -395,7 +551,7 @@ function MagtrisGame({ currentUser, onBack }) {
         mode,
         durationMs: Date.now() - startedAt.current,
       };
-      setSummary({ won, score: finalScore, rowsLoaded: loaded });
+      setSummary({ won, score: finalScore, rowsLoaded: loaded, reason });
       try {
         const data = await api.request('/magtris/scores', {
           method: 'POST',
@@ -415,12 +571,14 @@ function MagtrisGame({ currentUser, onBack }) {
     [level, mode],
   );
 
+  endGameRef.current = endGame;
+
   // ─── Pose de l'élément ───────────────────────────────────────────
   const lock = useCallback(
     (override) => {
       const active = override || piece;
       if (!active || !board || !level) return;
-      // Même élément déjà posé (dépôt rapide puis minuteur) : on ignore.
+      // Même élément déjà posé (poussé puis minuteur) : on ignore.
       if (active === lastLockedRef.current) return;
       lastLockedRef.current = active;
 
@@ -440,35 +598,35 @@ function MagtrisGame({ currentUser, onBack }) {
         endGame(true, newScore, loaded);
         return;
       }
-      // Aucun élément du sas ne rentre : le véhicule est plein.
-      const fits = sas.some((element) => {
-        const test = { ...element, x: 0, y: 0 };
+      // Aucun élément du quai ne rentre par les portes : c'est fini.
+      const fits = quai.some((element) => {
+        const startRow = level.rows - pieceHeight(element.matrix);
         return Array.from({ length: level.cols }, (_, start) =>
-          canPlace(cleared, test.matrix, start, 0),
+          canPlace(cleared, element.matrix, start, startRow),
         ).some(Boolean);
       });
-      if (!fits) endGame(false, newScore, loaded);
+      if (!fits) endGame(false, newScore, loaded, 'full');
     },
-    [board, endGame, level, piece, reportProgress, rowsLoaded, sas, score],
+    [board, endGame, level, piece, quai, reportProgress, rowsLoaded, score],
   );
 
   lockRef.current = lock;
 
-  // ─── Choix dans le sas ──────────────────────────────────────────
-  const chooseFromSas = useCallback(
+  // ─── Choix sur le quai ──────────────────────────────────────────
+  const chooseFromQuai = useCallback(
     (index) => {
       if (status !== 'playing' || piece || !board || !level) return;
-      const { piece: chosen, sas: nextSas } = takeFromSas(sas, index);
+      const { piece: chosen, quai: nextQuai } = takeFromQuai(quai, index);
       if (!chosen) return;
       const spawned = spawnPiece(board, level.cols, chosen);
       if (!spawned) {
-        endGame(false, score, rowsLoaded);
+        endGame(false, score, rowsLoaded, 'full');
         return;
       }
-      setSas(nextSas);
+      setQuai(nextQuai);
       setPiece(spawned);
     },
-    [board, endGame, level, piece, rowsLoaded, sas, score, status],
+    [board, endGame, level, piece, quai, rowsLoaded, score, status],
   );
 
   const move = useCallback(
@@ -496,37 +654,52 @@ function MagtrisGame({ currentUser, onBack }) {
     });
   }, [board, piece, status]);
 
-  const softDrop = useCallback(() => {
+  /** Avance d'une case vers la cabine, ou pose l'élément. */
+  const stepForward = useCallback(() => {
     if (status !== 'playing' || !piece || !board) return;
-    if (canPlace(board, piece.matrix, piece.x, piece.y + 1)) {
-      setPiece({ ...piece, y: piece.y + 1 });
+    if (canPlace(board, piece.matrix, piece.x, piece.y - 1)) {
+      setPiece({ ...piece, y: piece.y - 1 });
     } else {
       lock();
     }
   }, [board, lock, piece, status]);
 
-  const hardDrop = useCallback(() => {
+  /** Pousse l'élément jusqu'au fond du véhicule. */
+  const pushIn = useCallback(() => {
     if (status !== 'playing' || !piece || !board) return;
-    const dropped = { ...piece, y: dropY(board, piece.matrix, piece.x, piece.y) };
-    setPiece(dropped);
-    lock(dropped);
+    const pushed = { ...piece, y: pushY(board, piece.matrix, piece.x, piece.y) };
+    setPiece(pushed);
+    lock(pushed);
   }, [board, lock, piece, status]);
 
-  // ─── Gravité (seulement quand un élément est engagé) ────────────
+  // ─── Gravité : l'élément monte vers la cabine ───────────────────
   useEffect(() => {
     if (status !== 'playing') return undefined;
     const timer = setInterval(() => {
       const current = pieceRef.current;
       const currentBoard = boardRef.current;
       if (!current || !currentBoard) return;
-      if (canPlace(currentBoard, current.matrix, current.x, current.y + 1)) {
-        setPiece({ ...current, y: current.y + 1 });
+      if (canPlace(currentBoard, current.matrix, current.x, current.y - 1)) {
+        setPiece({ ...current, y: current.y - 1 });
       } else {
         lockRef.current(current);
       }
     }, GRAVITY_MS);
     return () => clearInterval(timer);
   }, [status]);
+
+  // ─── Compte à rebours avant le départ ───────────────────────────
+  useEffect(() => {
+    if (status !== 'playing' || !deadline) return undefined;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setTimeLeft(left);
+      if (left <= 0) endGameRef.current(false, scoreRef.current, rowsRef.current, 'time');
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [deadline, status]);
 
   // ─── Clavier (bureau et fenêtre réduite) ────────────────────────
   useEffect(() => {
@@ -537,13 +710,13 @@ function MagtrisGame({ currentUser, onBack }) {
       }
       if (event.key === 'ArrowLeft') move(-1);
       else if (event.key === 'ArrowRight') move(1);
-      else if (event.key === 'ArrowDown') softDrop();
+      else if (event.key === 'ArrowDown') stepForward();
       else if (event.key === 'ArrowUp') rotate();
-      else if (event.key === ' ') hardDrop();
+      else if (event.key === ' ') pushIn();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hardDrop, move, rotate, softDrop, status]);
+  }, [move, pushIn, rotate, status, stepForward]);
 
   // ─── Sondage du duel ────────────────────────────────────────────
   useEffect(() => {
@@ -778,6 +951,8 @@ function MagtrisGame({ currentUser, onBack }) {
     const isBattle = screen === 'battle-play';
     const cols = level?.cols || 6;
     const rows = level?.rows || 10;
+    const running = status === 'playing';
+    const urgent = running && timeLeft <= URGENT_SECONDS;
 
     return (
       <div className="magtris magtris-play">
@@ -795,6 +970,11 @@ function MagtrisGame({ currentUser, onBack }) {
             <span>
               {rowsLoaded} / {level?.target} lignes · {formatScore(score)} pts
             </span>
+          </div>
+          <div className={`magtris-clock ${urgent ? 'is-urgent' : ''}`}>
+            <Clock size={14} />
+            <strong>{formatTime(timeLeft)}</strong>
+            <span>départ</span>
           </div>
         </header>
 
@@ -814,36 +994,48 @@ function MagtrisGame({ currentUser, onBack }) {
         )}
 
         <div className="magtris-board-wrap">
-          <div className="magtris-vehicle">
-            <div
-              className="magtris-board"
-              style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
-              role="grid"
-              aria-label="Espace de chargement"
-            >
-              {Array.from({ length: cols * rows }, (_, index) => (
-                <i key={index} className="cell" />
-              ))}
-              <svg
-                className="magtris-pieces"
-                viewBox={`0 0 ${cols} ${rows}`}
-                preserveAspectRatio="none"
-                aria-hidden="true"
+          <div className={`magtris-truck magtris-truck--${level?.cab || 'van'}`}>
+            <VehicleCab kind={level?.cab || 'van'} urgent={urgent} />
+            <div className="magtris-cargo">
+              <div
+                className="magtris-board"
+                style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
+                role="grid"
+                aria-label="Espace de chargement"
               >
-                {drawnPieces.map((item) => (
-                  <PieceDrawing key={item.uid} piece={item} />
+                {Array.from({ length: cols * rows }, (_, index) => (
+                  <i key={index} className="cell" />
                 ))}
-              </svg>
+                <svg
+                  className="magtris-pieces"
+                  viewBox={`0 0 ${cols} ${rows}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  {drawnPieces.map((item) => (
+                    <PieceDrawing key={item.uid} piece={item} />
+                  ))}
+                </svg>
+              </div>
+              <RearDoors />
             </div>
           </div>
 
           {/* Résultat en surimpression : visible sur les petits écrans. */}
           {status !== 'playing' && summary && (
             <div className="magtris-result">
-              <h3>{summary.won ? 'Véhicule plein !' : 'Plus de place'}</h3>
+              <h3>
+                {summary.won
+                  ? 'Véhicule plein !'
+                  : summary.reason === 'time'
+                    ? 'Le véhicule est parti'
+                    : 'Plus de place'}
+              </h3>
               <p>
                 {formatScore(summary.score)} points · {summary.rowsLoaded} lignes chargées
               </p>
+              {summary.won && <p>Il part à l’heure. Bien joué !</p>}
+              {summary.reason === 'time' && <p>Le conducteur n’a pas attendu.</p>}
               {error && <p className="magtris-error">{error}</p>}
               <div className="magtris-actions">
                 <Button
@@ -860,32 +1052,34 @@ function MagtrisGame({ currentUser, onBack }) {
           )}
         </div>
 
-        {/* Sas : les techniciens amènent les éléments un par un. */}
-        <div className={`magtris-sas ${piece ? 'is-busy' : ''}`}>
-          <div className="magtris-sas-head">
+        {/* Quai : collé aux portes arrière, les techniciens amènent les éléments. */}
+        <div className={`magtris-quai ${piece ? 'is-busy' : ''}`}>
+          <div className="magtris-quai-head">
             <Users size={13} />
-            <span>
-              {piece ? 'Élément en cours de chargement' : 'Sas — choisis l’élément à charger'}
-            </span>
+            <span>{piece ? 'Élément poussé' : 'Quai — choisis un élément'}</span>
           </div>
-          <div className="magtris-sas-list">
-            {sas.map((element, index) => (
-              <button
-                key={element.uid}
-                type="button"
-                className="magtris-sas-item"
-                onClick={() => chooseFromSas(index)}
-                disabled={status !== 'playing' || Boolean(piece)}
-                aria-label={`Charger ${element.label}`}
-              >
-                <SasPreview piece={element} />
-                <span>{element.label}</span>
-              </button>
-            ))}
+          <div className="magtris-quai-row">
+            <Technicians side="left" />
+            <div className="magtris-quai-list">
+              {quai.map((element, index) => (
+                <button
+                  key={element.uid}
+                  type="button"
+                  className="magtris-quai-item"
+                  onClick={() => chooseFromQuai(index)}
+                  disabled={!running || Boolean(piece)}
+                  aria-label={`Charger ${element.label}`}
+                >
+                  <QuaiPreview piece={element} />
+                  <span>{element.label}</span>
+                </button>
+              ))}
+            </div>
+            <Technicians side="right" />
           </div>
         </div>
 
-        {status === 'playing' && piece && (
+        {running && piece && (
           <div className="magtris-controls">
             <Button className="magtris-ctrl" onClick={() => move(-1)} aria-label="Gauche">
               <ChevronLeft size={22} />
@@ -896,8 +1090,8 @@ function MagtrisGame({ currentUser, onBack }) {
             <Button className="magtris-ctrl" onClick={() => move(1)} aria-label="Droite">
               <ChevronRight size={22} />
             </Button>
-            <Button className="magtris-ctrl" onClick={hardDrop} aria-label="Déposer">
-              <ArrowDownToLine size={20} />
+            <Button className="magtris-ctrl" onClick={pushIn} aria-label="Pousser">
+              <ArrowUpToLine size={20} />
             </Button>
           </div>
         )}

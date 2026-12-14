@@ -7,7 +7,7 @@
 // NVR n'a plus rien pour la date demandée.
 
 import { existsSync } from 'node:fs';
-import { readdir, rm, statfs } from 'node:fs/promises';
+import { readdir, rm, stat, statfs } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -69,6 +69,52 @@ export function archiveDirForName(name) {
 /** Noms à essayer en lecture : le préfixé, puis l'ancien. */
 function readNames(cameraId) {
   return [...new Set([archiveStreamName(cameraId), legacyArchiveStreamName(cameraId)])];
+}
+
+// Un segment écrit il y a plus longtemps que ce délai n'est plus une preuve :
+// le dossier peut garder les fichiers d'un enregistrement arrêté.
+export const ARCHIVE_FRESH_MS = Number(process.env.VIDEO_ARCHIVE_FRESH_MS) || 2 * 60 * 60 * 1000;
+
+/**
+ * Fichiers réellement écrits pour un chemin d'archive.
+ *
+ * `fresh` est vrai quand le dossier porte au moins un octet écrit depuis
+ * `freshMs` : c'est la preuve que l'enregistrement produit des fichiers, et
+ * pas seulement que le proxy le déclare.
+ */
+export async function archiveFilesFor(name, options = {}) {
+  const now = Number(options.now) || Date.now();
+  const freshMs = Number(options.freshMs) > 0 ? Number(options.freshMs) : ARCHIVE_FRESH_MS;
+  const dir = archiveDirForName(name);
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    // Dossier absent : rien n'a encore été écrit.
+    return { dir, files: 0, bytes: 0, newestAt: null, fresh: false };
+  }
+  let files = 0;
+  let bytes = 0;
+  let newest = null;
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    try {
+      const info = await stat(join(dir, entry.name));
+      files += 1;
+      bytes += info.size;
+      if (newest === null || info.mtimeMs > newest) newest = info.mtimeMs;
+    } catch {
+      // Fichier retiré pendant la lecture : on l'ignore.
+    }
+  }
+  const fresh = newest !== null && bytes > 0 && now - newest <= freshMs;
+  return {
+    dir,
+    files,
+    bytes,
+    newestAt: newest === null ? null : new Date(newest).toISOString(),
+    fresh,
+  };
 }
 
 function mtxHeaders(extra = {}) {
@@ -509,8 +555,13 @@ export async function missingArchivePaths(cameraIds = []) {
  *
  * `state` par chemin : `ok`, `absent`, `sans_enregistrement`, `desactive`
  * (environnement qui n'enregistre pas) ou `inconnu` (proxy illisible).
+ *
+ * `ok` demande deux preuves : le proxy enregistre, et le dossier d'archive
+ * porte des octets écrits récemment (`bytes`, `files`, `newestAt`, `fresh`).
+ * Le proxy seul ne suffit pas : il peut déclarer `record` et n'écrire aucun
+ * fichier, par exemple quand la source est coupée.
  */
-export async function archiveStatus(cameras = []) {
+export async function archiveStatus(cameras = [], options = {}) {
   const free = await freeSpaceGb();
   const enabled = archiveRecordingEnabled();
   const names = cameras.map((camera) => ({
@@ -526,20 +577,28 @@ export async function archiveStatus(cameras = []) {
     error = e.message;
   }
 
-  const paths = names.map(({ cameraId, name }) => {
-    if (!config) return { cameraId, name, present: null, recording: null, state: 'inconnu' };
-    if (!config.has(name)) {
-      return { cameraId, name, present: false, recording: false, state: 'absent' };
-    }
-    const recording = config.get(name).record === true;
-    return {
-      cameraId,
-      name,
-      present: true,
-      recording,
-      state: !enabled ? 'desactive' : recording ? 'ok' : 'sans_enregistrement',
-    };
-  });
+  // Deux sources : la liste du proxy et le disque. Un chemin est compté
+  // actif seulement quand les deux disent oui.
+  const paths = await Promise.all(
+    names.map(async ({ cameraId, name }) => {
+      const files = await archiveFilesFor(name, options);
+      if (!config) {
+        return { cameraId, name, present: null, recording: null, state: 'inconnu', ...files };
+      }
+      if (!config.has(name)) {
+        return { cameraId, name, present: false, recording: false, state: 'absent', ...files };
+      }
+      const recording = config.get(name).record === true;
+      return {
+        cameraId,
+        name,
+        present: true,
+        recording,
+        state: !enabled ? 'desactive' : recording && files.fresh ? 'ok' : 'sans_enregistrement',
+        ...files,
+      };
+    }),
+  );
 
   const missing = paths.filter((path) => path.state === 'absent').map((path) => path.name);
   const notRecording = paths

@@ -82,7 +82,15 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   L’état se lit sans les logs : `GET /api/video/archive/status` renvoie `watch`
   (`expected`, `active`, `missing`, `notRecording`, `error`) et, par chemin,
   `present`, `recording` et `state` (`ok`, `absent`, `sans_enregistrement`,
-  `desactive`, `inconnu`).
+  `desactive`, `inconnu`), plus les octets réellement écrits : `bytes`,
+  `files`, `newestAt` et `fresh`.
+  Un chemin ne compte dans `active` que si deux preuves se rejoignent : le
+  proxy l’enregistre, et son dossier d’archive porte des octets écrits depuis
+  moins de `VIDEO_ARCHIVE_FRESH_MS` (2 h par défaut). Un chemin qui déclare
+  `record` sans écrire de fichier prend donc l’état `sans_enregistrement` : un
+  dossier vide, un fichier de zéro octet ou un fichier ancien ne comptent pas.
+  La surveillance toutes les 5 min ne lit que la liste du proxy ; le disque est
+  lu à chaque appel de `GET /api/video/archive/status`.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

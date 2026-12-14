@@ -22,6 +22,7 @@ import {
   ChevronRight,
   Clock,
   Lock,
+  Pause,
   Play,
   RotateCw,
   Trophy,
@@ -535,7 +536,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [quai, setQuai] = useState([]);
   const [rowsLoaded, setRowsLoaded] = useState(0);
   const [score, setScore] = useState(0);
-  const [status, setStatus] = useState('idle'); // idle | playing | won | lost
+  const [status, setStatus] = useState('idle'); // idle | playing | paused | won | lost
   const [mode, setMode] = useState('solo');
   const [summary, setSummary] = useState(null);
   const [deadline, setDeadline] = useState(0);
@@ -1153,6 +1154,20 @@ function MagtrisGame({ currentUser, onBack }) {
     setScreen('play');
   }, [savedSolo]);
 
+  // ─── Pause : le chrono et la grille s'arrêtent ─────────
+  const paused = status === 'paused';
+  const togglePause = useCallback(() => {
+    if (statusRef.current === 'playing') {
+      setStatus('paused');
+      // La partie en pause reste proposée au menu si l'onglet se ferme.
+      if (mode === 'solo' && myId) saveSoloGame(myId, soloSnapshotRef.current);
+    } else if (statusRef.current === 'paused') {
+      // On repart avec le temps qui restait au moment de la pause.
+      setDeadline(Date.now() + Math.max(1, timeLeft) * 1000);
+      setStatus('playing');
+    }
+  }, [mode, myId, timeLeft]);
+
   const goHome = () => {
     // Quitter en cours de partie solo : elle reste disponible au menu.
     if (status === 'playing' && mode === 'solo' && level) {
@@ -1314,11 +1329,26 @@ function MagtrisGame({ currentUser, onBack }) {
               {rowsLoaded} / {level?.target} lignes · {formatScore(score)} pts
             </span>
           </div>
-          <div className={`magtris-clock ${urgent ? 'is-urgent' : ''} ${running ? '' : 'is-done'}`}>
+          <div
+            className={`magtris-clock ${urgent ? 'is-urgent' : ''} ${
+              running || paused ? '' : 'is-done'
+            }`}
+          >
             <Clock size={14} />
-            <strong>{running ? formatTime(timeLeft) : summary?.won ? 'à l’heure' : 'parti'}</strong>
-            <span>{running ? 'départ' : 'terminé'}</span>
+            <strong>
+              {running || paused ? formatTime(timeLeft) : summary?.won ? 'à l’heure' : 'parti'}
+            </strong>
+            <span>{paused ? 'en pause' : running ? 'départ' : 'terminé'}</span>
           </div>
+          <Button
+            variant="ghost"
+            className="magtris-pause"
+            onClick={togglePause}
+            disabled={!running && !paused}
+            aria-label={paused ? 'Reprendre la partie' : 'Mettre en pause'}
+          >
+            {paused ? <Play size={18} /> : <Pause size={18} />}
+          </Button>
         </header>
 
         {isBattle && opponentProgress && (
@@ -1371,6 +1401,17 @@ function MagtrisGame({ currentUser, onBack }) {
             </div>
           </div>
 
+          {/* Pause : la partie est figée jusqu'au clic sur Reprendre. */}
+          {paused && (
+            <div className="magtris-pause-overlay" role="dialog" aria-label="Partie en pause">
+              <p>Partie en pause</p>
+              <strong>{formatTime(timeLeft)}</strong>
+              <Button className="magtris-btn primary" onClick={togglePause}>
+                <Play size={16} /> Reprendre
+              </Button>
+            </div>
+          )}
+
           {/* Résultat en surimpression : visible sur les petits écrans. */}
           {status !== 'playing' && summary && (
             <div className="magtris-result">
@@ -1407,12 +1448,14 @@ function MagtrisGame({ currentUser, onBack }) {
         </div>
 
         {/* Quai : collé aux portes arrière, les techniciens amènent les éléments. */}
-        <div className={`magtris-quai ${piece ? 'is-busy' : ''} ${running ? '' : 'is-done'}`}>
+        <div
+          className={`magtris-quai ${piece ? 'is-busy' : ''} ${running || paused ? '' : 'is-done'}`}
+        >
           <div className="magtris-quai-head">
             <Users size={13} />
             <span>
-              {running
-                ? piece
+              {running || paused
+                ? piece && running
                   ? 'Élément poussé'
                   : 'Quai — choisis un élément'
                 : 'Chargement terminé'}

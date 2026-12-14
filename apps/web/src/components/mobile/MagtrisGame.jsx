@@ -1,9 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 // MagtrisGame.jsx — Magtris, chargement de véhicules (mobile et bureau)
 // ═══════════════════════════════════════════════════════════════════
-// Jeu 2D inspiré de Tetris. Les pièces sont des flight-cases et des
-// poutres. Une ligne pleine sort du véhicule. Le véhicule est rempli
-// quand le nombre de lignes chargées atteint sa capacité.
+// Jeu 2D inspiré de Tetris, vu de dessus. Les techniciens amènent les
+// éléments dans un sas : flight-cases (rectangles) et poutres alu
+// (longues). Le joueur choisit l'élément à charger, il descend dans le
+// véhicule. Une ligne pleine est chargée et sort du véhicule.
 //
 // Solo : 5 véhicules à débloquer, scores enregistrés automatiquement.
 // Duel : on invite un utilisateur ; le premier qui remplit son véhicule
@@ -22,7 +23,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/design-system';
 
@@ -31,20 +32,234 @@ import {
   canPlace,
   clearFullRows,
   createBoard,
-  createPiece,
+  createSas,
   dropY,
+  groupPieces,
   isLevelDone,
   MAGTRIS_LEVELS,
   mergePiece,
   rotateMatrix,
   scoreForPlacement,
   spawnPiece,
+  takeFromSas,
 } from '../../utils/magtris';
 
-const GRAVITY_MS = 550;
+const GRAVITY_MS = 650;
 const POLL_MS = 2000;
 
 const formatScore = (value) => new Intl.NumberFormat('fr-FR').format(value || 0);
+
+/** Couleurs vues de dessus : flight-case graphite, poutre alu claire. */
+const TONES = {
+  'case-a': { body: '#2a3444', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
+  'case-b': { body: '#313e52', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
+  'case-c': { body: '#283646', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
+  'case-d': { body: '#35435a', edge: '#0b1220', lid: 'rgba(203,213,225,0.6)' },
+  'beam-a': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
+  'beam-b': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
+  'beam-c': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
+  'beam-d': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
+};
+
+/** Flight-case vu de dessus : corps, couvercle, cornières, fermetures. */
+function CaseTop({ piece }) {
+  const { x, y, w, h, tone } = piece;
+  const colors = TONES[tone] || TONES['case-a'];
+  const pad = 0.05;
+  const left = x + pad;
+  const top = y + pad;
+  const width = Math.max(0.6, w - pad * 2);
+  const height = Math.max(0.6, h - pad * 2);
+  const horizontal = width >= height;
+  const capSize = Math.min(0.26, width / 3, height / 3);
+  const caps = [
+    [left, top],
+    [left + width - capSize, top],
+    [left, top + height - capSize],
+    [left + width - capSize, top + height - capSize],
+  ];
+  const latchW = Math.min(0.34, (horizontal ? width : height) / 3);
+  const latches = horizontal
+    ? [
+        [left + width / 2 - latchW / 2, top - 0.02, latchW, 0.1],
+        [left + width / 2 - latchW / 2, top + height - 0.08, latchW, 0.1],
+      ]
+    : [
+        [left - 0.02, top + height / 2 - latchW / 2, 0.1, latchW],
+        [left + width - 0.08, top + height / 2 - latchW / 2, 0.1, latchW],
+      ];
+
+  return (
+    <g>
+      <rect
+        x={left}
+        y={top}
+        width={width}
+        height={height}
+        rx={0.06}
+        fill={colors.body}
+        stroke={colors.edge}
+        strokeWidth={0.05}
+      />
+      <rect
+        x={left + 0.1}
+        y={top + 0.1}
+        width={Math.max(0.3, width - 0.2)}
+        height={Math.max(0.3, height - 0.2)}
+        rx={0.04}
+        fill="none"
+        stroke={colors.lid}
+        strokeWidth={0.035}
+      />
+      {caps.map(([cx, cy], index) => (
+        <rect
+          key={`cap-${index}`}
+          x={cx}
+          y={cy}
+          width={capSize}
+          height={capSize}
+          rx={0.04}
+          fill="rgba(226,232,240,0.8)"
+          stroke={colors.edge}
+          strokeWidth={0.03}
+        />
+      ))}
+      {latches.map(([lx, ly, lw, lh], index) => (
+        <rect
+          key={`latch-${index}`}
+          x={lx}
+          y={ly}
+          width={lw}
+          height={lh}
+          rx={0.03}
+          fill="#e2e8f0"
+        />
+      ))}
+    </g>
+  );
+}
+
+/** Poutre alu vue de dessus : deux lisses et des traverses. */
+function BeamTop({ piece }) {
+  const { x, y, w, h, tone } = piece;
+  const colors = TONES[tone] || TONES['beam-a'];
+  const pad = 0.06;
+  const left = x + pad;
+  const top = y + pad;
+  const width = Math.max(0.8, w - pad * 2);
+  const height = Math.max(0.8, h - pad * 2);
+  const horizontal = width >= height;
+  const railA = horizontal ? top + height * 0.28 : left + width * 0.28;
+  const railB = horizontal ? top + height * 0.72 : left + width * 0.72;
+  const rungs = [];
+  const count = Math.max(1, Math.round(horizontal ? width : height) - 1);
+  for (let index = 1; index <= count; index += 1) {
+    const ratio = index / (count + 1);
+    rungs.push(
+      horizontal
+        ? [left + width * ratio, top + height * 0.18, left + width * ratio, top + height * 0.82]
+        : [left + width * 0.18, top + height * ratio, left + width * 0.82, top + height * ratio],
+    );
+  }
+
+  return (
+    <g>
+      <rect
+        x={left}
+        y={top}
+        width={width}
+        height={height}
+        rx={0.03}
+        fill={colors.body}
+        stroke={colors.edge}
+        strokeWidth={0.04}
+      />
+      <line
+        x1={horizontal ? left : railA}
+        y1={horizontal ? railA : top}
+        x2={horizontal ? left + width : railA}
+        y2={horizontal ? railA : top + height}
+        stroke={colors.lid}
+        strokeWidth={0.09}
+      />
+      <line
+        x1={horizontal ? left : railB}
+        y1={horizontal ? railB : top}
+        x2={horizontal ? left + width : railB}
+        y2={horizontal ? railB : top + height}
+        stroke={colors.lid}
+        strokeWidth={0.09}
+      />
+      {rungs.map(([x1, y1, x2, y2], index) => (
+        <line
+          key={`rung-${index}`}
+          x1={x1}
+          y1={y1}
+          x2={x2}
+          y2={y2}
+          stroke={colors.lid}
+          strokeWidth={0.05}
+        />
+      ))}
+    </g>
+  );
+}
+
+/** Cases occupées par une matrice, en coordonnées locales. */
+const cellsOf = (matrix) => {
+  const cells = [];
+  matrix.forEach((row, rowIndex) => {
+    row.forEach((value, colIndex) => {
+      if (value) cells.push([colIndex, rowIndex]);
+    });
+  });
+  return cells;
+};
+
+/** Un élément, vu de dessus, découpé sur ses cases. */
+function PieceDrawing({ piece }) {
+  const clipId = `magtris-${useId().replace(/:/g, '')}`;
+  const cells = piece.cells || [];
+  const drawing = piece.kind === 'beam' ? <BeamTop piece={piece} /> : <CaseTop piece={piece} />;
+  if (cells.length === 0) return drawing;
+
+  return (
+    <g clipPath={`url(#${clipId})`}>
+      <clipPath id={clipId}>
+        {cells.map(([colIndex, rowIndex]) => (
+          <rect key={`${colIndex}-${rowIndex}`} x={colIndex} y={rowIndex} width={1} height={1} />
+        ))}
+      </clipPath>
+      {drawing}
+    </g>
+  );
+}
+
+/** Aperçu d'un élément du sas, à l'échelle. */
+function SasPreview({ piece }) {
+  const width = piece.matrix[0].length;
+  const height = piece.matrix.length;
+  return (
+    <svg
+      className="magtris-sas-svg"
+      viewBox={`-0.1 -0.1 ${width + 0.2} ${height + 0.2}`}
+      preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true"
+    >
+      <PieceDrawing
+        piece={{
+          x: 0,
+          y: 0,
+          w: width,
+          h: height,
+          kind: piece.kind,
+          tone: piece.tone,
+          cells: cellsOf(piece.matrix),
+        }}
+      />
+    </svg>
+  );
+}
 
 function MagtrisGame({ currentUser, onBack }) {
   const [screen, setScreen] = useState('menu');
@@ -58,7 +273,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [level, setLevel] = useState(null);
   const [board, setBoard] = useState(null);
   const [piece, setPiece] = useState(null);
-  const [nextPiece, setNextPiece] = useState(null);
+  const [sas, setSas] = useState([]);
   const [rowsLoaded, setRowsLoaded] = useState(0);
   const [score, setScore] = useState(0);
   const [status, setStatus] = useState('idle'); // idle | playing | won | lost
@@ -74,8 +289,8 @@ function MagtrisGame({ currentUser, onBack }) {
   const startedAt = useRef(0);
   const matchRef = useRef(null);
   matchRef.current = match;
-  // Refs lues par le minuteur de gravité : elles évitent qu'il rejoue
-  // une pièce déjà posée par le dépôt rapide.
+  // Refs lues par le minuteur de gravité : elles évitent qu'il rejoue un
+  // élément déjà posé par la commande « Déposer ».
   const pieceRef = useRef(null);
   const boardRef = useRef(null);
   const lockRef = useRef(null);
@@ -136,18 +351,17 @@ function MagtrisGame({ currentUser, onBack }) {
 
   // ─── Démarrage d'une partie ──────────────────────────────────────
   const startGame = useCallback((gameLevel, gameMode, activeMatch = null) => {
-    const cleanBoard = createBoard(gameLevel.cols, gameLevel.rows);
-    const first = spawnPiece(cleanBoard, gameLevel.cols, createPiece());
     setLevel(gameLevel);
-    setBoard(cleanBoard);
-    setPiece(first);
-    setNextPiece(createPiece());
+    setBoard(createBoard(gameLevel.cols, gameLevel.rows));
+    setPiece(null);
+    setSas(createSas());
     setRowsLoaded(0);
     setScore(0);
     setStatus('playing');
     setMode(gameMode);
     setSummary(null);
     setBattleResult(null);
+    lastLockedRef.current = null;
     if (activeMatch) setMatch(activeMatch);
     startedAt.current = Date.now();
     setScreen(gameMode === 'battle' ? 'battle-play' : 'play');
@@ -172,6 +386,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const endGame = useCallback(
     async (won, finalScore, loaded) => {
       setStatus(won ? 'won' : 'lost');
+      setPiece(null);
       const payload = {
         level: level?.id,
         score: finalScore,
@@ -200,16 +415,15 @@ function MagtrisGame({ currentUser, onBack }) {
     [level, mode],
   );
 
-  // ─── Pose de la pièce ────────────────────────────────────────────
-  // `override` : pièce à poser quand l'état React n'est pas encore à jour
-  // (dépôt rapide). Sans lui, la pièce se posait à sa hauteur courante.
+  // ─── Pose de l'élément ───────────────────────────────────────────
   const lock = useCallback(
     (override) => {
       const active = override || piece;
       if (!active || !board || !level) return;
-      // Même pièce déjà posée (dépôt rapide puis minuteur) : on ignore.
+      // Même élément déjà posé (dépôt rapide puis minuteur) : on ignore.
       if (active === lastLockedRef.current) return;
       lastLockedRef.current = active;
+
       const merged = mergePiece(board, active);
       const { board: cleared, lines } = clearFullRows(merged);
       const gained = scoreForPlacement(active, lines);
@@ -219,24 +433,43 @@ function MagtrisGame({ currentUser, onBack }) {
       setBoard(cleared);
       setScore(newScore);
       setRowsLoaded(loaded);
+      setPiece(null);
       reportProgress(loaded);
 
       if (isLevelDone(loaded, level)) {
         endGame(true, newScore, loaded);
         return;
       }
-      const fresh = spawnPiece(cleared, level.cols, nextPiece);
-      if (!fresh) {
-        endGame(false, newScore, loaded);
-        return;
-      }
-      setPiece(fresh);
-      setNextPiece(createPiece());
+      // Aucun élément du sas ne rentre : le véhicule est plein.
+      const fits = sas.some((element) => {
+        const test = { ...element, x: 0, y: 0 };
+        return Array.from({ length: level.cols }, (_, start) =>
+          canPlace(cleared, test.matrix, start, 0),
+        ).some(Boolean);
+      });
+      if (!fits) endGame(false, newScore, loaded);
     },
-    [board, endGame, level, nextPiece, piece, reportProgress, rowsLoaded, score],
+    [board, endGame, level, piece, reportProgress, rowsLoaded, sas, score],
   );
 
   lockRef.current = lock;
+
+  // ─── Choix dans le sas ──────────────────────────────────────────
+  const chooseFromSas = useCallback(
+    (index) => {
+      if (status !== 'playing' || piece || !board || !level) return;
+      const { piece: chosen, sas: nextSas } = takeFromSas(sas, index);
+      if (!chosen) return;
+      const spawned = spawnPiece(board, level.cols, chosen);
+      if (!spawned) {
+        endGame(false, score, rowsLoaded);
+        return;
+      }
+      setSas(nextSas);
+      setPiece(spawned);
+    },
+    [board, endGame, level, piece, rowsLoaded, sas, score, status],
+  );
 
   const move = useCallback(
     (dx) => {
@@ -279,7 +512,7 @@ function MagtrisGame({ currentUser, onBack }) {
     lock(dropped);
   }, [board, lock, piece, status]);
 
-  // ─── Gravité ────────────────────────────────────────────────────
+  // ─── Gravité (seulement quand un élément est engagé) ────────────
   useEffect(() => {
     if (status !== 'playing') return undefined;
     const timer = setInterval(() => {
@@ -415,21 +648,14 @@ function MagtrisGame({ currentUser, onBack }) {
     }
   }, [myId]);
 
-  // ─── Affichage de la grille ─────────────────────────────────────
+  // ─── Vue du véhicule ────────────────────────────────────────────
   const displayBoard = useMemo(() => {
     if (!board) return [];
     if (!piece || status !== 'playing') return board;
-    const copy = board.map((row) => row.slice());
-    piece.matrix.forEach((row, rowIndex) => {
-      row.forEach((cell, colIndex) => {
-        if (!cell) return;
-        const y = piece.y + rowIndex;
-        const x = piece.x + colIndex;
-        if (copy[y] && x >= 0 && x < copy[y].length) copy[y][x] = piece.tone;
-      });
-    });
-    return copy;
+    return mergePiece(board, piece);
   }, [board, piece, status]);
+
+  const drawnPieces = useMemo(() => groupPieces(displayBoard), [displayBoard]);
 
   const opponentProgress = useMemo(() => {
     if (!match) return null;
@@ -442,6 +668,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const goHome = () => {
     setStatus('idle');
     setMatch(null);
+    setPiece(null);
     setScreen('menu');
   };
 
@@ -455,7 +682,7 @@ function MagtrisGame({ currentUser, onBack }) {
           </Button>
           <div>
             <h2>Magtris</h2>
-            <p>Charge les véhicules avec des flight-cases et des poutres.</p>
+            <p>Charge les véhicules avec des flight-cases et des poutres alu.</p>
           </div>
         </header>
 
@@ -549,6 +776,9 @@ function MagtrisGame({ currentUser, onBack }) {
   // ─── Terrain (solo et duel) ─────────────────────────────────────
   if (screen === 'play' || screen === 'battle-play') {
     const isBattle = screen === 'battle-play';
+    const cols = level?.cols || 6;
+    const rows = level?.rows || 10;
+
     return (
       <div className="magtris magtris-play">
         <header className="magtris-play-head">
@@ -565,19 +795,6 @@ function MagtrisGame({ currentUser, onBack }) {
             <span>
               {rowsLoaded} / {level?.target} lignes · {formatScore(score)} pts
             </span>
-          </div>
-          <div className="magtris-next" aria-label="Pièce suivante">
-            <span>Suivante</span>
-            <div
-              className="magtris-next-grid"
-              style={{
-                gridTemplateColumns: `repeat(${nextPiece?.matrix?.[0]?.length || 1}, 10px)`,
-              }}
-            >
-              {(nextPiece?.matrix || []).flat().map((cell, index) => (
-                <i key={index} className={cell ? `cell ${nextPiece.tone}` : 'cell'} />
-              ))}
-            </div>
           </div>
         </header>
 
@@ -597,20 +814,27 @@ function MagtrisGame({ currentUser, onBack }) {
         )}
 
         <div className="magtris-board-wrap">
-          <div
-            className="magtris-board"
-            style={{ gridTemplateColumns: `repeat(${level?.cols || 6}, 1fr)` }}
-            role="grid"
-            aria-label="Espace de chargement"
-          >
-            {displayBoard.flatMap((row, rowIndex) =>
-              row.map((cell, colIndex) => (
-                <i
-                  key={`${rowIndex}-${colIndex}`}
-                  className={`cell${cell ? ` filled ${cell}` : ''}`}
-                />
-              )),
-            )}
+          <div className="magtris-vehicle">
+            <div
+              className="magtris-board"
+              style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
+              role="grid"
+              aria-label="Espace de chargement"
+            >
+              {Array.from({ length: cols * rows }, (_, index) => (
+                <i key={index} className="cell" />
+              ))}
+              <svg
+                className="magtris-pieces"
+                viewBox={`0 0 ${cols} ${rows}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                {drawnPieces.map((item) => (
+                  <PieceDrawing key={item.uid} piece={item} />
+                ))}
+              </svg>
+            </div>
           </div>
 
           {/* Résultat en surimpression : visible sur les petits écrans. */}
@@ -636,7 +860,32 @@ function MagtrisGame({ currentUser, onBack }) {
           )}
         </div>
 
-        {status === 'playing' && (
+        {/* Sas : les techniciens amènent les éléments un par un. */}
+        <div className={`magtris-sas ${piece ? 'is-busy' : ''}`}>
+          <div className="magtris-sas-head">
+            <Users size={13} />
+            <span>
+              {piece ? 'Élément en cours de chargement' : 'Sas — choisis l’élément à charger'}
+            </span>
+          </div>
+          <div className="magtris-sas-list">
+            {sas.map((element, index) => (
+              <button
+                key={element.uid}
+                type="button"
+                className="magtris-sas-item"
+                onClick={() => chooseFromSas(index)}
+                disabled={status !== 'playing' || Boolean(piece)}
+                aria-label={`Charger ${element.label}`}
+              >
+                <SasPreview piece={element} />
+                <span>{element.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {status === 'playing' && piece && (
           <div className="magtris-controls">
             <Button className="magtris-ctrl" onClick={() => move(-1)} aria-label="Gauche">
               <ChevronLeft size={22} />

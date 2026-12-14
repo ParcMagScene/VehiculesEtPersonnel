@@ -1,11 +1,12 @@
-// ═══════════════════════════════════════════════════════��═══════════
+// ═══════════════════════════════════════════════════════════════════
 // magtris.js — Logique du jeu Magtris (chargement de véhicules)
 // ═══════════════════════════════════════════════════════════════════
 // La grille est l'espace de chargement d'un véhicule. Les pièces sont
-// des flight-cases et des poutres. Une ligne pleine est chargée et
-// quitte le véhicule. Le niveau est gagné quand le nombre de lignes
-// chargées atteint la capacité du véhicule.
+// des flight-cases (rectangles) et des poutres alu (longues). Une ligne
+// pleine est chargée et quitte le véhicule. Le niveau est gagné quand le
+// nombre de lignes chargées atteint la capacité du véhicule.
 //
+// Le joueur choisit chaque élément dans un sas (voir `takeFromSas`).
 // Aucun accès au DOM : tout est testable.
 
 /** Véhicules jouables, du plus petit au plus grand. */
@@ -23,14 +24,16 @@ export const MAGTRIS_LEVEL_IDS = MAGTRIS_LEVELS.map((level) => level.id);
 export const findLevel = (id) => MAGTRIS_LEVELS.find((level) => level.id === id) || null;
 
 /**
- * Pièces du jeu. `matrix` : 1 = case occupée.
- * Flight-cases : formes pleines. Poutres : longues et fines.
+ * Éléments chargés. `matrix` : 1 = case occupée.
+ *   - `case`  : flight-case (rectangle ou carré, vue de dessus).
+ *   - `beam`  : poutre alu de pont (longue et fine).
  */
 export const MAGTRIS_PIECES = [
-  { id: 'case-s', label: 'Flight-case S', tone: 'case-a', matrix: [[1, 1]] },
+  { id: 'case-s', label: 'Flight-case S', kind: 'case', tone: 'case-a', matrix: [[1, 1]] },
   {
     id: 'case-m',
     label: 'Flight-case M',
+    kind: 'case',
     tone: 'case-b',
     matrix: [
       [1, 1],
@@ -40,19 +43,33 @@ export const MAGTRIS_PIECES = [
   {
     id: 'case-l',
     label: 'Flight-case L',
+    kind: 'case',
     tone: 'case-c',
     matrix: [
       [1, 1, 1],
       [1, 1, 1],
     ],
   },
-  { id: 'case-tall', label: 'Flight-case haut', tone: 'case-d', matrix: [[1], [1], [1]] },
-  { id: 'beam-h4', label: 'Poutre 4 m', tone: 'beam-a', matrix: [[1, 1, 1, 1]] },
-  { id: 'beam-v4', label: 'Poutre debout', tone: 'beam-b', matrix: [[1], [1], [1], [1]] },
-  { id: 'beam-h3', label: 'Poutre 3 m', tone: 'beam-c', matrix: [[1, 1, 1]] },
+  {
+    id: 'case-tall',
+    label: 'Flight-case haut',
+    kind: 'case',
+    tone: 'case-d',
+    matrix: [[1], [1], [1]],
+  },
+  { id: 'beam-h4', label: 'Poutre alu 4 m', kind: 'beam', tone: 'beam-a', matrix: [[1, 1, 1, 1]] },
+  {
+    id: 'beam-v4',
+    label: 'Poutre alu debout',
+    kind: 'beam',
+    tone: 'beam-b',
+    matrix: [[1], [1], [1], [1]],
+  },
+  { id: 'beam-h3', label: 'Poutre alu 3 m', kind: 'beam', tone: 'beam-c', matrix: [[1, 1, 1]] },
   {
     id: 'beam-corner',
-    label: 'Poutre en L',
+    label: 'Poutre alu en L',
+    kind: 'beam',
     tone: 'beam-d',
     matrix: [
       [1, 0],
@@ -60,6 +77,14 @@ export const MAGTRIS_PIECES = [
     ],
   },
 ];
+
+let uidCounter = 0;
+
+/** Identifiant unique : sert à dessiner un élément d'un seul tenant. */
+const nextUid = () => {
+  uidCounter += 1;
+  return uidCounter;
+};
 
 /** Grille vide : `rows` lignes de `cols` cases nulles. */
 export const createBoard = (cols, rows) =>
@@ -74,12 +99,14 @@ export const rotateMatrix = (matrix) =>
 export const pieceWidth = (matrix) => matrix[0].length;
 export const pieceHeight = (matrix) => matrix.length;
 
-/** Pièce neuve, sans position. `definition` absente = tirage aléatoire. */
+/** Élément neuf, sans position. `definition` absente = tirage aléatoire. */
 export const createPiece = (definition, rand = Math.random) => {
   const source = definition || MAGTRIS_PIECES[Math.floor(rand() * MAGTRIS_PIECES.length)];
   return {
+    uid: nextUid(),
     id: source.id,
     label: source.label,
+    kind: source.kind,
     tone: source.tone,
     matrix: cloneMatrix(source.matrix),
     x: 0,
@@ -87,11 +114,11 @@ export const createPiece = (definition, rand = Math.random) => {
   };
 };
 
-/** Abscisse de départ : pièce centrée dans le véhicule. */
+/** Abscisse de départ : élément centré dans le véhicule. */
 export const centeredX = (cols, matrix) => Math.max(0, Math.floor((cols - pieceWidth(matrix)) / 2));
 
 /**
- * La pièce tient-elle à cette position ?
+ * L'élément tient-il à cette position ?
  * Hors grille ou case déjà prise : non.
  */
 export const canPlace = (board, matrix, x, y) => {
@@ -109,16 +136,17 @@ export const canPlace = (board, matrix, x, y) => {
   return true;
 };
 
-/** Pose la pièce sur la grille. Retourne une nouvelle grille. */
+/** Pose l'élément sur la grille. Retourne une nouvelle grille. */
 export const mergePiece = (board, piece) => {
   const next = board.map((row) => row.slice());
+  const cell = { tone: piece.tone, kind: piece.kind, uid: piece.uid };
   piece.matrix.forEach((row, rowIndex) => {
-    row.forEach((cell, colIndex) => {
-      if (!cell) return;
+    row.forEach((value, colIndex) => {
+      if (!value) return;
       const boardRow = piece.y + rowIndex;
       const boardCol = piece.x + colIndex;
       if (next[boardRow] && boardCol >= 0 && boardCol < next[boardRow].length) {
-        next[boardRow][boardCol] = piece.tone;
+        next[boardRow][boardCol] = cell;
       }
     });
   });
@@ -134,7 +162,7 @@ export const clearFullRows = (board) => {
   return { board: [...empty, ...kept], lines };
 };
 
-/** Place une pièce neuve en haut de la grille. `null` si la place manque. */
+/** Place un élément neuf en haut de la grille. `null` si la place manque. */
 export const spawnPiece = (board, cols, piece) => {
   const x = centeredX(cols, piece.matrix);
   if (!canPlace(board, piece.matrix, x, 0)) return null;
@@ -156,6 +184,63 @@ export const scoreForPlacement = (piece, lines) => {
 
 /** Le niveau est-il terminé ? */
 export const isLevelDone = (rowsLoaded, level) => rowsLoaded >= level.target;
+
+/**
+ * Regroupe les cases par élément : un rectangle par flight-case ou poutre.
+ * Sert à dessiner chaque élément d'un seul tenant (contour, traverses).
+ * @returns {Array<{uid:number, tone:string, kind:string, x:number, y:number, w:number, h:number}>}
+ */
+export const groupPieces = (board) => {
+  const groups = new Map();
+  board.forEach((row, rowIndex) => {
+    row.forEach((cell, colIndex) => {
+      if (!cell || !cell.uid) return;
+      const group = groups.get(cell.uid) || {
+        uid: cell.uid,
+        tone: cell.tone,
+        kind: cell.kind,
+        x: colIndex,
+        y: rowIndex,
+        right: colIndex,
+        bottom: rowIndex,
+        cells: [],
+      };
+      group.cells.push([colIndex, rowIndex]);
+      group.x = Math.min(group.x, colIndex);
+      group.y = Math.min(group.y, rowIndex);
+      group.right = Math.max(group.right, colIndex);
+      group.bottom = Math.max(group.bottom, rowIndex);
+      groups.set(cell.uid, group);
+    });
+  });
+  return [...groups.values()].map(({ right, bottom, ...group }) => ({
+    ...group,
+    w: right - group.x + 1,
+    h: bottom - group.y + 1,
+  }));
+};
+
+// ─── Sas : les techniciens amènent les éléments un par un ────────────
+
+/** Nombre d'éléments visibles dans le sas. */
+export const SAS_SIZE = 3;
+
+/** Remplit un sas vide. */
+export const createSas = (size = SAS_SIZE, rand = Math.random) =>
+  Array.from({ length: size }, () => createPiece(null, rand));
+
+/**
+ * Le joueur prend l'élément choisi. Le technicien en apporte un autre
+ * à la place.
+ * @returns {{ piece: object|null, sas: object[] }}
+ */
+export const takeFromSas = (sas, index, rand = Math.random) => {
+  if (!Array.isArray(sas) || index < 0 || index >= sas.length) return { piece: null, sas };
+  const piece = sas[index];
+  const next = sas.slice();
+  next[index] = createPiece(null, rand);
+  return { piece, sas: next };
+};
 
 /**
  * Déblocage : le premier véhicule est ouvert, les autres s'ouvrent quand

@@ -121,34 +121,126 @@
 
 .magtris-play-head {
   align-items: center;
-  justify-content: space-between;
 }
 
 .magtris-play-title {
   flex: 1;
 }
 
-.magtris-next {
+/* ─── Véhicule et grille ─────────────────────────────────────────── */
+
+.magtris-board-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.magtris-vehicle {
+  /* Largeur explicite : dans un conteneur flex, la largeur 100 % du
+     plateau se réduisait à rien. */
+  width: 100%;
+  /* Le plateau garde 10 à 16 lignes : on le limite pour que le sas,
+     les commandes et le résultat tiennent dans l'écran. */
+  max-width: min(300px, 30dvh);
+  padding: 6px;
+  border: 2px solid var(--theme-border-light);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, #0f172a 70%, transparent);
+}
+
+.magtris-board {
+  position: relative;
+  display: grid;
+  gap: 0;
+  width: 100%;
+}
+
+.magtris-board .cell {
+  aspect-ratio: 1;
+  /* Case vide visible : sans elle, la grille de chargement est invisible. */
+  background: color-mix(in srgb, #94a3b8 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #94a3b8 18%, transparent);
+}
+
+.magtris-pieces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ─── Sas ────────────────────────────────────────────────────────── */
+
+.magtris-sas {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px dashed var(--theme-border-light);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--theme-bg-darker) 80%, transparent);
 }
 
-.magtris-next span {
+.magtris-sas.is-busy {
+  opacity: 0.65;
+}
+
+.magtris-sas-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--theme-text-muted);
-  font-size: 0.65rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
-.magtris-next-grid {
+.magtris-sas-list {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
 }
 
-.magtris-next-grid .cell {
-  width: 10px;
-  height: 10px;
+.magtris-sas-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-2) 4px;
+  border: 1px solid var(--theme-border-light);
+  border-radius: var(--radius-sm);
+  background: var(--theme-bg);
+  color: var(--theme-text);
+  font-size: 0.68rem;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.magtris-sas-item:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.magtris-sas-item:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.magtris-sas-svg {
+  width: 100%;
+  height: 42px;
+}
+
+/* ─── Commandes ──────────────────────────────────────────────────── */
+
+.magtris-controls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+
+.magtris-ctrl {
+  min-height: 48px;
 }
 
 .magtris-opponent {
@@ -171,85 +263,7 @@
   background: var(--theme-primary, #3b82f6);
 }
 
-.magtris-board-wrap {
-  position: relative;
-  display: flex;
-  justify-content: center;
-}
-
-.magtris-board {
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  /* Le plateau garde 10 à 16 lignes : on le limite pour que les
-     commandes et le résultat tiennent dans l'écran. */
-  max-width: min(320px, 33dvh);
-  padding: var(--space-2);
-  border: 1px solid var(--theme-border-light);
-  border-radius: var(--radius-md);
-  background: var(--theme-bg-darker);
-}
-
-.magtris-board .cell {
-  aspect-ratio: 1;
-  border-radius: 3px;
-  /* Case vide visible : sans elle, la grille de chargement est invisible. */
-  background: color-mix(in srgb, #94a3b8 14%, transparent);
-}
-
-.magtris-board .cell.filled {
-  background: #94a3b8;
-}
-
-.magtris-board .cell.case-a,
-.magtris-next-grid .cell.case-a {
-  background: #3b82f6;
-}
-
-.magtris-board .cell.case-b,
-.magtris-next-grid .cell.case-b {
-  background: #0ea5e9;
-}
-
-.magtris-board .cell.case-c,
-.magtris-next-grid .cell.case-c {
-  background: #8b5cf6;
-}
-
-.magtris-board .cell.case-d,
-.magtris-next-grid .cell.case-d {
-  background: #ec4899;
-}
-
-.magtris-board .cell.beam-a,
-.magtris-next-grid .cell.beam-a {
-  background: #f59e0b;
-}
-
-.magtris-board .cell.beam-b,
-.magtris-next-grid .cell.beam-b {
-  background: #f97316;
-}
-
-.magtris-board .cell.beam-c,
-.magtris-next-grid .cell.beam-c {
-  background: #10b981;
-}
-
-.magtris-board .cell.beam-d,
-.magtris-next-grid .cell.beam-d {
-  background: #facc15;
-}
-
-.magtris-controls {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-2);
-}
-
-.magtris-ctrl {
-  min-height: 48px;
-}
+/* ─── Résultat ───────────────────────────────────────────────────── */
 
 .magtris-result {
   position: absolute;
@@ -284,6 +298,8 @@
   color: #ef4444;
   font-size: 0.8rem;
 }
+
+/* ─── Formulaires et classement ──────────────────────────────────── */
 
 .magtris-field {
   display: flex;

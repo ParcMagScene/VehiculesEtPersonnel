@@ -659,11 +659,12 @@ function MagtrisGame({ currentUser, onBack }) {
     }
   }, []);
 
-  const openLeaderboard = useCallback(async () => {
+  const loadLeaderboard = useCallback(async (mode = 'solo') => {
     setBusy(true);
     setError('');
     try {
-      const data = await api.request('/magtris/leaderboard');
+      // Le serveur sépare les scores solo et les scores de duel.
+      const data = await api.request(`/magtris/leaderboard?mode=${mode}`);
       setLeaderboard(data);
       setScreen('leaderboard');
     } catch {
@@ -672,6 +673,8 @@ function MagtrisGame({ currentUser, onBack }) {
       setBusy(false);
     }
   }, []);
+
+  const openLeaderboard = useCallback(() => loadLeaderboard('solo'), [loadLeaderboard]);
 
   // ─── Démarrage d'une partie ──────────────────────────────────────
   const startGame = useCallback(
@@ -1514,6 +1517,7 @@ function MagtrisGame({ currentUser, onBack }) {
   }
 
   // ─── Classement ─────────────────────────────────────────────────
+  const leaderboardMode = leaderboard?.mode === 'battle' ? 'battle' : 'solo';
   return (
     <div className="magtris">
       <header className="magtris-head">
@@ -1522,9 +1526,32 @@ function MagtrisGame({ currentUser, onBack }) {
         </Button>
         <div>
           <h2>Classement</h2>
-          <p>Meilleurs scores par véhicule</p>
+          <p>
+            {leaderboardMode === 'battle'
+              ? 'Scores des duels par véhicule'
+              : 'Meilleurs scores solo par véhicule'}
+          </p>
         </div>
       </header>
+
+      <div className="magtris-rank-switch" role="group" aria-label="Type de classement">
+        <Button
+          className="magtris-btn"
+          aria-pressed={leaderboardMode === 'solo'}
+          onClick={() => loadLeaderboard('solo')}
+          disabled={busy}
+        >
+          Solo
+        </Button>
+        <Button
+          className="magtris-btn"
+          aria-pressed={leaderboardMode === 'battle'}
+          onClick={() => loadLeaderboard('battle')}
+          disabled={busy}
+        >
+          Duels
+        </Button>
+      </div>
 
       {(leaderboard?.levels || MAGTRIS_LEVELS).map((item) => {
         const rows = leaderboard?.leaderboard?.[item.id] || [];

@@ -43,11 +43,15 @@ const userName = (userId) => {
   return user.name || user.email || `Utilisateur ${userId}`;
 };
 
-/** Progression d'un joueur : véhicules terminés et meilleurs scores. */
+/**
+ * Progression d'un joueur : véhicules terminés et meilleurs scores.
+ * Seul le mode solo compte : un score de duel ne débloque aucun véhicule.
+ */
 function playerState(userId) {
   const rows = db
     .prepare(
-      'SELECT level, MAX(score) AS score, MAX(rows_loaded) AS rowsLoaded, MAX(completed) AS completed FROM magtris_scores WHERE user_id = ? GROUP BY level',
+      `SELECT level, MAX(score) AS score, MAX(rows_loaded) AS rowsLoaded, MAX(completed) AS completed
+       FROM magtris_scores WHERE user_id = ? AND mode = 'solo' GROUP BY level`,
     )
     .all(userId);
 
@@ -237,8 +241,10 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     });
   });
 
-  // ─── Meilleurs scores, tous utilisateurs ───
+  // ─── Meilleurs scores, par mode (solo par défaut) ───
   app.get('/api/magtris/leaderboard', authenticateToken, requireGameAccess, (req, res) => {
+    // Un classement de duels ne se mélange pas aux scores solo.
+    const mode = req.query.mode === 'battle' ? 'battle' : 'solo';
     const leaderboard = {};
     MAGTRIS_LEVELS.forEach((level) => {
       leaderboard[level.id] = db
@@ -246,11 +252,11 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
           `SELECT s.score, s.rows_loaded AS rowsLoaded, s.created_at AS createdAt,
                   s.user_id AS userId, COALESCE(NULLIF(u.name, ''), u.email, 'Utilisateur') AS name
            FROM magtris_scores s LEFT JOIN users u ON u.id = s.user_id
-           WHERE s.level = ? ORDER BY s.score DESC, s.id ASC LIMIT 5`,
+           WHERE s.level = ? AND s.mode = ? ORDER BY s.score DESC, s.id ASC LIMIT 5`,
         )
-        .all(level.id);
+        .all(level.id, mode);
     });
-    res.json({ levels: MAGTRIS_LEVELS, leaderboard });
+    res.json({ levels: MAGTRIS_LEVELS, mode, leaderboard });
   });
 
   // ─── Joueurs qu'on peut inviter ───

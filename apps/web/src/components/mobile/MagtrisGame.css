@@ -709,3 +709,28 @@
   background: var(--theme-bg-darker);
   font-size: 0.85rem;
 }
+
+/* Bascule Solo / Duels du classement. */
+.magtris-rank-switch {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.magtris-rank-switch .magtris-btn {
+  flex: 1;
+}
+
+/* L'onglet actif est plein, l'autre reste discret : sans cela les deux
+   boutons se ressemblent et on ne voit pas le classement affiché. */
+.magtris-rank-switch .magtris-btn {
+  border: 1px solid var(--theme-border-light);
+  background: transparent;
+  color: var(--theme-text-muted);
+}
+
+.magtris-rank-switch .magtris-btn[aria-pressed='true'] {
+  border-color: var(--theme-primary, #3b82f6);
+  background: var(--theme-primary, #3b82f6);
+  color: #fff;
+  font-weight: 700;
+}

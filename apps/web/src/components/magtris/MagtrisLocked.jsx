@@ -1,8 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════
-// MagtrisLocked.jsx — jeu fermé : message clair au lieu du jeu
+// MagtrisLocked.jsx — jeu fermé : message commun au bureau et au mobile
 // ═══════════════════════════════════════════════════════════════════
-// Affiché quand un non-admin ouvre ?module=magtris alors que les
-// paramètres réservent le jeu aux administrateurs.
+// Affiché quand un non-admin ouvre le jeu alors que les paramètres le
+// réservent aux administrateurs.
 
 import './MagtrisLocked.css';
 
@@ -10,7 +10,7 @@ import { Lock } from 'lucide-react';
 
 import { Button } from '@/design-system';
 
-function MagtrisLocked({ onBack }) {
+function MagtrisLocked({ onBack, backLabel = 'Retour' }) {
   return (
     <div className="magtris-locked">
       <Lock size={32} />
@@ -19,7 +19,7 @@ function MagtrisLocked({ onBack }) {
         Ce jeu est réservé aux administrateurs. Un administrateur peut l’ouvrir à tous depuis les
         paramètres d’eMag.
       </p>
-      <Button onClick={onBack}>Retour aux véhicules</Button>
+      <Button onClick={onBack}>{backLabel}</Button>
     </div>
   );
 }

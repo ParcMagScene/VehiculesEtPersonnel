@@ -83,7 +83,7 @@ function ModuleHost({
             </div>
           </Suspense>
         ) : (
-          <MagtrisLocked onBack={() => onOpenModule('vehicles')} />
+          <MagtrisLocked onBack={() => onOpenModule('vehicles')} backLabel="Retour aux véhicules" />
         ))}
       {activeModule === 'vehicles' && (
         <>

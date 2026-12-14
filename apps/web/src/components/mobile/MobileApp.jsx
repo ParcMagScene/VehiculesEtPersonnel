@@ -4,7 +4,6 @@ import {
   Bell,
   ClipboardList,
   LayoutGrid,
-  Lock,
   LogOut,
   MessageSquare,
   Monitor,
@@ -15,6 +14,8 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import { BottomSheet, Button, Skeleton, Spinner } from '@/design-system';
+
+import MagtrisLocked from '../magtris/MagtrisLocked';
 
 import { useAuth } from '../../contexts/AuthContext';
 import { useMessagingStream } from '../../hooks/useMessagingStream';
@@ -879,15 +880,7 @@ function MobileApp({ onSwitchToDesktop }) {
           ) : (
             /* Lien direct ouvert par un non-admin : un message clair
                remplace le jeu, que l’API refuse de toute façon. */
-            <div className="mobile-locked">
-              <Lock size={32} />
-              <h2>Jeu Magtris</h2>
-              <p>
-                Ce jeu est réservé aux administrateurs. Un administrateur peut l’ouvrir à tous
-                depuis les paramètres d’eMag.
-              </p>
-              <Button onClick={() => setCurrentScreen('home')}>Retour à l’accueil</Button>
-            </div>
+            <MagtrisLocked onBack={() => setCurrentScreen('home')} backLabel="Retour à l’accueil" />
           ))}
       </main>
 

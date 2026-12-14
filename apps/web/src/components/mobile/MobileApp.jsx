@@ -3,6 +3,7 @@ import './MobileApp.css';
 import {
   Bell,
   ClipboardList,
+  Gamepad2,
   LayoutGrid,
   LogOut,
   MessageSquare,
@@ -15,9 +16,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 
 import { BottomSheet, Button, Skeleton, Spinner } from '@/design-system';
 
-import MagtrisLocked from '../magtris/MagtrisLocked';
-
 import { useAuth } from '../../contexts/AuthContext';
+import { useMagtrisInvites } from '../../hooks/useMagtrisInvites';
 import { useMessagingStream } from '../../hooks/useMessagingStream';
 import useMobileRouter from '../../hooks/useMobileRouter';
 import useSwipeBack from '../../hooks/useSwipeBack';
@@ -30,6 +30,7 @@ import {
   showBrowserNotification,
   vibrate,
 } from '../../utils/notificationSound';
+import MagtrisLocked from '../magtris/MagtrisLocked';
 import MobileHeader from './MobileHeader';
 import MobileHome from './MobileHome';
 import MobileLogin from './MobileLogin';
@@ -169,6 +170,38 @@ function MobileApp({ onSwitchToDesktop }) {
   useTaskNotifications({
     currentUser: isAuthenticated ? currentUser : null,
     onNewTasks: handleNewTasks,
+  });
+
+  // Défi Magtris reçu : son, vibration, bandeau et notification navigateur.
+  const [magtrisToast, setMagtrisToast] = useState(null);
+  const magtrisToastTimerRef = useRef(null);
+  const handleMagtrisInvites = useCallback(
+    (invites) => {
+      const prefs = userPrefsRef.current;
+      const first = invites[0];
+      if (!first) return;
+      const label =
+        invites.length > 1
+          ? `${invites.length} défis Magtris en attente`
+          : `${first.hostName} vous défie sur ${first.levelLabel}`;
+
+      if (prefs.soundEnabled !== false) playNotificationVariant(prefs.notificationSoundVariant);
+      if (prefs.vibrationEnabled !== false) vibrate('notification');
+
+      if (magtrisToastTimerRef.current) clearTimeout(magtrisToastTimerRef.current);
+      setMagtrisToast(label);
+      magtrisToastTimerRef.current = setTimeout(() => setMagtrisToast(null), 6000);
+
+      if (prefs.notificationsEnabled) {
+        showBrowserNotification('Défi Magtris', { body: label, tag: 'emag-magtris' });
+      }
+    },
+    [userPrefsRef],
+  );
+  const { inviteCount: magtrisInviteCount } = useMagtrisInvites({
+    currentUser: isAuthenticated ? currentUser : null,
+    enabled: Boolean(currentUser?.isAdmin || magtrisPublic),
+    onInvites: handleMagtrisInvites,
   });
 
   const { unreadMsgCount } = useMessagingStream({
@@ -657,6 +690,7 @@ function MobileApp({ onSwitchToDesktop }) {
             onNavigate={setCurrentScreen}
             currentUser={currentUser}
             magtrisPublic={magtrisPublic}
+            magtrisInviteCount={magtrisInviteCount}
           />
         )}
 
@@ -926,6 +960,28 @@ function MobileApp({ onSwitchToDesktop }) {
         >
           <MessageSquare size={16} />
           <span>{msgToast}</span>
+        </div>
+      )}
+
+      {magtrisToast && (
+        <div
+          className="mobile-msg-toast"
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            setMagtrisToast(null);
+            setCurrentScreen('magtris');
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setMagtrisToast(null);
+              setCurrentScreen('magtris');
+            }
+          }}
+        >
+          <Gamepad2 size={16} />
+          <span>{magtrisToast}</span>
         </div>
       )}
     </div>

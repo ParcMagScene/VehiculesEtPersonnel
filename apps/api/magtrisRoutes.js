@@ -21,6 +21,16 @@ const LEVEL_MAP = new Map(MAGTRIS_LEVELS.map((level) => [level.id, level]));
 
 const levelOf = (id) => LEVEL_MAP.get(String(id || '')) || null;
 
+/** Une invitation non acceptée expire au bout de 5 minutes. */
+export const INVITE_TTL_MS = 5 * 60 * 1000;
+const INVITE_TTL_MINUTES = INVITE_TTL_MS / 60000;
+
+/** Date SQLite (« 2026-12-14 08:00:00 », UTC) → millisecondes. */
+const sqliteToMs = (value) => {
+  const ms = Date.parse(String(value || '').replace(' ', 'T') + 'Z');
+  return Number.isFinite(ms) ? ms : Date.now();
+};
+
 const toInt = (value, max) => {
   const number = Number.parseInt(value, 10);
   if (!Number.isFinite(number) || number < 0) return 0;
@@ -76,7 +86,23 @@ function matchView(match) {
     guestRows: match.guest_rows,
     winnerId: match.winner_id,
     updatedAt: match.updated_at,
+    // Une invitation non acceptée expire : l'UI affiche le temps restant.
+    expiresAt:
+      match.status === 'pending'
+        ? new Date(sqliteToMs(match.created_at) + INVITE_TTL_MS).toISOString()
+        : null,
   };
+}
+
+/** Passe en « expired » les invitations non acceptées depuis trop longtemps. */
+function expireOldInvites() {
+  const info = db
+    .prepare(
+      `UPDATE magtris_matches SET status = 'expired', updated_at = CURRENT_TIMESTAMP
+       WHERE status = 'pending' AND created_at <= datetime('now', ?)`,
+    )
+    .run(`-${INVITE_TTL_MINUTES} minutes`);
+  if (info.changes > 0) logger.info(`🎮 Magtris : ${info.changes} invitation(s) expirée(s)`);
 }
 
 /** Reglages par defaut du jeu. */
@@ -238,8 +264,22 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     res.json({ players });
   });
 
+  // ─── Invitations reçues : badge et notification ───
+  app.get('/api/magtris/inbox', authenticateToken, requireGameAccess, (req, res) => {
+    expireOldInvites();
+    const rows = db
+      .prepare(
+        `SELECT * FROM magtris_matches
+         WHERE status = 'pending' AND guest_id = ?
+         ORDER BY id DESC LIMIT 10`,
+      )
+      .all(req.user.id);
+    res.json({ count: rows.length, invites: rows.map(matchView) });
+  });
+
   // ─── Créer un duel ───
   app.post('/api/magtris/matches', authenticateToken, requireGameAccess, (req, res) => {
+    expireOldInvites();
     const level = levelOf(req.body?.level);
     const opponentId = Number.parseInt(req.body?.opponentId, 10);
     if (!level) return res.status(400).json({ error: 'Véhicule inconnu' });
@@ -273,6 +313,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Duels en attente ou en cours pour moi ───
   app.get('/api/magtris/matches', authenticateToken, requireGameAccess, (req, res) => {
+    expireOldInvites();
     const rows = db
       .prepare(
         `SELECT * FROM magtris_matches
@@ -285,8 +326,10 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Accepter l'invitation ───
   app.post('/api/magtris/matches/:id/accept', authenticateToken, requireGameAccess, (req, res) => {
+    expireOldInvites();
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
     if (!match) return res.status(404).json({ error: 'Duel introuvable' });
+    if (match.status === 'expired') return res.status(409).json({ error: 'Invitation expirée' });
     if (match.status !== 'pending') return res.status(409).json({ error: 'Duel déjà lancé' });
 
     const isGuest = match.guest_id === req.user.id;

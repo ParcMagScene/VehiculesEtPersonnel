@@ -29,6 +29,7 @@ import { useFeedback } from './hooks/useFeedback';
 import useGoogleBannerOrchestration from './hooks/useGoogleBannerOrchestration';
 import { useGoogleCalendar } from './hooks/useGoogleCalendar';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useMagtrisInvites } from './hooks/useMagtrisInvites';
 import { useMessagingStream } from './hooks/useMessagingStream';
 import { useSilentRefresh } from './hooks/useSilentRefresh';
 import { useTheme } from './hooks/useTheme';
@@ -49,6 +50,7 @@ import api from './utils/api';
 import { getApiNetworkStatus, subscribeApiNetworkStatus } from './utils/api/base';
 import { size as modalCount } from './utils/modalManager';
 import { dataNeedsForModule, OVERLAY_DATA_NEEDS } from './utils/moduleDataNeeds';
+import { playNotificationSound, showBrowserNotification } from './utils/notificationSound';
 
 const PresetDetachedView = lazy(() => import('./components/video/PresetDetachedView'));
 
@@ -343,6 +345,28 @@ function AppContent() {
 
   // Badge titre + favicon (visible meme si l'onglet est en arriere-plan).
   useDocumentBadge(unreadMsgCount);
+
+  // ═══ Défis Magtris : badge sur l'onglet et notification ═══
+  const magtrisAccess = Boolean(currentUser?.isAdmin || magtrisPublic);
+  const handleMagtrisInvites = useCallback(
+    (invites) => {
+      const first = invites[0];
+      if (!first) return;
+      const label =
+        invites.length > 1
+          ? `${invites.length} défis Magtris en attente`
+          : `${first.hostName} vous défie sur ${first.levelLabel}`;
+      playNotificationSound();
+      toast.info(`🎮 ${label}`);
+      showBrowserNotification('Défi Magtris', { body: label, tag: 'emag-magtris' });
+    },
+    [toast],
+  );
+  const { inviteCount: magtrisInviteCount } = useMagtrisInvites({
+    currentUser,
+    enabled: magtrisAccess,
+    onInvites: handleMagtrisInvites,
+  });
 
   // ═══ Mobile detection ═══
   // [Sprint C] Le hashchange listener a été retiré : `detectMobile()` se base
@@ -704,6 +728,7 @@ function AppContent() {
     onToggleMailing: () => setShowMailing((v) => !v),
     onDetachSonos: handleDetachSonos,
     unreadMsgCount,
+    magtrisInviteCount,
     onOpenPreferences: () => setShowPreferences(true),
     onOpenHelp: () => setShowHelp(true),
     tabPrefs,

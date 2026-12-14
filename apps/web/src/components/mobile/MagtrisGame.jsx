@@ -55,6 +55,15 @@ const DEFAULT_OPTIONS = { gravityMs: GRAVITY_MS, extraSeconds: 0 };
 const POLL_MS = 2000;
 const URGENT_SECONDS = 20;
 
+/** « 4 min 12 s » : temps restant avant l'expiration d'une invitation. */
+const formatRemaining = (ms) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes <= 0) return `${seconds} s`;
+  return `${minutes} min ${String(seconds).padStart(2, '0')} s`;
+};
+
 /** Ce que le conducteur dit aux techniciens pour les presser. */
 const DRIVER_LINES = [
   'Allez ! Hop !',
@@ -539,6 +548,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [opponentId, setOpponentId] = useState('');
   const [battleLevel, setBattleLevel] = useState('vl');
   const [battleResult, setBattleResult] = useState(null);
+  const [inviteNow, setInviteNow] = useState(() => Date.now());
 
   const startedAt = useRef(0);
   const matchRef = useRef(null);
@@ -600,6 +610,25 @@ function MagtrisGame({ currentUser, onBack }) {
       })
       .catch(() => {
         /* les réglages par défaut suffisent */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // ─── Une invitation déjà reçue ouvre l'écran de défi ─────────────
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .request('/magtris/inbox')
+      .then((data) => {
+        const first = (data?.invites || [])[0];
+        if (cancelled || !first) return;
+        setMatch(first);
+        setScreen('battle-invite');
+      })
+      .catch(() => {
+        /* silencieux : le menu reste utilisable */
       });
     return () => {
       cancelled = true;
@@ -904,6 +933,14 @@ function MagtrisGame({ currentUser, onBack }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [move, pushIn, rotate, status, stepForward]);
 
+  // ─── Compte à rebours de l'invitation reçue ─────────────────────
+  useEffect(() => {
+    if (screen !== 'battle-invite') return undefined;
+    setInviteNow(Date.now());
+    const timer = setInterval(() => setInviteNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [screen]);
+
   // ─── Sondage du duel ────────────────────────────────────────────
   useEffect(() => {
     if (!match || (screen !== 'battle-wait' && screen !== 'battle-play')) return undefined;
@@ -930,6 +967,13 @@ function MagtrisGame({ currentUser, onBack }) {
           });
           setScreen('battle-result');
           if (status === 'playing') setStatus('idle');
+        }
+        if (fresh.status === 'expired') {
+          // L'hôte attendait encore : l'invitation a expiré côté serveur.
+          setMatch(null);
+          setStatus('idle');
+          setScreen('menu');
+          setError('Invitation expirée.');
         }
       } catch {
         /* on réessaie au tour suivant */
@@ -1370,7 +1414,10 @@ function MagtrisGame({ currentUser, onBack }) {
             </p>
           </div>
         </header>
-        <p className="magtris-wait">Le duel démarre dès que l’invitation est acceptée…</p>
+        <p className="magtris-wait">
+          Le duel démarre dès que l’invitation est acceptée. L’invitation expire au bout de 5
+          minutes.
+        </p>
         <Button className="magtris-btn" onClick={cancelMatch}>
           Annuler le défi
         </Button>
@@ -1380,6 +1427,9 @@ function MagtrisGame({ currentUser, onBack }) {
 
   // ─── Défi : invitation reçue ────────────────────────────────────
   if (screen === 'battle-invite' && match) {
+    const expiresAtMs = match.expiresAt ? Date.parse(match.expiresAt) : 0;
+    const remainingMs = expiresAtMs ? expiresAtMs - inviteNow : Number.POSITIVE_INFINITY;
+    const isExpired = remainingMs <= 0;
     return (
       <div className="magtris">
         <header className="magtris-head">
@@ -1393,12 +1443,23 @@ function MagtrisGame({ currentUser, onBack }) {
             </p>
           </div>
         </header>
+        {expiresAtMs > 0 && (
+          <p className={isExpired ? 'magtris-error' : 'magtris-wait'} role="status">
+            {isExpired
+              ? 'Invitation expirée : ce défi n’est plus valable.'
+              : `Ce défi expire dans ${formatRemaining(remainingMs)}.`}
+          </p>
+        )}
         <div className="magtris-actions">
-          <Button className="magtris-btn primary" onClick={() => acceptMatch(match)}>
+          <Button
+            className="magtris-btn primary"
+            onClick={() => acceptMatch(match)}
+            disabled={isExpired}
+          >
             Accepter
           </Button>
           <Button className="magtris-btn" onClick={cancelMatch}>
-            Refuser
+            {isExpired ? 'Retour au menu' : 'Refuser'}
           </Button>
         </div>
       </div>

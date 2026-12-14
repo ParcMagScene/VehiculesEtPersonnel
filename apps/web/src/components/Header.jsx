@@ -40,6 +40,7 @@ const Header = ({
   onToggleMailing,
   onDetachSonos,
   unreadMsgCount = 0,
+  magtrisInviteCount = 0,
   onOpenPreferences,
   onOpenHelp,
   tabPrefs = {},
@@ -303,6 +304,7 @@ const Header = ({
                   const badgeCount = tabBadges[tab.id] || 0;
                   const isControls = tab.id === 'controles';
                   const ctrlBadge = isControls && controlsCount > 0;
+                  const magtrisBadge = tab.id === 'magtris' && magtrisInviteCount > 0;
                   const ctrlTitle = isControls
                     ? controlsBadge.late > 0
                       ? `${controlsBadge.late} contrôle(s) dépassé(s)`
@@ -332,6 +334,12 @@ const Header = ({
                           variant={controlsVariant}
                           count={controlsCount}
                           label={ctrlTitle}
+                        />
+                      )}
+                      {magtrisBadge && (
+                        <TabBadge
+                          count={magtrisInviteCount}
+                          label={`${magtrisInviteCount} défi(s) Magtris en attente`}
                         />
                       )}
                     </Button>

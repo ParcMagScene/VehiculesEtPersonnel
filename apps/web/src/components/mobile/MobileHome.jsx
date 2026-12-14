@@ -20,7 +20,7 @@ import { Button } from '@/design-system';
 
 import { userHasPermission } from '../../utils/permissions';
 
-function MobileHome({ onNavigate, currentUser, magtrisPublic = false }) {
+function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInviteCount = 0 }) {
   const canManageEquipment = userHasPermission(currentUser, 'canManageEquipmentMaintenance');
   const canManageCatalog = userHasPermission(currentUser, 'canManageCatalog');
   const isAdmin = !!currentUser?.isAdmin || currentUser?.role === 'admin';
@@ -128,6 +128,11 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false }) {
             onClick={() => onNavigate('magtris')}
           >
             <Gamepad2 size={28} />
+            {magtrisInviteCount > 0 && (
+              <span className="home-grid-badge">
+                {magtrisInviteCount > 9 ? '9+' : magtrisInviteCount}
+              </span>
+            )}
             <span>Magtris</span>
           </Button>
         )}

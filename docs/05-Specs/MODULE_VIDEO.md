@@ -166,6 +166,10 @@ Routes (admin, écriture refusée en lecture seule) :
   interrupteurs au démarrage, donc une boucle laissée en place garderait les
   anciens. Une caméra réactivée rentre de nouveau dans la liste surveillée.
   Aucun redémarrage du serveur n'est nécessaire.
+  Une ancienne boucle peut s’arrêter après sa remplaçante : son nettoyage ne
+  la retire du registre que si le registre la contient encore
+  (`releaseController` dans `apps/api/videoLiveWatcher.js`), sinon deux
+  boucles tourneraient pour la même caméra.
 - `PUT /api/video/cameras/:id` : écrit aussi les quatre drapeaux. La même
   relance de boucle s'applique quand le corps en contient un.
 

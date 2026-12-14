@@ -257,6 +257,16 @@ export async function recordLiveEvent(camera, streamUrl, persons) {
   }
 }
 
+/**
+ * Retire une boucle du registre, mais seulement si c'est bien la sienne.
+ * Une relance enregistre une boucle plus récente avant que l'ancienne ne
+ * s'arrête : sans ce contrôle, l'ancienne effacerait la nouvelle et une
+ * deuxième boucle démarrerait pour la même caméra.
+ */
+function releaseController(cameraId, controller) {
+  if (controllers.get(cameraId) === controller) controllers.delete(cameraId);
+}
+
 /** Surveille une caméra ; relance la boucle si le flux tombe. */
 async function watchCamera(camera) {
   const controller = new AbortController();
@@ -265,7 +275,7 @@ async function watchCamera(camera) {
   // sinon la lecture échoue en 400 (caméra jamais ouverte dans l'interface).
   await ensureMainStreamPath(camera);
   if (controller.signal.aborted || !watchedIds.has(camera.id)) {
-    controllers.delete(camera.id);
+    releaseController(camera.id, controller);
     return;
   }
   const streamUrl = proxyRtspUrl(streamNameFor(camera.id, 'cam'));
@@ -282,7 +292,8 @@ async function watchCamera(camera) {
       }
     })
     .finally(() => {
-      controllers.delete(camera.id);
+      // La boucle peut s'arrêter après sa remplaçante : ne pas l'effacer.
+      releaseController(camera.id, controller);
       if (controller.signal.aborted) return;
       setTimeout(() => {
         if (!started || !watchedIds.has(camera.id)) return;
@@ -326,8 +337,10 @@ export function applyWatchList(ids) {
   for (const id of [...watchedIds]) {
     if (target.some((camera) => camera.id === id)) continue;
     const controller = controllers.get(id);
-    if (controller) controller.abort();
-    controllers.delete(id);
+    if (controller) {
+      controller.abort();
+      releaseController(id, controller);
+    }
     watchedIds.delete(id);
   }
   for (const camera of target) {
@@ -362,8 +375,10 @@ export function refreshCameraWatch(cameraId) {
   const id = Number(cameraId);
   if (Number.isFinite(id)) {
     const controller = controllers.get(id);
-    if (controller) controller.abort();
-    controllers.delete(id);
+    if (controller) {
+      controller.abort();
+      releaseController(id, controller);
+    }
     watchedIds.delete(id);
   }
   return applyWatchList(watchIdsAfterFlagChange([...watchedIds], id));

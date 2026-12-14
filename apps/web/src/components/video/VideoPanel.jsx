@@ -44,6 +44,7 @@ import ArchiveWatchBanner from './ArchiveWatchBanner';
 import CameraGrid from './CameraGrid';
 import CameraPlanView from './CameraPlanView';
 import CameraPTZControls from './CameraPTZControls';
+import CameraStatus from './CameraStatus';
 import LiveEventsPanel from './LiveEventsPanel';
 import PlateAlertsBanner from './PlateAlertsBanner';
 import PlatesPanel from './PlatesPanel';
@@ -449,7 +450,7 @@ const VideoPanel = () => {
               {cameras.map((cam) => (
                 <tr key={cam.id} className={cam.enabled ? '' : 'disabled-row'}>
                   <td>
-                    <span className={`status-dot status-dot--${cam.status || 'offline'}`} />
+                    <CameraStatus camera={cam} />
                   </td>
                   <td>{cam.name}</td>
                   <td>{cam.brand}</td>

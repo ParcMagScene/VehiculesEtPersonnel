@@ -145,6 +145,16 @@
   stroke-width: 4px;
 }
 
+.camera-plan__warn {
+  fill: var(--theme-danger-border, #ef4444);
+  font-size: 15px;
+  font-weight: 600;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--theme-bg-darker);
+  stroke-width: 4px;
+}
+
 .camera-plan__handle line {
   stroke: #fff;
   stroke-opacity: 0.6;

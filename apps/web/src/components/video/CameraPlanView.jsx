@@ -13,7 +13,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, InlineAlert, Spinner } from '@/design-system';
 
 import api from '../../utils/api';
+import { CAMERA_UNREACHABLE, isCameraUnreachable } from '../../utils/cameraStatus';
 import CameraPlayerWebRTC from './CameraPlayerWebRTC';
+import CameraStatus from './CameraStatus';
 import CameraThumb from './CameraThumb';
 
 const DEPOT_ID = 1;
@@ -186,6 +188,11 @@ const CameraPlanView = ({ cameras = [], proxyAvailable = true }) => {
                   <text y={30} className="camera-plan__name">
                     {camera.name}
                   </text>
+                  {isCameraUnreachable(camera) && (
+                    <text y={52} className="camera-plan__warn">
+                      {CAMERA_UNREACHABLE}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -241,10 +248,7 @@ const CameraPlanView = ({ cameras = [], proxyAvailable = true }) => {
                         {camera.location ? ` · ${camera.location}` : ''}
                       </span>
                     </span>
-                    <span
-                      className={`camera-plan__status camera-plan__status--${camera.status || 'offline'}`}
-                      title={camera.status || 'offline'}
-                    />
+                    <CameraStatus camera={camera} />
                   </Button>
                 </li>
               );

@@ -208,6 +208,11 @@ Un test `POST /api/video/cameras/:id/test` utilise le snapshot HTTP : il peut
 échouer même si le RTSP fonctionne, et inversement. Toujours croiser avec la
 sonde TCP et WHEP.
 
+Le plan et la liste des caméras écrivent l’état en toutes lettres. Une caméra
+en `offline` (sonde RTSP en échec) ou en `error` (test en échec) affiche
+« Caméra injoignable » à côté de sa pastille et, sur le plan, sous son nom.
+Une caméra joignable affiche « En ligne ».
+
 ---
 
 ## 9. Tests

@@ -1,0 +1,40 @@
+/* ═══════════════════════════════════════════════════════════════
+   CameraStatus.css — État d'une caméra : pastille et mot
+   ═══════════════════════════════════════════════════════════════ */
+
+.camera-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-xs);
+  white-space: nowrap;
+}
+
+.camera-status__dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--theme-text-muted);
+}
+
+.camera-status--online {
+  color: var(--theme-success-border, #22c55e);
+}
+
+.camera-status--online .camera-status__dot {
+  background: var(--theme-success-border, #22c55e);
+}
+
+.camera-status--unreachable {
+  color: var(--theme-danger-border, #ef4444);
+}
+
+.camera-status--unreachable .camera-status__dot {
+  background: var(--theme-danger-border, #ef4444);
+}
+
+.camera-status--unknown {
+  color: var(--theme-text-muted);
+}

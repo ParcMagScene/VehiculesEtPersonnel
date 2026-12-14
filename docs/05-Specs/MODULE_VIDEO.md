@@ -54,7 +54,10 @@ Table `cameras` (migration `apps/api/migrations/video-v1.js`) :
 - flux : `rtsp_url`, `rtsp_port`, `http_port`, `stream_profile`, `snapshot_path` ;
 - authentification : `username`, `password_encrypted` (AES-256-GCM) ;
 - état : `enabled`, `ptz_supported`, `status`, `last_seen`, `sort_order` ;
-- replay : canal Dahua déduit de `rtsp_url` (`channel=N`).
+- replay : canal Dahua déduit de `rtsp_url` (`channel=N`) ;
+- surveillance : `record_enabled`, `person_detect_enabled`,
+  `plate_detect_enabled`, `alert_notify_enabled` (migration
+  `apps/api/migrations/video-surveillance-v1.js`, défaut 1).
 
 Tables associées : `video_sessions`, `video_access_logs`, `camera_presets`
 (2 à 8 caméras, colonne `size`).
@@ -126,7 +129,49 @@ reste vide, même si elle n’est pas affichée pour protéger ses identifiants.
 
 ---
 
-## 7. Diagnostic d’un flux indisponible
+## 7. Réglages de surveillance par caméra
+
+Écran : **Paramètres → Gestion → Surveillance vidéo**
+(`apps/web/src/components/video/SurveillanceSettings.jsx`).
+
+Quatre interrupteurs par caméra, appliqués sans redémarrage :
+
+| Interrupteur | Colonne `cameras` | Effet quand il est coupé |
+|--------------|-------------------|--------------------------|
+| Enregistrement | `record_enabled` | L'archive MediaMTX de la caméra ne tourne plus ; le chemin reste en lecture seule |
+| Personnes | `person_detect_enabled` | Plus de détection de personnes, donc plus d'événement |
+| Plaques | `plate_detect_enabled` | Plus de lecture de plaques |
+| Notifications | `alert_notify_enabled` | Les lectures restent rangées, aucune alerte n'est créée |
+
+Défaut : les quatre à 1. Les colonnes viennent de
+`apps/api/migrations/video-surveillance-v1.js`. Les helpers
+`surveillanceFlags`, `cameraAnalysable`, `cameraRecords` et `cameraNotifies`
+sont dans `apps/api/videoSurveillance.js` ; ils portent les garde-fous de
+l'archive, de l'analyse et des alertes.
+
+Routes (admin, écriture refusée en lecture seule) :
+
+- `GET /api/video/surveillance` : les caméras avec leurs quatre drapeaux,
+  l'état de la surveillance (`watcher.enabled`, `watcher.limit`) et le bloc
+  `alerts` : `plateRetentionDays`, `nextPurgeAt`, `unknownRules`
+  (`maxPerHour`, `cooldownMinutes`), `watchWindows`, `unknownWindows`.
+  `nextPurgeAt` alimente la date de prochaine purge affichée par l'écran.
+- `PUT /api/video/cameras/:id/surveillance` : corps avec tout ou partie des
+  quatre drapeaux, réponse `{ success, camera }`. Un réglage
+  d'enregistrement met l'archive à jour ; un réglage de détection recalcule
+  la liste analysée.
+
+Le second bloc de l'écran règle la conservation des plaques (jours), le
+plafond horaire et le délai anti-doublon des plaques inconnues. Une purge
+demande une confirmation : la route répond 409 avec le décompte, puis
+`{ days, confirm: true }` la lance.
+
+Cas particulier : personnes coupées et plaques actives, l'image est prise
+toutes les 15 s au lieu d'être déclenchée par une personne.
+
+---
+
+## 8. Diagnostic d’un flux indisponible
 
 1. Vérifier le processus et les ports :
    `lsof -nP -iTCP:9997 -iTCP:8889 -iTCP:8554 -sTCP:LISTEN`.
@@ -147,7 +192,7 @@ sonde TCP et WHEP.
 
 ---
 
-## 8. Tests
+## 9. Tests
 
 ```bash
 NODE_ENV=test node --test --test-force-exit \
@@ -162,7 +207,7 @@ la conservation du secret/l’URL quand le formulaire envoie des champs vides.
 
 ---
 
-## 9. Limites connues
+## 10. Limites connues
 
 - Le NVR peut verrouiller un compte après plusieurs échecs RTSP ; les boucles
   de reconnexion doivent rester bornées.

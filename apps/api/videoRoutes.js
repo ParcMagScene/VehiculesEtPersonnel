@@ -559,6 +559,7 @@ export function setupVideoRoutes(
         watcher: { enabled: liveWatcherEnabled(), limit: liveWatchMax() },
         alerts: {
           plateRetentionDays: readPlateRetentionDays(db),
+          nextPurgeAt: readNextPlatePurgeAt(),
           unknownRules: readUnknownRules(db),
           watchWindows: readAlertWindows(db, 'watch'),
           unknownWindows: readAlertWindows(db, 'unknown'),

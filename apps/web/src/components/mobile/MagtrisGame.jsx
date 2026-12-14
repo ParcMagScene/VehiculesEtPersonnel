@@ -1039,6 +1039,10 @@ function MagtrisGame({ currentUser, onBack }) {
             opponentId: iAmHost ? fresh.guestId : fresh.hostId,
             opponentName: iAmHost ? fresh.guestName : fresh.hostName,
             level: fresh.level,
+            levelLabel: fresh.levelLabel,
+            target: fresh.target,
+            myRows: iAmHost ? fresh.hostRows : fresh.guestRows,
+            theirRows: iAmHost ? fresh.guestRows : fresh.hostRows,
           });
           setScreen('battle-result');
           if (status === 'playing') setStatus('idle');
@@ -1723,6 +1727,20 @@ function MagtrisGame({ currentUser, onBack }) {
             </p>
           </div>
         </header>
+
+        <ul className="magtris-levels">
+          <li className="magtris-level">
+            <div>
+              <strong>
+                {battleResult.levelLabel} · {battleResult.target} lignes à charger
+              </strong>
+              <span>
+                Vous : {battleResult.myRows} · {battleResult.opponentName} :{' '}
+                {battleResult.theirRows}
+              </span>
+            </div>
+          </li>
+        </ul>
 
         {error && <p className="magtris-error">{error}</p>}
 

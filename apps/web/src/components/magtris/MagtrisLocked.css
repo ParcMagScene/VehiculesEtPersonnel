@@ -1,0 +1,28 @@
+/* ═══════════════════════════════════════════════════════════════════
+   MagtrisLocked.css — jeu fermé sur l'interface bureau
+   ═══════════════════════════════════════════════════════════════════ */
+
+.magtris-locked {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 24px;
+  color: var(--theme-text);
+  text-align: center;
+}
+
+.magtris-locked h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.magtris-locked p {
+  max-width: 360px;
+  margin: 0;
+  color: var(--theme-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}

@@ -222,7 +222,12 @@ function AppContent() {
   useEffect(() => {
     if (!moduleUser) return;
     const activeModuleConfig = DESKTOP_MODULES.find((m) => m.id === activeModule);
-    if (activeModuleConfig && !isModuleAllowed(activeModuleConfig, moduleUser)) {
+    // Magtris affiche son propre message : on ne renvoie pas ailleurs.
+    if (
+      activeModuleConfig &&
+      activeModuleConfig.id !== 'magtris' &&
+      !isModuleAllowed(activeModuleConfig, moduleUser)
+    ) {
       setActiveModule(DEFAULT_MODULE);
     }
   }, [moduleUser, activeModule, setActiveModule]);

@@ -108,10 +108,11 @@ export function purgeOldArchiveSegments() {
 }
 
 /**
- * Compare les chemins d'enregistrement attendus à ceux du proxy MediaMTX.
- * Écrit une alerte quand un chemin disparaît ou perd son enregistrement
- * (`record=false`), et une ligne de retour quand tout est revenu. Rien n'est
- * recréé : le redémarrage de l'API le fait.
+ * Compare les chemins d'enregistrement attendus à ceux du proxy MediaMTX, puis
+ * lit les fichiers réellement écrits.
+ * Écrit une alerte quand un chemin disparaît, perd son enregistrement
+ * (`record=false`) ou n'écrit plus de fichier récent. Une ligne de retour dit
+ * quand tout est revenu. Rien n'est recréé : le redémarrage de l'API le fait.
  * @returns {Promise<string[]|null>} problèmes constatés, ou null si la liste est illisible
  */
 export async function checkArchivePaths() {
@@ -136,29 +137,35 @@ export async function checkArchivePaths() {
   }
   let missing;
   let notRecording;
+  let stale;
   let expected;
   try {
-    ({ missing, notRecording, expected } = await missingArchivePaths(ids));
+    ({ missing, notRecording, stale, expected } = await missingArchivePaths(ids));
   } catch (e) {
     logger.warn(`Surveillance archive : ${e.message}`);
     return null;
   }
-  // Un chemin absent et un chemin sans enregistrement ont la même conséquence.
+  // Ces trois cas ont la même conséquence : l'archive n'écrit plus.
   const broken = [
     ...missing.map((name) => `${name} (absent)`),
     ...notRecording.map((name) => `${name} (record=false)`),
+    ...(stale || []).map(
+      (item) =>
+        `${item.name} (${item.newestAt ? `dernier fichier ${new Date(item.newestAt).toLocaleString('fr-FR')}` : 'aucun fichier écrit'})`,
+    ),
   ];
   const key = broken.join(', ');
   if (key === watchedBroken) return broken;
   watchedBroken = key;
   if (!broken.length) {
     logger.info(
-      `📼 Chemins d’enregistrement : ${expected.length}/${expected.length} présents et actifs dans MediaMTX`,
+      `📼 Chemins d’enregistrement : ${expected.length}/${expected.length} présents, actifs et récents`,
     );
   } else {
     logger.warn(
-      `⚠️ Chemin(s) d’enregistrement hors service dans MediaMTX : ${broken.join(', ')} — ` +
-        'enregistrement arrêté, redémarrer l’API pour les recréer',
+      `⚠️ Chemin(s) d’enregistrement hors service : ${broken.join(', ')} — ` +
+        'enregistrement arrêté (chemin absent, record=false ou aucun fichier récent), ' +
+        'redémarrer l’API pour recréer les chemins',
     );
   }
   return broken;

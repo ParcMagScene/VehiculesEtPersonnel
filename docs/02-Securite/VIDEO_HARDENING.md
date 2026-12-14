@@ -74,11 +74,13 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   sans elle, ses segments resteraient pour toujours. Quand l’enregistrement est
   actif, MediaMTX s’en charge et la purge ne touche pas au dossier préfixé.
   Les chemins d’enregistrement sont surveillés : toutes les 5 min, l’API
-  compare les chemins attendus à la liste de MediaMTX. Deux cas écrivent
-  `⚠️ Chemin(s) d’enregistrement hors service dans MediaMTX` : un chemin absent,
-  et un chemin présent dont `record` est faux — l’enregistrement peut s’arrêter
-  sans que le chemin disparaisse. Rien n’est recréé automatiquement : un
-  redémarrage de l’API le fait.
+  compare les chemins attendus à la liste de MediaMTX, puis lit les fichiers
+  du dossier d’archive. Trois cas écrivent
+  `⚠️ Chemin(s) d’enregistrement hors service` : un chemin absent, un chemin
+  présent dont `record` est faux — l’enregistrement peut s’arrêter sans que le
+  chemin disparaisse —, et un chemin qui enregistre sans écrire de fichier
+  récent ; le message porte alors la date du dernier fichier. Rien n’est
+  recréé automatiquement : un redémarrage de l’API le fait.
   L’état se lit sans les logs : `GET /api/video/archive/status` renvoie `watch`
   (`expected`, `active`, `missing`, `notRecording`, `error`) et, par chemin,
   `present`, `recording` et `state` (`ok`, `absent`, `sans_enregistrement`,
@@ -89,8 +91,9 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   moins de `VIDEO_ARCHIVE_FRESH_MS` (2 h par défaut). Un chemin qui déclare
   `record` sans écrire de fichier prend donc l’état `sans_enregistrement` : un
   dossier vide, un fichier de zéro octet ou un fichier ancien ne comptent pas.
-  La surveillance toutes les 5 min ne lit que la liste du proxy ; le disque est
-  lu à chaque appel de `GET /api/video/archive/status`.
+  La surveillance toutes les 5 min et `GET /api/video/archive/status` lisent
+  les deux le disque. Le bandeau d’archive affiche la date du dernier fichier
+  écrit, pour montrer d’un coup d’œil depuis quand l’archive n’écrit plus.
 - **Credentials caméra** : chiffrés en base (AES-256-GCM). Un mot de passe
   saisi remplace celui d’une URL RTSP personnalisée avant publication.
 - **Supervision** : `npm run deploy` interroge l’API du proxy

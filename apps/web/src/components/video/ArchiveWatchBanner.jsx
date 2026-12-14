@@ -28,6 +28,18 @@ function formatTime(iso) {
   return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Date et heure du dernier fichier écrit, jour compris. */
+function formatDay(ms) {
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export default function ArchiveWatchBanner() {
   const { status, error, loading, refresh } = useArchiveStatus();
 
@@ -39,6 +51,13 @@ export default function ArchiveWatchBanner() {
   const stopped = watch ? [...(watch.missing || []), ...(watch.notRecording || [])] : [];
   const checkedAt = formatTime(watch?.checkedAt);
   const freeGb = Number.isFinite(status?.freeGb) ? status.freeGb : null;
+  // Preuve que l'archive écrit vraiment : le fichier le plus récent du disque.
+  const lastWrittenMs = paths.reduce((newest, path) => {
+    const time = path?.newestAt ? new Date(path.newestAt).getTime() : NaN;
+    if (!Number.isFinite(time)) return newest;
+    return newest === null || time > newest ? time : newest;
+  }, null);
+  const lastWritten = lastWrittenMs === null ? null : formatDay(lastWrittenMs);
 
   let variant = 'ok';
   if (!status || error) variant = 'error';
@@ -77,6 +96,12 @@ export default function ArchiveWatchBanner() {
       <span className="video-archive-watch__text">
         <strong>{title}</strong>
         {detail ? <span className="video-archive-watch__detail"> {detail}</span> : null}
+        {lastWritten ? (
+          <span className="video-archive-watch__detail">
+            {' '}
+            Dernier fichier écrit : {lastWritten}
+          </span>
+        ) : null}
       </span>
       {stopped.length > 0 && (
         <ul className="video-archive-watch__list">

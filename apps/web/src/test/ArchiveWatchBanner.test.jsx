@@ -69,6 +69,31 @@ describe('ArchiveWatchBanner', () => {
     expect(screen.getByText(/sans enregistrement/)).toBeTruthy();
   });
 
+  it('affiche la date du dernier fichier écrit', async () => {
+    api.getArchiveStatus.mockResolvedValue(
+      archiveStatus({
+        watch: {
+          ...archiveStatus().watch,
+          active: 15,
+          notRecording: ['prod-cam-7-sub'],
+        },
+        paths: [
+          { name: 'prod-cam-3-sub', state: 'ok', newestAt: '2026-12-14T11:05:00.000Z' },
+          {
+            name: 'prod-cam-7-sub',
+            state: 'sans_enregistrement',
+            newestAt: '2026-12-14T08:16:50.000Z',
+          },
+        ],
+      }),
+    );
+
+    render(<ArchiveWatchBanner />);
+
+    await waitFor(() => expect(screen.getByText('1 chemin arrêté sur 16')).toBeTruthy());
+    expect(screen.getByText(/Dernier fichier écrit/)).toBeTruthy();
+  });
+
   it('affiche une archive désactivée sur le serveur', async () => {
     api.getArchiveStatus.mockResolvedValue(
       archiveStatus({

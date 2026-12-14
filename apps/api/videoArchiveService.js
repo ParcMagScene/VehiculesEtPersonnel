@@ -525,25 +525,33 @@ async function fetchPathConfigs() {
  *
  * - `missing` : chemin absent de la liste du proxy.
  * - `notRecording` : chemin présent, mais `record` n'y est pas actif.
+ * - `stale` : chemin déclaré en enregistrement, mais dont le dossier d'archive
+ *   ne porte aucun octet récent (`newestAt`, `bytes`). Le proxy peut se
+ *   tromper : source coupée, disque plein, réglage modifié à la main.
  *
  * Sans enregistrement local (`VIDEO_ARCHIVE_ENABLED=false`), il n'y a rien à
  * surveiller : la liste attendue est vide.
  *
- * @returns {Promise<{expected: string[], missing: string[], notRecording: string[]}>}
+ * @returns {Promise<{expected: string[], missing: string[], notRecording: string[], stale: Array<{name: string, bytes: number, newestAt: string|null}>}>}
  */
-export async function missingArchivePaths(cameraIds = []) {
-  if (!archiveRecordingEnabled()) return { expected: [], missing: [], notRecording: [] };
+export async function missingArchivePaths(cameraIds = [], options = {}) {
+  if (!archiveRecordingEnabled()) return { expected: [], missing: [], notRecording: [], stale: [] };
   const expected = cameraIds.map((id) => archiveStreamName(id));
-  if (!expected.length) return { expected: [], missing: [], notRecording: [] };
+  if (!expected.length) return { expected: [], missing: [], notRecording: [], stale: [] };
 
   const config = await fetchPathConfigs();
   const present = (name) => config.has(name);
-  return {
-    expected,
-    missing: expected.filter((name) => !present(name)),
-    // Chemin encore là, mais l'enregistrement n'est plus actif.
-    notRecording: expected.filter((name) => present(name) && config.get(name).record !== true),
-  };
+  const missing = expected.filter((name) => !present(name));
+  // Chemin encore là, mais l'enregistrement n'est plus actif.
+  const notRecording = expected.filter((name) => present(name) && config.get(name).record !== true);
+  // Chemin qui déclare enregistrer, mais sans fichier récent sur le disque.
+  const stale = [];
+  for (const name of expected) {
+    if (missing.includes(name) || notRecording.includes(name)) continue;
+    const files = await archiveFilesFor(name, options);
+    if (!files.fresh) stale.push({ name, bytes: files.bytes, newestAt: files.newestAt });
+  }
+  return { expected, missing, notRecording, stale };
 }
 
 /**

@@ -20,9 +20,13 @@ process.env.VIDEO_ARCHIVE_DIR = RACINE;
 process.env.VIDEO_ARCHIVE_ENABLED = 'true';
 process.env.MEDIAMTX_API_URL = 'http://127.0.0.1:1';
 
-const { ARCHIVE_DIR, archiveFilesFor, archiveStatus, archiveStreamName } = await import(
-  '../apps/api/videoArchiveService.js'
-);
+const {
+  ARCHIVE_DIR,
+  archiveFilesFor,
+  archiveStatus,
+  archiveStreamName,
+  missingArchivePaths,
+} = await import('../apps/api/videoArchiveService.js');
 
 const NOM = archiveStreamName(4);
 const DOSSIER = join(ARCHIVE_DIR, NOM);
@@ -114,6 +118,30 @@ describe('statut d archive lu sur le disque', () => {
     assert.equal(status.paths[0].bytes, 640);
     assert.equal(status.watch.active, 1);
     assert.deepEqual(status.watch.notRecording, []);
+  });
+
+  it('la surveillance signale un chemin sans fichier recent', async () => {
+    await dossierVide();
+    await ecrireSegment('2026-12-14_09-00-00-000000.mp4', 1000, 5 * 60 * 60 * 1000);
+    globalThis.fetch = proxy([{ name: NOM, record: true }]);
+
+    const etat = await missingArchivePaths([4]);
+    assert.deepEqual(etat.missing, []);
+    assert.deepEqual(etat.notRecording, []);
+    assert.equal(etat.stale.length, 1);
+    assert.equal(etat.stale[0].name, NOM);
+    assert.equal(etat.stale[0].bytes, 1000);
+    assert.ok(etat.stale[0].newestAt, 'date du dernier fichier');
+  });
+
+  it('la surveillance ne signale rien quand les fichiers sont frais', async () => {
+    await dossierVide();
+    await ecrireSegment('2026-12-14_11-00-00-000000.mp4', 1000);
+    globalThis.fetch = proxy([{ name: NOM, record: true }]);
+
+    const etat = await missingArchivePaths([4]);
+    assert.deepEqual(etat.stale, []);
+    assert.deepEqual(etat.notRecording, []);
   });
 
   it('un chemin absent du proxy reste absent', async () => {

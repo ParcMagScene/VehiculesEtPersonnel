@@ -49,6 +49,7 @@ import {
   spawnPiece,
   takeFromQuai,
 } from '../../utils/magtris';
+import { clearSoloGame, loadSoloGame, saveSoloGame } from '../../utils/magtrisResume';
 
 const GRAVITY_MS = 750;
 const DEFAULT_OPTIONS = { gravityMs: GRAVITY_MS, extraSeconds: 0 };
@@ -550,6 +551,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [battleResult, setBattleResult] = useState(null);
   const [inviteNow, setInviteNow] = useState(() => Date.now());
   const [resumeMatch, setResumeMatch] = useState(null);
+  const [savedSolo, setSavedSolo] = useState(null);
 
   const startedAt = useRef(0);
   const matchRef = useRef(null);
@@ -565,12 +567,23 @@ function MagtrisGame({ currentUser, onBack }) {
   const scoreRef = useRef(0);
   const rowsRef = useRef(0);
   const statusRef = useRef('idle');
+  // Dernier état de la partie solo : sert à la sauvegarde locale.
+  const soloSnapshotRef = useRef(null);
 
   pieceRef.current = piece;
   boardRef.current = board;
   scoreRef.current = score;
   rowsRef.current = rowsLoaded;
   statusRef.current = status;
+  soloSnapshotRef.current = {
+    levelId: level?.id || null,
+    board,
+    piece,
+    quai,
+    score,
+    rowsLoaded,
+    timeLeft,
+  };
 
   const myId = currentUser?.id;
   const unlocked = profile.unlocked || ['vl'];
@@ -645,6 +658,27 @@ function MagtrisGame({ currentUser, onBack }) {
     };
   }, [myId]);
 
+  // ─── Partie solo laissée en cours : relue à chaque retour au menu ─
+  useEffect(() => {
+    if (!myId || screen !== 'menu') return;
+    setSavedSolo(loadSoloGame(myId));
+  }, [myId, screen]);
+
+  // Sauvegarde pendant la partie : sortie du jeu ou fermeture d'onglet.
+  useEffect(() => {
+    if (!myId || status !== 'playing' || mode !== 'solo' || screen !== 'play') return undefined;
+    const save = () => saveSoloGame(myId, soloSnapshotRef.current);
+    save();
+    const timer = setInterval(save, 2000);
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', save);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', save);
+    };
+  }, [myId, status, mode, screen]);
+
   const openPlayers = useCallback(async () => {
     setBusy(true);
     setError('');
@@ -689,6 +723,8 @@ function MagtrisGame({ currentUser, onBack }) {
       setMode(gameMode);
       setSummary(null);
       setBattleResult(null);
+      setSavedSolo(null);
+      if (gameMode === 'solo' && myId) clearSoloGame(myId);
       lastLockedRef.current = null;
       // Les réglages peuvent ajouter ou retirer du temps avant le départ.
       const seconds = Math.max(30, gameLevel.timeLimit + (settings.options?.extraSeconds || 0));
@@ -699,7 +735,7 @@ function MagtrisGame({ currentUser, onBack }) {
       startedAt.current = Date.now();
       setScreen(gameMode === 'battle' ? 'battle-play' : 'play');
     },
-    [settings],
+    [settings, myId],
   );
 
   // ─── Envoi de la progression en duel ─────────────────────────────
@@ -733,6 +769,11 @@ function MagtrisGame({ currentUser, onBack }) {
         durationMs: Date.now() - startedAt.current,
       };
       setSummary({ won, score: finalScore, rowsLoaded: loaded, reason });
+      if (mode === 'solo' && myId) {
+        // Partie terminée : plus rien à reprendre.
+        clearSoloGame(myId);
+        setSavedSolo(null);
+      }
       try {
         const data = await api.request('/magtris/scores', {
           method: 'POST',
@@ -749,7 +790,7 @@ function MagtrisGame({ currentUser, onBack }) {
         setError('Score non enregistré (serveur injoignable).');
       }
     },
-    [level, mode],
+    [level, mode, myId],
   );
 
   endGameRef.current = endGame;
@@ -1028,11 +1069,15 @@ function MagtrisGame({ currentUser, onBack }) {
         /* rien à faire */
       }
     }
+    // Quitter en cours de partie solo : on garde le dernier état connu.
+    if (status === 'playing' && mode === 'solo' && level) {
+      saveSoloGame(myId, soloSnapshotRef.current);
+    }
     setMatch(null);
     setResumeMatch(null);
     setStatus('idle');
     setScreen('menu');
-  }, [match]);
+  }, [match, status, mode, level, myId]);
 
   const acceptMatch = useCallback(
     async (invite) => {
@@ -1084,7 +1129,37 @@ function MagtrisGame({ currentUser, onBack }) {
     return { mine, theirs, name: isHost ? match.guestName : match.hostName, target: match.target };
   }, [match, myId]);
 
+  const resumeSolo = useCallback(() => {
+    if (!savedSolo) return;
+    const gameLevel =
+      MAGTRIS_LEVELS.find((item) => item.id === savedSolo.levelId) || MAGTRIS_LEVELS[0];
+    const seconds = Math.max(10, Math.round(savedSolo.timeLeft));
+    setLevel(gameLevel);
+    setBoard(savedSolo.board);
+    setPiece(savedSolo.piece || null);
+    setQuai(savedSolo.quai || []);
+    setRowsLoaded(Number(savedSolo.rowsLoaded) || 0);
+    setScore(Number(savedSolo.score) || 0);
+    setStatus('playing');
+    setMode('solo');
+    setSummary(null);
+    setBattleResult(null);
+    setMatch(null);
+    lastLockedRef.current = null;
+    startedAt.current = Date.now();
+    setDeadline(Date.now() + seconds * 1000);
+    setTimeLeft(seconds);
+    setSavedSolo(null);
+    setScreen('play');
+  }, [savedSolo]);
+
   const goHome = () => {
+    // Quitter en cours de partie solo : elle reste disponible au menu.
+    if (status === 'playing' && mode === 'solo' && level) {
+      const saved = { ...soloSnapshotRef.current };
+      saveSoloGame(myId, saved);
+      setSavedSolo(saved);
+    }
     setStatus('idle');
     setMatch(null);
     setPiece(null);
@@ -1092,6 +1167,10 @@ function MagtrisGame({ currentUser, onBack }) {
   };
 
   // ─── Menu ───────────────────────────────────────────────────────
+  const savedSoloLevel = savedSolo
+    ? MAGTRIS_LEVELS.find((item) => item.id === savedSolo.levelId)
+    : null;
+
   if (screen === 'menu') {
     return (
       <div className="magtris">
@@ -1118,6 +1197,12 @@ function MagtrisGame({ currentUser, onBack }) {
               }}
             >
               <Play size={16} /> Reprendre le duel en cours
+            </Button>
+          )}
+          {savedSolo && (
+            <Button className="magtris-btn primary" onClick={resumeSolo}>
+              <Clock size={16} /> Reprendre la partie · {savedSoloLevel ? savedSoloLevel.label : ''}{' '}
+              · {formatRemaining(savedSolo.timeLeft * 1000)}
             </Button>
           )}
           <Button className="magtris-btn primary" onClick={() => setScreen('levels')}>

@@ -5,6 +5,7 @@
 // Duel : l'hôte invite un utilisateur, l'invité accepte, chaque joueur
 // envoie sa progression ; le premier qui remplit son véhicule gagne.
 
+import { computeSoloProgress, unlockFromCompleted } from '../../shared/magtrisProgress.js';
 import db from './database.js';
 import logger from './logger.js';
 
@@ -48,27 +49,19 @@ const userName = (userId) => {
  * Seul le mode solo compte : un score de duel ne débloque aucun véhicule.
  */
 function playerState(userId) {
+  // Tous les modes sont lus ; le module partagé ne garde que le solo.
   const rows = db
     .prepare(
-      `SELECT level, MAX(score) AS score, MAX(rows_loaded) AS rowsLoaded, MAX(completed) AS completed
-       FROM magtris_scores WHERE user_id = ? AND mode = 'solo' GROUP BY level`,
+      `SELECT level, mode, MAX(score) AS score, MAX(rows_loaded) AS rowsLoaded, MAX(completed) AS completed
+       FROM magtris_scores WHERE user_id = ? GROUP BY level, mode`,
     )
     .all(userId);
 
-  const best = {};
-  const completedIds = [];
-  rows.forEach((row) => {
-    best[row.level] = {
-      score: row.score || 0,
-      rowsLoaded: row.rowsLoaded || 0,
-      completed: Boolean(row.completed),
-    };
-    if (row.completed) completedIds.push(row.level);
-  });
-
-  const unlocked = MAGTRIS_LEVELS.filter(
-    (level, index) => index === 0 || completedIds.includes(MAGTRIS_LEVELS[index - 1].id),
-  ).map((level) => level.id);
+  const { best, completedIds } = computeSoloProgress(rows);
+  const unlocked = unlockFromCompleted(
+    completedIds,
+    MAGTRIS_LEVELS.map((level) => level.id),
+  );
 
   return { best, completedIds, unlocked };
 }

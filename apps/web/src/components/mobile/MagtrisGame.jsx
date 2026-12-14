@@ -1031,10 +1031,10 @@ function MagtrisGame({ currentUser, onBack }) {
               {rowsLoaded} / {level?.target} lignes · {formatScore(score)} pts
             </span>
           </div>
-          <div className={`magtris-clock ${urgent ? 'is-urgent' : ''}`}>
+          <div className={`magtris-clock ${urgent ? 'is-urgent' : ''} ${running ? '' : 'is-done'}`}>
             <Clock size={14} />
-            <strong>{formatTime(timeLeft)}</strong>
-            <span>départ</span>
+            <strong>{running ? formatTime(timeLeft) : summary?.won ? 'à l’heure' : 'parti'}</strong>
+            <span>{running ? 'départ' : 'terminé'}</span>
           </div>
         </header>
 
@@ -1118,10 +1118,16 @@ function MagtrisGame({ currentUser, onBack }) {
         </div>
 
         {/* Quai : collé aux portes arrière, les techniciens amènent les éléments. */}
-        <div className={`magtris-quai ${piece ? 'is-busy' : ''}`}>
+        <div className={`magtris-quai ${piece ? 'is-busy' : ''} ${running ? '' : 'is-done'}`}>
           <div className="magtris-quai-head">
             <Users size={13} />
-            <span>{piece ? 'Élément poussé' : 'Quai — choisis un élément'}</span>
+            <span>
+              {running
+                ? piece
+                  ? 'Élément poussé'
+                  : 'Quai — choisis un élément'
+                : 'Chargement terminé'}
+            </span>
           </div>
           <div className="magtris-quai-row">
             <Technicians side="left" />

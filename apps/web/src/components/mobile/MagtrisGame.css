@@ -153,6 +153,11 @@
   text-transform: uppercase;
 }
 
+.magtris-clock.is-done {
+  border-color: #22c55e;
+  color: #bbf7d0;
+}
+
 .magtris-clock.is-urgent {
   border-color: #ef4444;
   background: color-mix(in srgb, #ef4444 25%, transparent);
@@ -274,6 +279,10 @@
 
 .magtris-quai.is-busy {
   opacity: 0.7;
+}
+
+.magtris-quai.is-done {
+  opacity: 0.55;
 }
 
 .magtris-quai-head {
@@ -485,7 +494,8 @@
   padding: var(--space-3);
   border: 1px solid var(--theme-border-light);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, #0b1220 94%, transparent);
+  background: color-mix(in srgb, #0b1220 97%, transparent);
+  backdrop-filter: blur(2px);
   text-align: center;
 }
 

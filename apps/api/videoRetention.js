@@ -162,11 +162,13 @@ export async function checkArchivePaths() {
       `📼 Chemins d’enregistrement : ${expected.length}/${expected.length} présents, actifs et récents`,
     );
   } else {
-    logger.warn(
-      `⚠️ Chemin(s) d’enregistrement hors service : ${broken.join(', ')} — ` +
-        'enregistrement arrêté (chemin absent, record=false ou aucun fichier récent), ' +
-        'redémarrer l’API pour recréer les chemins',
-    );
+    // Le conseil dépend du cas : un chemin absent se recrée au redémarrage,
+    // un chemin muet demande de regarder la caméra et le disque.
+    const conseil =
+      missing.length || notRecording.length
+        ? 'redémarrer l’API pour recréer les chemins'
+        : 'vérifier la source de la caméra et l’espace disque';
+    logger.warn(`⚠️ Chemin(s) d’enregistrement hors service : ${broken.join(', ')} — ${conseil}`);
   }
   return broken;
 }

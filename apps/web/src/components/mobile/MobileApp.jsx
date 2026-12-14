@@ -53,6 +53,7 @@ const MobileSonos = lazy(() => import('./MobileSonos'));
 const MobileSuivi = lazy(() => import('./MobileSuivi'));
 const MobileVideo = lazy(() => import('./MobileVideo'));
 const MobileSneakyPhoto = lazy(() => import('./MobileSneakyPhoto'));
+const MagtrisGame = lazy(() => import('./MagtrisGame'));
 
 const supportsBrowserNotif = typeof window !== 'undefined' && 'Notification' in window;
 
@@ -846,6 +847,12 @@ function MobileApp({ onSwitchToDesktop }) {
         {currentScreen === 'sneaky' && (
           <Suspense fallback={<MobileScreenFallback />}>
             <MobileSneakyPhoto currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+          </Suspense>
+        )}
+
+        {currentScreen === 'magtris' && (
+          <Suspense fallback={<MobileScreenFallback />}>
+            <MagtrisGame currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
           </Suspense>
         )}
       </main>

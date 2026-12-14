@@ -5,6 +5,7 @@ import {
   Camera,
   ClipboardList,
   FileText,
+  Gamepad2,
   Map,
   Package,
   Palmtree,
@@ -120,6 +121,14 @@ function MobileHome({ onNavigate, currentUser }) {
             <span>Photo furtive</span>
           </Button>
         )}
+        <Button
+          type="button"
+          className="home-grid-item magtris"
+          onClick={() => onNavigate('magtris')}
+        >
+          <Gamepad2 size={28} />
+          <span>Magtris</span>
+        </Button>
       </div>
     </div>
   );

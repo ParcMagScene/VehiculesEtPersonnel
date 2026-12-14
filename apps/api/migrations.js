@@ -28,6 +28,7 @@ import { runPersonalActionsLogV1Migration } from './migrations/personal-actions-
 import { runPlanningV2SchemaMigration } from './migrations/planning-v2-schema-v1.js';
 import { runPvImportsMigrations } from './migrations/pv-imports-v1.js';
 import { runSavPartsMigration } from './migrations/sav-parts-v1.js';
+import { runMagtrisMigrations } from './migrations/magtris-v1.js';
 import { runTaskAlertRulesMigration } from './migrations/task-alert-rules-v1.js';
 import { runTaskCompletedByMigration } from './migrations/task-completed-by-v1.js';
 import { runBrandsMigrations } from './migrations/taxonomy-brands-v1.js';
@@ -1002,6 +1003,9 @@ export function runPostInitMigrations(db) {
 
   // ═══ Alertes sonores sur les taches planifiees (Dashboard TV) ═══
   runTaskAlertRulesMigration(db);
+
+  // ═══ Jeu Magtris (scores et duels) ═══
+  runMagtrisMigrations(db);
 
   // [PERF Phase 4.L] Cleanup des noms sérialisés (suffixe " #N") déplacé en
   // migration versionnée 0004_cleanup_equipment_serialize_suffix.sql — ne

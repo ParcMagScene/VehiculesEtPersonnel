@@ -122,6 +122,7 @@ export const MOBILE_ROUTES = {
   suivi: '/mobile/suivi',
   video: '/mobile/video',
   sneaky: '/mobile/sneaky',
+  magtris: '/mobile/magtris',
 };
 
 /** Index inverse path → screen, calculé une fois au load. */

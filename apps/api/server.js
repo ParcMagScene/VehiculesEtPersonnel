@@ -139,6 +139,7 @@ import {
 } from './stockRoutes.js';
 import { setupSuiviRoutes } from './suiviRoutes.js';
 import { setupSupplierCatalogRoutes } from './supplierCatalogRoutes.js';
+import { setupMagtrisRoutes } from './magtrisRoutes.js';
 import { setupTaskAlertRoutes } from './taskAlertRoutes.js';
 import { setupTOTPRoutes } from './totpRoutes.js';
 import { setupAffairesV2Routes } from './v2/affairesRoutes.js';
@@ -582,6 +583,9 @@ setupSonosRoutes(app, authenticateToken, requireAdmin);
 
 // Routes Alertes sonores sur les taches planifiees (Dashboard TV)
 setupTaskAlertRoutes(app, authenticateToken, requireAdmin);
+
+// Routes Jeu Magtris (scores et duels entre utilisateurs)
+setupMagtrisRoutes(app, authenticateToken);
 
 // Routes Module Annuaire (Clients enrichis, Fournisseurs enrichis, Prestataires, Contacts, Référentiels, Import CSV)
 setupAnnuaireClientsRoutes(app, authenticateToken, requireAdmin);

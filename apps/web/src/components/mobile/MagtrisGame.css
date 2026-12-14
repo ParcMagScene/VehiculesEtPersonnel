@@ -2,6 +2,17 @@
    MagtrisGame.css — écran du jeu Magtris
    ═══════════════════════════════════════════════════════════════════ */
 
+/* Le jeu dans l'interface bureau : il defile si la fenetre est courte. */
+.magtris-desktop-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
 .magtris {
   display: flex;
   flex-direction: column;
@@ -180,6 +191,12 @@
      les commandes et le résultat tiennent dans l'écran. */
   width: 100%;
   max-width: min(240px, 26dvh);
+}
+
+/* En duel, la barre de l'adversaire prend de la place : on réduit le
+   véhicule pour que le quai et les commandes restent dans l'écran. */
+.magtris-play--battle .magtris-truck {
+  max-width: min(240px, 21dvh);
 }
 
 .magtris-cab {

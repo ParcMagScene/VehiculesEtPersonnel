@@ -1141,7 +1141,7 @@ function MagtrisGame({ currentUser, onBack }) {
     const urgent = running && timeLeft <= URGENT_SECONDS;
 
     return (
-      <div className="magtris magtris-play">
+      <div className={`magtris magtris-play ${isBattle ? 'magtris-play--battle' : ''}`}>
         <header className="magtris-play-head">
           <Button
             variant="ghost"
@@ -1229,12 +1229,16 @@ function MagtrisGame({ currentUser, onBack }) {
               {summary.reason === 'time' && <p>Le conducteur n’a pas attendu.</p>}
               {error && <p className="magtris-error">{error}</p>}
               <div className="magtris-actions">
-                <Button
-                  className="magtris-btn primary"
-                  onClick={() => startGame(level, mode, match)}
-                >
-                  Rejouer
-                </Button>
+                {/* En duel, la partie est liée au serveur : on ne rejoue pas
+                    tout seul, on revient au menu pour relancer un défi. */}
+                {!isBattle && (
+                  <Button
+                    className="magtris-btn primary"
+                    onClick={() => startGame(level, mode, match)}
+                  >
+                    Rejouer
+                  </Button>
+                )}
                 <Button className="magtris-btn" onClick={goHome}>
                   Menu
                 </Button>

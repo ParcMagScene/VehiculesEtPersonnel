@@ -8,7 +8,7 @@
 
 import './SurveillanceSettings.css';
 
-import { BellRing, ScanEye, ShieldCheck } from 'lucide-react';
+import { BellRing, Clock, ScanEye, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button, Checkbox, FormField, InlineAlert, Input, Spinner } from '@/design-system';
@@ -27,6 +27,22 @@ const FLAGS = [
 const FLAG_KEYS = FLAGS.map((flag) => flag.key);
 
 const STATUS_LABELS = { online: 'En ligne', offline: 'Hors ligne', error: 'Erreur' };
+
+// Deux jeux de plages : plaques suivies, plaques inconnues. Six au maximum.
+const WINDOW_KINDS = [
+  {
+    kind: 'watch',
+    label: 'Plaques suivies',
+    hint: 'Une plaque suivie ne crée une alerte que dans ces plages.',
+  },
+  {
+    kind: 'unknown',
+    label: 'Plaques inconnues',
+    hint: 'Une plaque absente du parc ne crée une alerte que dans ces plages.',
+  },
+];
+
+const MAX_WINDOWS = 6;
 
 /** Garde les quatre interrupteurs d'une caméra, rien d'autre. */
 function flagsOf(camera) {
@@ -58,6 +74,9 @@ const SurveillanceSettings = () => {
   const [savingFlag, setSavingFlag] = useState(null);
   const [savingAlerts, setSavingAlerts] = useState(false);
   const [error, setError] = useState(null);
+  const [windowsDraft, setWindowsDraft] = useState({ watch: [], unknown: [] });
+  const [savingWindows, setSavingWindows] = useState(null);
+  const [windowsError, setWindowsError] = useState(null);
 
   const applyPayload = useCallback((data) => {
     const list = Array.isArray(data?.cameras) ? data.cameras : [];
@@ -70,6 +89,12 @@ const SurveillanceSettings = () => {
       days: Number(alerts.plateRetentionDays) || 30,
       maxPerHour: Number(rules.maxPerHour) || 0,
       cooldownMinutes: Number(rules.cooldownMinutes) || 0,
+    });
+    const watchWindows = Array.isArray(alerts.watchWindows) ? alerts.watchWindows : [];
+    const unknownWindows = Array.isArray(alerts.unknownWindows) ? alerts.unknownWindows : [];
+    setWindowsDraft({
+      watch: watchWindows.map((range) => ({ ...range })),
+      unknown: unknownWindows.map((range) => ({ ...range })),
     });
   }, []);
 
@@ -182,6 +207,48 @@ const SurveillanceSettings = () => {
     };
   }, []);
 
+  const setWindowPart = (kind, index, key, value) => {
+    setWindowsDraft((current) => ({
+      ...current,
+      [kind]: current[kind].map((range, position) =>
+        position === index ? { ...range, [key]: value } : range,
+      ),
+    }));
+  };
+
+  const addWindow = (kind) => {
+    setWindowsDraft((current) => ({
+      ...current,
+      [kind]: [...current[kind], { start: '08:00', end: '12:00' }],
+    }));
+  };
+
+  const removeWindow = (kind, index) => {
+    setWindowsDraft((current) => ({
+      ...current,
+      [kind]: current[kind].filter((_, position) => position !== index),
+    }));
+  };
+
+  const saveWindows = async (kind) => {
+    setSavingWindows(kind);
+    setWindowsError(null);
+    try {
+      const data = await api.savePlateAlertWindows(windowsDraft[kind], kind);
+      const saved = Array.isArray(data?.windows) ? data.windows : [];
+      setWindowsDraft((current) => ({ ...current, [kind]: saved.map((range) => ({ ...range })) }));
+      toast.success('Plages horaires enregistrées.');
+    } catch (saveError) {
+      setWindowsError(
+        saveError?.message
+          ? `Plages non enregistrées : ${saveError.message}`
+          : 'Plages non enregistrées',
+      );
+    } finally {
+      setSavingWindows(null);
+    }
+  };
+
   const purge = purgeLabel(nextPurgeAt);
 
   return (
@@ -248,14 +315,19 @@ const SurveillanceSettings = () => {
                       const busy = savingFlag === `${camera.id}:${flag.key}`;
                       return (
                         <td key={flag.key}>
-                          <Checkbox
-                            aria-label={`${camera.name} — ${flag.label}`}
-                            checked={Boolean(camera[flag.key])}
-                            disabled={Boolean(savingFlag) || !camera.enabled}
-                            onChange={(event) =>
-                              handleToggle(camera, flag.key, event.target.checked)
-                            }
-                          />
+                          {/* Le label rend la case visible cliquable : le composant
+                              Checkbox cache son entrée (1 px) et n'expose que la
+                              case. Sans ce label, un clic sur la case ne fait rien. */}
+                          <label className="surv__flag">
+                            <Checkbox
+                              aria-label={`${camera.name} — ${flag.label}`}
+                              checked={Boolean(camera[flag.key])}
+                              disabled={Boolean(savingFlag) || !camera.enabled}
+                              onChange={(event) =>
+                                handleToggle(camera, flag.key, event.target.checked)
+                              }
+                            />
+                          </label>
                           {busy && <Spinner size="sm" />}
                         </td>
                       );
@@ -329,6 +401,73 @@ const SurveillanceSettings = () => {
           </Button>
           {purge && <span className="surv__muted">Prochaine purge automatique : {purge}</span>}
         </div>
+      </section>
+
+      <section className="surv__card">
+        <h4 className="surv__card-title">
+          <Clock size={16} />
+          Plages horaires des alertes
+        </h4>
+        <p className="surv__sub">
+          Une alerte ne part que dans ces plages. Sans plage, les alertes passent toute la journée.
+          Une plage qui finit à 00:00 va jusqu'à minuit.
+        </p>
+        {windowsError && <InlineAlert>{windowsError}</InlineAlert>}
+        {WINDOW_KINDS.map(({ kind, label, hint }) => (
+          <div className="surv__windows" key={kind}>
+            <h5 className="surv__windows-title">{label}</h5>
+            <p className="surv__note">{hint}</p>
+            {windowsDraft[kind].length === 0 && (
+              <p className="surv__muted">Aucune plage : alertes toute la journée.</p>
+            )}
+            {windowsDraft[kind].map((range, index) => (
+              <div className="surv__window-row" key={`${kind}-${index}`}>
+                <Input
+                  size="md"
+                  type="time"
+                  value={range.start}
+                  aria-label={`${label} — début de la plage ${index + 1}`}
+                  onChange={(event) => setWindowPart(kind, index, 'start', event.target.value)}
+                />
+                <span>à</span>
+                <Input
+                  size="md"
+                  type="time"
+                  value={range.end}
+                  aria-label={`${label} — fin de la plage ${index + 1}`}
+                  onChange={(event) => setWindowPart(kind, index, 'end', event.target.value)}
+                />
+                <Button
+                  variant="ghost"
+                  type="button"
+                  aria-label={`${label} — retirer la plage ${index + 1}`}
+                  onClick={() => removeWindow(kind, index)}
+                >
+                  Retirer
+                </Button>
+              </div>
+            ))}
+            <div className="surv__footer">
+              <Button
+                variant="secondary"
+                type="button"
+                aria-label={`Ajouter une plage — ${label}`}
+                onClick={() => addWindow(kind)}
+                disabled={windowsDraft[kind].length >= MAX_WINDOWS}
+              >
+                Ajouter une plage
+              </Button>
+              <Button
+                type="button"
+                aria-label={`Enregistrer les plages — ${label}`}
+                onClick={() => saveWindows(kind)}
+                loading={savingWindows === kind}
+              >
+                Enregistrer les plages
+              </Button>
+            </div>
+          </div>
+        ))}
       </section>
 
       {ConfirmDialogRenderer}

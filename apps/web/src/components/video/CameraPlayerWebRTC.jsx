@@ -19,6 +19,7 @@ import { STATUS_COLORS } from '../../constants/colors';
 import { useAuth } from '../../contexts/AuthContext';
 import { useWebRTCStream } from '../../hooks/useWebRTCStream';
 import api from '../../utils/api';
+import { describeStreamError } from '../../utils/videoErrors';
 
 const CameraPlayerWebRTC = ({
   camera,
@@ -132,6 +133,9 @@ const CameraPlayerWebRTC = ({
     streaming: STATUS_COLORS.successSoft,
     error: STATUS_COLORS.danger,
   }[status];
+
+  // Cause de la panne, en français ; le code technique est gardé en dessous.
+  const streamError = describeStreamError(errorCode, error);
 
   // Image 1080p prise sur le flux principal : aperçu et définition réelle.
   const handleHdFrame = useCallback(async () => {
@@ -289,7 +293,10 @@ const CameraPlayerWebRTC = ({
         {status === 'error' && (
           <div className="camera-player__overlay camera-player__overlay--error">
             <WifiOff size={32} />
-            <span>{error || 'Flux indisponible'}</span>
+            <span className="camera-player__error-title">{streamError.titre}</span>
+            {streamError.aide && (
+              <span className="camera-player__error-help">{streamError.aide}</span>
+            )}
             {errorCode && <code className="camera-player__error-code">{errorCode}</code>}
             <Button
               variant="ghost"

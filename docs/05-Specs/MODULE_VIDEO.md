@@ -73,6 +73,10 @@ Tables associées : `video_sessions`, `video_access_logs`, `camera_presets`
 3. Une sonde TCP courte distingue « caméra injoignable » d’un proxy arrêté.
 4. Le backend publie le path `<prefix>cam-<id>` dans MediaMTX avec `sourceOnDemand`.
 5. MediaMTX renvoie la réponse WHEP ; le front l’applique à la connexion.
+6. Si la caméra ne répond pas, l’API renvoie `502` avec le code
+   `SOURCE_UNREACHABLE`. Le lecteur affiche alors « Caméra injoignable,
+   enregistreur hors ligne », et une vignette dont l’image échoue affiche
+   aussi ce mot. Le code technique reste visible sous la phrase.
 
 ### Relecture NVR
 

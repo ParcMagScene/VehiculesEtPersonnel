@@ -70,6 +70,7 @@ import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import { useRetainedValue } from '../../hooks/useRetainedValue';
 import { AFFAIRE_TYPE_SECTIONS, AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
 import { buildAffairePayload } from '../../utils/affairePayload';
+import { affaireTasksQuery } from '../../utils/affaireTasksQuery';
 import { AFFAIRE_STATUS_MAP, getAvailableTransitions } from '../../utils/affaireWorkflow';
 import api, { getApiUrl } from '../../utils/api';
 import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
@@ -827,10 +828,9 @@ const AffaireDetailContent = ({
     }
     setIsLoadingTasks(true);
     try {
-      const tasks = await api.getTasks({
-        affaire_num: affaire.numeroAffaire,
-        operation_id: selectedOperationId || 0,
-      });
+      const tasks = await api.getTasks(
+        affaireTasksQuery(affaire.numeroAffaire, selectedOperationId),
+      );
       const list = Array.isArray(tasks) ? tasks : [];
       setAffaireTasks(list);
       // Synchroniser les toggles avec les tâches existantes

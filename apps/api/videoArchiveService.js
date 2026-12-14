@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import logger from './logger.js';
 import { defaultMtxUrl, getStreamPrefix } from './videoProxyService.js';
+import { cameraRecords } from './videoSurveillance.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -105,7 +106,7 @@ async function ensureArchiveRecordingPath(camera, subRtspUrl) {
   const name = archiveStreamName(camera.id);
   const free = await freeSpaceGb();
   const enoughSpace = free === null || free >= ARCHIVE_MIN_FREE_GB;
-  const recording = enoughSpace && archiveRecordingEnabled();
+  const recording = enoughSpace && archiveRecordingEnabled() && cameraRecords(camera);
   const body = {
     source: subRtspUrl,
     // Enregistrement coupé : lecture à la demande, pour ne pas tirer le flux.
@@ -127,7 +128,7 @@ async function ensureArchiveRecordingPath(camera, subRtspUrl) {
   if (!recording && enoughSpace && !archiveDisabledLogged) {
     archiveDisabledLogged = true;
     logger.info(
-      `📼 Archive ${name}: enregistrement désactivé (VIDEO_ARCHIVE_ENABLED), chemin en lecture seule`,
+      `📼 Archive ${name}: enregistrement désactivé (réglage global ou caméra), chemin en lecture seule`,
     );
   }
 

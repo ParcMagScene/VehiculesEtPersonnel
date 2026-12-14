@@ -33,6 +33,7 @@ import { runTaskCompletedByMigration } from './migrations/task-completed-by-v1.j
 import { runBrandsMigrations } from './migrations/taxonomy-brands-v1.js';
 import { runTaxonomyMaintenanceMigrations } from './migrations/taxonomy-maintenance-v1.js';
 import { runTaxonomyMigrations } from './migrations/taxonomy-v1.js';
+import { runVideoSurveillanceMigration } from './migrations/video-surveillance-v1.js';
 import { runVideoMigrations } from './migrations/video-v1.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -947,6 +948,7 @@ export function runPostInitMigrations(db) {
 
   // ═══ Module Surveillance Vidéo ═══
   runVideoMigrations(db);
+  runVideoSurveillanceMigration(db);
 
   // ═══ [T-P0-10] Localisation v2 — depot_svg_maps + equipment_location_history
   //     Non-destructif : coexiste avec les JSON statiques public/depot*-zones.json

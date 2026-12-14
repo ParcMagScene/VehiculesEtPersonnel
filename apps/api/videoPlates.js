@@ -6,12 +6,12 @@
 // modèle lira une image 1080p, il appellera `recordPlate`.
 
 import { noteBlockedPlateAlert } from './videoPlateAlertBlocks.js';
+import { alertWindowOpen, checkAlertWindowKind } from './videoPlateAlertWindows.js';
 import {
   DEFAULT_UNKNOWN_COOLDOWN_MINUTES,
   DEFAULT_UNKNOWN_MAX_PER_HOUR,
   readUnknownRules,
 } from './videoPlateUnknownRules.js';
-import { alertWindowOpen, checkAlertWindowKind } from './videoPlateAlertWindows.js';
 
 /** Fenêtre pendant laquelle deux lectures identiques ne font qu'une ligne. */
 export const PLATE_DEDUP_WINDOW_MS = 30_000;
@@ -178,6 +178,8 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
   const rawVehicle = Number.parseInt(read.vehicleId ?? read.vehicle_id, 10);
   const vehicleId = Number.isInteger(rawVehicle) && rawVehicle > 0 ? rawVehicle : null;
   const source = PLATE_SOURCES.includes(read.source) ? read.source : 'live';
+  // Notifications coupees pour cette camera : la lecture est rangee sans alerte.
+  const notify = read.notify !== false;
   const seenAt = new Date().toISOString();
   const detectedIso = detectedAt.toISOString();
 
@@ -195,7 +197,7 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
        SET hits = hits + 1, seen_at = ?, score = COALESCE(?, score), image = COALESCE(?, image)
        WHERE id = ?`,
     ).run(seenAt, score, image, previous.id);
-    const followed = alertActive(db, plate);
+    const followed = notify && alertActive(db, plate);
     return {
       created: false,
       duplicate: true,
@@ -220,7 +222,8 @@ export function recordPlate(db, read = {}, windowMs = PLATE_DEDUP_WINDOW_MS) {
   // Une plaque suivie donne une alerte de suivi. Une plaque qui a déjà une
   // fiche n'est pas inconnue. Sinon, seule une plaque absente du parc compte.
   let wanted = null;
-  if (alertActive(db, plate)) wanted = 'watch';
+  if (!notify) wanted = null;
+  else if (alertActive(db, plate)) wanted = 'watch';
   else if (!plateHasMark(db, plate) && !plateInPark(db, plate)) wanted = 'unknown';
   const alertKind = wanted
     ? notePlateAlert(db, {

@@ -17,7 +17,7 @@
 //                                  de l'événement ; active par défaut)
 
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,11 +38,12 @@ import {
   platesWatcherEnabled,
   retentionDays,
 } from './videoLiveEvents.js';
-import { PLATE_THREADS, modelsInstalled } from './videoPlateModels.js';
+import { readWatchList } from './videoLiveSettings.js';
+import { modelsInstalled, PLATE_THREADS } from './videoPlateModels.js';
 import { readPlates } from './videoPlateReader.js';
 import { recordPlate } from './videoPlates.js';
-import { readWatchList } from './videoLiveSettings.js';
 import { ensureMainStreamPath, proxyRtspUrl, streamNameFor } from './videoProxyService.js';
+import { cameraAnalysable, cameraNotifies, surveillanceFlags } from './videoSurveillance.js';
 
 const require = createRequire(import.meta.url);
 const ffmpegPath = require('ffmpeg-static');
@@ -128,27 +129,34 @@ function queueEventPlates(camera, stillName, at) {
     .catch((error) => logger.warn(`Plaques: lecture impossible (${error.message})`));
 }
 
+// Une camera sans notifications range ses lectures sans creer d'alerte.
+function storePlateReads(camera, reads, at, imageName = null) {
+  const notify = cameraNotifies(camera);
+  for (const read of reads) {
+    const saved = recordPlate(db, {
+      cameraId: camera.id,
+      plate: read.text,
+      score: read.score,
+      image: imageName,
+      detectedAt: at,
+      source: 'live',
+      notify,
+    });
+    if (saved.alert) {
+      logger.warn(
+        `Alerte plaque ${saved.plate}: vue caméra ${camera.id} (${camera.name || 'sans nom'})`,
+      );
+    }
+  }
+}
+
 export async function readEventPlates(camera, stillName, at) {
   if (!PLATES_ENABLED || !stillName || !modelsInstalled()) return;
   const started = Date.now();
   try {
     const image = await readFile(join(LIVE_CLIP_DIR, stillName));
     const reads = await readPlates(image);
-    for (const read of reads) {
-      const saved = recordPlate(db, {
-        cameraId: camera.id,
-        plate: read.text,
-        score: read.score,
-        image: stillName,
-        detectedAt: at,
-        source: 'live',
-      });
-      if (saved.alert) {
-        logger.warn(
-          `Alerte plaque ${saved.plate}: vue caméra ${camera.id} (${camera.name || 'sans nom'})`,
-        );
-      }
-    }
+    storePlateReads(camera, reads, at, stillName);
     if (reads.length > 0) {
       logger.info(
         `Plaques caméra ${camera.id}: ${reads.length} lue(s) sur l'événement en ${Date.now() - started} ms`,
@@ -156,6 +164,23 @@ export async function readEventPlates(camera, stillName, at) {
     }
   } catch (error) {
     logger.warn(`Plaques caméra ${camera.id}: lecture impossible (${error.message})`);
+  }
+}
+
+// Plaques seules : une image de temps en temps, sans detecter de personne.
+// Aucun fichier n'est garde : la lecture part directement en base.
+const PLATE_SAMPLE_MS = 15_000;
+
+async function samplePlates(camera, streamUrl, signal, state) {
+  if (state.busy || !modelsInstalled() || !PLATES_ENABLED) return;
+  state.busy = true;
+  try {
+    const image = await captureLiveFrame(streamUrl);
+    storePlateReads(camera, await readPlates(image), new Date());
+  } catch (error) {
+    if (!signal.aborted) logger.warn(`IA direct ${camera.id}: plaque non lue (${error.message})`);
+  } finally {
+    state.busy = false;
   }
 }
 
@@ -230,9 +255,12 @@ async function watchCamera(camera) {
     return;
   }
   const streamUrl = proxyRtspUrl(streamNameFor(camera.id, 'cam'));
+  const flags = surveillanceFlags(camera);
   watchLiveStream(streamUrl, {
     signal: controller.signal,
-    onPersons: (persons) => recordLiveEvent(camera, streamUrl, persons),
+    // Détection de personnes coupée : l'image ne sert qu'aux plaques.
+    onPersons: (persons) =>
+      flags.personDetectEnabled ? recordLiveEvent(camera, streamUrl, persons) : undefined,
   })
     .catch((error) => {
       if (!controller.signal.aborted) {
@@ -247,6 +275,17 @@ async function watchCamera(camera) {
         watchCamera(camera);
       }, RESTART_DELAY_MS).unref?.();
     });
+
+  // Plaques seules : une image toutes les quinze secondes.
+  if (flags.plateDetectEnabled && !flags.personDetectEnabled) {
+    const state = { busy: false };
+    const timer = setInterval(
+      () => samplePlates(camera, streamUrl, controller.signal, state),
+      PLATE_SAMPLE_MS,
+    );
+    controller.signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+    samplePlates(camera, streamUrl, controller.signal, state);
+  }
 }
 
 /**
@@ -265,7 +304,10 @@ export function applyWatchList(ids) {
     logger.warn(`IA direct: lecture des caméras impossible (${error.message})`);
     return [];
   }
-  const kept = wanted.length > 0 ? cameras.filter((camera) => wanted.includes(camera.id)) : cameras;
+  // Une camera dont les deux detections sont coupees n'est pas analysee.
+  const kept = (
+    wanted.length > 0 ? cameras.filter((camera) => wanted.includes(camera.id)) : cameras
+  ).filter((camera) => cameraAnalysable(camera));
   const target = kept.slice(0, MAX_CAMERAS);
   for (const id of [...watchedIds]) {
     if (target.some((camera) => camera.id === id)) continue;

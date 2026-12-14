@@ -14,6 +14,25 @@ export function registerVideoMethods(ApiClient) {
     return toCamelCase(data);
   };
 
+  // ── Réglages de surveillance (section dédiée des paramètres) ──
+
+  // Une ligne par caméra avec ses quatre interrupteurs, plus les alertes.
+  ApiClient.prototype.getSurveillance = async function () {
+    const data = await this.request('/video/surveillance');
+    return toCamelCase(data);
+  };
+
+  // Change un ou plusieurs interrupteurs d'une caméra, sans redémarrage.
+  // `patch` : recordEnabled, personDetectEnabled, plateDetectEnabled,
+  // alertNotifyEnabled.
+  ApiClient.prototype.setCameraSurveillance = async function (id, patch = {}) {
+    const data = await this.request(`/video/cameras/${id}/surveillance`, {
+      method: 'PUT',
+      body: JSON.stringify(toSnakeCase(patch)),
+    });
+    return toCamelCase(data.camera || data);
+  };
+
   ApiClient.prototype.createVideoCamera = async function (cameraData) {
     const data = await this.request('/video/cameras', {
       method: 'POST',

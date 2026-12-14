@@ -1,0 +1,158 @@
+/* ═══════════════════════════════════════════════════════════════
+   SurveillanceSettings.css — Réglages de surveillance vidéo
+   (onglet Gestion → Surveillance vidéo, même fenêtre).
+   ═══════════════════════════════════════════════════════════════ */
+
+.surv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.surv__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3) var(--space-4);
+  background: var(--theme-bg-secondary, var(--theme-bg-soft));
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-lg);
+}
+
+.surv__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.surv__title svg {
+  color: var(--theme-primary, var(--accent-violet));
+}
+
+.surv__sub {
+  margin: 0;
+  font-size: var(--font-xs);
+  color: var(--theme-text-muted);
+}
+
+.surv__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--theme-bg);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-lg);
+}
+
+.surv__card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--theme-text);
+}
+
+.surv__card-title svg {
+  color: var(--theme-text-muted);
+}
+
+.surv__table-wrap {
+  overflow-x: auto;
+}
+
+.surv__table {
+  width: 100%;
+  font-size: var(--font-sm);
+  border-collapse: collapse;
+}
+
+.surv__table th,
+.surv__table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--theme-border);
+}
+
+.surv__table thead th {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--theme-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.surv__table thead th:not(:first-child),
+.surv__table td {
+  text-align: center;
+}
+
+.surv__table tbody tr:last-child th,
+.surv__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.surv__camera {
+  font-weight: 500;
+  color: var(--theme-text);
+  text-align: left;
+}
+
+.surv__name {
+  display: block;
+}
+
+.surv__muted {
+  display: block;
+  font-size: var(--font-xs);
+  font-weight: 400;
+  color: var(--theme-text-muted);
+}
+
+.surv__row--off .surv__name {
+  opacity: 0.6;
+}
+
+.surv__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.surv__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.surv__note {
+  margin: 0;
+  font-size: var(--font-xs);
+  color: var(--theme-text-muted);
+}
+
+.surv__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-3);
+  color: var(--theme-text-muted);
+  text-align: center;
+}
+
+.surv__loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-5);
+}

@@ -6,6 +6,11 @@ const optStr = (max = 255) => z.string().max(max).trim().optional().or(z.literal
 // « conserver le mot de passe existant » côté route PUT.
 const optPassword = () => z.string().max(255).optional().nullable();
 const optInt = z.coerce.number().int().optional().nullable();
+// Interrupteur de surveillance : booleen, 0/1, absent ou null.
+const optFlag = z
+  .union([z.boolean(), z.literal(0), z.literal(1)])
+  .optional()
+  .nullable();
 
 // ── Camera Create ──
 export const cameraCreateSchema = z
@@ -32,6 +37,14 @@ export const cameraCreateSchema = z
     plan_x: z.coerce.number().min(0).max(10000).optional().nullable(),
     plan_y: z.coerce.number().min(0).max(10000).optional().nullable(),
     plan_angle: z.coerce.number().int().min(0).max(359).optional().nullable(),
+    record_enabled: optFlag,
+    person_detect_enabled: optFlag,
+    plate_detect_enabled: optFlag,
+    alert_notify_enabled: optFlag,
+    recordEnabled: optFlag,
+    personDetectEnabled: optFlag,
+    plateDetectEnabled: optFlag,
+    alertNotifyEnabled: optFlag,
   })
   .passthrough();
 
@@ -61,6 +74,14 @@ export const cameraUpdateSchema = z
     plan_x: z.coerce.number().min(0).max(10000).optional().nullable(),
     plan_y: z.coerce.number().min(0).max(10000).optional().nullable(),
     plan_angle: z.coerce.number().int().min(0).max(359).optional().nullable(),
+    record_enabled: optFlag,
+    person_detect_enabled: optFlag,
+    plate_detect_enabled: optFlag,
+    alert_notify_enabled: optFlag,
+    recordEnabled: optFlag,
+    personDetectEnabled: optFlag,
+    plateDetectEnabled: optFlag,
+    alertNotifyEnabled: optFlag,
   })
   .passthrough();
 

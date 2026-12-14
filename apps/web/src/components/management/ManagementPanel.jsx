@@ -17,6 +17,7 @@ import {
   Package,
   Plus,
   RefreshCw,
+  ScanEye,
   Settings,
   Shield,
   Smartphone,
@@ -59,6 +60,7 @@ import { Button, Input, Modal, ModalBody, ModalHeader, Select, Spinner } from '@
 const EquipmentManagement = React.lazy(() => import('../equipment/EquipmentManagement'));
 const StockManagement = React.lazy(() => import('../orders/StockManagement'));
 const VideoCamerasAdmin = React.lazy(() => import('../video/VideoCamerasAdmin'));
+const SurveillanceSettings = React.lazy(() => import('../video/SurveillanceSettings'));
 const AnnuaireSettings = React.lazy(() => import('../annuaire/AnnuaireSettings'));
 const DashboardTvSettings = React.lazy(() => import('../DisplayDashboard/DashboardTvSettings'));
 
@@ -371,6 +373,12 @@ const ManagementPanel = ({
                 id: 'manage-video',
                 label: 'Caméras vidéo',
                 icon: Video,
+                color: ACCENT_COLORS.violetLight,
+              },
+              {
+                id: 'manage-surveillance',
+                label: 'Surveillance vidéo',
+                icon: ScanEye,
                 color: ACCENT_COLORS.violetLight,
               },
               // Configuration réservée aux admins : les routes d'écriture du
@@ -1130,6 +1138,7 @@ const ManagementPanel = ({
         panelType === 'settings' &&
         activeTab !== 'vehicles' &&
         activeTab !== 'manage-video' &&
+        activeTab !== 'manage-surveillance' &&
         activeTab !== 'manage-annuaire' &&
         activeTab !== 'dashboard-tv'
           ? 'lg'
@@ -1184,6 +1193,7 @@ const ManagementPanel = ({
             activeTab !== 'manage-equipment' &&
             activeTab !== 'manage-stock' &&
             activeTab !== 'manage-video' &&
+            activeTab !== 'manage-surveillance' &&
             activeTab !== 'dashboard-tv' && (
               <div className="add-section">
                 <div className="add-section-header">
@@ -1441,7 +1451,8 @@ const ManagementPanel = ({
           {(activeTab === 'manage-annuaire' ||
             activeTab === 'manage-equipment' ||
             activeTab === 'manage-stock' ||
-            activeTab === 'manage-video') && (
+            activeTab === 'manage-video' ||
+            activeTab === 'manage-surveillance') && (
             <Suspense fallback={<Spinner size="lg" />}>
               {activeTab === 'manage-annuaire' && <AnnuaireSettings currentUser={currentUser} />}
               {activeTab === 'manage-equipment' && (
@@ -1449,6 +1460,7 @@ const ManagementPanel = ({
               )}
               {activeTab === 'manage-stock' && <StockManagement />}
               {activeTab === 'manage-video' && <VideoCamerasAdmin />}
+              {activeTab === 'manage-surveillance' && <SurveillanceSettings />}
             </Suspense>
           )}
 
@@ -1572,6 +1584,7 @@ const ManagementPanel = ({
             activeTab !== 'manage-equipment' &&
             activeTab !== 'manage-stock' &&
             activeTab !== 'manage-video' &&
+            activeTab !== 'manage-surveillance' &&
             activeTab !== 'dashboard-tv' && (
               <div className="items-section">
                 {activeTab === 'vehicles' ? (

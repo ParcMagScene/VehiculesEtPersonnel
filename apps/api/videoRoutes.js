@@ -12,23 +12,15 @@ import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
 import { verifyTvToken } from './middleware/tvAuth.js';
 import { ensureCameraPlanColumns, ensurePlatesTable } from './migrations/video-v1.js';
-import { cleanCameraIds, liveWatchMax, liveWatcherEnabled } from './videoLiveEvents.js';
-import { readWatchList, saveWatchList } from './videoLiveSettings.js';
-import {
-  LIVE_CLIP_DIR,
-  applyWatchList,
-  startLiveWatcher,
-  watchedCameraIds,
-} from './videoLiveWatcher.js';
 import { validate } from './schemas/imports.js';
 import {
   cameraCreateSchema,
   cameraPasswordSchema,
   cameraTestSchema,
   cameraUpdateSchema,
+  plateCreateSchema,
   playbackSchema,
   presetCreateSchema,
-  plateCreateSchema,
   presetUpdateSchema,
   ptzSchema,
   whepSchema,
@@ -58,8 +50,21 @@ import {
   removeArchivePath,
 } from './videoArchiveService.js';
 import { detectionBox, detectionTime, isInZones, segmentName } from './videoDetections.js';
-import { modelsInstalled } from './videoPlateModels.js';
-import { readPlates } from './videoPlateReader.js';
+import { cleanCameraIds, liveWatcherEnabled, liveWatchMax } from './videoLiveEvents.js';
+import { readWatchList, saveWatchList } from './videoLiveSettings.js';
+import {
+  applyWatchList,
+  LIVE_CLIP_DIR,
+  startLiveWatcher,
+  watchedCameraIds,
+} from './videoLiveWatcher.js';
+import { countBlockedPlateAlerts, ensurePlateAlertBlocksTable } from './videoPlateAlertBlocks.js';
+import {
+  ALERT_WINDOW_KINDS,
+  defaultAlertWindows,
+  readAlertWindows,
+  saveAlertWindows,
+} from './videoPlateAlertWindows.js';
 import {
   ackAllPlateAlerts,
   ackPlateAlert,
@@ -73,13 +78,8 @@ import {
   parkIndex,
   setPlateMark,
 } from './videoPlateMarks.js';
-import { countBlockedPlateAlerts, ensurePlateAlertBlocksTable } from './videoPlateAlertBlocks.js';
-import {
-  ALERT_WINDOW_KINDS,
-  defaultAlertWindows,
-  readAlertWindows,
-  saveAlertWindows,
-} from './videoPlateAlertWindows.js';
+import { modelsInstalled } from './videoPlateModels.js';
+import { readPlates } from './videoPlateReader.js';
 import {
   previewPlatePurge,
   purgePlateData,
@@ -88,14 +88,15 @@ import {
   savePlateRetentionDays,
   setNextPlatePurgeAt,
 } from './videoPlateRetention.js';
-import { readUnknownRules, saveUnknownRules } from './videoPlateUnknownRules.js';
 import { formatPlate, normalizePlate, recordPlate } from './videoPlates.js';
+import { readUnknownRules, saveUnknownRules } from './videoPlateUnknownRules.js';
 import {
   buildPlaybackRtspUrl,
   buildRtspUrl,
   decryptPassword,
   describeNetworkError,
   encryptPassword,
+  ensureMainStreamPath,
   extractDahuaChannel,
   extractPasswordFromRtspUrl,
   fetchSnapshot,
@@ -107,7 +108,6 @@ import {
   proxyRtspUrl,
   purgeOrphanStreamPaths,
   registerPlaybackInProxy,
-  ensureMainStreamPath,
   registerStreamInProxy,
   removeSession,
   removeStreamFromProxy,
@@ -120,6 +120,7 @@ import {
   whepExchange,
   whepPlaybackExchange,
 } from './videoProxyService.js';
+import { cameraNotifies, surveillanceFlags, surveillancePatch } from './videoSurveillance.js';
 
 // ── Purge des paths orphelins au démarrage du module ──
 // Une caméra supprimée avant le correctif de nettoyage, ou une base restaurée,
@@ -293,6 +294,8 @@ export function toClientCamera(camera) {
     ...rest,
     has_password: !!passwordEncrypted,
     has_custom_rtsp_url: !!rtspUrl,
+    // Les quatre interrupteurs de surveillance, en booleens lisibles.
+    ...surveillanceFlags(camera),
   };
 }
 
@@ -433,6 +436,8 @@ export function setupVideoRoutes(
         }
 
         const passwordEncrypted = password ? encryptPassword(password) : null;
+        // Interrupteurs envoyes a la creation ; sans valeur, tout reste actif.
+        const flags = surveillancePatch(req.body);
 
         const result = db
           .prepare(
@@ -440,8 +445,10 @@ export function setupVideoRoutes(
         INSERT INTO cameras (name, brand, model, ip, rtsp_url, rtsp_port, http_port,
           username, password_encrypted, ptz_supported, location, affaire_id, zone,
           enabled, stream_profile, snapshot_path, notes, channel,
-          plan_floor, plan_x, plan_y, plan_angle)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          plan_floor, plan_x, plan_y, plan_angle,
+          record_enabled, person_detect_enabled, plate_detect_enabled, alert_notify_enabled)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?)
       `,
           )
           .run(
@@ -467,6 +474,10 @@ export function setupVideoRoutes(
             plan_x ?? null,
             plan_y ?? null,
             plan_angle ?? 0,
+            flags.record_enabled ?? 1,
+            flags.person_detect_enabled ?? 1,
+            flags.plate_detect_enabled ?? 1,
+            flags.alert_notify_enabled ?? 1,
           );
 
         const camera = db.prepare('SELECT * FROM cameras WHERE id = ?').get(result.lastInsertRowid);
@@ -523,6 +534,100 @@ export function setupVideoRoutes(
     },
   );
 
+  // ════════════════════════════════════════
+  // SURVEILLANCE — réglages par caméra
+  // ════════════════════════════════════════
+  // Un seul appel donne tout ce que l'écran de réglages affiche : les caméras
+  // avec leurs quatre interrupteurs, puis les règles d'alerte en cours.
+
+  // GET /api/video/surveillance
+  app.get('/api/video/surveillance', authenticateToken, requireAdmin, (_req, res) => {
+    try {
+      const cameras = db
+        .prepare('SELECT * FROM cameras ORDER BY sort_order, id')
+        .all()
+        .map((camera) => ({
+          id: camera.id,
+          name: camera.name,
+          enabled: Boolean(camera.enabled),
+          status: camera.status,
+          ...surveillanceFlags(camera),
+        }));
+      res.json({
+        success: true,
+        cameras,
+        watcher: { enabled: liveWatcherEnabled(), limit: liveWatchMax() },
+        alerts: {
+          plateRetentionDays: readPlateRetentionDays(db),
+          unknownRules: readUnknownRules(db),
+          watchWindows: readAlertWindows(db, 'watch'),
+          unknownWindows: readAlertWindows(db, 'unknown'),
+        },
+      });
+    } catch (error) {
+      logger.error('GET /api/video/surveillance:', error);
+      res.status(500).json({ success: false, error: 'Erreur serveur' });
+    }
+  });
+
+  // PUT /api/video/cameras/:id/surveillance — un ou plusieurs interrupteurs.
+  // Applique tout de suite : l'archive et la surveillance suivent sans
+  // redemarrer le serveur.
+  app.put(
+    '/api/video/cameras/:id/surveillance',
+    authenticateToken,
+    requireAdmin,
+    requireNotReadOnly,
+    async (req, res) => {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) return res.status(400).json({ success: false, error: 'ID invalide' });
+      const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
+      if (!existing) return res.status(404).json({ success: false, error: 'Caméra introuvable' });
+
+      const patch = surveillancePatch(req.body);
+      if (Object.keys(patch).length === 0) {
+        return res.status(400).json({ success: false, error: 'Aucun réglage reconnu' });
+      }
+      try {
+        const columns = Object.keys(patch);
+        db.prepare(
+          `UPDATE cameras SET ${columns.map((column) => `${column} = ?`).join(', ')},
+           updated_at = datetime('now') WHERE id = ?`,
+        ).run(...columns.map((column) => patch[column]), id);
+
+        const updated = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
+
+        // Enregistrement : le chemin MediaMTX suit le réglage tout de suite.
+        if (patch.record_enabled !== undefined) {
+          try {
+            const pwd =
+              decryptPassword(updated.password_encrypted) ||
+              extractPasswordFromRtspUrl(updated) ||
+              '';
+            const subUrl = buildRtspUrl({ ...updated, stream_profile: 'sub' }, pwd);
+            await ensureArchivePath(updated, subUrl);
+          } catch (error) {
+            logger.warn(`Surveillance ${updated.name}: archive non mise à jour (${error.message})`);
+          }
+        }
+
+        // Détections : la liste analysée est recalculée, sans redémarrage.
+        if (patch.person_detect_enabled !== undefined || patch.plate_detect_enabled !== undefined) {
+          const ids = applyWatchList(watchedCameraIds());
+          logger.info(
+            `Surveillance ${updated.name}: caméras analysées ${ids.map((camera) => camera.id).join(',') || 'aucune'}`,
+          );
+        }
+
+        logger.info(`🎛️ Surveillance caméra ${updated.name} (id=${id}) mise à jour`);
+        res.json({ success: true, camera: toClientCamera(updated) });
+      } catch (error) {
+        logger.error('PUT /api/video/cameras/:id/surveillance:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur' });
+      }
+    },
+  );
+
   // PUT /api/video/cameras/:id — Modifier une caméra
   app.put(
     '/api/video/cameras/:id',
@@ -571,6 +676,7 @@ export function setupVideoRoutes(
         }
 
         const resolved = resolveCameraUpdate(existing, { rtsp_url, username });
+        const flags = surveillancePatch(req.body);
 
         db.prepare(
           `
@@ -579,7 +685,9 @@ export function setupVideoRoutes(
           http_port = ?, username = ?, password_encrypted = ?, ptz_supported = ?,
           location = ?, affaire_id = ?, zone = ?, enabled = ?, stream_profile = ?,
           snapshot_path = ?, notes = ?, sort_order = ?, channel = ?,
-          plan_floor = ?, plan_x = ?, plan_y = ?, plan_angle = ?, updated_at = datetime('now')
+          plan_floor = ?, plan_x = ?, plan_y = ?, plan_angle = ?,
+          record_enabled = ?, person_detect_enabled = ?, plate_detect_enabled = ?,
+          alert_notify_enabled = ?, updated_at = datetime('now')
         WHERE id = ?
       `,
         ).run(
@@ -606,6 +714,10 @@ export function setupVideoRoutes(
           plan_x ?? existing.plan_x ?? null,
           plan_y ?? existing.plan_y ?? null,
           plan_angle ?? existing.plan_angle ?? 0,
+          flags.record_enabled ?? existing.record_enabled ?? 1,
+          flags.person_detect_enabled ?? existing.person_detect_enabled ?? 1,
+          flags.plate_detect_enabled ?? existing.plate_detect_enabled ?? 1,
+          flags.alert_notify_enabled ?? existing.alert_notify_enabled ?? 1,
           id,
         );
 
@@ -1174,6 +1286,7 @@ export function setupVideoRoutes(
             plate: read.text,
             score: read.score,
             source: 'live',
+            notify: cameraNotifies(camera),
           });
           return {
             id: result.id,
@@ -1203,9 +1316,7 @@ export function setupVideoRoutes(
     (req, res) => {
       const body = req.body || {};
       const cameraId = Number.parseInt(body.camera_id, 10);
-      const camera = db
-        .prepare('SELECT id, name FROM cameras WHERE id = ? AND enabled = 1')
-        .get(cameraId);
+      const camera = db.prepare('SELECT * FROM cameras WHERE id = ? AND enabled = 1').get(cameraId);
       if (!camera) {
         return res.status(404).json({ success: false, error: 'Caméra introuvable' });
       }
@@ -1218,6 +1329,7 @@ export function setupVideoRoutes(
           vehicleId: body.vehicle_id,
           detectedAt: body.detected_at,
           source: body.source,
+          notify: cameraNotifies(camera),
         });
         res
           .status(result.created ? 201 : 200)

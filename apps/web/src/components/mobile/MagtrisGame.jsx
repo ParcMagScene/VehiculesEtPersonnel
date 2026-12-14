@@ -966,6 +966,8 @@ function MagtrisGame({ currentUser, onBack }) {
           startGame(gameLevel, 'battle', fresh);
         }
         if (fresh.status === 'finished') {
+          // Le duel n'est plus à reprendre : le menu ne doit pas le proposer.
+          setResumeMatch(null);
           setBattleResult({
             won: fresh.winnerId === myId,
             winnerName:
@@ -1024,6 +1026,7 @@ function MagtrisGame({ currentUser, onBack }) {
       }
     }
     setMatch(null);
+    setResumeMatch(null);
     setStatus('idle');
     setScreen('menu');
   }, [match]);

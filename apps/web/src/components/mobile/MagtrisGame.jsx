@@ -1156,17 +1156,40 @@ function MagtrisGame({ currentUser, onBack }) {
 
   // ─── Pause : le chrono et la grille s'arrêtent ─────────
   const paused = status === 'paused';
+  const pauseGame = useCallback(() => {
+    if (statusRef.current !== 'playing') return;
+    setStatus('paused');
+    // La partie en pause reste proposée au menu si l'onglet se ferme.
+    if (mode === 'solo' && myId) saveSoloGame(myId, soloSnapshotRef.current);
+  }, [mode, myId]);
+
+  const resumeGame = useCallback(() => {
+    if (statusRef.current !== 'paused') return;
+    // On repart avec le temps qui restait au moment de la pause.
+    setDeadline(Date.now() + Math.max(1, timeLeft) * 1000);
+    setStatus('playing');
+  }, [timeLeft]);
+
   const togglePause = useCallback(() => {
-    if (statusRef.current === 'playing') {
-      setStatus('paused');
-      // La partie en pause reste proposée au menu si l'onglet se ferme.
-      if (mode === 'solo' && myId) saveSoloGame(myId, soloSnapshotRef.current);
-    } else if (statusRef.current === 'paused') {
-      // On repart avec le temps qui restait au moment de la pause.
-      setDeadline(Date.now() + Math.max(1, timeLeft) * 1000);
-      setStatus('playing');
-    }
-  }, [mode, myId, timeLeft]);
+    if (statusRef.current === 'paused') resumeGame();
+    else pauseGame();
+  }, [pauseGame, resumeGame]);
+
+  // ─── Pause automatique : onglet en arrière-plan ou fenêtre sans focus ──
+  // Un appel, un autre onglet ou un changement de fenêtre ne coûte pas de temps.
+  useEffect(() => {
+    if (screen !== 'play' && screen !== 'battle-play') return undefined;
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') pauseGame();
+    };
+    const onBlur = () => pauseGame();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [screen, pauseGame]);
 
   const goHome = () => {
     // Quitter en cours de partie solo : elle reste disponible au menu.

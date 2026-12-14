@@ -43,7 +43,12 @@ import { modelsInstalled, PLATE_THREADS } from './videoPlateModels.js';
 import { readPlates } from './videoPlateReader.js';
 import { recordPlate } from './videoPlates.js';
 import { ensureMainStreamPath, proxyRtspUrl, streamNameFor } from './videoProxyService.js';
-import { cameraAnalysable, cameraNotifies, surveillanceFlags } from './videoSurveillance.js';
+import {
+  cameraAnalysable,
+  cameraNotifies,
+  cameraReadsPlates,
+  surveillanceFlags,
+} from './videoSurveillance.js';
 
 const require = createRequire(import.meta.url);
 const ffmpegPath = require('ffmpeg-static');
@@ -122,8 +127,17 @@ function recordClip(streamUrl, filePath, seconds) {
  */
 let platesQueue = Promise.resolve();
 
+/**
+ * L'image fixe d'un événement ne part en lecture que si « Plaques » est actif
+ * pour cette caméra. La détection de personnes peut rester active : les deux
+ * interrupteurs sont indépendants.
+ */
+export function eventPlatesEnabled(camera) {
+  return PLATES_ENABLED && cameraReadsPlates(camera);
+}
+
 function queueEventPlates(camera, stillName, at) {
-  if (!PLATES_ENABLED || !stillName || !modelsInstalled()) return;
+  if (!eventPlatesEnabled(camera) || !stillName || !modelsInstalled()) return;
   platesQueue = platesQueue
     .then(() => readEventPlates(camera, stillName, at))
     .catch((error) => logger.warn(`Plaques: lecture impossible (${error.message})`));
@@ -151,7 +165,7 @@ function storePlateReads(camera, reads, at, imageName = null) {
 }
 
 export async function readEventPlates(camera, stillName, at) {
-  if (!PLATES_ENABLED || !stillName || !modelsInstalled()) return;
+  if (!eventPlatesEnabled(camera) || !stillName || !modelsInstalled()) return;
   const started = Date.now();
   try {
     const image = await readFile(join(LIVE_CLIP_DIR, stillName));
@@ -322,6 +336,37 @@ export function applyWatchList(ids) {
     watchCamera(camera);
   }
   return target;
+}
+
+/**
+ * Liste de surveillance à appliquer après un changement d'interrupteurs : la
+ * sélection en cours est gardée, et la caméra modifiée y entre même si elle en
+ * était sortie (caméra désactivée puis réactivée).
+ */
+export function watchIdsAfterFlagChange(currentIds, cameraId) {
+  const ids = (Array.isArray(currentIds) ? currentIds : [])
+    .map((id) => Number(id))
+    .filter((id) => Number.isFinite(id));
+  const wanted = Number(cameraId);
+  if (!Number.isFinite(wanted)) return ids;
+  return ids.includes(wanted) ? ids : [...ids, wanted];
+}
+
+/**
+ * Recalcule la surveillance après un changement d'interrupteurs. La boucle de
+ * la caméra est arrêtée d'abord : elle lit ses drapeaux au démarrage, donc une
+ * boucle en cours garderait les anciens.
+ */
+export function refreshCameraWatch(cameraId) {
+  if (!started) return [];
+  const id = Number(cameraId);
+  if (Number.isFinite(id)) {
+    const controller = controllers.get(id);
+    if (controller) controller.abort();
+    controllers.delete(id);
+    watchedIds.delete(id);
+  }
+  return applyWatchList(watchIdsAfterFlagChange([...watchedIds], id));
 }
 
 /** Caméras surveillées en ce moment. */

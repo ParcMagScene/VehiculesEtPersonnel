@@ -42,6 +42,16 @@ export function cameraAnalysable(row) {
   return flags.personDetectEnabled || flags.plateDetectEnabled;
 }
 
+/** Cette caméra lit-elle les plaques (interrupteur « Plaques ») ? */
+export function cameraReadsPlates(row) {
+  return surveillanceFlags(row).plateDetectEnabled;
+}
+
+/** Cette caméra cherche-t-elle les personnes (interrupteur « Personnes ») ? */
+export function cameraDetectsPersons(row) {
+  return surveillanceFlags(row).personDetectEnabled;
+}
+
 /** Cette caméra enregistre-t-elle son flux ? L'arrêt global reste prioritaire. */
 export function cameraRecords(row) {
   return surveillanceFlags(row).recordEnabled;

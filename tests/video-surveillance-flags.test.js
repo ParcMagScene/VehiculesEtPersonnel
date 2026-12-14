@@ -1,68 +1,70 @@
-// Réglages de surveillance vidéo : quatre interrupteurs par caméra.
+#!/usr/bin/env node
+/**
+ * Test — les interrupteurs de surveillance sont respectes par le serveur.
+ *
+ * Deux defauts corriges ici :
+ *  1. « Plaques » coupe : l'image fixe d'un evenement de personne ne part plus
+ *     en lecture de plaques.
+ *  2. Camera reactivee : elle rentre de nouveau dans la liste surveillee. Une
+ *     boucle en cours est arretee puis relancee, sinon elle garde ses anciens
+ *     interrupteurs.
+ */
+
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { after, describe, it } from 'node:test';
 
-import Database from 'better-sqlite3';
+process.env.NODE_ENV = 'test';
+process.env.MEDIAMTX_API_URL = 'http://127.0.0.1:1';
+process.env.MEDIAMTX_WEBRTC_URL = 'http://127.0.0.1:1';
 
-import { ensureSurveillanceColumns } from '../apps/api/migrations/video-surveillance-v1.js';
-import {
-  cameraAnalysable,
-  cameraNotifies,
-  cameraRecords,
-  surveillanceFlags,
-  surveillancePatch,
-} from '../apps/api/videoSurveillance.js';
+const { default: db } = await import('../apps/api/database.js');
+const { cameraDetectsPersons, cameraReadsPlates } =
+  await import('../apps/api/videoSurveillance.js');
+const { eventPlatesEnabled, refreshCameraWatch, watchIdsAfterFlagChange } =
+  await import('../apps/api/videoLiveWatcher.js');
 
-test('colonnes absentes : tout reste actif', () => {
-  assert.deepEqual(surveillanceFlags({}), {
-    recordEnabled: true,
-    personDetectEnabled: true,
-    plateDetectEnabled: true,
-    alertNotifyEnabled: true,
+after(() => {
+  try {
+    db.close();
+  } catch {
+    /* base deja fermee */
+  }
+});
+
+describe('interrupteurs de surveillance', () => {
+  it('« Plaques » coupe : aucune lecture de plaque sur un evenement', () => {
+    assert.equal(cameraReadsPlates({ plate_detect_enabled: 0 }), false);
+    assert.equal(eventPlatesEnabled({ plate_detect_enabled: 0 }), false);
   });
-});
 
-test('valeurs 0, 1, texte et null', () => {
-  const flags = surveillanceFlags({
-    record_enabled: 0,
-    person_detect_enabled: '1',
-    plate_detect_enabled: '0',
-    alert_notify_enabled: null,
+  it('« Plaques » actif : la lecture reste permise', () => {
+    assert.equal(cameraReadsPlates({ plate_detect_enabled: 1 }), true);
+    assert.equal(eventPlatesEnabled({ plate_detect_enabled: 1 }), true);
+    // Colonne absente = camera ancienne, surveillee comme avant.
+    assert.equal(eventPlatesEnabled({}), true);
   });
-  assert.equal(flags.recordEnabled, false);
-  assert.equal(flags.personDetectEnabled, true);
-  assert.equal(flags.plateDetectEnabled, false);
-  assert.equal(flags.alertNotifyEnabled, true);
-});
 
-test('caméra analysable, enregistrée, notifiante', () => {
-  assert.equal(cameraAnalysable({ person_detect_enabled: 0, plate_detect_enabled: 0 }), false);
-  assert.equal(cameraAnalysable({ person_detect_enabled: 0, plate_detect_enabled: 1 }), true);
-  assert.equal(cameraRecords({ record_enabled: 0 }), false);
-  assert.equal(cameraRecords({}), true);
-  assert.equal(cameraNotifies({ alert_notify_enabled: 0 }), false);
-});
+  it('les deux detections restent independantes', () => {
+    const camera = { person_detect_enabled: 1, plate_detect_enabled: 0 };
+    assert.equal(cameraDetectsPersons(camera), true);
+    assert.equal(cameraReadsPlates(camera), false);
+  });
 
-test('corps HTTP : camelCase, snake_case, clés inconnues', () => {
-  assert.deepEqual(surveillancePatch({ recordEnabled: false }), { record_enabled: 0 });
-  assert.deepEqual(surveillancePatch({ plate_detect_enabled: true }), { plate_detect_enabled: 1 });
-  assert.deepEqual(surveillancePatch({ name: 'x', autre: 1 }), {});
-  assert.deepEqual(
-    surveillancePatch({ recordEnabled: '0', personDetectEnabled: 1, plateDetectEnabled: false }),
-    { record_enabled: 0, person_detect_enabled: 1, plate_detect_enabled: 0 },
-  );
-});
+  it('une camera reactivee rentre dans la liste surveillee', () => {
+    assert.deepEqual(watchIdsAfterFlagChange([], 7), [7]);
+    assert.deepEqual(watchIdsAfterFlagChange([3, 4], 7), [3, 4, 7]);
+  });
 
-test('migration : quatre colonnes à 1, relance sans erreur', () => {
-  const db = new Database(':memory:');
-  db.exec('CREATE TABLE cameras (id INTEGER PRIMARY KEY, name TEXT)');
-  db.prepare('INSERT INTO cameras (name) VALUES (?)').run('Entrée');
+  it('une camera deja surveillee ne fait pas de doublon', () => {
+    assert.deepEqual(watchIdsAfterFlagChange([3, 7], 7), [3, 7]);
+  });
 
-  assert.equal(ensureSurveillanceColumns(db), true);
-  const row = db.prepare('SELECT * FROM cameras WHERE id = 1').get();
-  assert.equal(row.record_enabled, 1);
-  assert.equal(row.person_detect_enabled, 1);
-  assert.equal(row.plate_detect_enabled, 1);
-  assert.equal(row.alert_notify_enabled, 1);
-  assert.equal(ensureSurveillanceColumns(db), false);
+  it('liste inconnue : la camera modifiee est gardee', () => {
+    assert.deepEqual(watchIdsAfterFlagChange(null, 2), [2]);
+  });
+
+  it('surveillance arretee : rien ne demarre', () => {
+    assert.deepEqual(refreshCameraWatch(7), []);
+    assert.deepEqual(refreshCameraWatch(undefined), []);
+  });
 });

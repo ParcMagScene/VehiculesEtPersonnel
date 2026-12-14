@@ -56,6 +56,7 @@ import {
   applyWatchList,
   LIVE_CLIP_DIR,
   startLiveWatcher,
+  refreshCameraWatch,
   watchedCameraIds,
 } from './videoLiveWatcher.js';
 import { countBlockedPlateAlerts, ensurePlateAlertBlocksTable } from './videoPlateAlertBlocks.js';
@@ -614,7 +615,7 @@ export function setupVideoRoutes(
 
         // Détections : la liste analysée est recalculée, sans redémarrage.
         if (patch.person_detect_enabled !== undefined || patch.plate_detect_enabled !== undefined) {
-          const ids = applyWatchList(watchedCameraIds());
+          const ids = refreshCameraWatch(updated.id);
           logger.info(
             `Surveillance ${updated.name}: caméras analysées ${ids.map((camera) => camera.id).join(',') || 'aucune'}`,
           );
@@ -732,6 +733,12 @@ export function setupVideoRoutes(
             '';
           const rtsp = buildRtspUrl(updated, pwd);
           registerStreamInProxy(id, rtsp).catch(() => {});
+        }
+
+        // Cette route écrit aussi les quatre interrupteurs : la surveillance
+        // suit le changement, sans redémarrage du serveur.
+        if (Object.keys(flags).length > 0) {
+          refreshCameraWatch(id);
         }
 
         logger.info(`📹 Caméra modifiée: ${updated.name} (id=${id})`);

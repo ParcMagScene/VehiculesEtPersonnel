@@ -58,6 +58,7 @@
 - [uniformisation-marques-societes.md](05-Specs/uniformisation-marques-societes.md) — Uniformisation marques et sociétés
 - [maintenance-auto-taxonomie.md](05-Specs/maintenance-auto-taxonomie.md) — Maintenance automatique taxonomie
 - [images-generiques.md](05-Specs/images-generiques.md) — Génération d'images génériques
+- [LOCMAT-ACCES-REST.md](05-Specs/LOCMAT-ACCES-REST.md) — 🔒 Accès REST LocMat : connexion `authentify`, rôle « Lecture REST », points vérifiés
 
 ### 🎨 DesignSystem
 - [DesignSystem.md](DesignSystem/DesignSystem.md) — Documentation de référence du Design System (43 composants, tokens, thèmes)

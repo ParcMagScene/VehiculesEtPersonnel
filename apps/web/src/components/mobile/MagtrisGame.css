@@ -187,16 +187,21 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  /* Le plateau garde 10 à 16 lignes : on le limite pour que le quai,
-     les commandes et le résultat tiennent dans l'écran. */
+  /* Le plateau garde 10 à 16 lignes : on le limite pour que la cabine,
+     le quai, les commandes et le résultat tiennent dans l'écran. */
   width: 100%;
-  max-width: min(240px, 26dvh);
+  max-width: min(240px, 22dvh);
 }
 
 /* En duel, la barre de l'adversaire prend de la place : on réduit le
    véhicule pour que le quai et les commandes restent dans l'écran. */
 .magtris-play--battle .magtris-truck {
   max-width: min(240px, 21dvh);
+}
+
+/* La cabine et la bulle du conducteur : la bulle se place sous la cabine. */
+.magtris-cab-wrap {
+  position: relative;
 }
 
 .magtris-cab {
@@ -210,7 +215,7 @@
 .magtris-bubble {
   position: absolute;
   /* Sous la cabine : le véhicule et le conducteur restent visibles. */
-  top: 50px;
+  top: calc(100% + 4px);
   right: -6px;
   z-index: 3;
   max-width: 168px;

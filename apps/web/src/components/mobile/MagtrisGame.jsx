@@ -318,40 +318,40 @@ function VehicleCab({ kind, urgent }) {
   const driverX = cabRight + 2;
 
   return (
-    <svg className="magtris-cab" viewBox="0 0 100 26" aria-hidden="true">
+    <svg className="magtris-cab" viewBox="0 0 100 38" aria-hidden="true">
       {/* sol et châssis */}
-      <rect x="0" y="21" width="100" height="5" rx="1" fill="#0b1220" />
+      <rect x="0" y="32" width="100" height="6" rx="1" fill="#0b1220" />
       {/* cabine, centrée */}
       <rect
         x={cabLeft}
         y="4.5"
         width={cabWidth}
-        height="16.5"
+        height="27.5"
         rx="3.4"
         fill="#334155"
         stroke="#0f172a"
         strokeWidth="0.7"
       />
-      {/* capot et pare-brise */}
-      <rect x={cabLeft + 2.5} y="6.5" width={cabWidth - 5} height="5.2" rx="2" fill="#93c5fd" />
+      {/* pare-brise */}
+      <rect x={cabLeft + 2.5} y="7" width={cabWidth - 5} height="9.5" rx="2" fill="#93c5fd" />
       {/* toit, galerie */}
-      <rect x={cabLeft + 2.5} y="13" width={cabWidth - 5} height="6.2" rx="1.6" fill="#475569" />
+      <rect x={cabLeft + 2.5} y="19" width={cabWidth - 5} height="9.5" rx="1.6" fill="#475569" />
       <line
         x1={cabLeft + 4}
-        y1="16.1"
+        y1="23.7"
         x2={cabRight - 4}
-        y2="16.1"
+        y2="23.7"
         stroke="#94a3b8"
         strokeWidth="0.5"
       />
       {/* phares */}
-      <rect x={cabLeft + 2} y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
-      <rect x={cabRight - 11} y="2" width="9" height="2" rx="0.8" fill="#fde68a" />
+      <rect x={cabLeft + 2} y="1.5" width="9" height="2.5" rx="0.8" fill="#fde68a" />
+      <rect x={cabRight - 11} y="1.5" width="9" height="2.5" rx="0.8" fill="#fde68a" />
       {/* rétroviseurs */}
-      <rect x={cabRight} y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
-      <rect x={cabLeft - 2.4} y="9" width="2.4" height="1.4" rx="0.6" fill="#cbd5e1" />
+      <rect x={cabRight} y="11" width="2.4" height="1.6" rx="0.6" fill="#cbd5e1" />
+      <rect x={cabLeft - 2.4} y="11" width="2.4" height="1.6" rx="0.6" fill="#cbd5e1" />
       {/* conducteur, à côté de la cabine */}
-      <g transform={`translate(${driverX} 7.5)`}>
+      <g transform={`translate(${driverX} 12)`}>
         <g className={`magtris-driver ${urgent ? 'is-urgent' : ''}`}>
           {/* tête et casquette bleu marine */}
           <circle cx="5" cy="3.6" r="2.5" fill="#f0c090" />
@@ -1181,12 +1181,14 @@ function MagtrisGame({ currentUser, onBack }) {
 
         <div className="magtris-board-wrap">
           <div className={`magtris-truck magtris-truck--${level?.cab || 'van'}`}>
-            <VehicleCab kind={level?.cab || 'van'} urgent={urgent} />
-            {bubble && (
-              <div className="magtris-bubble" role="status">
-                {bubble}
-              </div>
-            )}
+            <div className="magtris-cab-wrap">
+              <VehicleCab kind={level?.cab || 'van'} urgent={urgent} />
+              {bubble && (
+                <div className="magtris-bubble" role="status">
+                  {bubble}
+                </div>
+              )}
+            </div>
             <div className="magtris-cargo">
               <div
                 className="magtris-board"

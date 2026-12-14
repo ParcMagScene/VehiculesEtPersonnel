@@ -7,6 +7,8 @@
 
 import './AffaireTasksList.css';
 
+import { useMemo } from 'react';
+
 import { PLANNING_SECTIONS } from '../../constants/colors';
 
 const STATUS_LABELS = {
@@ -36,8 +38,19 @@ const scheduleLabel = (task) => {
 const personLabel = (task) =>
   [task.person_first_name, task.person_last_name].filter(Boolean).join(' ');
 
-const AffaireTasksList = ({ tasks = [] }) => {
+const AffaireTasksList = ({ tasks = [], operations = [] }) => {
+  // Une affaire peut porter plusieurs opérations : le nom de l'opération
+  // de chaque tâche est alors affiché dans la ligne.
+  const operationNames = useMemo(() => {
+    const map = new Map();
+    operations.forEach((operation) => {
+      map.set(String(operation.id), operation.name || `Opération ${operation.id}`);
+    });
+    return map;
+  }, [operations]);
+
   if (!tasks.length) return null;
+  const showOperation = operations.length > 1;
 
   return (
     <div className="affaire-tasks">
@@ -45,7 +58,11 @@ const AffaireTasksList = ({ tasks = [] }) => {
       <ul className="affaire-tasks__list">
         {tasks.map((task) => {
           const section = PLANNING_SECTIONS[task.section];
+          const operation = showOperation
+            ? operationNames.get(String(task.operation_id)) || 'Sans opération'
+            : '';
           const details = [
+            operation,
             section ? `${section.emoji} ${section.label}` : '',
             scheduleLabel(task),
             personLabel(task),

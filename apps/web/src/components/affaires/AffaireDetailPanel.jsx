@@ -2334,7 +2334,7 @@ const AffaireDetailContent = ({
           ))}
 
         {/* Toutes les tâches de l'affaire, tous titres confondus. */}
-        <AffaireTasksList tasks={affaireTasks} />
+        <AffaireTasksList tasks={affaireTasks} operations={affaireOperations} />
       </section>
 
       {/* ═══ Section 3 : Personnel affecté ═══ */}

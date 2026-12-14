@@ -10,8 +10,8 @@
 //   - Chaque requête SQL passe par `selectOnly()`, qui refuse tout ce
 //     qui ne commence pas par SELECT.
 //   - Chaque lecture REST est un GET. Seule la connexion de session est
-//     un POST (`$directory/login`), avec la déconnexion (`logout`) : ces
-//     deux appels ne touchent aucune donnée.
+//     un POST (`$catalog/authentify`, mode forceLogin), avec la
+//     déconnexion (`logout`) : ces deux appels ne touchent aucune donnée.
 //   - Les valeurs des champs ne sont jamais affichées : seulement les
 //     noms des champs. Aucune donnée client ne sort.
 //
@@ -31,13 +31,14 @@
 //
 // Réglages REST :
 //   LOCMAT_REST_URL         défaut : http://127.0.0.1:8080
-//   LOCMAT_REST_USER        compte de lecture
+//   LOCMAT_REST_USER        identifiant LocMat (le nom affiché ne suffit pas)
 //   LOCMAT_REST_PASSWORD    mot de passe du compte (vide accepté)
 //   LOCMAT_REST_COOKIE      cookie de session déjà ouvert (pas de connexion)
 //   LOCMAT_REST_CLASSES     classes à essayer, séparées par des virgules
 //
 // Exemples :
-//   LOCMAT_REST_USER=alex LOCMAT_REST_PASSWORD= node scripts/locmat-read-test.mjs
+//   LOCMAT_REST_USER=identifiant LOCMAT_REST_PASSWORD=motdepasse \
+//     node scripts/locmat-read-test.mjs
 //   LOCMAT_SQL_DSN=LocMat LOCMAT_SQL_USER=lecture LOCMAT_SQL_PASSWORD=secret \
 //     node scripts/locmat-read-test.mjs
 //
@@ -247,19 +248,27 @@ async function runRest() {
 
   if (!cookie) {
     // Seul POST du script : ouvrir la session. Aucune donnée touchée.
+    // Mode forceLogin : la connexion passe par ds.authentify, avec
+    // [identifiant, mot de passe] dans le corps. `$directory/login` ne
+    // donne qu'une session invitée : ne pas l'utiliser.
     try {
-      const response = await fetch(`${base}/rest/$directory/login`, {
+      const response = await fetch(`${base}/rest/$catalog/authentify`, {
         method: 'POST',
-        headers: {
-          username: process.env.LOCMAT_REST_USER || '',
-          password: process.env.LOCMAT_REST_PASSWORD || '',
-        },
-        body: '',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify([
+          process.env.LOCMAT_REST_USER || '',
+          process.env.LOCMAT_REST_PASSWORD || '',
+        ]),
         signal: AbortSignal.timeout(REST_TIMEOUT_MS),
       });
       cookie = sessionCookie(response.headers);
-      const text = await response.text();
-      console.log(`Connexion REST : HTTP ${response.status} ${text.trim()}`);
+      const text = (await response.text()).trim();
+      console.log(`Connexion REST : HTTP ${response.status} ${text}`);
+      if (/incorrect|invalide|invalid|refus|i[ée]chec|wrong/i.test(text)) {
+        console.log("Identifiant refusé par LocMat. Le nom affiché n'est pas l'identifiant.");
+        console.log("Demandez l'identifiant de connexion exact, puis relancez.");
+        return false;
+      }
       if (!response.ok || !cookie) {
         console.log('Connexion refusée. Vérifiez le compte et le mot de passe.');
         return false;

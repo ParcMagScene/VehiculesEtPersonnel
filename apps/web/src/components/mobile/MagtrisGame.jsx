@@ -1023,6 +1023,7 @@ function MagtrisGame({ currentUser, onBack }) {
         if (fresh.status === 'finished') {
           // Le duel n'est plus à reprendre : le menu ne doit pas le proposer.
           setResumeMatch(null);
+          const iAmHost = fresh.hostId === myId;
           setBattleResult({
             won: fresh.winnerId === myId,
             winnerName:
@@ -1031,6 +1032,9 @@ function MagtrisGame({ currentUser, onBack }) {
                 : fresh.winnerId === fresh.hostId
                   ? fresh.hostName
                   : fresh.guestName,
+            opponentId: iAmHost ? fresh.guestId : fresh.hostId,
+            opponentName: iAmHost ? fresh.guestName : fresh.hostName,
+            level: fresh.level,
           });
           setScreen('battle-result');
           if (status === 'playing') setStatus('idle');
@@ -1703,8 +1707,18 @@ function MagtrisGame({ currentUser, onBack }) {
             <p>Victoire de {battleResult.winnerName}</p>
           </div>
         </header>
+
+        {error && <p className="magtris-error">{error}</p>}
+
         <div className="magtris-actions">
-          <Button className="magtris-btn primary" onClick={goHome}>
+          <Button
+            className="magtris-btn primary"
+            onClick={() => rematch(battleResult)}
+            disabled={busy || !battleResult.opponentId}
+          >
+            <Repeat size={14} /> Revanche contre {battleResult.opponentName}
+          </Button>
+          <Button variant="secondary" className="magtris-btn" onClick={goHome} disabled={busy}>
             Menu
           </Button>
         </div>

@@ -49,11 +49,19 @@
   justify-content: center;
   width: 36px;
   height: 36px;
+  padding: 0;
+  flex-shrink: 0;
   border-radius: var(--radius-full);
   border: none;
   background: var(--theme-bg-tertiary);
   color: var(--theme-text-body);
   cursor: pointer;
+}
+
+.maff-nav-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .maff-nav-btn:active {
@@ -81,12 +89,12 @@
 }
 
 /* Bouton Aujourd'hui */
-.maff-today-btn {
+.mobile-affaires .maff-today-btn {
   display: block;
   margin: 0 auto;
   padding: var(--space-1) var(--space-4);
   border: none;
-  background: var(--theme-primary-main);
+  background: var(--theme-primary);
   color: var(--theme-text-on-accent);
   font-size: var(--font-sm);
   font-weight: 600;
@@ -94,7 +102,7 @@
   cursor: pointer;
 }
 
-.maff-today-btn:active {
+.mobile-affaires .maff-today-btn:active {
   opacity: 0.85;
 }
 

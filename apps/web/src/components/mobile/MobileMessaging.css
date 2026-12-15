@@ -54,6 +54,8 @@
 }
 
 .mmsg-new-btn {
+  padding: 0;
+  flex-shrink: 0;
   background: var(
     --theme-gradient,
     linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))
@@ -67,6 +69,12 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.mmsg-new-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 /* Empty state */

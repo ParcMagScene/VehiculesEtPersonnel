@@ -210,6 +210,8 @@
 .mloc-zoom-controls button {
   width: 36px;
   height: 36px;
+  padding: 0;
+  flex-shrink: 0;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md-lg);
   background: var(--surface-primary);
@@ -219,6 +221,12 @@
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 2px 8px var(--shadow-sm);
+}
+
+.mloc-zoom-controls button svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .mloc-zoom-controls button:active {

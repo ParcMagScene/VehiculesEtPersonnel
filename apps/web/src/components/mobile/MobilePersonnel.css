@@ -47,6 +47,8 @@
 }
 
 .mpers-nav-btn {
+  padding: 0;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -84,12 +86,12 @@
 }
 
 /* Bouton Aujourd'hui */
-.mpers-today-btn {
+.mobile-personnel .mpers-today-btn {
   display: block;
   margin: 0 auto;
   padding: var(--space-1) var(--space-4);
   border: none;
-  background: var(--theme-primary-main);
+  background: var(--theme-primary);
   color: var(--theme-text-on-accent);
   font-size: var(--font-sm);
   font-weight: 600;
@@ -97,7 +99,7 @@
   cursor: pointer;
 }
 
-.mpers-today-btn:active {
+.mobile-personnel .mpers-today-btn:active {
   opacity: 0.85;
 }
 

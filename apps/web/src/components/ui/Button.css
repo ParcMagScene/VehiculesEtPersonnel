@@ -149,3 +149,24 @@
     min-width: 44px;
   }
 }
+
+/* Icônes seules : ne jamais laisser le padding mobile écraser le carré */
+.ui-btn--icon-only > svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .ui-btn--icon-only,
+  .ui-btn--icon-only.ui-btn--sm,
+  .ui-btn--icon-only.ui-btn--md {
+    padding: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .ui-btn--icon-only,
+  .ui-btn--icon-only.ui-btn--sm,
+  .ui-btn--icon-only.ui-btn--md {
+    padding: 0;
+  }
+}

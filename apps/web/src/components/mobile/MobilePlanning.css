@@ -37,6 +37,12 @@
   color: var(--theme-text-body);
 }
 
+.month-nav-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
 .month-nav-btn:active {
   background: var(--theme-border-medium);
 }

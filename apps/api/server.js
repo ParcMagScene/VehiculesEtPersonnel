@@ -52,6 +52,7 @@ import {
 } from './annuaireRoutes.js';
 import { setupAttachmentsRoutes } from './attachmentsRoutes.js';
 import { setupAuthRoutes } from './authRoutes.js';
+import { setupBroadcastAlertRoutes } from './broadcastAlertRoutes.js';
 import { setupReservationEquipmentRoutes } from './catalogRoutes.js';
 // ── Routes ── [P1-15] split de l'ancien routes.js (799 lignes) en 5 modules dédiés
 import { setupClientsRoutes } from './clientsRoutes.js';
@@ -89,6 +90,7 @@ import { setupLeaveRoutes } from './leaveRoutes.js';
 import { setupLocationsRoutes } from './locationsRoutes.js';
 import { setupLocmatImportRoutes } from './locmatImportRoutes.js';
 import logger from './logger.js';
+import { setupMagtrisRoutes } from './magtrisRoutes.js';
 import { setupMailingRoutes } from './mailingRoutes.js';
 import { setupMessagingRoutes } from './messagingRoutes.js';
 import { createAuthenticateToken } from './middleware/authenticate.js';
@@ -139,8 +141,6 @@ import {
 } from './stockRoutes.js';
 import { setupSuiviRoutes } from './suiviRoutes.js';
 import { setupSupplierCatalogRoutes } from './supplierCatalogRoutes.js';
-import { setupMagtrisRoutes } from './magtrisRoutes.js';
-import { setupBroadcastAlertRoutes } from './broadcastAlertRoutes.js';
 import { setupTaskAlertRoutes } from './taskAlertRoutes.js';
 import { setupTOTPRoutes } from './totpRoutes.js';
 import { setupAffairesV2Routes } from './v2/affairesRoutes.js';

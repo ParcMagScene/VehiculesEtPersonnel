@@ -10,17 +10,17 @@ import { createRequire } from 'node:module';
 
 import logger from './logger.js';
 import {
-  DETECT_SIZE,
-  MAX_PLATES,
-  OCR_HEIGHT,
-  OCR_WIDTH,
-  PLATE_SCORE,
   decodePlate,
+  DETECT_SIZE,
   detectorTensor,
   expandBox,
   getPlateSessions,
+  MAX_PLATES,
   mergeBoxes,
+  OCR_HEIGHT,
+  OCR_WIDTH,
   ocrTensor,
+  PLATE_SCORE,
   selectPlateBoxes,
   tileRects,
 } from './videoPlateModels.js';

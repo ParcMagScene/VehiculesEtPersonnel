@@ -124,12 +124,12 @@ function formatSlot(slot) {
  * Vérifie qu'une tâche respecte l'ordre des phases de son affaire.
  * @param {import('better-sqlite3').Database} database
  * @param {{ taskId?: string|null, affaireNum?: string|null, section?: string, title?: string,
- *           date?: string, time?: string|null, period?: string|null, status?: string }} task
+ *           date?: string, time?: string|null, status?: string }} task
  * @returns {string|null} message d'erreur, ou null si l'ordre est respecté
  */
 export function checkTaskPhaseOrder(
   database,
-  { taskId = null, affaireNum, section, title, date, time, period, status } = {},
+  { taskId = null, affaireNum, section, title, date, time, status } = {},
 ) {
   if (!affaireNum || !date) return null;
   if (String(status || 'pending') === 'cancelled') return null;

@@ -8,8 +8,8 @@
 import logger from './logger.js';
 import { ensureLiveSettingsTable } from './migrations/video-v1.js';
 import {
-  LIVE_WATCH_MAX,
   limitCameraIds,
+  LIVE_WATCH_MAX,
   watchListFromStored,
   watchListToStored,
 } from './videoLiveEvents.js';

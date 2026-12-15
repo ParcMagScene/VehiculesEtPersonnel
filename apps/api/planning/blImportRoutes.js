@@ -11,11 +11,11 @@ import { fileURLToPath } from 'url';
 import { invalidateEntity, listCache } from '../cache.js';
 import db from '../database.js';
 import logger from '../logger.js';
-import { syncAffaireTasksAfterUpdate } from '../services/planning/affaireTaskSync.js';
 import { requireNotReadOnly } from '../middleware/authorize.js';
 import { uploadBL } from '../middleware/upload.js';
 import { validate } from '../schemas/imports.js';
 import { bpItemMatchArticleSchema, bpItemMatchSchema } from '../schemas/planning.js';
+import { syncAffaireTasksAfterUpdate } from '../services/planning/affaireTaskSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

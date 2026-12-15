@@ -55,8 +55,8 @@ import { readWatchList, saveWatchList } from './videoLiveSettings.js';
 import {
   applyWatchList,
   LIVE_CLIP_DIR,
-  startLiveWatcher,
   refreshCameraWatch,
+  startLiveWatcher,
   watchedCameraIds,
 } from './videoLiveWatcher.js';
 import { countBlockedPlateAlerts, ensurePlateAlertBlocksTable } from './videoPlateAlertBlocks.js';

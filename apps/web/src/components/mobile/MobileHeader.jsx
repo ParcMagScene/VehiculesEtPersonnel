@@ -14,7 +14,7 @@ const SCREEN_TITLES = {
   maintenances: 'Interventions',
   availability: 'Disponibilité',
   affaires: 'Affaires',
-  tasks: 'Tâches du jour',
+  tasks: 'Tâches',
   personnel: 'Personnel',
   messaging: 'Messagerie',
   equipment: 'Équipements',

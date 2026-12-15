@@ -1,9 +1,14 @@
 import './MobileModuleWrapper.css';
 import './MobileTasks.css';
 
+import { addDays, format, parseISO } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import {
   Briefcase,
+  CalendarDays,
   CheckCircle,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Clock,
   RefreshCw,
@@ -97,9 +102,13 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
   const [showAllTasks, setShowAllTasks] = useState(!!initialDate);
 
   // Date cible : depuis le QR (initialDate) ou aujourd'hui sinon.
-  const targetDate =
-    initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : getTodayLocal();
-  const today = targetDate;
+  const today = getTodayLocal();
+  const [targetDate, setTargetDate] = useState(() =>
+    initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : today,
+  );
+  const isToday = targetDate === today;
+  const shiftDay = (offset) =>
+    setTargetDate((date) => format(addDays(parseISO(date), offset), 'yyyy-MM-dd'));
 
   // Résoudre le person_id lié au user courant
   useEffect(() => {
@@ -130,7 +139,7 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
     }
     setLoading(true);
     try {
-      const params = { date: today };
+      const params = { date: targetDate };
       const data = await api.getTasks(params);
       const all = Array.isArray(data) ? data : [];
       // En mode "mes tâches" : assignées à moi + non assignées
@@ -143,7 +152,7 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
       console.error('Erreur chargement tâches:', e);
     }
     setLoading(false);
-  }, [today, personId, showAllTasks]);
+  }, [targetDate, personId, showAllTasks]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
@@ -278,6 +287,43 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
 
   return (
     <div className="mobile-tasks">
+      {/* Navigation par jour */}
+      <div className="mobile-tasks-date-nav">
+        <Button
+          variant="ghost"
+          className="mobile-tasks-nav-btn"
+          onClick={() => shiftDay(-1)}
+          aria-label="Jour précédent"
+        >
+          <ChevronLeft size={20} />
+        </Button>
+        <Button
+          variant="ghost"
+          className={`mobile-tasks-date-label ${isToday ? 'today' : ''}`}
+          onClick={() => setTargetDate(today)}
+        >
+          <CalendarDays size={16} />
+          {format(parseISO(targetDate), 'EEEE d MMMM', { locale: fr })}
+        </Button>
+        <Button
+          variant="ghost"
+          className="mobile-tasks-nav-btn"
+          onClick={() => shiftDay(1)}
+          aria-label="Jour suivant"
+        >
+          <ChevronRight size={20} />
+        </Button>
+      </div>
+      {!isToday && (
+        <Button
+          variant="ghost"
+          className="mobile-tasks-today-btn"
+          onClick={() => setTargetDate(today)}
+        >
+          Aujourd'hui
+        </Button>
+      )}
+
       {/* Barre de progression */}
       <div className="mobile-tasks-progress">
         <ProgressBar
@@ -285,7 +331,7 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
           max={totalCount || 1}
           size="lg"
           color="success"
-          label={`${doneCount}/${totalCount} validée${doneCount > 1 ? 's' : ''}`}
+          label={`${doneCount}/${totalCount} validée${totalCount > 1 ? 's' : ''}`}
         />
       </div>
 
@@ -326,7 +372,7 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
         ) : orderedGroups.length === 0 ? (
           <div className="mobile-tasks-empty">
             <CheckCircle size={40} />
-            <p>Aucune tâche pour aujourd'hui</p>
+            <p>{isToday ? "Aucune tâche pour aujourd'hui" : 'Aucune tâche pour ce jour'}</p>
           </div>
         ) : (
           orderedGroups.map((group) => {

@@ -53,6 +53,7 @@ import {
   takeFromQuai,
 } from '../../utils/magtris';
 import { clearSoloGame, loadSoloGame, saveSoloGame } from '../../utils/magtrisResume';
+import { playSound } from '../../utils/notificationSound';
 
 const GRAVITY_MS = 750;
 const DEFAULT_OPTIONS = { gravityMs: GRAVITY_MS, extraSeconds: 0 };
@@ -771,6 +772,7 @@ function MagtrisGame({ currentUser, onBack }) {
       statusRef.current = won ? 'won' : 'lost';
       setStatus(won ? 'won' : 'lost');
       setPiece(null);
+      playSound(won ? 'chime' : 'error');
       const payload = {
         level: level?.id,
         score: finalScore,
@@ -838,7 +840,11 @@ function MagtrisGame({ currentUser, onBack }) {
           canPlace(cleared, element.matrix, start, startRow),
         ).some(Boolean);
       });
-      if (!fits) endGame(false, newScore, loaded, 'full');
+      if (!fits) {
+        endGame(false, newScore, loaded, 'full');
+        return;
+      }
+      playSound(lines > 0 ? 'success' : 'pop');
     },
     [board, endGame, level, piece, quai, reportProgress, rowsLoaded, score],
   );
@@ -1045,7 +1051,10 @@ function MagtrisGame({ currentUser, onBack }) {
             theirRows: iAmHost ? fresh.guestRows : fresh.hostRows,
           });
           setScreen('battle-result');
-          if (status === 'playing') setStatus('idle');
+          if (status === 'playing') {
+            setStatus('idle');
+            playSound(cancelled ? 'warning' : fresh.winnerId === myId ? 'chime' : 'error');
+          }
         }
         if (fresh.status === 'expired') {
           // L'hôte attendait encore : l'invitation a expiré côté serveur.

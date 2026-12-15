@@ -18,7 +18,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Wrench,
-  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -34,7 +33,6 @@ function MobilePlanning({
   reservations,
   maintenances,
   currentDate,
-  onClose,
   clients: _clients = [],
   drivers: _drivers = [],
   onRefresh,
@@ -299,14 +297,6 @@ function MobilePlanning({
             </Button>
           </Tooltip>
         </div>
-        <Button
-          variant="ghost"
-          className="close-button"
-          onClick={onClose}
-          aria-label="Fermer le planning"
-        >
-          <X size={24} />
-        </Button>
       </div>
 
       <div className="mobile-planning-container">

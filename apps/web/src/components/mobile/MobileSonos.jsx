@@ -5,7 +5,7 @@
 
 import './MobileSonos.css';
 
-import { ArrowLeft, Music, RefreshCw } from 'lucide-react';
+import { Music, RefreshCw } from 'lucide-react';
 import { memo } from 'react';
 
 import { Button, Spinner } from '@/design-system';
@@ -16,20 +16,13 @@ import MobileSonosFavorites from './MobileSonosFavorites';
 import MobileSonosNowPlaying from './MobileSonosNowPlaying';
 import MobileSonosVolume from './MobileSonosVolume';
 
-function MobileSonos({ currentUser, onBack }) {
+function MobileSonos({ currentUser }) {
   const isAdmin = !!currentUser?.isAdmin || currentUser?.role === 'admin';
   const sonos = useSonos({ autoPolling: true, pollInterval: 5000 });
 
   return (
     <div className="mobile-screen">
-      {/* Header */}
-      <div className="mobile-screen-header">
-        <Button variant="ghost" size="sm" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2 className="mobile-screen-title">
-          <Music size={18} /> Sonos
-        </h2>
+      <div className="mobile-section-actions">
         <Button variant="ghost" size="sm" onClick={sonos.refresh} aria-label="Rafraîchir">
           <RefreshCw size={18} />
         </Button>

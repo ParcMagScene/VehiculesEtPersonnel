@@ -268,3 +268,12 @@
 .mobile-msg-toast {
   bottom: 16px;
 }
+
+/* Barre d'actions compacte des sections (sans en-tête redondant) */
+.mobile-section-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: var(--space-2) var(--space-4) 0;
+}

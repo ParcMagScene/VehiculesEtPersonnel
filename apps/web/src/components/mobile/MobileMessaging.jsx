@@ -118,7 +118,7 @@ const areConversationsEquivalent = (prev, next) => {
   return true;
 };
 
-function MobileMessaging({ currentUser, onBack }) {
+function MobileMessaging({ currentUser }) {
   const [conversations, setConversations] = useState([]);
   const [activeConversation, setActiveConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -287,11 +287,6 @@ function MobileMessaging({ currentUser, onBack }) {
     return result;
   }, [messages]);
 
-  const totalUnread = useMemo(
-    () => conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0),
-    [conversations],
-  );
-
   // Vue Chat
   if (activeConversation) {
     return (
@@ -429,13 +424,7 @@ function MobileMessaging({ currentUser, onBack }) {
   return (
     <div className="mobile-messaging" {...ptrProps}>
       <PullToRefreshIndicator indicator={ptrIndicator} />
-      <div className="mmsg-header">
-        <Button variant="ghost" className="mmsg-back" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2>
-          Messages {totalUnread > 0 && <span className="mmsg-total-badge">{totalUnread}</span>}
-        </h2>
+      <div className="mobile-section-actions">
         <Button
           variant="ghost"
           className="mmsg-new-btn"

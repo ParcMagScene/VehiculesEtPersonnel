@@ -6,7 +6,7 @@
 
 import './MobileSneakyPhoto.css';
 
-import { ArrowLeft, Camera, Clock, Trash2, Upload } from 'lucide-react';
+import { Camera, Clock, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button, Input, Select } from '@/design-system';
@@ -23,7 +23,7 @@ const DURATIONS = [
   { value: 'endOfWeek', label: "Jusqu'à la fin de la semaine" },
 ];
 
-function MobileSneakyPhoto({ onBack, currentUser }) {
+function MobileSneakyPhoto({ currentUser }) {
   const toast = useToast();
   const isAdmin = !!currentUser?.isAdmin || currentUser?.role === 'admin';
   const [status, setStatus] = useState({ active: false });
@@ -101,13 +101,6 @@ function MobileSneakyPhoto({ onBack, currentUser }) {
 
   return (
     <div className="mobile-sneaky">
-      <header className="msneaky-header">
-        <Button variant="ghost" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2>Photo furtive</h2>
-      </header>
-
       {!isAdmin && <p className="msneaky-hint">Cette page est réservée aux administrateurs.</p>}
 
       {isAdmin && loading && <p className="msneaky-hint">Chargement…</p>}

@@ -30,6 +30,9 @@ const SCREEN_TITLES = {
   'qr-ref-landing': 'Matériel',
   'suivi-detail': 'Détail suivi',
   'suivi-add': 'Nouvelle entrée',
+  video: 'Vidéosurveillance',
+  sneaky: 'Photo furtive',
+  magtris: 'TetriMag',
 };
 
 function MobileHeader({

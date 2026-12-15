@@ -7,7 +7,7 @@
 
 import './MobileVideo.css';
 
-import { ArrowLeft, Clock, Video } from 'lucide-react';
+import { Clock, Video } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Button, DateField, SegmentedControl, Spinner } from '@/design-system';
@@ -37,7 +37,7 @@ const formatDuration = (seconds) => {
   return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
 };
 
-function MobileVideo({ onBack, currentUser }) {
+function MobileVideo({ currentUser }) {
   const isAdmin = !!currentUser?.isAdmin || currentUser?.role === 'admin';
   const { cameras, loading, error } = useCameraList();
   const [tab, setTab] = useState('live');
@@ -76,13 +76,6 @@ function MobileVideo({ onBack, currentUser }) {
 
   return (
     <div className="mobile-video">
-      <header className="mvideo-header">
-        <Button variant="ghost" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2>Vidéosurveillance</h2>
-      </header>
-
       {!isAdmin && <p className="mvideo-hint">Cette page est réservée aux administrateurs.</p>}
 
       {isAdmin && (

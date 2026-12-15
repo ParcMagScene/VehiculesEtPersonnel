@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ── Mock useSonos ──
@@ -200,21 +200,16 @@ describe('MobileSonos', () => {
     mockSonos = { ...defaultSonos };
   });
 
-  it('renders header with title', () => {
-    render(<MobileSonos currentUser={{ isAdmin: true }} onBack={vi.fn()} />);
-    expect(screen.getByText('Sonos')).toBeInTheDocument();
+  it("n'affiche pas d'en-tête redondant avec le header mobile", () => {
+    render(<MobileSonos currentUser={{ isAdmin: true }} />);
+    expect(screen.getByLabelText('Rafraîchir')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Retour')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Sonos' })).toBeNull();
   });
 
   it('shows loading spinner when configLoading', () => {
     mockSonos = { ...defaultSonos, configLoading: true };
-    render(<MobileSonos currentUser={{ isAdmin: true }} onBack={vi.fn()} />);
+    render(<MobileSonos currentUser={{ isAdmin: true }} />);
     expect(screen.getByTestId('spinner')).toBeInTheDocument();
-  });
-
-  it('calls onBack when back button is clicked', async () => {
-    const onBack = vi.fn();
-    render(<MobileSonos currentUser={{ isAdmin: true }} onBack={onBack} />);
-    fireEvent.click(screen.getByLabelText('Retour'));
-    expect(onBack).toHaveBeenCalledOnce();
   });
 });

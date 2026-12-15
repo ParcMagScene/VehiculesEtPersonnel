@@ -734,7 +734,6 @@ function MobileApp({ onSwitchToDesktop }) {
               reservations={reservations}
               maintenances={maintenances}
               onNavigate={setCurrentScreen}
-              onBack={() => setCurrentScreen('home')}
               onCreateReservation={handleCreateReservation}
               onCreateMaintenance={handleCreateMaintenance}
             />
@@ -750,7 +749,6 @@ function MobileApp({ onSwitchToDesktop }) {
                 reservations={reservations}
                 maintenances={maintenances}
                 currentDate={new Date()}
-                onClose={() => setCurrentScreen('parc-dashboard')}
                 clients={clients}
                 drivers={drivers}
                 onRefresh={loadParcData}
@@ -767,7 +765,6 @@ function MobileApp({ onSwitchToDesktop }) {
                 vehicles={vehicles}
                 reservations={reservations}
                 maintenances={maintenances}
-                onClose={() => setCurrentScreen('parc-dashboard')}
                 onCreateReservation={(_vehicleId, _date) => {
                   setCurrentScreen('reservations');
                 }}
@@ -814,10 +811,7 @@ function MobileApp({ onSwitchToDesktop }) {
 
         {currentScreen === 'affaires' && (
           <Suspense fallback={<MobileScreenFallback />}>
-            <MobileAffaires
-              onBack={() => setCurrentScreen('home')}
-              initialAffaireNum={affaireToOpen}
-            />
+            <MobileAffaires initialAffaireNum={affaireToOpen} />
           </Suspense>
         )}
 
@@ -825,7 +819,6 @@ function MobileApp({ onSwitchToDesktop }) {
           <Suspense fallback={<MobileScreenFallback />}>
             <MobileTasks
               currentUser={currentUser}
-              onBack={() => setCurrentScreen('home')}
               initialDate={routerParams?.date || null}
               onOpenAffaire={(numero) => {
                 setAffaireToOpen(numero);
@@ -837,13 +830,13 @@ function MobileApp({ onSwitchToDesktop }) {
 
         {currentScreen === 'personnel' && (
           <Suspense fallback={<MobileScreenFallback />}>
-            <MobilePersonnel onBack={() => setCurrentScreen('home')} currentUser={currentUser} />
+            <MobilePersonnel currentUser={currentUser} />
           </Suspense>
         )}
 
         {currentScreen === 'messaging' && (
           <Suspense fallback={<MobileScreenFallback />}>
-            <MobileMessaging currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+            <MobileMessaging currentUser={currentUser} />
           </Suspense>
         )}
 
@@ -910,7 +903,7 @@ function MobileApp({ onSwitchToDesktop }) {
 
         {currentScreen === 'sonos' && (
           <Suspense fallback={<MobileScreenFallback />}>
-            <MobileSonos currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+            <MobileSonos currentUser={currentUser} />
           </Suspense>
         )}
 
@@ -927,20 +920,20 @@ function MobileApp({ onSwitchToDesktop }) {
 
         {currentScreen === 'video' && (
           <Suspense fallback={<MobileScreenFallback />}>
-            <MobileVideo currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+            <MobileVideo currentUser={currentUser} />
           </Suspense>
         )}
 
         {currentScreen === 'sneaky' && (
           <Suspense fallback={<MobileScreenFallback />}>
-            <MobileSneakyPhoto currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+            <MobileSneakyPhoto currentUser={currentUser} />
           </Suspense>
         )}
 
         {currentScreen === 'magtris' &&
           (currentUser?.isAdmin || magtrisPublic ? (
             <Suspense fallback={<MobileScreenFallback />}>
-              <MagtrisGame currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
+              <MagtrisGame currentUser={currentUser} />
             </Suspense>
           ) : (
             /* Lien direct ouvert par un non-admin : un message clair

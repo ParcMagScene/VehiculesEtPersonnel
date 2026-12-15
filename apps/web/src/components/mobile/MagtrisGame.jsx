@@ -1384,7 +1384,7 @@ function CargoPusher({ x, y, look }) {
   );
 }
 
-function MagtrisGame({ currentUser, onBack }) {
+function MagtrisGame({ currentUser }) {
   const [screen, setScreen] = useState('menu');
   const [profile, setProfile] = useState({ levels: MAGTRIS_LEVELS, best: {}, unlocked: ['vl'] });
   const [players, setPlayers] = useState([]);
@@ -2636,11 +2636,7 @@ function MagtrisGame({ currentUser, onBack }) {
     return (
       <div className="magtris">
         <header className="magtris-head">
-          <Button variant="ghost" className="magtris-back" onClick={onBack} aria-label="Retour">
-            <ArrowLeft size={18} />
-          </Button>
           <div>
-            <h2>TetriMag</h2>
             <p>Charge les véhicules avec des flight-cases et des poutres alu.</p>
           </div>
         </header>

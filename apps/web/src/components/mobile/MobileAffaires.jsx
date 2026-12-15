@@ -43,7 +43,7 @@ const getAffaireStatus = (a, todayStr) => {
   return 'upcoming';
 };
 
-function MobileAffaires({ onBack, initialAffaireNum = null }) {
+function MobileAffaires({ initialAffaireNum = null }) {
   const [affaires, setAffaires] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedAffaire, setSelectedAffaire] = useState(null);
@@ -601,13 +601,6 @@ function MobileAffaires({ onBack, initialAffaireNum = null }) {
   return (
     <div className="mobile-affaires" {...ptrProps}>
       <PullToRefreshIndicator indicator={ptrIndicator} />
-      <div className="maff-header">
-        <Button variant="ghost" className="maff-back" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2>Affaires</h2>
-      </div>
-
       {/* Navigation date */}
       <div className="maff-date-nav">
         <Button

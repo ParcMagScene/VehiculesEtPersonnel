@@ -12,13 +12,7 @@ import { toThumbUrl } from '../../utils/photoThumb';
 import { isVehicleAvailableAt, nextReservationToday } from '../../utils/vehicleAvailability';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
 
-function MobileAvailability({
-  vehicles,
-  reservations,
-  maintenances,
-  onClose,
-  onCreateReservation,
-}) {
+function MobileAvailability({ vehicles, reservations, maintenances, onCreateReservation }) {
   const [currentDay, setCurrentDay] = useState(startOfDay(new Date()));
   // Véhicule libre maintenant mais déjà réservé plus tard : on prévient au
   // moment où l'utilisateur demande à réserver.
@@ -101,13 +95,6 @@ function MobileAvailability({
 
   return (
     <div className="mobile-availability">
-      <div className="availability-header">
-        <Button variant="ghost" className="back-button" onClick={onClose} aria-label="Retour">
-          <ChevronLeft size={24} />
-        </Button>
-        <h2>Disponibilités</h2>
-      </div>
-
       {/* Navigation par jour */}
       <div className="day-navigation">
         <Button

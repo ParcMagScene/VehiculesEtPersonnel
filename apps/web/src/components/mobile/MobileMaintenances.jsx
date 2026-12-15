@@ -298,11 +298,7 @@ const MobileMaintenances = forwardRef(
     return (
       <div className="mobile-maintenances" {...ptrProps}>
         <PullToRefreshIndicator indicator={ptrIndicator} />
-        <div className="screen-header">
-          <Button variant="ghost" className="back-button" onClick={onBack} aria-label="Retour">
-            <ArrowLeft size={24} />
-          </Button>
-          <h2>Interventions</h2>
+        <div className="mobile-section-actions">
           <Button
             variant="ghost"
             className="add-button"

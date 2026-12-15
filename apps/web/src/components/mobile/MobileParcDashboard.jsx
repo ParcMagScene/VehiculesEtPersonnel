@@ -4,7 +4,6 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import {
   AlertCircle,
-  ArrowLeft,
   Calendar,
   Car,
   CheckCircle,
@@ -23,7 +22,6 @@ function MobileParcDashboard({
   reservations,
   maintenances,
   onNavigate,
-  onBack,
   onCreateReservation,
   onCreateMaintenance,
 }) {
@@ -42,13 +40,6 @@ function MobileParcDashboard({
 
   return (
     <div className="mobile-parc-dashboard">
-      <div className="mparc-header">
-        <Button variant="ghost" className="mparc-back" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2>Parc véhicules</h2>
-      </div>
-
       {/* Statistiques */}
       <div className="mparc-stats">
         <div

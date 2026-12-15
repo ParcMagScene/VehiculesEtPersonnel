@@ -357,6 +357,22 @@
   animation-play-state: paused;
 }
 
+/* Retour rapide vers le quai : le technicien s'efface en sortant. */
+.magtris-pusher--return .magtris-pusher-figure {
+  animation: magtris-pusher-return 0.42s ease-in both;
+}
+
+@keyframes magtris-pusher-return {
+  0%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes magtris-pusher-bob {
   0%,
   100% {

@@ -71,6 +71,8 @@ const CREW_REPLIES = ['Ta gueule !', "Ouais c'est ça, ouais…", 'Oh, ça va !'
 const CREW_REPLY_CHANCE = 0.35;
 /** Temps passé sur la passerelle avant l'entrée automatique dans le véhicule. */
 const STAGING_MS = 2000;
+/** Durée du retour rapide du technicien vers le quai après la pose. */
+const PUSHER_RETURN_MS = 450;
 
 /** « 4 min 12 s » : temps restant avant l'expiration d'une invitation. */
 const formatRemaining = (ms) => {
@@ -1273,6 +1275,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const [quaiHidden, setQuaiHidden] = useState([]);
   // État des deux équipes : away (hors du quai), waiting, pushing.
   const [techState, setTechState] = useState({ left: 'away', right: 'away' });
+  const [pusherReturn, setPusherReturn] = useState(null);
   const [settings, setSettings] = useState({
     phrases: DRIVER_LINES,
     replies: CREW_REPLIES,
@@ -1582,6 +1585,12 @@ function MagtrisGame({ currentUser, onBack }) {
       setScore(newScore);
       setRowsLoaded(loaded);
       setPiece(null);
+      // Le technicien qui poussait ressort vite du véhicule vers le quai.
+      setPusherReturn({
+        id: `${active.uid}-${Date.now()}`,
+        x: active.x + active.matrix[0].length / 2,
+        y: active.y + active.matrix.length,
+      });
       reportProgress(loaded);
 
       if (isLevelDone(loaded, level)) {
@@ -2138,6 +2147,13 @@ function MagtrisGame({ currentUser, onBack }) {
     return { x: piece.x + width / 2, y: piece.y + height };
   }, [piece, status]);
 
+  // Retour rapide du technicien : il disparaît une fois ressorti.
+  useEffect(() => {
+    if (!pusherReturn) return undefined;
+    const timer = setTimeout(() => setPusherReturn(null), PUSHER_RETURN_MS);
+    return () => clearTimeout(timer);
+  }, [pusherReturn]);
+
   // Le quai bouge encore (arrivée ou départ des techniciens) : on ne
   // laisse pas choisir un élément tant que ce n'est pas fini.
   const quaiAnimating =
@@ -2575,6 +2591,30 @@ function MagtrisGame({ currentUser, onBack }) {
                     aria-hidden="true"
                   >
                     <CargoPusher x={pusher.x} y={pusher.y} look={WORKER_LOOKS.ama} />
+                  </svg>
+                )}
+                {pusherReturn && (
+                  <svg
+                    key={pusherReturn.id}
+                    className="magtris-pusher magtris-pusher--return"
+                    viewBox={`0 0 ${cols} ${rows}`}
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <g>
+                      <animateTransform
+                        attributeName="transform"
+                        type="translate"
+                        from={`${pusherReturn.x} ${pusherReturn.y}`}
+                        to={`${pusherReturn.x} ${rows + 1.15}`}
+                        dur="0.42s"
+                        calcMode="spline"
+                        keyTimes="0;1"
+                        keySplines="0.25 0.6 0.35 1"
+                        fill="freeze"
+                      />
+                      <CargoPusher x={0} y={0} look={WORKER_LOOKS.ama} />
+                    </g>
                   </svg>
                 )}
               </div>

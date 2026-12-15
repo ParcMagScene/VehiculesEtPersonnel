@@ -49,7 +49,6 @@ import {
   MAGTRIS_LEVELS,
   mergePiece,
   penalizeEmptyCells,
-  pushY,
   QUAI_SIZE,
   rotateMatrix,
   scoreForPlacement,
@@ -1610,17 +1609,18 @@ function MagtrisGame({ currentUser, onBack }) {
       endGameRef.current?.(false, sanction.score, rowsRef.current, 'full', sanction);
       return;
     }
-    const pushed = {
+    // L'élément entre par le bas du véhicule. La gravité le fait ensuite
+    // avancer case par case jusqu'à sa place, puis le pose.
+    const entered = {
       ...active,
       matrix: placement.matrix,
       x: placement.x,
-      y: pushY(activeBoard, placement.matrix, placement.x, placement.y),
+      y: placement.y,
       staged: false,
     };
     // Évite un double envoi si le clic et le minuteur partent ensemble.
-    pieceRef.current = null;
-    setPiece(pushed);
-    lockRef.current?.(pushed);
+    pieceRef.current = entered;
+    setPiece(entered);
   }, [level]);
 
   /** Pousse l'élément depuis la passerelle dans le véhicule. */

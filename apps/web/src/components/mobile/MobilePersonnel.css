@@ -965,7 +965,7 @@
   border-bottom: 1px solid var(--theme-border-medium);
 }
 .mpers-toolbar > * {
-  flex: 1 1 140px;
+  flex: 1 1 auto;
 }
 
 /* Bouton de déclaration d'indisponibilité */
@@ -977,6 +977,13 @@
 .mpers-add-unavail-btn {
   width: 100%;
   justify-content: center;
+}
+
+/* Titre de la modale d'indisponibilité : retour à la ligne sur petit écran */
+@media (max-width: 640px) {
+  .mpers-unavail-modal .ui-modal-title h3 {
+    white-space: normal;
+  }
 }
 
 /* Formulaire d'indisponibilité */

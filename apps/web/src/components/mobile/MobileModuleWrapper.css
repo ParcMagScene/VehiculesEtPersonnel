@@ -83,6 +83,7 @@
 .mobile-module-content .eq-table-row td.eq-table-name {
   display: table-cell;
   width: 100%;
+  max-width: 100%;
   padding: var(--space-3) 14px;
   font-size: var(--font-base);
   font-weight: 500;
@@ -402,7 +403,7 @@
 }
 
 .mobile-module-content .eq-toolbar-primary-actions > .eq-zone-filter {
-  flex: 1 1 140px;
+  flex: 1 1 110px;
   width: auto;
   min-width: 0;
   max-width: none;
@@ -414,9 +415,22 @@
   justify-content: center;
 }
 
-.mobile-module-content .eq-table-name {
-  max-width: none;
+.mobile-module-content .eq-toolbar-primary-actions > .eq-sav-action {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.mobile-module-content .eq-toolbar-primary-actions > .eq-sav-action > .ui-btn {
   width: 100%;
+}
+
+.mobile-module-content .eq-table {
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+.mobile-module-content .eq-table colgroup {
+  display: none;
 }
 
 .mobile-module-content .eq-table-name-cell {
@@ -426,6 +440,8 @@
 }
 
 .mobile-module-content .eq-table-name-cell > span {
+  flex: 1 1 auto;
+  min-width: 0;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

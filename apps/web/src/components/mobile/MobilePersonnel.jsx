@@ -944,6 +944,7 @@ function MobilePersonnel({ currentUser }) {
           if (!unavailSaving) setUnavailOpen(false);
         }}
         size="sm"
+        className="mpers-unavail-modal"
       >
         <ModalHeader
           icon={<Calendar size={18} />}

@@ -300,14 +300,22 @@ const EquipmentPanel = ({ currentUser, initialTab, isMobile }) => {
                 size="sm"
               />
               {canManageEquipmentMaintenance && (
-                <Tooltip content="Rapport maintenance matériel" position="bottom">
+                <Tooltip
+                  content="Rapport maintenance matériel"
+                  position="bottom"
+                  className="eq-sav-action"
+                >
                   <Button variant="secondary" onClick={() => setShowReportModal(true)}>
                     <FileText size={14} /> Rapport
                   </Button>
                 </Tooltip>
               )}
               {canManageEquipmentMaintenance && (
-                <Tooltip content="Exporter PDF du matériel en SAV" position="bottom">
+                <Tooltip
+                  content="Exporter PDF du matériel en SAV"
+                  position="bottom"
+                  className="eq-sav-action"
+                >
                   <Button
                     variant="secondary"
                     onClick={handleExportSavPdf}

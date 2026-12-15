@@ -80,6 +80,9 @@
 .home-grid-item.video {
   color: var(--theme-cyan);
 }
+.home-grid-item.sonos {
+  color: var(--theme-primary);
+}
 .home-grid-item.sneaky {
   color: var(--theme-purple-accent);
 }

@@ -16,6 +16,8 @@ import { Button } from '@/design-system';
 
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import api from '../../utils/api';
+import { clearAllSoloGames } from '../../utils/magtrisResume';
+import { refreshBus } from '../../utils/refresh-bus';
 
 const DEFAULT_PHRASES = [
   'Allez ! Hop !',
@@ -105,7 +107,7 @@ function MagtrisSettings() {
     confirm({
       title: 'Remise à zéro des scores',
       message:
-        'Effacer tous les scores et classements de TetriMag (solo et duels) pour tous les joueurs ? Les véhicules débloqués seront aussi remis à zéro. Cette action est définitive.',
+        'Effacer tous les scores, classements et duels de TetriMag (solo et duels) pour tous les joueurs ? Les véhicules débloqués et les parties locales seront aussi remis à zéro. Cette action est définitive.',
       variant: 'danger',
       destructive: true,
       confirmLabel: 'Remise à zéro',
@@ -116,10 +118,24 @@ function MagtrisSettings() {
         try {
           const data = await api.request('/magtris/reset', { method: 'POST' });
           const deleted = Number(data?.deleted) || 0;
+          const deletedMatches = Number(data?.deletedMatches) || 0;
+          clearAllSoloGames();
+          refreshBus.publish('magtris');
+          const parts = [];
+          if (deleted > 0) {
+            parts.push(
+              `${deleted} score${deleted > 1 ? 's' : ''} supprimé${deleted > 1 ? 's' : ''}`,
+            );
+          }
+          if (deletedMatches > 0) {
+            parts.push(
+              `${deletedMatches} duel${deletedMatches > 1 ? 's' : ''} supprimé${deletedMatches > 1 ? 's' : ''}`,
+            );
+          }
           setMessage(
-            deleted > 0
-              ? `Scores et classements remis à zéro (${deleted} score${deleted > 1 ? 's' : ''} supprimé${deleted > 1 ? 's' : ''}).`
-              : 'Scores et classements remis à zéro.',
+            parts.length
+              ? `Scores, classements et duels remis à zéro (${parts.join(', ')}).`
+              : 'Scores, classements et duels remis à zéro.',
           );
         } catch (err) {
           setError(err?.message || 'Remise à zéro impossible.');
@@ -305,7 +321,8 @@ function MagtrisSettings() {
         <h4>Scores et classements</h4>
         <p>
           Efface tous les scores et classements, en solo et en duel, pour tous les joueurs. Les
-          véhicules débloqués sont aussi remis à zéro. Les réglages du jeu ne changent pas.
+          duels en cours et l’historique des duels sont aussi supprimés. Les véhicules débloqués et
+          les parties locales sont remis à zéro. Les réglages du jeu ne changent pas.
         </p>
         <div className="magtris-settings-actions">
           <Button variant="danger" onClick={resetScores} disabled={resetting || loading}>

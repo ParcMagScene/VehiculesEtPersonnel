@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyCrushBonus,
   canEnterFromQuai,
   canPlace,
   centeredX,
@@ -10,6 +11,7 @@ import {
   createBoard,
   createPiece,
   createQuai,
+  crushBonusPercent,
   EMPTY_CELL_PENALTY,
   findLevel,
   groupPieces,
@@ -17,15 +19,24 @@ import {
   MAGTRIS_LEVELS,
   mergePiece,
   penalizeEmptyCells,
-  pushY,
+  pendingGuestInvites,
   QUAI_SIZE,
+  removeWorkers,
   rotateMatrix,
   scoreForPlacement,
   secondsPerLine,
-  spawnPiece,
+  STUCK_WORKER,
+  syncUidCounter,
   takeFromQuai,
   unlockedLevelIds,
+  workerCellsAt,
 } from '../utils/magtris';
+import {
+  clearAllSoloGames,
+  loadSoloGame,
+  savedGameUids,
+  saveSoloGame,
+} from '../utils/magtrisResume';
 
 const casePiece = (matrix = [[1, 1]]) =>
   createPiece({ id: 'test', label: 'test', kind: 'case', tone: 'case-a', matrix });
@@ -56,6 +67,62 @@ describe('magtris — plateau', () => {
     const second = mergePiece(first, { ...casePiece([[1]]), x: 3, y: 3 });
 
     expect(first[3][0].uid).not.toBe(second[3][3].uid);
+  });
+});
+
+describe('magtris — technicien coincé', () => {
+  it('apparait de temps en temps sur le quai, sur une seule case', () => {
+    const workers = createQuai(3, () => 0.05);
+    expect(workers.every((element) => element.kind === 'worker')).toBe(true);
+    expect(
+      workers.every((element) => element.matrix.length === 1 && element.matrix[0].length === 1),
+    ).toBe(true);
+    expect(workers.every((element) => element.label === STUCK_WORKER.label)).toBe(true);
+
+    const cases = createQuai(3, () => 0.1);
+    expect(cases.every((element) => element.kind !== 'worker')).toBe(true);
+  });
+
+  it('remplace un element choisi par un technicien de temps en temps', () => {
+    const quai = createQuai(1, () => 0.1);
+    const { piece, quai: nextQuai } = takeFromQuai(quai, 0, () => 0.05);
+    expect(piece.kind).not.toBe('worker');
+    expect(nextQuai[0].kind).toBe('worker');
+  });
+
+  it('bloque un element tant qu il n est pas ecrase, puis le retire', () => {
+    const board = createBoard(1, 1);
+    board[0][0] = { tone: 'worker', kind: 'worker', uid: 42 };
+    const matrix = [[1]];
+
+    expect(canPlace(board, matrix, 0, 0)).toBe(false);
+    expect(canPlace(board, matrix, 0, 0, true)).toBe(true);
+    expect(canEnterFromQuai(board, matrix)).toBe(false);
+    expect(canEnterFromQuai(board, matrix, true)).toBe(true);
+    expect(workerCellsAt(board, matrix, 0, 0)).toEqual([{ x: 0, y: 0, uid: 42 }]);
+
+    const cleaned = removeWorkers(board, workerCellsAt(board, matrix, 0, 0));
+    expect(cleaned[0][0]).toBeNull();
+  });
+
+  it('ajoute un bonus en pourcentage au score final, plafonne a 100 %', () => {
+    expect(crushBonusPercent(0)).toBe(0);
+    expect(crushBonusPercent(1)).toBe(25);
+    expect(crushBonusPercent(4)).toBe(100);
+    expect(crushBonusPercent(9)).toBe(100);
+    expect(applyCrushBonus(1000, 0)).toEqual({
+      baseScore: 1000,
+      bonusPercent: 0,
+      bonusPoints: 0,
+      score: 1000,
+    });
+    expect(applyCrushBonus(1000, 1)).toEqual({
+      baseScore: 1000,
+      bonusPercent: 25,
+      bonusPoints: 250,
+      score: 1250,
+    });
+    expect(applyCrushBonus(1000, 9).score).toBe(2000);
   });
 });
 
@@ -96,39 +163,6 @@ describe('magtris — elements', () => {
     board[3][0] = { tone: 'case-a', kind: 'case', uid: 1 };
 
     expect(canPlace(board, [[1]], 0, 3)).toBe(false);
-  });
-
-  it('fait entrer l element neuf par les portes arriere', () => {
-    const piece = casePiece();
-    const empty = createBoard(6, 6);
-
-    expect(spawnPiece(empty, 6, piece)).toMatchObject({ x: 2, y: 5 });
-  });
-
-  it('essaie une autre colonne si le centre est pris', () => {
-    const board = createBoard(5, 4);
-    const cell = { tone: 'case-a', kind: 'case', uid: 1 };
-    board[3][2] = cell;
-    board[3][3] = cell;
-
-    expect(spawnPiece(board, 5, casePiece())).toMatchObject({ x: 0, y: 3 });
-  });
-
-  it('renvoie null quand les portes arriere sont bouchees', () => {
-    const piece = casePiece();
-    const board = createBoard(6, 6);
-    board[5] = board[5].map(() => ({ tone: 'case-a', kind: 'case', uid: 9 }));
-
-    expect(spawnPiece(board, 6, piece)).toBeNull();
-  });
-
-  it('avance l element vers la cabine et s arrete contre un obstacle', () => {
-    const board = createBoard(3, 6);
-    const cell = { tone: 'case-a', kind: 'case', uid: 5 };
-    board[2] = [cell, cell, cell];
-
-    expect(pushY(board, [[1]], 0, 5)).toBe(3);
-    expect(pushY(createBoard(3, 6), [[1]], 0, 5)).toBe(0);
   });
 });
 
@@ -174,6 +208,18 @@ describe('magtris — quai', () => {
 
     expect(takeFromQuai(quai, 9).piece).toBeNull();
   });
+
+  it('ne garde que les invitations recues en attente', () => {
+    const matches = [
+      { id: 1, hostId: 8, guestId: 7, status: 'pending' },
+      { id: 2, hostId: 8, guestId: 7, status: 'playing' },
+      { id: 3, hostId: 8, guestId: 7, status: 'expired' },
+      { id: 4, hostId: 7, guestId: 9, status: 'pending' },
+    ];
+
+    expect(pendingGuestInvites(matches, 7)).toEqual([matches[0]]);
+    expect(pendingGuestInvites(null, 7)).toEqual([]);
+  });
 });
 
 describe('magtris — chargement', () => {
@@ -212,9 +258,31 @@ describe('magtris — chargement', () => {
     board[2] = [cell, cell, null];
 
     expect(canEnterFromQuai(board, [[1]])).toBe(true);
+    // Tourne de 90 degres pour passer par la seule case libre.
+    expect(canEnterFromQuai(board, [[1, 1]])).toBe(true);
+    board[1][2] = cell;
     expect(canEnterFromQuai(board, [[1, 1]])).toBe(false);
     board[2][2] = cell;
     expect(canEnterFromQuai(board, [[1]])).toBe(false);
+  });
+
+  it('accepte un element qui ne rentre qu apres rotation', () => {
+    const board = createBoard(4, 4);
+    const cell = { tone: 'case-a', kind: 'case', uid: 1 };
+    board[3][1] = cell;
+    board[3][2] = cell;
+    board[3][3] = cell;
+
+    expect(canPlace(board, [[1, 1, 1, 1]], 0, 3)).toBe(false);
+    expect(canEnterFromQuai(board, [[1, 1, 1, 1]])).toBe(true);
+  });
+
+  it('refuse un element si aucune de ses rotations ne rentre', () => {
+    const board = createBoard(3, 3);
+    const cell = { tone: 'case-a', kind: 'case', uid: 1 };
+    board[2] = [cell, cell, cell];
+
+    expect(canEnterFromQuai(board, [[1, 1, 1, 1]])).toBe(false);
   });
 
   it('compte les points du placement et des lignes', () => {
@@ -229,6 +297,64 @@ describe('magtris — chargement', () => {
 
     expect(isLevelDone(level.target - 1, level)).toBe(false);
     expect(isLevelDone(level.target, level)).toBe(true);
+  });
+});
+
+describe('magtris — reprise', () => {
+  it('ne reutilise pas un uid deja present dans une sauvegarde', () => {
+    const board = createBoard(3, 3);
+    board[2][0] = { tone: 'case-a', kind: 'case', uid: 5000 };
+    const saved = {
+      board,
+      piece: { ...casePiece(), uid: 5001 },
+      quai: [{ ...casePiece(), uid: 5002 }],
+    };
+
+    syncUidCounter(savedGameUids(saved));
+    const fresh = createPiece({
+      id: 'fresh',
+      label: 'fresh',
+      kind: 'case',
+      tone: 'case-a',
+      matrix: [[1]],
+    });
+
+    expect(fresh.uid).toBeGreaterThan(5002);
+  });
+
+  it('efface les parties solo locales sans toucher aux autres reglages', () => {
+    const game = { levelId: 'vl', board: [[null]], quai: [], timeLeft: 100 };
+    saveSoloGame(9001, game);
+    saveSoloGame(9002, game);
+    localStorage.setItem('magtris:sound', 'on');
+
+    clearAllSoloGames();
+
+    expect(loadSoloGame(9001)).toBeNull();
+    expect(loadSoloGame(9002)).toBeNull();
+    expect(localStorage.getItem('magtris:sound')).toBe('on');
+    localStorage.removeItem('magtris:sound');
+  });
+
+  it('ne fait jamais reculer le compteur d uid', () => {
+    syncUidCounter([7000]);
+    const first = createPiece({
+      id: 'first',
+      label: 'first',
+      kind: 'case',
+      tone: 'case-a',
+      matrix: [[1]],
+    });
+    syncUidCounter([10]);
+    const second = createPiece({
+      id: 'second',
+      label: 'second',
+      kind: 'case',
+      tone: 'case-a',
+      matrix: [[1]],
+    });
+
+    expect(second.uid).toBeGreaterThan(first.uid);
   });
 });
 

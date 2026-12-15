@@ -53,6 +53,46 @@ export function loadSoloGame(userId) {
   }
 }
 
+/** Uids deja utilises dans une sauvegarde (plateau, element en cours, quai). */
+export function savedGameUids(game) {
+  if (!game || typeof game !== 'object') return [];
+  const uids = [];
+  const push = (uid) => {
+    if (uid !== undefined && uid !== null) uids.push(uid);
+  };
+  if (Array.isArray(game.board)) {
+    for (const row of game.board) {
+      if (!Array.isArray(row)) continue;
+      for (const cell of row) {
+        if (cell && typeof cell === 'object') push(cell.uid);
+      }
+    }
+  }
+  if (game.piece && typeof game.piece === 'object') push(game.piece.uid);
+  if (Array.isArray(game.quai)) {
+    for (const element of game.quai) {
+      if (element && typeof element === 'object') push(element.uid);
+    }
+  }
+  return uids;
+}
+
+/** Efface toutes les parties solo enregistrées sur cet appareil. */
+export function clearAllSoloGames() {
+  const store = getStorage();
+  if (!store) return;
+  try {
+    const keys = [];
+    for (let index = 0; index < store.length; index += 1) {
+      const key = store.key(index);
+      if (key && key.startsWith(KEY_PREFIX)) keys.push(key);
+    }
+    keys.forEach((key) => store.removeItem(key));
+  } catch {
+    /* rien à faire */
+  }
+}
+
 /** Efface la partie enregistrée. */
 export function clearSoloGame(userId) {
   const store = getStorage();

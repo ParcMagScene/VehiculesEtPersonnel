@@ -68,8 +68,6 @@ export const MAGTRIS_LEVELS = [
   },
 ];
 
-export const MAGTRIS_LEVEL_IDS = MAGTRIS_LEVELS.map((level) => level.id);
-
 /** @returns {object|null} */
 export const findLevel = (id) => MAGTRIS_LEVELS.find((level) => level.id === id) || null;
 
@@ -156,12 +154,53 @@ export const MAGTRIS_PIECES = [
   },
 ];
 
+/** Technicien coincé dans le sas : une seule case, poussable comme un élément. */
+export const STUCK_WORKER = {
+  id: 'worker-stuck',
+  label: 'Technicien coincé',
+  kind: 'worker',
+  tone: 'worker',
+  matrix: [[1]],
+};
+
+/** Probabilité qu'un nouvel élément du quai soit un technicien coincé. */
+export const STUCK_WORKER_CHANCE = 0.1;
+
+/** Bonus de score par technicien écrasé, en pourcentage du score final. */
+export const CRUSH_BONUS_PERCENT = 25;
+
+/** Plafond du bonus d'écrasement, en pourcentage du score final. */
+export const MAX_CRUSH_BONUS_PERCENT = 100;
+
+/** Pourcentage de bonus gagné avec un nombre de techniciens écrasés. */
+export const crushBonusPercent = (count = 0) =>
+  Math.min(
+    MAX_CRUSH_BONUS_PERCENT,
+    Math.max(0, Math.floor(Number(count) || 0)) * CRUSH_BONUS_PERCENT,
+  );
+
+/** Applique le bonus d'écrasement au score final. */
+export const applyCrushBonus = (score, count = 0) => {
+  const baseScore = Math.max(0, Math.round(Number(score) || 0));
+  const bonusPercent = crushBonusPercent(count);
+  const bonusPoints = Math.round((baseScore * bonusPercent) / 100);
+  return { baseScore, bonusPercent, bonusPoints, score: baseScore + bonusPoints };
+};
+
 let uidCounter = 0;
 
 /** Identifiant unique : sert à dessiner un élément d'un seul tenant. */
 const nextUid = () => {
   uidCounter += 1;
   return uidCounter;
+};
+
+/** Relève le compteur : aucun nouvel element ne reutilise un uid deja pris. */
+export const syncUidCounter = (uids = []) => {
+  for (const value of Array.isArray(uids) ? uids : []) {
+    const numeric = Number(value);
+    if (Number.isFinite(numeric) && numeric > uidCounter) uidCounter = Math.floor(numeric);
+  }
 };
 
 /** Grille vide : `rows` lignes de `cols` cases nulles. */
@@ -199,7 +238,9 @@ export const centeredX = (cols, matrix) => Math.max(0, Math.floor((cols - pieceW
  * L'élément tient-il à cette position ?
  * Hors grille ou case déjà prise : non.
  */
-export const canPlace = (board, matrix, x, y) => {
+export const isWorkerCell = (cell) => Boolean(cell && cell.kind === 'worker');
+
+export const canPlace = (board, matrix, x, y, ignoreWorkers = false) => {
   const rows = board.length;
   const cols = rows ? board[0].length : 0;
   for (let row = 0; row < matrix.length; row += 1) {
@@ -208,10 +249,35 @@ export const canPlace = (board, matrix, x, y) => {
       const boardRow = y + row;
       const boardCol = x + col;
       if (boardCol < 0 || boardCol >= cols || boardRow >= rows || boardRow < 0) return false;
-      if (board[boardRow][boardCol]) return false;
+      const existing = board[boardRow][boardCol];
+      if (existing && !(ignoreWorkers && isWorkerCell(existing))) return false;
     }
   }
   return true;
+};
+
+/** Cases de techniciens coincés recouvertes par un élément à cette position. */
+export const workerCellsAt = (board, matrix, x, y) => {
+  const hits = [];
+  matrix.forEach((row, rowIndex) => {
+    row.forEach((value, colIndex) => {
+      if (!value) return;
+      const boardRow = y + rowIndex;
+      const boardCol = x + colIndex;
+      const cell = board[boardRow]?.[boardCol];
+      if (isWorkerCell(cell)) hits.push({ x: boardCol, y: boardRow, uid: cell.uid });
+    });
+  });
+  return hits;
+};
+
+/** Retire du plateau les techniciens écrasés. */
+export const removeWorkers = (board, cells = []) => {
+  const next = board.map((row) => row.slice());
+  for (const { x, y } of cells) {
+    if (isWorkerCell(next[y]?.[x])) next[y][x] = null;
+  }
+  return next;
 };
 
 /** Pose l'élément sur la grille. Retourne une nouvelle grille. */
@@ -255,36 +321,26 @@ export const penalizeEmptyCells = (score, board) => {
   return { emptyCells, penalty, score: Math.max(0, (Number(score) || 0) - penalty) };
 };
 
-/** Un élément peut-il encore entrer par les portes arrière ? */
-export const canEnterFromQuai = (board, matrix) => {
+/** Un élément peut-il encore entrer par les portes arrière, dans une rotation ? */
+export const canEnterFromQuai = (board, matrix, ignoreWorkers = false) => {
   if (!Array.isArray(board) || board.length === 0) return false;
-  const y = board.length - pieceHeight(matrix);
-  if (y < 0) return false;
-  return Array.from({ length: board[0].length }, (_, x) => canPlace(board, matrix, x, y)).some(
-    Boolean,
-  );
-};
-
-/**
- * Place un élément neuf devant les portes arrière (en bas de la grille).
- * La position centrée est essayée d'abord, puis les autres colonnes.
- * `null` si la place manque partout.
- */
-export const spawnPiece = (board, cols, piece) => {
-  const y = board.length - pieceHeight(piece.matrix);
-  if (y < 0) return null;
-  const start = centeredX(cols, piece.matrix);
-  const columns = [start, ...Array.from({ length: cols }, (_, x) => x).filter((x) => x !== start)];
-  const x = columns.find((col) => canPlace(board, piece.matrix, col, y));
-  if (x === undefined) return null;
-  return { ...piece, matrix: cloneMatrix(piece.matrix), x, y };
-};
-
-/** Position la plus avancée vers la cabine, atteignable depuis `y`. */
-export const pushY = (board, matrix, x, y) => {
-  let target = y;
-  while (canPlace(board, matrix, x, target - 1)) target -= 1;
-  return target;
+  if (!Array.isArray(matrix) || matrix.length === 0 || !matrix[0]?.length) return false;
+  let rotated = matrix;
+  for (let turn = 0; turn < 4; turn += 1) {
+    const height = pieceHeight(rotated);
+    if (height <= board.length) {
+      const y = board.length - height;
+      if (
+        Array.from({ length: board[0].length }, (_, x) =>
+          canPlace(board, rotated, x, y, ignoreWorkers),
+        ).some(Boolean)
+      ) {
+        return true;
+      }
+    }
+    rotated = rotateMatrix(rotated);
+  }
+  return false;
 };
 
 /** Points d'un placement : cases posées + bonus par ligne chargée. */
@@ -336,9 +392,19 @@ export const groupPieces = (board) => {
 /** Nombre d'éléments visibles sur le quai. */
 export const QUAI_SIZE = 3;
 
+/** Élément du quai : parfois un technicien coincé dans le sas. */
+const createQuaiPiece = (rand = Math.random) =>
+  rand() < STUCK_WORKER_CHANCE ? createPiece(STUCK_WORKER, rand) : createPiece(null, rand);
+
 /** Remplit un quai vide. */
 export const createQuai = (size = QUAI_SIZE, rand = Math.random) =>
-  Array.from({ length: size }, () => createPiece(null, rand));
+  Array.from({ length: size }, () => createQuaiPiece(rand));
+
+/** Invitations reçues d'un autre joueur et encore en attente. */
+export const pendingGuestInvites = (matches, userId) =>
+  (Array.isArray(matches) ? matches : []).filter(
+    (item) => item && item.guestId === userId && item.status === 'pending',
+  );
 
 /**
  * Le joueur pousse l'élément choisi dans le véhicule. Le technicien en
@@ -349,7 +415,7 @@ export const takeFromQuai = (quai, index, rand = Math.random) => {
   if (!Array.isArray(quai) || index < 0 || index >= quai.length) return { piece: null, quai };
   const piece = quai[index];
   const next = quai.slice();
-  next[index] = createPiece(null, rand);
+  next[index] = createQuaiPiece(rand);
   return { piece, quai: next };
 };
 
@@ -363,4 +429,123 @@ export const unlockedLevelIds = (completedIds = []) => {
   return MAGTRIS_LEVELS.filter(
     (level, index) => index === 0 || done.has(MAGTRIS_LEVELS[index - 1].id),
   ).map((level) => level.id);
+};
+
+// ─── Clavier et accessibilité ─────────────────────────────────────
+
+const NON_GAME_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/** Vrai si la cible est un champ où le clavier doit rester au navigateur. */
+const isEditableTarget = (target) =>
+  Boolean(
+    target &&
+    (target.isContentEditable || NON_GAME_TAGS.has(String(target.tagName || '').toUpperCase())),
+  );
+
+/** Vrai si la cible est un bouton ou un lien qui réagit à Espace. */
+const isActivatableTarget = (target) =>
+  Boolean(
+    target &&
+    typeof target.closest === 'function' &&
+    target.closest('button, a[href], [role="button"], [role="link"], [role="tab"]'),
+  );
+
+/**
+ * Traduit une touche du clavier en action du jeu.
+ * Renvoie null si la touche ne doit pas être interceptée.
+ */
+export const keyboardActionFor = (event) => {
+  if (!event || event.defaultPrevented) return null;
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
+  if (isEditableTarget(event.target)) return null;
+  const key = event.key;
+  if (key === ' ' || key === 'Spacebar') {
+    if (isActivatableTarget(event.target)) return null;
+    return event.repeat ? null : 'push';
+  }
+  if (key === 'Enter') return null;
+  if (key === 'ArrowLeft') return 'left';
+  if (key === 'ArrowRight') return 'right';
+  if (key === 'ArrowUp') return event.repeat ? null : 'rotate';
+  if (key === 'ArrowDown') return event.repeat ? null : 'push';
+  if (key === 'Escape' || key === 'p' || key === 'P') {
+    return event.repeat ? null : 'toggle-pause';
+  }
+  return null;
+};
+
+/** Libellé accessible d'un élément du quai. */
+export const quaiItemLabel = (element) =>
+  element?.kind === 'worker'
+    ? 'Pousser le technicien coincé dans le camion'
+    : `Charger ${element?.label || 'un élément'}`;
+
+/** Description accessible du chargement en cours. */
+export const cargoAriaLabel = ({ rowsLoaded = 0, target = 0, score = 0 } = {}) => {
+  const rows = Math.max(0, Math.floor(Number(rowsLoaded) || 0));
+  const total = Math.max(0, Math.floor(Number(target) || 0));
+  const points = Math.max(0, Math.round(Number(score) || 0));
+  return `Espace de chargement : ${rows} ligne${rows === 1 ? '' : 's'} sur ${total}, score ${points} points`;
+};
+
+// ─── Minuteurs qui se figent pendant la pause ───────────────────────
+
+/**
+ * Crée des minuteurs qui peuvent être figés pendant une pause.
+ * À la reprise, chaque minuteur repart avec le temps qu'il lui restait.
+ */
+export const createPausableTimers = () => {
+  const timers = new Set();
+  let isPaused = false;
+
+  const arm = (entry) => {
+    entry.startedAt = Date.now();
+    entry.handle = setTimeout(
+      () => {
+        timers.delete(entry);
+        entry.callback();
+      },
+      Math.max(0, entry.remaining),
+    );
+  };
+
+  const schedule = (callback, delay) => {
+    const entry = {
+      callback,
+      remaining: Math.max(0, Number(delay) || 0),
+      startedAt: 0,
+      handle: null,
+    };
+    timers.add(entry);
+    if (!isPaused) arm(entry);
+  };
+
+  const wait = (delay) =>
+    new Promise((resolve) => {
+      schedule(resolve, delay);
+    });
+
+  const cancelAll = () => {
+    for (const entry of timers) {
+      if (entry.handle !== null) clearTimeout(entry.handle);
+    }
+    timers.clear();
+  };
+
+  const setPaused = (paused) => {
+    if (paused === isPaused) return;
+    isPaused = paused;
+    for (const entry of timers) {
+      if (paused) {
+        if (entry.handle === null) continue;
+        clearTimeout(entry.handle);
+        entry.handle = null;
+        entry.remaining = Math.max(0, entry.remaining - (Date.now() - entry.startedAt));
+      } else if (entry.handle === null) {
+        arm(entry);
+      }
+    }
+  };
+
+  return { schedule, wait, cancelAll, setPaused };
 };

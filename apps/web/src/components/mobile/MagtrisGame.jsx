@@ -1787,9 +1787,12 @@ function MagtrisGame({ currentUser, onBack }) {
                     {item.won ? 'Gagné' : item.winnerId ? 'Perdu' : 'Annulé'} · {item.opponentName}
                   </strong>
                   <span>
-                    {item.levelLabel} · {item.myRows} / {item.target} lignes contre {item.theirRows}{' '}
-                    · {formatDay(item.playedAt)}
+                    {item.levelLabel} · {item.target} lignes à charger
                   </span>
+                  <span>
+                    Vous : {item.myRows} · {item.opponentName} : {item.theirRows}
+                  </span>
+                  <span>{formatDay(item.playedAt)}</span>
                 </div>
                 <Button className="magtris-revanche" onClick={() => rematch(item)} disabled={busy}>
                   <Repeat size={14} /> Revanche

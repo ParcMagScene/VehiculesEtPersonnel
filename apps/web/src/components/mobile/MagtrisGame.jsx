@@ -36,25 +36,40 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 
 import { Button } from '@/design-system';
 
+import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import api from '../../utils/api';
 import {
+  applyCrushBonus,
   canEnterFromQuai,
   canPlace,
+  cargoAriaLabel,
   centeredX,
   countFullRows,
   createBoard,
+  createPausableTimers,
   createQuai,
   groupPieces,
   isLevelDone,
+  keyboardActionFor,
   MAGTRIS_LEVELS,
   mergePiece,
   penalizeEmptyCells,
+  pendingGuestInvites,
   QUAI_SIZE,
+  quaiItemLabel,
+  removeWorkers,
   rotateMatrix,
   scoreForPlacement,
+  syncUidCounter,
   takeFromQuai,
+  workerCellsAt,
 } from '../../utils/magtris';
-import { clearSoloGame, loadSoloGame, saveSoloGame } from '../../utils/magtrisResume';
+import {
+  clearSoloGame,
+  loadSoloGame,
+  savedGameUids,
+  saveSoloGame,
+} from '../../utils/magtrisResume';
 import { playSound } from '../../utils/notificationSound';
 
 const GRAVITY_MS = 750;
@@ -73,6 +88,8 @@ const CREW_REPLY_CHANCE = 0.35;
 const STAGING_MS = 2000;
 /** Durée du retour rapide du technicien vers le quai après la pose. */
 const PUSHER_RETURN_MS = 450;
+/** En duel : une seule pause, limitée à 30 secondes. */
+const DUEL_PAUSE_MS = 30 * 1000;
 
 /** « 4 min 12 s » : temps restant avant l'expiration d'une invitation. */
 const formatRemaining = (ms) => {
@@ -776,11 +793,91 @@ const cellsOf = (matrix) => {
   return cells;
 };
 
+/** Technicien coincé, vu de dessus : une seule case, casque et gilet fluo. */
+function WorkerTop({ x = 0, y = 0 }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="0.08" y="0.08" width="0.84" height="0.84" rx="0.16" fill="#1e293b" opacity="0.5" />
+      {/* jambes et chaussures */}
+      <line
+        x1="0.38"
+        y1="0.7"
+        x2="0.34"
+        y2="0.9"
+        stroke="#365314"
+        strokeWidth="0.14"
+        strokeLinecap="round"
+      />
+      <line
+        x1="0.62"
+        y1="0.7"
+        x2="0.66"
+        y2="0.9"
+        stroke="#365314"
+        strokeWidth="0.14"
+        strokeLinecap="round"
+      />
+      <rect x="0.23" y="0.84" width="0.2" height="0.11" rx="0.05" fill="#292524" />
+      <rect x="0.57" y="0.84" width="0.2" height="0.11" rx="0.05" fill="#292524" />
+      {/* bras et gants */}
+      <line
+        x1="0.27"
+        y1="0.45"
+        x2="0.13"
+        y2="0.3"
+        stroke="#0ea5e9"
+        strokeWidth="0.14"
+        strokeLinecap="round"
+      />
+      <line
+        x1="0.73"
+        y1="0.45"
+        x2="0.87"
+        y2="0.6"
+        stroke="#0ea5e9"
+        strokeWidth="0.14"
+        strokeLinecap="round"
+      />
+      <circle cx="0.13" cy="0.3" r="0.075" fill="#7c3aed" />
+      <circle cx="0.87" cy="0.6" r="0.075" fill="#7c3aed" />
+      {/* gilet fluo à bandes réfléchissantes */}
+      <rect
+        x="0.26"
+        y="0.35"
+        width="0.48"
+        height="0.46"
+        rx="0.13"
+        fill="#fde047"
+        stroke="#0f172a"
+        strokeWidth="0.025"
+      />
+      <rect x="0.26" y="0.47" width="0.48" height="0.06" fill="#f8fafc" />
+      <circle cx="0.5" cy="0.64" r="0.045" fill="#0f172a" opacity="0.5" />
+      {/* tête, casque et visière */}
+      <circle cx="0.5" cy="0.26" r="0.17" fill="#f1c7a3" />
+      <path
+        d="M 0.31 0.25 A 0.19 0.19 0 0 1 0.69 0.25 Q 0.69 0.12 0.5 0.1 Q 0.31 0.12 0.31 0.25 Z"
+        fill="#f8fafc"
+        stroke="#64748b"
+        strokeWidth="0.025"
+      />
+      <rect x="0.37" y="0.27" width="0.26" height="0.07" rx="0.035" fill="#fef9c3" />
+    </g>
+  );
+}
+
 /** Un élément, vu de dessus, découpé sur ses cases. */
 function PieceDrawing({ piece }) {
   const clipId = `magtris-${useId().replace(/:/g, '')}`;
   const cells = piece.cells || [];
-  const drawing = piece.kind === 'beam' ? <BeamTop piece={piece} /> : <CaseTop piece={piece} />;
+  const drawing =
+    piece.kind === 'beam' ? (
+      <BeamTop piece={piece} />
+    ) : piece.kind === 'worker' ? (
+      <WorkerTop x={piece.x || 0} y={piece.y || 0} />
+    ) : (
+      <CaseTop piece={piece} />
+    );
   if (cells.length === 0) return drawing;
 
   return (
@@ -818,6 +915,52 @@ function QuaiPreview({ piece }) {
         }}
       />
     </svg>
+  );
+}
+
+/** Tache de sang persistante sur une case du chargement. */
+function GoreSplat({ splat }) {
+  const { x, y, angle = 0, size = 1 } = splat;
+  return (
+    <g transform={`translate(${x + 0.5} ${y + 0.5}) rotate(${angle}) scale(${size})`}>
+      <ellipse cx="0" cy="0.05" rx="0.42" ry="0.31" fill="#7f1d1d" opacity="0.92" />
+      <ellipse cx="-0.08" cy="-0.03" rx="0.27" ry="0.2" fill="#b91c1c" />
+      <ellipse cx="0.12" cy="0.11" rx="0.18" ry="0.13" fill="#dc2626" opacity="0.85" />
+      <path
+        d="M -0.34 -0.13 Q -0.58 -0.28 -0.48 -0.42 Q -0.36 -0.32 -0.26 -0.22 Z"
+        fill="#b91c1c"
+      />
+      <circle cx="0.52" cy="-0.3" r="0.055" fill="#dc2626" />
+      <circle cx="0.44" cy="-0.48" r="0.035" fill="#b91c1c" />
+      <circle cx="-0.46" cy="0.34" r="0.05" fill="#b91c1c" />
+      <circle cx="0.35" cy="0.43" r="0.032" fill="#dc2626" />
+      <path d="M -0.14 0.28 Q 0.08 0.55 0.26 0.34 Q 0.18 0.22 0.02 0.2 Z" fill="#991b1b" />
+      <path
+        d="M 0.2 -0.16 L 0.36 -0.26 L 0.4 -0.08 Z"
+        fill="#fde047"
+        stroke="#a16207"
+        strokeWidth="0.025"
+      />
+    </g>
+  );
+}
+
+/** Gerbe de sang qui gicle au moment de l'écrasement. */
+function GoreBurst({ x, y }) {
+  return (
+    <g transform={`translate(${x + 0.5} ${y + 0.5})`}>
+      <g className="magtris-gore-burst-figure">
+        <circle cx="0" cy="0" r="0.22" fill="#dc2626" opacity="0.9" />
+        <path d="M -0.16 0 L -0.72 -0.34 L -0.58 0.08 Z" fill="#b91c1c" />
+        <path d="M 0.12 -0.12 L 0.68 -0.52 L 0.52 -0.04 Z" fill="#dc2626" />
+        <path d="M 0.08 0.14 L 0.48 0.62 L 0.12 0.48 Z" fill="#991b1b" />
+        <path d="M -0.12 0.16 L -0.5 0.62 L -0.16 0.42 Z" fill="#b91c1c" />
+        <circle cx="-0.46" cy="-0.48" r="0.07" fill="#ef4444" />
+        <circle cx="0.5" cy="-0.52" r="0.055" fill="#dc2626" />
+        <circle cx="0.52" cy="0.36" r="0.045" fill="#ef4444" />
+        <circle cx="-0.54" cy="0.34" r="0.05" fill="#b91c1c" />
+      </g>
+    </g>
   );
 }
 
@@ -1276,6 +1419,10 @@ function MagtrisGame({ currentUser, onBack }) {
   // État des deux équipes : away (hors du quai), waiting, pushing.
   const [techState, setTechState] = useState({ left: 'away', right: 'away' });
   const [pusherReturn, setPusherReturn] = useState(null);
+  // Techniciens coincés écrasés : compteur pour le bonus, taches de sang.
+  const [crushedWorkers, setCrushedWorkers] = useState(0);
+  const [bloodSplats, setBloodSplats] = useState([]);
+  const [goreBurst, setGoreBurst] = useState(null);
   const [settings, setSettings] = useState({
     phrases: DRIVER_LINES,
     replies: CREW_REPLIES,
@@ -1291,6 +1438,8 @@ function MagtrisGame({ currentUser, onBack }) {
   const [inviteNow, setInviteNow] = useState(() => Date.now());
   const [resumeMatch, setResumeMatch] = useState(null);
   const [savedSolo, setSavedSolo] = useState(null);
+  const [duelPauseUsed, setDuelPauseUsed] = useState(false);
+  const [duelPauseLeft, setDuelPauseLeft] = useState(0);
 
   const startedAt = useRef(0);
   const matchRef = useRef(null);
@@ -1304,11 +1453,17 @@ function MagtrisGame({ currentUser, onBack }) {
   const endGameRef = useRef(null);
   const lastLockedRef = useRef(null);
   const quaiUids = useRef([]);
+  const quaiTimersRef = useRef(null);
+  const pusherReturnTimersRef = useRef(null);
+  const goreTimersRef = useRef(null);
   const scoreRef = useRef(0);
   const rowsRef = useRef(0);
+  const crushedWorkersRef = useRef(0);
   const statusRef = useRef('idle');
   // Dernier état de la partie solo : sert à la sauvegarde locale.
   const soloSnapshotRef = useRef(null);
+  const duelPauseUsedRef = useRef(false);
+  const duelPauseEndsAtRef = useRef(0);
 
   pieceRef.current = piece;
   soundOnRef.current = soundOn;
@@ -1316,6 +1471,7 @@ function MagtrisGame({ currentUser, onBack }) {
   scoreRef.current = score;
   rowsRef.current = rowsLoaded;
   statusRef.current = status;
+  crushedWorkersRef.current = crushedWorkers;
   soloSnapshotRef.current = {
     levelId: level?.id || null,
     board,
@@ -1324,7 +1480,17 @@ function MagtrisGame({ currentUser, onBack }) {
     score,
     rowsLoaded,
     timeLeft,
+    crushedWorkers,
+    bloodSplats,
   };
+
+  // Les minuteurs du quai, du retour du poussoir et de la gerbe de sang se
+  // figent pendant la pause, puis reprennent avec le temps restant.
+  const setGameTimersPaused = useCallback((isPaused) => {
+    quaiTimersRef.current?.setPaused(isPaused);
+    pusherReturnTimersRef.current?.setPaused(isPaused);
+    goreTimersRef.current?.setPaused(isPaused);
+  }, []);
 
   const myId = currentUser?.id;
   const unlocked = profile.unlocked || ['vl'];
@@ -1350,6 +1516,18 @@ function MagtrisGame({ currentUser, onBack }) {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  // Une remise à zéro côté réglages vide les scores, les duels et les
+  // parties locales : on recharge l'état affiché sans recharger la page.
+  const handleMagtrisReset = useCallback(() => {
+    loadProfile();
+    setLeaderboard(null);
+    setDuelHistory([]);
+    setResumeMatch(null);
+    setSavedSolo(null);
+    setError('');
+  }, [loadProfile]);
+  useRefreshSubscription('magtris', handleMagtrisReset);
 
   // Réglages du jeu (phrases, vitesse, temps) : ils viennent de l'API et
   // valent pour tous les joueurs. Les valeurs par défaut servent de repli.
@@ -1467,6 +1645,11 @@ function MagtrisGame({ currentUser, onBack }) {
       setTechState({ left: 'away', right: 'away' });
       setRowsLoaded(0);
       setScore(0);
+      crushedWorkersRef.current = 0;
+      setCrushedWorkers(0);
+      setBloodSplats([]);
+      setGoreBurst(null);
+      setPusherReturn(null);
       setStatus('playing');
       setMode(gameMode);
       setSummary(null);
@@ -1474,10 +1657,25 @@ function MagtrisGame({ currentUser, onBack }) {
       setSavedSolo(null);
       if (gameMode === 'solo' && myId) clearSoloGame(myId);
       lastLockedRef.current = null;
-      // Les réglages peuvent ajouter ou retirer du temps avant le départ.
-      const seconds = Math.max(30, gameLevel.timeLimit + (settings.options?.extraSeconds || 0));
+      // En duel, l'échéance vient du serveur : les deux joueurs ont la même.
+      let seconds = Math.max(30, gameLevel.timeLimit + (settings.options?.extraSeconds || 0));
+      if (gameMode === 'battle' && activeMatch) {
+        const remaining = Number(activeMatch.remainingMs);
+        if (activeMatch.remainingMs != null && Number.isFinite(remaining)) {
+          seconds = Math.max(0, Math.ceil(remaining / 1000));
+        } else if (activeMatch.deadlineAt) {
+          const deadlineMs = Date.parse(activeMatch.deadlineAt);
+          if (Number.isFinite(deadlineMs)) {
+            seconds = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+          }
+        }
+      }
       setDeadline(Date.now() + seconds * 1000);
       setTimeLeft(seconds);
+      duelPauseUsedRef.current = false;
+      duelPauseEndsAtRef.current = 0;
+      setDuelPauseUsed(false);
+      setDuelPauseLeft(0);
       if (activeMatch) setMatch(activeMatch);
       if (!activeMatch) setMatch(null);
       startedAt.current = Date.now();
@@ -1501,11 +1699,51 @@ function MagtrisGame({ currentUser, onBack }) {
     }
   }, []);
 
+  /** Ferme le duel en cours côté serveur (abandon = victoire de l'adversaire). */
+  const forfeitMatch = useCallback(async () => {
+    const active = matchRef.current;
+    if (!active) return;
+    try {
+      const data = await api.request(`/magtris/matches/${active.id}/cancel`, { method: 'POST' });
+      if (data?.match) setMatch(data.match);
+    } catch {
+      /* l'expiration serveur libérera le duel */
+    }
+  }, []);
+
   /** Joue un son du jeu sauf si le joueur les a coupés. */
   const playGameSound = useCallback((type) => {
     if (!soundOnRef.current) return;
     playSound(type);
   }, []);
+
+  /** Écrase les techniciens coincés recouverts : sang, cri, compteur. */
+  const crushWorkersAt = useCallback(
+    (activeBoard, hits) => {
+      if (!hits || hits.length === 0) return activeBoard;
+      const nextBoard = removeWorkers(activeBoard, hits);
+      boardRef.current = nextBoard;
+      setBoard(nextBoard);
+      const nextCount = crushedWorkersRef.current + hits.length;
+      crushedWorkersRef.current = nextCount;
+      setCrushedWorkers(nextCount);
+      const now = Date.now();
+      setBloodSplats((previous) => [
+        ...previous,
+        ...hits.map((hit, index) => ({
+          id: `${hit.uid || 'worker'}-${now}-${index}`,
+          x: hit.x,
+          y: hit.y,
+          angle: ((Number(hit.uid) || index + 1) * 47) % 360,
+          size: 0.9 + ((Number(hit.uid) || index + 1) % 3) * 0.08,
+        })),
+      ]);
+      setGoreBurst({ id: `${now}-${hits[0].uid || 0}`, x: hits[0].x, y: hits[0].y });
+      playGameSound('scream');
+      return nextBoard;
+    },
+    [playGameSound],
+  );
 
   const toggleSound = useCallback(() => {
     setSoundOn((previous) => {
@@ -1524,6 +1762,10 @@ function MagtrisGame({ currentUser, onBack }) {
   const endGame = useCallback(
     async (won, finalScore, loaded, reason = 'full', penalty = null) => {
       if (statusRef.current !== 'playing') return;
+      // Le bonus d'écrasement s'applique au score final, après la sanction.
+      const crushed = crushedWorkersRef.current;
+      const bonus = applyCrushBonus(finalScore, crushed);
+      const scored = bonus.score;
       statusRef.current = won ? 'won' : 'lost';
       setStatus(won ? 'won' : 'lost');
       setPiece(null);
@@ -1531,19 +1773,33 @@ function MagtrisGame({ currentUser, onBack }) {
       const durationMs = Date.now() - startedAt.current;
       const payload = {
         level: level?.id,
-        score: finalScore,
+        score: scored,
         rowsLoaded: loaded,
         completed: won,
         mode,
         durationMs,
       };
-      setSummary({ won, score: finalScore, rowsLoaded: loaded, reason, penalty, durationMs });
-      setScore(finalScore);
+      setSummary({
+        won,
+        score: scored,
+        baseScore: bonus.baseScore,
+        crushedWorkers: crushed,
+        bonusPercent: bonus.bonusPercent,
+        bonusPoints: bonus.bonusPoints,
+        rowsLoaded: loaded,
+        reason,
+        penalty,
+        durationMs,
+      });
+      setScore(scored);
       if (mode === 'solo' && myId) {
         // Partie terminée : plus rien à reprendre.
         clearSoloGame(myId);
         setSavedSolo(null);
       }
+      // Un véhicule plein en duel est un forfait. À l'échéance, le serveur
+      // ferme lui-même le duel sans vainqueur.
+      if (mode === 'battle' && !won && reason !== 'time') await forfeitMatch();
       try {
         const data = await api.request('/magtris/scores', {
           method: 'POST',
@@ -1560,7 +1816,7 @@ function MagtrisGame({ currentUser, onBack }) {
         setError('Score non enregistré (serveur injoignable).');
       }
     },
-    [level, mode, myId, playGameSound],
+    [forfeitMatch, level, mode, myId, playGameSound],
   );
 
   endGameRef.current = endGame;
@@ -1574,9 +1830,12 @@ function MagtrisGame({ currentUser, onBack }) {
       if (active === lastLockedRef.current) return;
       lastLockedRef.current = active;
 
-      const merged = mergePiece(board, active);
+      let currentBoard = board;
+      const workerHits = workerCellsAt(board, active.matrix, active.x, active.y);
+      if (workerHits.length > 0) currentBoard = crushWorkersAt(board, workerHits);
+      const merged = mergePiece(currentBoard, active);
       // Les lignes pleines restent chargées : on compte les nouvelles.
-      const lines = countFullRows(merged) - countFullRows(board);
+      const lines = countFullRows(merged) - countFullRows(currentBoard);
       const gained = scoreForPlacement(active, lines);
       const newScore = score + gained;
       const loaded = countFullRows(merged);
@@ -1599,7 +1858,7 @@ function MagtrisGame({ currentUser, onBack }) {
       }
       // Aucun élément du quai ne rentre par les portes : le véhicule
       // est plein. Les cases vides coûtent des points.
-      const fits = quai.some((element) => canEnterFromQuai(merged, element.matrix));
+      const fits = quai.some((element) => canEnterFromQuai(merged, element.matrix, true));
       if (!fits) {
         const sanction = penalizeEmptyCells(newScore, merged);
         endGame(false, sanction.score, loaded, 'full', sanction);
@@ -1607,7 +1866,7 @@ function MagtrisGame({ currentUser, onBack }) {
       }
       playGameSound(lines > 0 ? 'success' : 'pop');
     },
-    [board, endGame, level, piece, playGameSound, quai, reportProgress, score],
+    [board, crushWorkersAt, endGame, level, piece, playGameSound, quai, reportProgress, score],
   );
 
   lockRef.current = lock;
@@ -1639,11 +1898,19 @@ function MagtrisGame({ currentUser, onBack }) {
         setPiece({ ...piece, x: nextX });
         return;
       }
-      if (canPlace(board, piece.matrix, piece.x + dx, piece.y)) {
-        setPiece({ ...piece, x: piece.x + dx });
+      const nextX = piece.x + dx;
+      if (canPlace(board, piece.matrix, nextX, piece.y)) {
+        setPiece({ ...piece, x: nextX });
+        return;
+      }
+      // Un technicien coincé sur le côté est écrasé au passage.
+      const hits = workerCellsAt(board, piece.matrix, nextX, piece.y);
+      if (hits.length > 0 && canPlace(board, piece.matrix, nextX, piece.y, true)) {
+        crushWorkersAt(board, hits);
+        setPiece({ ...piece, x: nextX });
       }
     },
-    [board, level, piece, status],
+    [board, crushWorkersAt, level, piece, status],
   );
 
   const rotate = useCallback(() => {
@@ -1654,17 +1921,23 @@ function MagtrisGame({ currentUser, onBack }) {
       setPiece({ ...piece, matrix, x: Math.min(Math.max(0, piece.x), maxX) });
       return;
     }
-    if (canPlace(board, matrix, piece.x, piece.y)) {
-      setPiece({ ...piece, matrix });
-      return;
-    }
+    const tryPlace = (x) => {
+      if (canPlace(board, matrix, x, piece.y)) {
+        setPiece({ ...piece, matrix, x });
+        return true;
+      }
+      const hits = workerCellsAt(board, matrix, x, piece.y);
+      if (hits.length > 0 && canPlace(board, matrix, x, piece.y, true)) {
+        crushWorkersAt(board, hits);
+        setPiece({ ...piece, matrix, x });
+        return true;
+      }
+      return false;
+    };
+    if (tryPlace(piece.x)) return;
     // Décalage d'un cran pour tourner contre la paroi.
-    [-1, 1, -2, 2].some((shift) => {
-      if (!canPlace(board, matrix, piece.x + shift, piece.y)) return false;
-      setPiece({ ...piece, matrix, x: piece.x + shift });
-      return true;
-    });
-  }, [board, level, piece, status]);
+    [-1, 1, -2, 2].some((shift) => tryPlace(piece.x + shift));
+  }, [board, crushWorkersAt, level, piece, status]);
 
   /** Fait entrer l'élément de la passerelle dans le véhicule. */
   const placeStaged = useCallback(() => {
@@ -1678,7 +1951,8 @@ function MagtrisGame({ currentUser, onBack }) {
       if (bottomY < 0) return null;
       const columns = [];
       for (let col = 0; col < level.cols; col += 1) {
-        if (canPlace(activeBoard, matrix, col, bottomY)) columns.push(col);
+        // Un technicien coincé aux portes sera écrasé : il ne bloque pas l'entrée.
+        if (canPlace(activeBoard, matrix, col, bottomY, true)) columns.push(col);
       }
       if (columns.length === 0) return null;
       // Si la colonne choisie est bouchée, on prend la plus proche libre.
@@ -1701,6 +1975,9 @@ function MagtrisGame({ currentUser, onBack }) {
       endGameRef.current?.(false, sanction.score, rowsRef.current, 'full', sanction);
       return;
     }
+    // Un technicien coincé juste aux portes est écrasé dès l'entrée.
+    const crushedOnEntry = workerCellsAt(activeBoard, placement.matrix, placement.x, placement.y);
+    if (crushedOnEntry.length > 0) crushWorkersAt(activeBoard, crushedOnEntry);
     // L'élément entre par le bas du véhicule. La gravité le fait ensuite
     // avancer case par case jusqu'à sa place, puis le pose.
     const entered = {
@@ -1713,7 +1990,7 @@ function MagtrisGame({ currentUser, onBack }) {
     // Évite un double envoi si le clic et le minuteur partent ensemble.
     pieceRef.current = entered;
     setPiece(entered);
-  }, [level]);
+  }, [crushWorkersAt, level]);
 
   /** Pousse l'élément depuis la passerelle dans le véhicule. */
   const pushIn = useCallback(() => {
@@ -1737,14 +2014,35 @@ function MagtrisGame({ currentUser, onBack }) {
       const currentBoard = boardRef.current;
       // Sur la passerelle, l'élément attend le joueur : pas de gravité.
       if (!current || !currentBoard || current.staged) return;
-      if (canPlace(currentBoard, current.matrix, current.x, current.y - 1)) {
-        setPiece({ ...current, y: current.y - 1 });
-      } else {
-        lockRef.current(current);
+      const nextY = current.y - 1;
+      if (canPlace(currentBoard, current.matrix, current.x, nextY)) {
+        setPiece({ ...current, y: nextY });
+        return;
       }
+      // En montant, l'élément écrase le technicien coincé au-dessus de lui.
+      const hits = workerCellsAt(currentBoard, current.matrix, current.x, nextY);
+      if (hits.length > 0 && canPlace(currentBoard, current.matrix, current.x, nextY, true)) {
+        crushWorkersAt(currentBoard, hits);
+        setPiece({ ...current, y: nextY });
+        return;
+      }
+      lockRef.current(current);
     }, gravityMs);
     return () => clearInterval(timer);
-  }, [gravityMs, status]);
+  }, [crushWorkersAt, gravityMs, status]);
+
+  // La gerbe de sang et le cri s'effacent vite ; les taches restent.
+  // Le minuteur se fige pendant la pause pour garder la gerbe visible.
+  useEffect(() => {
+    if (!goreBurst) return undefined;
+    const timers = createPausableTimers({ paused: statusRef.current === 'paused' });
+    goreTimersRef.current = timers;
+    timers.schedule(() => setGoreBurst(null), 1600);
+    return () => {
+      timers.cancelAll();
+      if (goreTimersRef.current === timers) goreTimersRef.current = null;
+    };
+  }, [goreBurst]);
 
   // ─── Le conducteur parle aux techniciens, qui répondent parfois ──
   useEffect(() => {
@@ -1819,11 +2117,9 @@ function MagtrisGame({ currentUser, onBack }) {
     if (statusRef.current !== 'playing' || quai.length === 0) return undefined;
 
     let cancelled = false;
-    const timers = [];
-    const wait = (ms) =>
-      new Promise((resolve) => {
-        timers.push(setTimeout(resolve, ms));
-      });
+    const timers = createPausableTimers();
+    quaiTimersRef.current = timers;
+    const wait = (ms) => timers.wait(ms);
 
     if (previous.length === 0) {
       // Début de partie : tout est caché, puis les éléments entrent
@@ -1864,7 +2160,10 @@ function MagtrisGame({ currentUser, onBack }) {
       // Un élément vient d'être chargé : son remplaçant est caché et
       // l'équipe du côté concerné sort du quai pour aller le chercher.
       const index = quai.findIndex((element, position) => previous[position] !== element.uid);
-      if (index === -1) return undefined;
+      if (index === -1) {
+        quaiTimersRef.current = null;
+        return undefined;
+      }
       const side = index === 0 ? 'left' : index === quai.length - 1 ? 'right' : 'front';
       const uid = uids[index];
       setCarry(null);
@@ -1907,43 +2206,32 @@ function MagtrisGame({ currentUser, onBack }) {
 
     return () => {
       cancelled = true;
-      timers.forEach((id) => clearTimeout(id));
+      timers.cancelAll();
+      if (quaiTimersRef.current === timers) quaiTimersRef.current = null;
     };
   }, [quai, screen]);
 
   // ─── Compte à rebours avant le départ ───────────────────────────
   useEffect(() => {
-    if (status !== 'playing' || !deadline) return undefined;
+    const running = status === 'playing';
+    // En duel, l'échéance serveur continue même pendant la pause.
+    const duelPaused = status === 'paused' && mode === 'battle';
+    if ((!running && !duelPaused) || !deadline) return undefined;
     const tick = () => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setTimeLeft(left);
-      if (left <= 0) endGameRef.current(false, scoreRef.current, rowsRef.current, 'time');
+      if (left <= 0 && statusRef.current === 'playing') {
+        endGameRef.current(false, scoreRef.current, rowsRef.current, 'time');
+      }
     };
     tick();
     const timer = setInterval(tick, 250);
     return () => clearInterval(timer);
-  }, [deadline, status]);
+  }, [deadline, mode, status]);
 
-  // ─── Clavier (bureau et fenêtre réduite) ────────────────────────
+  // ─── Compte à rebours de l'invitation (reçue ou envoyée) ────────
   useEffect(() => {
-    if (status !== 'playing') return undefined;
-    const onKey = (event) => {
-      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].includes(event.key)) {
-        event.preventDefault();
-      }
-      if (event.key === 'ArrowLeft') move(-1);
-      else if (event.key === 'ArrowRight') move(1);
-      else if (event.key === 'ArrowDown') pushIn();
-      else if (event.key === 'ArrowUp') rotate();
-      else if (event.key === ' ') pushIn();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [move, pushIn, rotate, status]);
-
-  // ─── Compte à rebours de l'invitation reçue ─────────────────────
-  useEffect(() => {
-    if (screen !== 'battle-invite') return undefined;
+    if (screen !== 'battle-invite' && screen !== 'battle-wait') return undefined;
     setInviteNow(Date.now());
     const timer = setInterval(() => setInviteNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -1988,7 +2276,9 @@ function MagtrisGame({ currentUser, onBack }) {
             theirRows: iAmHost ? fresh.guestRows : fresh.hostRows,
           });
           setScreen('battle-result');
-          if (status === 'playing') {
+          if (status === 'playing' || status === 'paused') {
+            duelPauseEndsAtRef.current = 0;
+            setDuelPauseLeft(0);
             setStatus('idle');
             playGameSound(cancelled ? 'warning' : fresh.winnerId === myId ? 'chime' : 'error');
           }
@@ -2067,7 +2357,7 @@ function MagtrisGame({ currentUser, onBack }) {
     setError('');
     try {
       const data = await api.request('/magtris/matches');
-      const invites = (data.matches || []).filter((item) => item.guestId === myId);
+      const invites = pendingGuestInvites(data.matches, myId);
       if (invites.length) {
         setMatch(invites[0]);
         setScreen('battle-invite');
@@ -2148,10 +2438,16 @@ function MagtrisGame({ currentUser, onBack }) {
   }, [piece, status]);
 
   // Retour rapide du technicien : il disparaît une fois ressorti.
+  // Le minuteur se fige pendant la pause comme l'animation CSS.
   useEffect(() => {
     if (!pusherReturn) return undefined;
-    const timer = setTimeout(() => setPusherReturn(null), PUSHER_RETURN_MS);
-    return () => clearTimeout(timer);
+    const timers = createPausableTimers({ paused: statusRef.current === 'paused' });
+    pusherReturnTimersRef.current = timers;
+    timers.schedule(() => setPusherReturn(null), PUSHER_RETURN_MS);
+    return () => {
+      timers.cancelAll();
+      if (pusherReturnTimersRef.current === timers) pusherReturnTimersRef.current = null;
+    };
   }, [pusherReturn]);
 
   // Le quai bouge encore (arrivée ou départ des techniciens) : on ne
@@ -2193,6 +2489,7 @@ function MagtrisGame({ currentUser, onBack }) {
         : null,
     );
     const savedQuai = savedSolo.quai || [];
+    syncUidCounter(savedGameUids(savedSolo));
     quaiUids.current = savedQuai.map((element) => element.uid);
     setQuai(savedQuai);
     setQuaiHidden([]);
@@ -2200,6 +2497,12 @@ function MagtrisGame({ currentUser, onBack }) {
     setTechState({ left: 'waiting', right: 'waiting' });
     setRowsLoaded(countFullRows(savedSolo.board));
     setScore(Number(savedSolo.score) || 0);
+    const savedCrushed = Math.max(0, Math.floor(Number(savedSolo.crushedWorkers) || 0));
+    crushedWorkersRef.current = savedCrushed;
+    setCrushedWorkers(savedCrushed);
+    setBloodSplats(Array.isArray(savedSolo.bloodSplats) ? savedSolo.bloodSplats : []);
+    setGoreBurst(null);
+    setPusherReturn(null);
     setStatus('playing');
     setMode('solo');
     setSummary(null);
@@ -2213,31 +2516,85 @@ function MagtrisGame({ currentUser, onBack }) {
     setScreen('play');
   }, [savedSolo]);
 
-  // ─── Pause : le chrono et la grille s'arrêtent ─────────
+  // ─── Pause ──────────────────────────────────────────────────────
   const paused = status === 'paused';
   const pauseGame = useCallback(() => {
     if (statusRef.current !== 'playing') return;
+    if (mode === 'battle') {
+      // En duel : une seule pause, 30 secondes maximum.
+      if (duelPauseUsedRef.current) return;
+      duelPauseUsedRef.current = true;
+      setDuelPauseUsed(true);
+      duelPauseEndsAtRef.current = Date.now() + DUEL_PAUSE_MS;
+      setDuelPauseLeft(Math.ceil(DUEL_PAUSE_MS / 1000));
+    }
+    setGameTimersPaused(true);
     setStatus('paused');
     // La partie en pause reste proposée au menu si l'onglet se ferme.
     if (mode === 'solo' && myId) saveSoloGame(myId, soloSnapshotRef.current);
-  }, [mode, myId]);
+  }, [mode, myId, setGameTimersPaused]);
 
   const resumeGame = useCallback(() => {
     if (statusRef.current !== 'paused') return;
-    // On repart avec le temps qui restait au moment de la pause.
+    duelPauseEndsAtRef.current = 0;
+    setDuelPauseLeft(0);
+    setGameTimersPaused(false);
+    if (mode === 'battle' && deadline) {
+      // L'échéance du duel est fixée par le serveur : la pause ne l'ajourne pas.
+      setTimeLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+      setStatus('playing');
+      return;
+    }
+    // En solo, on repart avec le temps qui restait au moment de la pause.
     setDeadline(Date.now() + Math.max(1, timeLeft) * 1000);
     setStatus('playing');
-  }, [timeLeft]);
+  }, [deadline, mode, setGameTimersPaused, timeLeft]);
 
   const togglePause = useCallback(() => {
     if (statusRef.current === 'paused') resumeGame();
     else pauseGame();
   }, [pauseGame, resumeGame]);
 
-  // ─── Pause automatique : onglet en arrière-plan ou fenêtre sans focus ──
+  // ─── Clavier (bureau et fenêtre réduite) ────────────────────────
+  useEffect(() => {
+    if (status !== 'playing' && status !== 'paused') return undefined;
+    const onKey = (event) => {
+      const action = keyboardActionFor(event);
+      if (!action) return;
+      if (action === 'toggle-pause') {
+        event.preventDefault();
+        togglePause();
+        return;
+      }
+      if (status !== 'playing') return;
+      event.preventDefault();
+      if (action === 'left') move(-1);
+      else if (action === 'right') move(1);
+      else if (action === 'rotate') rotate();
+      else if (action === 'push') pushIn();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [move, pushIn, rotate, status, togglePause]);
+
+  // Reprise automatique à la fin de la pause unique de duel.
+  useEffect(() => {
+    if (status !== 'paused' || mode !== 'battle') return undefined;
+    const tick = () => {
+      if (!duelPauseEndsAtRef.current) return;
+      const left = Math.max(0, Math.ceil((duelPauseEndsAtRef.current - Date.now()) / 1000));
+      setDuelPauseLeft(left);
+      if (left <= 0) resumeGame();
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [mode, resumeGame, status]);
+
+  // ─── Pause automatique en solo : onglet en arrière-plan ou sans focus ──
   // Un appel, un autre onglet ou un changement de fenêtre ne coûte pas de temps.
   useEffect(() => {
-    if (screen !== 'play' && screen !== 'battle-play') return undefined;
+    if (screen !== 'play') return undefined;
     const onHide = () => {
       if (document.visibilityState === 'hidden') pauseGame();
     };
@@ -2251,6 +2608,13 @@ function MagtrisGame({ currentUser, onBack }) {
   }, [screen, pauseGame]);
 
   const goHome = () => {
+    // Quitter une invitation ou une attente annule le duel côté serveur.
+    const activeMatch = matchRef.current;
+    if (activeMatch && (screen === 'battle-wait' || screen === 'battle-invite')) {
+      api.request(`/magtris/matches/${activeMatch.id}/cancel`, { method: 'POST' }).catch(() => {
+        /* l'expiration serveur libérera l'invitation */
+      });
+    }
     // Quitter en cours de partie solo : elle reste disponible au menu.
     if (status === 'playing' && mode === 'solo' && level) {
       const saved = { ...soloSnapshotRef.current };
@@ -2441,6 +2805,15 @@ function MagtrisGame({ currentUser, onBack }) {
               <dt>Durée</dt>
               <dd>{duration}</dd>
             </div>
+            {summary.crushedWorkers > 0 && (
+              <div className="magtris-bilan-stat is-bonus">
+                <dt>Techniciens écrasés</dt>
+                <dd>
+                  {summary.crushedWorkers} · bonus +{summary.bonusPercent} % (+
+                  {formatScore(summary.bonusPoints)} pts)
+                </dd>
+              </div>
+            )}
             {summary.penalty && (
               <div
                 className={`magtris-bilan-stat ${summary.penalty.penalty > 0 ? 'is-penalty' : ''}`}
@@ -2490,7 +2863,11 @@ function MagtrisGame({ currentUser, onBack }) {
     const urgent = running && timeLeft <= URGENT_SECONDS;
 
     return (
-      <div className={`magtris magtris-play ${isBattle ? 'magtris-play--battle' : ''}`}>
+      <div
+        className={`magtris magtris-play ${isBattle ? 'magtris-play--battle' : ''} ${
+          paused ? 'is-paused' : ''
+        }`}
+      >
         <header className="magtris-play-head">
           <Button
             variant="ghost"
@@ -2502,7 +2879,7 @@ function MagtrisGame({ currentUser, onBack }) {
           </Button>
           <div className="magtris-play-title">
             <strong>{level?.label}</strong>
-            <span>
+            <span aria-live="polite" aria-atomic="true">
               {rowsLoaded} / {level?.target} lignes · {formatScore(score)} pts
             </span>
           </div>
@@ -2521,9 +2898,9 @@ function MagtrisGame({ currentUser, onBack }) {
             variant="ghost"
             className={`magtris-sound ${soundOn ? '' : 'is-off'}`}
             onClick={toggleSound}
-            aria-label={soundOn ? 'Couper les sons' : 'Activer les sons'}
+            aria-label="Sons du jeu"
             title={soundOn ? 'Couper les sons' : 'Activer les sons'}
-            aria-pressed={!soundOn}
+            aria-pressed={soundOn}
           >
             {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </Button>
@@ -2531,8 +2908,22 @@ function MagtrisGame({ currentUser, onBack }) {
             variant="ghost"
             className="magtris-pause"
             onClick={togglePause}
-            disabled={!running && !paused}
-            aria-label={paused ? 'Reprendre la partie' : 'Mettre en pause'}
+            aria-keyshortcuts="Escape P"
+            disabled={(!running && !paused) || (isBattle && running && duelPauseUsed)}
+            aria-label={
+              paused
+                ? 'Reprendre la partie'
+                : isBattle && duelPauseUsed
+                  ? 'Pause déjà utilisée'
+                  : 'Mettre en pause'
+            }
+            title={
+              paused
+                ? 'Reprendre la partie'
+                : isBattle && duelPauseUsed
+                  ? 'Pause déjà utilisée'
+                  : 'Mettre en pause'
+            }
           >
             {paused ? <Play size={18} /> : <Pause size={18} />}
           </Button>
@@ -2567,25 +2958,59 @@ function MagtrisGame({ currentUser, onBack }) {
               <div
                 className="magtris-board"
                 style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
-                role="grid"
-                aria-label="Espace de chargement"
               >
                 {Array.from({ length: cols * rows }, (_, index) => (
-                  <i key={index} className="cell" />
+                  <i key={index} className="cell" aria-hidden="true" />
                 ))}
                 <svg
                   className="magtris-pieces"
                   viewBox={`0 0 ${cols} ${rows}`}
                   preserveAspectRatio="none"
-                  aria-hidden="true"
+                  role="img"
+                  aria-label={cargoAriaLabel({
+                    rowsLoaded,
+                    target: level?.target || 0,
+                    score,
+                  })}
                 >
                   {drawnPieces.map((item) => (
                     <PieceDrawing key={item.uid} piece={item} />
                   ))}
                 </svg>
+                {(bloodSplats.length > 0 || goreBurst) && (
+                  <svg
+                    className="magtris-gore"
+                    viewBox={`0 0 ${cols} ${rows}`}
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    {bloodSplats.map((splat) => (
+                      <GoreSplat key={splat.id} splat={splat} />
+                    ))}
+                    {goreBurst && <GoreBurst key={goreBurst.id} x={goreBurst.x} y={goreBurst.y} />}
+                  </svg>
+                )}
+                {goreBurst && (
+                  <span
+                    key={`cry-${goreBurst.id}`}
+                    className="magtris-gore-cry"
+                    style={{
+                      left: `${((goreBurst.x + 0.5) / cols) * 100}%`,
+                      top: `${((goreBurst.y + 0.1) / rows) * 100}%`,
+                    }}
+                    role="status"
+                  >
+                    AAAAH !
+                  </span>
+                )}
+                {goreBurst && (
+                  <span key={`fatality-${goreBurst.id}`} className="magtris-fatality" role="status">
+                    Fatality !!!
+                  </span>
+                )}
                 {pusher && (
                   <svg
-                    className={`magtris-pusher ${paused ? 'is-paused' : ''}`}
+                    className="magtris-pusher"
                     viewBox={`0 0 ${cols} ${rows}`}
                     preserveAspectRatio="none"
                     aria-hidden="true"
@@ -2601,18 +3026,14 @@ function MagtrisGame({ currentUser, onBack }) {
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
-                    <g>
-                      <animateTransform
-                        attributeName="transform"
-                        type="translate"
-                        from={`${pusherReturn.x} ${pusherReturn.y}`}
-                        to={`${pusherReturn.x} ${rows + 1.15}`}
-                        dur="0.42s"
-                        calcMode="spline"
-                        keyTimes="0;1"
-                        keySplines="0.25 0.6 0.35 1"
-                        fill="freeze"
-                      />
+                    <g
+                      className="magtris-pusher-return-move"
+                      style={{
+                        '--magtris-return-x': `${pusherReturn.x}px`,
+                        '--magtris-return-y': `${pusherReturn.y}px`,
+                        '--magtris-return-end-y': `${rows + 1.15}px`,
+                      }}
+                    >
                       <CargoPusher x={0} y={0} look={WORKER_LOOKS.ama} />
                     </g>
                   </svg>
@@ -2646,10 +3067,21 @@ function MagtrisGame({ currentUser, onBack }) {
 
           {/* Pause : la partie est figée jusqu'au clic sur Reprendre. */}
           {paused && (
-            <div className="magtris-pause-overlay" role="dialog" aria-label="Partie en pause">
+            <div
+              className="magtris-pause-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Partie en pause"
+            >
               <p>Partie en pause</p>
               <strong>{formatTime(timeLeft)}</strong>
-              <Button className="magtris-btn primary" onClick={togglePause}>
+              {isBattle && <p>Pause unique · reprise dans {duelPauseLeft} s</p>}
+              <Button
+                className="magtris-btn primary"
+                onClick={togglePause}
+                autoFocus
+                aria-keyshortcuts="Escape P"
+              >
                 <Play size={16} /> Reprendre
               </Button>
             </div>
@@ -2673,7 +3105,7 @@ function MagtrisGame({ currentUser, onBack }) {
                     } ${carry && carry.index === index ? `is-arriving from-${carry.side}` : ''}`}
                     onClick={() => chooseFromQuai(index)}
                     disabled={!running || Boolean(piece) || quaiAnimating}
-                    aria-label={`Charger ${element.label}`}
+                    aria-label={quaiItemLabel(element)}
                   >
                     <QuaiPreview piece={element} />
                     {carry && carry.index === index && carry.side === 'front' && (
@@ -2697,16 +3129,36 @@ function MagtrisGame({ currentUser, onBack }) {
 
         {running && piece && (
           <div className="magtris-controls">
-            <Button className="magtris-ctrl" onClick={() => move(-1)} aria-label="Gauche">
+            <Button
+              className="magtris-ctrl"
+              onClick={() => move(-1)}
+              aria-label="Gauche"
+              aria-keyshortcuts="ArrowLeft"
+            >
               <ChevronLeft size={22} />
             </Button>
-            <Button className="magtris-ctrl" onClick={rotate} aria-label="Tourner">
+            <Button
+              className="magtris-ctrl"
+              onClick={rotate}
+              aria-label="Tourner"
+              aria-keyshortcuts="ArrowUp"
+            >
               <RotateCw size={20} />
             </Button>
-            <Button className="magtris-ctrl" onClick={() => move(1)} aria-label="Droite">
+            <Button
+              className="magtris-ctrl"
+              onClick={() => move(1)}
+              aria-label="Droite"
+              aria-keyshortcuts="ArrowRight"
+            >
               <ChevronRight size={22} />
             </Button>
-            <Button className="magtris-ctrl" onClick={pushIn} aria-label="Pousser">
+            <Button
+              className="magtris-ctrl"
+              onClick={pushIn}
+              aria-label="Pousser"
+              aria-keyshortcuts="ArrowDown Space"
+            >
               <ArrowUpToLine size={20} />
             </Button>
           </div>
@@ -2782,8 +3234,10 @@ function MagtrisGame({ currentUser, onBack }) {
           </div>
         </header>
         <p className="magtris-wait">
-          Le duel démarre dès que l’invitation est acceptée. L’invitation expire au bout de 5
-          minutes.
+          Le duel démarre dès que l’invitation est acceptée.{' '}
+          {match.expiresAt
+            ? `Elle expire dans ${formatRemaining(Date.parse(match.expiresAt) - inviteNow)}.`
+            : 'Elle expire au bout de 5 minutes.'}
         </p>
         <Button className="magtris-btn" onClick={cancelMatch}>
           Annuler le défi

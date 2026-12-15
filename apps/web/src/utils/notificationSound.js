@@ -140,6 +140,36 @@ const playDelete = (ctx, t) => {
   osc.stop(t + 0.25);
 };
 
+/** Cri de technicien écrasé : plainte qui monte puis retombe, avec choc sourd. */
+const playScream = (ctx, t) => {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const wobble = ctx.createOscillator();
+  const wobbleGain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(520, t);
+  osc.frequency.exponentialRampToValueAtTime(980, t + 0.12);
+  osc.frequency.exponentialRampToValueAtTime(260, t + 0.85);
+  wobble.type = 'sine';
+  wobble.frequency.setValueAtTime(26, t);
+  wobble.frequency.linearRampToValueAtTime(12, t + 0.85);
+  wobbleGain.gain.setValueAtTime(55, t);
+  wobbleGain.gain.exponentialRampToValueAtTime(4, t + 0.85);
+  wobble.connect(wobbleGain);
+  wobbleGain.connect(osc.frequency);
+  gain.gain.setValueAtTime(0.001 * masterVolume, t);
+  gain.gain.exponentialRampToValueAtTime(0.24 * masterVolume, t + 0.03);
+  gain.gain.setValueAtTime(0.2 * masterVolume, t + 0.55);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 1);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t);
+  wobble.start(t);
+  osc.stop(t + 1.02);
+  wobble.stop(t + 1.02);
+  note(ctx, 90, t, 0.16, 0.3, 'square');
+};
+
 const SOUNDS = {
   notification: playNotification,
   chime: playChime,
@@ -150,9 +180,11 @@ const SOUNDS = {
   warning: playWarning,
   click: playClick,
   delete: playDelete,
+  scream: playScream,
 };
 
-export const SOUND_TYPES = Object.keys(SOUNDS);
+// Le cri est réservé au jeu : il n'est pas proposé comme son de notification.
+export const SOUND_TYPES = Object.keys(SOUNDS).filter((type) => type !== 'scream');
 
 /**
  * Variantes proposees a l'utilisateur pour le son d'arrivee de message.

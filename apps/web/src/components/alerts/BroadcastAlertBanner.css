@@ -1,0 +1,69 @@
+/* Bandeau global des messages d'alerte diffusés */
+.broadcast-alert-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.broadcast-alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--theme-danger-gradient);
+  color: var(--theme-text-on-accent);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  box-shadow: var(--shadow-sm, 0 2px 6px rgba(0, 0, 0, 0.15));
+}
+
+.broadcast-alert-icon {
+  flex-shrink: 0;
+}
+
+.broadcast-alert-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.broadcast-alert-message {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.broadcast-alert-expiry {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.broadcast-alert-banner .broadcast-alert-close {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--theme-text-on-accent);
+  cursor: pointer;
+}
+
+.broadcast-alert-banner .broadcast-alert-close svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.broadcast-alert-banner .broadcast-alert-close:hover {
+  background: color-mix(in srgb, var(--theme-text-on-accent) 18%, transparent);
+}

@@ -20,6 +20,11 @@
   min-width: 44px;
 }
 
+/* Admin : 1 bouton en plus dans l'en-tête, on libère la place du titre. */
+.mobile-header--admin .mh-left {
+  min-width: 0;
+}
+
 .mh-title {
   flex: 1;
   text-align: center;

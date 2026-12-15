@@ -15,6 +15,16 @@
   background: var(--theme-danger-dark, var(--theme-danger));
 }
 
+[data-theme='dark'] .notification-badge.has-task-alert {
+  background: var(--theme-danger-dark);
+  border-color: var(--theme-danger-dark);
+}
+
+[data-theme='dark'] .notification-badge.has-task-alert:hover {
+  background: color-mix(in srgb, var(--theme-danger-dark) 82%, var(--theme-bg-darker));
+  border-color: color-mix(in srgb, var(--theme-danger-dark) 82%, var(--theme-bg-darker));
+}
+
 /* Variante mobile : ancre le badge (.mh-badge est en position absolue) */
 .task-alert-mobile-btn {
   position: relative;

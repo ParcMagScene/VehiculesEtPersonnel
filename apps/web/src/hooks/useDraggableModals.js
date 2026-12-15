@@ -73,7 +73,12 @@ function isModalContainer(el) {
 /* ------------------------------------------------------------------ */
 
 const GEOMETRY_PREFIX = 'emag:modal-geometry:v1:';
+const COMPACT_BREAKPOINT = 640;
 const TRANSIENT_CLASSES = new Set(['modal-draggable-enhanced', 'modal-dragging', 'modal-resizing']);
+
+function isCompactViewport() {
+  return window.innerWidth <= COMPACT_BREAKPOINT;
+}
 
 /** Clé stable : classes du modal hors classes d'état, triées. */
 function geometryKey(modal) {
@@ -110,6 +115,7 @@ function saveGeometry(modal, position = null) {
         top: position?.top ?? rect.top,
         width: modal.style.width ? rect.width : null,
         height: modal.style.height ? rect.height : null,
+        viewport: isCompactViewport() ? 'mobile' : 'desktop',
       }),
     );
   } catch {
@@ -158,8 +164,11 @@ function ensureFloating(modal) {
 
 /** Réapplique la géométrie mémorisée à l'ouverture d'une fenêtre. */
 function applyStoredGeometry(modal) {
+  // Sur mobile ou tablette étroite, la fenêtre suit la largeur de l’écran.
+  // Une géométrie mémorisée sur desktop la placerait hors viewport.
+  if (isCompactViewport()) return;
   const saved = readGeometry(modal);
-  if (!saved) return;
+  if (!saved || saved.viewport === 'mobile') return;
 
   const rect = modal.getBoundingClientRect();
   const width = saved.width || rect.width;
@@ -247,7 +256,7 @@ function onDragStart(e) {
   // Ignorer si on clique sur un bouton, input, select, textarea, svg, a
   const tag = e.target.tagName.toLowerCase();
   if (['button', 'input', 'select', 'textarea', 'a', 'svg', 'path', 'label'].includes(tag)) return;
-  if (e.target.closest('button, input, select, textarea, a, svg, .no-drag')) return;
+  if (e.target.closest('button, input, select, textarea, a, svg, label, .no-drag')) return;
 
   // Ignorer les resize handles
   if (e.target.closest('.modal-resize-handle')) return;
@@ -280,11 +289,14 @@ function onDragStart(e) {
     let cur = e.target;
     while (cur && cur !== document.body) {
       if (isModalContainer(cur)) {
-        // Seulement si le click n'est pas dans le body/content du modal
-        const body = cur.querySelector(
+        // Seulement si le clic n'est pas dans le body/content du modal.
+        // Chercher l'ancêtre de contenu le plus proche : prendre le premier
+        // descendant correspondant peut tomber sur .ui-modal-header-actions
+        // et laisser passer les clics sur les champs, libellés ou cases.
+        const content = e.target.closest?.(
           '[class*="body"], [class*="content"], [class*="actions"], [class*="footer"], form, table, ul, ol',
         );
-        if (body && body.contains(e.target)) return;
+        if (content && cur.contains(content)) return;
         modal = cur;
         break;
       }

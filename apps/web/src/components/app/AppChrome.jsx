@@ -3,6 +3,7 @@ import '../../App.css';
 import { Suspense } from 'react';
 
 import { NavigationProvider } from '../../contexts/NavigationContext';
+import BroadcastAlertBanner from '../alerts/BroadcastAlertBanner';
 import Header from '../Header';
 import { PrintPreviewProvider } from '../ui/PrintPreviewProvider';
 
@@ -33,6 +34,8 @@ function AppChrome({
           )}
 
           <Header {...headerProps} />
+
+          <BroadcastAlertBanner />
 
           {showGoogleBanner && (
             <Suspense fallback={null}>

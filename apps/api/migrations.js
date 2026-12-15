@@ -29,6 +29,7 @@ import { runPlanningV2SchemaMigration } from './migrations/planning-v2-schema-v1
 import { runPvImportsMigrations } from './migrations/pv-imports-v1.js';
 import { runSavPartsMigration } from './migrations/sav-parts-v1.js';
 import { runMagtrisMigrations } from './migrations/magtris-v1.js';
+import { runBroadcastAlertsMigration } from './migrations/broadcast-alerts-v1.js';
 import { runTaskAlertRulesMigration } from './migrations/task-alert-rules-v1.js';
 import { runTaskCompletedByMigration } from './migrations/task-completed-by-v1.js';
 import { runBrandsMigrations } from './migrations/taxonomy-brands-v1.js';
@@ -1003,6 +1004,9 @@ export function runPostInitMigrations(db) {
 
   // ═══ Alertes sonores sur les taches planifiees (Dashboard TV) ═══
   runTaskAlertRulesMigration(db);
+
+  // ═══ Messages d'alerte diffusés (desktop admin) ═══
+  runBroadcastAlertsMigration(db);
 
   // ═══ Jeu Magtris (scores et duels) ═══
   runMagtrisMigrations(db);

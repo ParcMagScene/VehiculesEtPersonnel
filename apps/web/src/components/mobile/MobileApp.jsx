@@ -30,6 +30,8 @@ import {
   showBrowserNotification,
   vibrate,
 } from '../../utils/notificationSound';
+import BroadcastAlertBanner from '../alerts/BroadcastAlertBanner';
+import BroadcastAlertModal from '../alerts/BroadcastAlertModal';
 import MagtrisLocked from '../magtris/MagtrisLocked';
 import MobileHeader from './MobileHeader';
 import MobileHome from './MobileHome';
@@ -102,6 +104,7 @@ function MobileApp({ onSwitchToDesktop }) {
   const { theme: _theme, isDark, toggleTheme, palette, setPalette } = useTheme();
   const [isLoading, setIsLoading] = useState(true);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
   const [msgToast, setMsgToast] = useState(null);
   // Réglages de notification : mêmes préférences de compte que le bureau.
   const { userPrefsRef, updatePreferences } = useAuth();
@@ -579,7 +582,11 @@ function MobileApp({ onSwitchToDesktop }) {
         unreadMsgCount={unreadMsgCount}
         currentUser={currentUser}
         onUserMenu={() => setShowUserMenu(!showUserMenu)}
+        onBroadcastAlert={() => setShowBroadcastModal(true)}
       />
+
+      <BroadcastAlertBanner />
+      <BroadcastAlertModal open={showBroadcastModal} onClose={() => setShowBroadcastModal(false)} />
 
       {/* User menu bottom-sheet (+ thème + actions) */}
       <BottomSheet open={showUserMenu} onClose={() => setShowUserMenu(false)} title="">

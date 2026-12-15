@@ -7,6 +7,7 @@ import {
   Clock,
   LayoutGrid,
   Mail,
+  Megaphone,
   MessageSquare,
   Music,
   Settings,
@@ -19,8 +20,9 @@ import { createPortal } from 'react-dom';
 import { Avatar, Button, Tooltip } from '@/design-system';
 
 import { STATUS_COLORS } from '../../constants/colors';
-import TaskAlertPill from '../alerts/TaskAlertPill';
 import { getModalRoot } from '../../utils/modalManager';
+import BroadcastAlertModal from '../alerts/BroadcastAlertModal';
+import TaskAlertPill from '../alerts/TaskAlertPill';
 import ProfileEditModal from '../auth/ProfileEditModal';
 
 const MonEspacePanel = lazy(() => import('../auth/MonEspacePanel'));
@@ -49,6 +51,7 @@ const HeaderActions = ({
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showMonEspaceModal, setShowMonEspaceModal] = useState(false);
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
   const avatarTriggerRef = useRef(null);
   const [userMenuPos, setUserMenuPos] = useState({ top: 0, right: 0 });
 
@@ -90,6 +93,19 @@ const HeaderActions = ({
           <div className="header-notification-badges">
             {/* Pastille : tâches en alerte d'échéance (remplace l'ancien bandeau) */}
             <TaskAlertPill />
+            {/* Pastille admin : diffuser un message d'alerte */}
+            {currentUser?.isAdmin && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="notification-badge unified broadcast-alert-trigger"
+                onClick={() => setShowBroadcastModal(true)}
+                aria-label="Diffuser une alerte"
+                title="Diffuser une alerte"
+              >
+                <Megaphone size={16} strokeWidth={2.5} />
+              </Button>
+            )}
             {/* Badge 1: Pannes signalées (reported) */}
             {currentUser?.isAdmin && reportedMaintenances.length > 0 && (
               <div
@@ -382,6 +398,8 @@ const HeaderActions = ({
           <MonEspacePanel currentUser={currentUser} onClose={() => setShowMonEspaceModal(false)} />
         </Suspense>
       )}
+
+      <BroadcastAlertModal open={showBroadcastModal} onClose={() => setShowBroadcastModal(false)} />
     </>
   );
 };

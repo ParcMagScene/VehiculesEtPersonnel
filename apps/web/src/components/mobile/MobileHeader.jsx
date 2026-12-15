@@ -1,6 +1,6 @@
 import './MobileHeader.css';
 
-import { Home, MessageSquare } from 'lucide-react';
+import { Home, Megaphone, MessageSquare } from 'lucide-react';
 
 import { Button } from '@/design-system';
 
@@ -39,18 +39,30 @@ function MobileHeader({
   unreadMsgCount = 0,
   currentUser,
   onUserMenu,
+  onBroadcastAlert,
 }) {
   const isHome = currentScreen === 'home';
   const title = SCREEN_TITLES[currentScreen] || 'eM@g';
 
   return (
-    <header className="mobile-header">
+    <header className={`mobile-header${currentUser?.isAdmin ? ' mobile-header--admin' : ''}`}>
       <div className="mh-left"></div>
 
       <span className="mh-title">{title}</span>
 
       <div className="mh-right">
         <TaskAlertPill variant="mobile" />
+        {currentUser?.isAdmin && (
+          <Button
+            variant="ghost"
+            className="mh-btn mh-broadcast"
+            onClick={onBroadcastAlert}
+            aria-label="Diffuser une alerte"
+            title="Diffuser une alerte"
+          >
+            <Megaphone size={20} />
+          </Button>
+        )}
         <Button
           variant="ghost"
           className="mh-btn mh-msg"

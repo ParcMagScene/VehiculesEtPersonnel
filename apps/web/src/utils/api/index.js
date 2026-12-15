@@ -3,6 +3,7 @@ import { registerAdminMethods } from './admin.js';
 import { registerAffairesMethods } from './affaires.js';
 import { registerAnnuaireMethods } from './annuaire.js';
 import { ApiClient, getApiUrl } from './base.js';
+import { registerBroadcastAlertsMethods } from './broadcastAlerts.js';
 import { registerControlesMethods } from './controles.js';
 import { registerDisplayMethods } from './display.js';
 import { registerEquipmentMethods } from './equipment.js';
@@ -38,6 +39,7 @@ import { registerVideoMethods } from './video.js';
 // Enregistrer toutes les méthodes domaine sur ApiClient.prototype
 registerVehicleMethods(ApiClient);
 registerAdminMethods(ApiClient);
+registerBroadcastAlertsMethods(ApiClient);
 registerPersonnelMethods(ApiClient);
 registerLeavesMethods(ApiClient);
 registerAffairesMethods(ApiClient);

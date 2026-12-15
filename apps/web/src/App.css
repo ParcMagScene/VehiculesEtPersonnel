@@ -1837,6 +1837,35 @@
    hardcodées par les variables du thème sombre.
    ═══════════════════════════════════════════════════════ */
 
+[data-theme='dark'] .header-logo {
+  filter: brightness(0) invert(1);
+}
+
+[data-theme='dark'] .header .msg-toggle-button {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--theme-primary) 78%, var(--theme-bg-darker)),
+    var(--theme-primary-dark)
+  );
+}
+
+[data-theme='dark'] .header .sonos-detach-button {
+  background: linear-gradient(
+    135deg,
+    var(--theme-info-dark),
+    color-mix(in srgb, var(--theme-info-dark) 65%, var(--theme-bg-darker))
+  );
+}
+
+[data-theme='dark'] .header .settings-button {
+  background: var(--theme-bg-tertiary);
+  color: var(--theme-text-primary);
+}
+
+[data-theme='dark'] .header .settings-button:hover {
+  background: var(--theme-bg-muted);
+}
+
 [data-theme='dark'] .module-tab.active {
   background: var(--theme-bg-card);
   color: var(--theme-primary);

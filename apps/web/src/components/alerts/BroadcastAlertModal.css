@@ -1,0 +1,152 @@
+/* Bouton/pastille d'ouverture dans le header desktop admin */
+.notification-badge.unified.broadcast-alert-trigger {
+  appearance: none;
+  border: 1px solid var(--theme-primary);
+  background: var(--theme-primary);
+  color: #fff;
+  padding: 0.5rem 0.65rem;
+  cursor: pointer;
+  animation: none;
+}
+
+.notification-badge.unified.broadcast-alert-trigger:hover {
+  background: var(--theme-primary-dark, var(--theme-primary));
+  border-color: var(--theme-primary-dark, var(--theme-primary));
+}
+
+/* Formulaire de diffusion */
+.broadcast-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.broadcast-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.broadcast-modal-field > label,
+.broadcast-modal-label {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--theme-text-secondary);
+}
+
+.broadcast-modal-hint {
+  align-self: flex-end;
+  font-size: 0.75rem;
+  color: var(--theme-text-gray, var(--theme-text-secondary));
+}
+
+.broadcast-modal-recipients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--theme-border, var(--theme-border-medium));
+  border-radius: var(--radius-md);
+  background: var(--theme-bg-secondary, var(--theme-bg-page));
+}
+
+.broadcast-modal-recipients-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+  color: var(--theme-text-secondary);
+}
+
+.broadcast-modal-recipients-toolbar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.broadcast-modal-recipients-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.broadcast-modal-users {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.broadcast-modal-user {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.broadcast-modal-user:hover {
+  background: var(--theme-bg-hover, var(--theme-bg-tertiary));
+}
+
+.broadcast-modal-user-label {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.25;
+}
+
+.broadcast-modal-user-email {
+  font-size: 0.75rem;
+  color: var(--theme-text-secondary);
+}
+
+.broadcast-modal-info,
+.broadcast-modal-note {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--theme-text-secondary);
+}
+
+.broadcast-modal-error {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--theme-danger-bg, rgba(239, 68, 68, 0.1));
+  color: var(--theme-danger);
+  font-size: var(--font-sm);
+}
+
+/* Mode sombre — contraste de la pastille et des contrôles de la modal */
+[data-theme='dark'] .notification-badge.unified.broadcast-alert-trigger {
+  background: var(--theme-primary-dark);
+  border-color: var(--theme-primary-dark);
+}
+
+[data-theme='dark'] .notification-badge.unified.broadcast-alert-trigger:hover {
+  background: color-mix(in srgb, var(--theme-primary-dark) 82%, var(--theme-bg-darker));
+  border-color: color-mix(in srgb, var(--theme-primary-dark) 82%, var(--theme-bg-darker));
+}
+
+[data-theme='dark'] .broadcast-alert-modal .ui-modal-close {
+  background: color-mix(in srgb, var(--theme-danger-dark) 65%, var(--theme-bg-darker));
+  border-color: color-mix(in srgb, var(--theme-danger-dark) 55%, var(--theme-bg-darker));
+}
+
+[data-theme='dark'] .broadcast-alert-modal .ui-modal-close:hover {
+  background: color-mix(in srgb, var(--theme-danger-dark) 55%, var(--theme-bg-darker));
+  border-color: color-mix(in srgb, var(--theme-danger-dark) 50%, var(--theme-bg-darker));
+}
+
+[data-theme='dark'] .broadcast-alert-modal .ui-segmented__item.is-active {
+  background: var(--theme-primary-dark);
+}
+
+[data-theme='dark'] .broadcast-alert-modal .ui-checkbox__input:checked + .ui-checkbox__box {
+  background: var(--theme-primary-dark);
+  border-color: var(--theme-primary-dark);
+}
+
+[data-theme='dark'] .broadcast-alert-modal .ui-modal-footer .ui-btn--ghost {
+  color: var(--theme-text-body);
+}

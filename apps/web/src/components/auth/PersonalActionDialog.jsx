@@ -23,7 +23,7 @@ import './PersonalActionDialog.css';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button, Dialog, Input, Select } from '@/design-system';
+import { Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Select } from '@/design-system';
 
 function PersonalActionDialog({
   isOpen,
@@ -100,148 +100,146 @@ function PersonalActionDialog({
   };
 
   return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={loading ? () => {} : onClose}
-      size="sm"
-      title={title}
-      description={description}
-      showClose={!loading}
-    >
-      <div className="personal-action-dialog">
-        {/* Sélection du personnel */}
-        <div className="pad-field">
-          <label htmlFor="pad-person" className="pad-label">
-            Personnel
-          </label>
-          <Select
-            id="pad-person"
-            value={selectedPersonId}
-            onChange={(e) => {
-              setSelectedPersonId(e.target.value);
-              setError(null);
-            }}
-            disabled={loading || Boolean(defaultPersonId)}
-          >
-            <option value="">— Sélectionnez un personnel —</option>
-            {sortedPersonnel.map((p) => (
-              <option key={p.id} value={p.id}>
-                {`${p.first_name || ''} ${p.last_name || ''}`.trim() || `#${p.id}`}
-              </option>
-            ))}
-          </Select>
-          {selectedPersonName && (
-            <div className="pad-selected-person">
-              <ShieldCheck size={14} />
-              <strong>{selectedPersonName}</strong>
-            </div>
-          )}
-        </div>
-
-        {/* Onglets PIN/Mot de passe */}
-        <div className="pad-tabs">
-          <Button
-            type="button"
-            className={`pad-tab ${authMode === 'pin' ? 'pad-tab--active' : ''}`}
-            onClick={() => handleAuthModeChange('pin')}
-            disabled={loading}
-          >
-            Code PIN
-          </Button>
-          <Button
-            type="button"
-            className={`pad-tab ${authMode === 'password' ? 'pad-tab--active' : ''}`}
-            onClick={() => handleAuthModeChange('password')}
-            disabled={loading}
-          >
-            Mot de passe
-          </Button>
-        </div>
-
-        {/* Champ PIN */}
-        {authMode === 'pin' && (
+    <Modal open={isOpen} onClose={loading ? () => {} : onClose} size="sm">
+      <ModalHeader icon={<Lock size={18} />} onClose={loading ? undefined : onClose}>
+        {title}
+      </ModalHeader>
+      <ModalBody>
+        <div className="personal-action-dialog">
+          {description && <p className="pad-description">{description}</p>}
+          {/* Sélection du personnel */}
           <div className="pad-field">
-            <label htmlFor="pad-pin" className="pad-label">
-              Code PIN (4 chiffres)
+            <label htmlFor="pad-person" className="pad-label">
+              Personnel
             </label>
-            <Input
-              id="pad-pin"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0000"
-              maxLength={4}
-              value={pin}
+            <Select
+              id="pad-person"
+              value={selectedPersonId}
               onChange={(e) => {
-                setPin(e.target.value.replace(/[^\d]/g, '').slice(0, 4));
-                if (error) setError(null);
+                setSelectedPersonId(e.target.value);
+                setError(null);
               }}
-              disabled={loading}
-            />
+              disabled={loading || Boolean(defaultPersonId)}
+            >
+              <option value="">— Sélectionnez un personnel —</option>
+              {sortedPersonnel.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {`${p.first_name || ''} ${p.last_name || ''}`.trim() || `#${p.id}`}
+                </option>
+              ))}
+            </Select>
+            {selectedPersonName && (
+              <div className="pad-selected-person">
+                <ShieldCheck size={14} />
+                <strong>{selectedPersonName}</strong>
+              </div>
+            )}
           </div>
-        )}
 
-        {/* Champ Mot de passe */}
-        {authMode === 'password' && (
-          <div className="pad-field">
-            <label htmlFor="pad-password" className="pad-label">
+          {/* Onglets PIN/Mot de passe */}
+          <div className="pad-tabs">
+            <Button
+              type="button"
+              className={`pad-tab ${authMode === 'pin' ? 'pad-tab--active' : ''}`}
+              onClick={() => handleAuthModeChange('pin')}
+              disabled={loading}
+            >
+              Code PIN
+            </Button>
+            <Button
+              type="button"
+              className={`pad-tab ${authMode === 'password' ? 'pad-tab--active' : ''}`}
+              onClick={() => handleAuthModeChange('password')}
+              disabled={loading}
+            >
               Mot de passe
-            </label>
-            <div className="pad-password-wrap">
+            </Button>
+          </div>
+
+          {/* Champ PIN */}
+          {authMode === 'pin' && (
+            <div className="pad-field">
+              <label htmlFor="pad-pin" className="pad-label">
+                Code PIN (4 chiffres)
+              </label>
               <Input
-                id="pad-password"
-                type={showPassword ? 'text' : 'password'}
+                id="pad-pin"
+                type="text"
+                inputMode="numeric"
                 autoComplete="off"
-                placeholder="Entrez votre mot de passe"
-                value={password}
+                placeholder="0000"
+                maxLength={4}
+                value={pin}
                 onChange={(e) => {
-                  setPassword(e.target.value);
+                  setPin(e.target.value.replace(/[^\d]/g, '').slice(0, 4));
                   if (error) setError(null);
                 }}
                 disabled={loading}
               />
-              <Button
-                type="button"
-                className="pad-password-toggle"
-                onClick={() => setShowPassword((v) => !v)}
-                disabled={loading}
-                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </Button>
             </div>
+          )}
+
+          {/* Champ Mot de passe */}
+          {authMode === 'password' && (
+            <div className="pad-field">
+              <label htmlFor="pad-password" className="pad-label">
+                Mot de passe
+              </label>
+              <div className="pad-password-wrap">
+                <Input
+                  id="pad-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="off"
+                  placeholder="Entrez votre mot de passe"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  disabled={loading}
+                />
+                <Button
+                  type="button"
+                  className="pad-password-toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  disabled={loading}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="pad-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className="pad-info">
+            <Lock size={12} />
+            <span>
+              Le compte Equipe reste actif après validation. L&apos;action est tracée à votre nom.
+            </span>
           </div>
-        )}
-
-        {error && (
-          <div className="pad-error" role="alert">
-            {error}
-          </div>
-        )}
-
-        <div className="pad-actions">
-          <Button variant="ghost" onClick={onClose} disabled={loading}>
-            Annuler
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleConfirm}
-            disabled={!isFormValid || loading}
-            isLoading={loading}
-          >
-            <Lock size={16} />
-            {actionLabel}
-          </Button>
         </div>
-
-        <div className="pad-info">
-          <Lock size={12} />
-          <span>
-            Le compte Equipe reste actif après validation. L&apos;action est tracée à votre nom.
-          </span>
-        </div>
-      </div>
-    </Dialog>
+      </ModalBody>
+      <ModalFooter align="end">
+        <Button variant="ghost" onClick={onClose} disabled={loading}>
+          Annuler
+        </Button>
+        <Button
+          variant="primary"
+          onClick={handleConfirm}
+          disabled={!isFormValid || loading}
+          loading={loading}
+        >
+          <Lock size={16} />
+          {actionLabel}
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }
 

@@ -137,3 +137,9 @@
   background: var(--color-bg-subtle, rgba(0, 0, 0, 0.04));
   border-radius: var(--radius-sm, 4px);
 }
+
+.pad-description {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-sm);
+  color: var(--theme-text-secondary);
+}

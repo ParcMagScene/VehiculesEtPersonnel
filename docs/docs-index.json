@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generated": "2026-12-14",
+  "generated": "2026-12-15",
   "sections": {
     "api": {
       "path": "docs/api/",
@@ -73,7 +73,7 @@
     }
   },
   "totalFiles": 168,
-  "totalEndpoints": 796,
+  "totalEndpoints": 797,
   "totalTables": 86,
   "totalModules": 21
 }

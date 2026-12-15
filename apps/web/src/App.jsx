@@ -354,11 +354,11 @@ function AppContent() {
       if (!first) return;
       const label =
         invites.length > 1
-          ? `${invites.length} défis Magtris en attente`
+          ? `${invites.length} défis TetriMag en attente`
           : `${first.hostName} vous défie sur ${first.levelLabel}`;
       playNotificationSound();
       toast.info(`🎮 ${label}`);
-      showBrowserNotification('Défi Magtris', { body: label, tag: 'emag-magtris' });
+      showBrowserNotification('Défi TetriMag', { body: label, tag: 'emag-magtris' });
     },
     [toast],
   );
@@ -368,7 +368,7 @@ function AppContent() {
       if (!first) return;
       const label =
         matches.length > 1
-          ? `${matches.length} défis Magtris ont démarré`
+          ? `${matches.length} défis TetriMag ont démarré`
           : `${first.guestName} a accepté votre défi (${first.levelLabel})`;
       playNotificationSound();
       toast.info(`🎮 ${label}`);

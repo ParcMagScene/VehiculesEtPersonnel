@@ -385,7 +385,7 @@ const ManagementPanel = ({
               },
               {
                 id: 'manage-magtris',
-                label: 'Jeu Magtris',
+                label: 'Jeu TetriMag',
                 icon: Gamepad2,
                 color: STATUS_COLORS.info,
               },
@@ -1202,6 +1202,7 @@ const ManagementPanel = ({
             activeTab !== 'manage-stock' &&
             activeTab !== 'manage-video' &&
             activeTab !== 'manage-surveillance' &&
+            activeTab !== 'manage-magtris' &&
             activeTab !== 'dashboard-tv' && (
               <div className="add-section">
                 <div className="add-section-header">
@@ -1595,6 +1596,7 @@ const ManagementPanel = ({
             activeTab !== 'manage-stock' &&
             activeTab !== 'manage-video' &&
             activeTab !== 'manage-surveillance' &&
+            activeTab !== 'manage-magtris' &&
             activeTab !== 'dashboard-tv' && (
               <div className="items-section">
                 {activeTab === 'vehicles' ? (

@@ -133,7 +133,7 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInv
                 {magtrisInviteCount > 9 ? '9+' : magtrisInviteCount}
               </span>
             )}
-            <span>Magtris</span>
+            <span>TetriMag</span>
           </Button>
         )}
       </div>

@@ -339,7 +339,7 @@ const Header = ({
                       {magtrisBadge && (
                         <TabBadge
                           count={magtrisInviteCount}
-                          label={`${magtrisInviteCount} défi(s) Magtris en attente`}
+                          label={`${magtrisInviteCount} défi(s) TetriMag en attente`}
                         />
                       )}
                     </Button>

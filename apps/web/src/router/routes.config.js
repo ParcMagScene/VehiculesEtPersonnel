@@ -39,7 +39,13 @@ export const DESKTOP_MODULES = [
   { id: 'annuaire', label: 'Annuaire', icon: Building2 },
   { id: 'video', label: 'Vidéo', icon: Video, adminOnly: true },
   { id: 'controles', label: 'Contrôles', icon: ShieldCheck },
-  { id: 'magtris', label: 'Magtris', icon: Gamepad2, adminOnly: true, publicFlag: 'magtrisPublic' },
+  {
+    id: 'magtris',
+    label: 'TetriMag',
+    icon: Gamepad2,
+    adminOnly: true,
+    publicFlag: 'magtrisPublic',
+  },
 ];
 
 /**

@@ -2,17 +2,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  canEnterFromQuai,
   canPlace,
   centeredX,
-  clearFullRows,
+  countEmptyCells,
+  countFullRows,
   createBoard,
   createPiece,
   createQuai,
+  EMPTY_CELL_PENALTY,
   findLevel,
   groupPieces,
   isLevelDone,
   MAGTRIS_LEVELS,
   mergePiece,
+  penalizeEmptyCells,
   pushY,
   QUAI_SIZE,
   rotateMatrix,
@@ -101,6 +105,15 @@ describe('magtris — elements', () => {
     expect(spawnPiece(empty, 6, piece)).toMatchObject({ x: 2, y: 5 });
   });
 
+  it('essaie une autre colonne si le centre est pris', () => {
+    const board = createBoard(5, 4);
+    const cell = { tone: 'case-a', kind: 'case', uid: 1 };
+    board[3][2] = cell;
+    board[3][3] = cell;
+
+    expect(spawnPiece(board, 5, casePiece())).toMatchObject({ x: 0, y: 3 });
+  });
+
   it('renvoie null quand les portes arriere sont bouchees', () => {
     const piece = casePiece();
     const board = createBoard(6, 6);
@@ -164,24 +177,44 @@ describe('magtris — quai', () => {
 });
 
 describe('magtris — chargement', () => {
-  it('charge une ligne pleine et fait glisser le reste vers l arriere', () => {
+  it('garde une ligne pleine dans le vehicule', () => {
     const board = createBoard(3, 3);
     const cell = { tone: 'case-a', kind: 'case', uid: 1 };
     board[2] = [cell, cell, cell];
     board[1][0] = { tone: 'beam-a', kind: 'beam', uid: 2 };
 
-    const result = clearFullRows(board);
-
-    expect(result.lines).toBe(1);
-    expect(result.board[1][0]).toMatchObject({ uid: 2 });
-    expect(result.board[2].every((value) => value === null)).toBe(true);
+    expect(countFullRows(board)).toBe(1);
+    expect(countFullRows(createBoard(3, 3))).toBe(0);
   });
 
-  it('ne charge rien si aucune ligne n est pleine', () => {
+  it('compte les cases vides du vehicule', () => {
     const board = createBoard(3, 3);
     board[2][0] = { tone: 'case-a', kind: 'case', uid: 1 };
 
-    expect(clearFullRows(board).lines).toBe(0);
+    expect(countEmptyCells(board)).toBe(8);
+  });
+
+  it('sanctionne les cases vides quand le vehicule est plein', () => {
+    const board = createBoard(3, 3);
+    board[2][0] = { tone: 'case-a', kind: 'case', uid: 1 };
+
+    const sanction = penalizeEmptyCells(200, board);
+
+    expect(sanction.emptyCells).toBe(8);
+    expect(sanction.penalty).toBe(8 * EMPTY_CELL_PENALTY);
+    expect(sanction.score).toBe(200 - 8 * EMPTY_CELL_PENALTY);
+    expect(penalizeEmptyCells(10, board).score).toBe(0);
+  });
+
+  it('sait si un element du quai peut encore entrer par les portes', () => {
+    const board = createBoard(3, 3);
+    const cell = { tone: 'case-a', kind: 'case', uid: 1 };
+    board[2] = [cell, cell, null];
+
+    expect(canEnterFromQuai(board, [[1]])).toBe(true);
+    expect(canEnterFromQuai(board, [[1, 1]])).toBe(false);
+    board[2][2] = cell;
+    expect(canEnterFromQuai(board, [[1]])).toBe(false);
   });
 
   it('compte les points du placement et des lignes', () => {

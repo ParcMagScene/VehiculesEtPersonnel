@@ -130,8 +130,23 @@
   min-width: 84px;
 }
 
+.magtris-play {
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
 .magtris-play-head {
   align-items: center;
+  gap: 4px;
+}
+
+/* Boutons icône de l'en-tête : le titre et l'horloge gardent la place. */
+.magtris-play-head .magtris-back,
+.magtris-play-head .magtris-sound,
+.magtris-play-head .magtris-pause {
+  min-width: 44px;
+  padding: 0 10px;
 }
 
 .magtris-play-title {
@@ -188,15 +203,15 @@
   display: flex;
   flex-direction: column;
   /* Le plateau garde 10 à 16 lignes : on le limite pour que la cabine,
-     le quai, les commandes et le résultat tiennent dans l'écran. */
+     la passerelle, le quai et les commandes tiennent dans l'écran. */
   width: 100%;
-  max-width: min(240px, 22dvh);
+  max-width: min(240px, 20dvh);
 }
 
 /* En duel, la barre de l'adversaire prend de la place : on réduit le
    véhicule pour que le quai et les commandes restent dans l'écran. */
 .magtris-play--battle .magtris-truck {
-  max-width: min(240px, 21dvh);
+  max-width: min(240px, 18dvh);
 }
 
 /* La cabine et la bulle du conducteur : la bulle se place sous la cabine. */
@@ -239,6 +254,53 @@
   border-left: 6px solid transparent;
 }
 
+/* Réponse d'un technicien : bulle au-dessus du quai, du côté de l'équipe. */
+.magtris-quai-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.magtris-bubble--crew {
+  top: auto;
+  bottom: calc(100% - 4px);
+  right: auto;
+  z-index: 4;
+  max-width: 190px;
+  border-radius: 10px 10px 10px 3px;
+  background: #dbeafe;
+  color: #172554;
+}
+
+.magtris-bubble--crew.is-left {
+  left: 4px;
+}
+
+.magtris-bubble--crew.is-right {
+  right: 4px;
+  left: auto;
+  border-radius: 10px 10px 3px;
+}
+
+.magtris-bubble--crew::after {
+  top: auto;
+  right: auto;
+  bottom: -6px;
+  border: none;
+  border-top: 6px solid #dbeafe;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+}
+
+.magtris-bubble--crew.is-left::after {
+  left: 14px;
+}
+
+.magtris-bubble--crew.is-right::after {
+  right: 14px;
+}
+
 .magtris-cargo {
   padding: 3px;
   border: 2px solid var(--theme-border-light);
@@ -275,6 +337,48 @@
   height: 10px;
 }
 
+/* ─── Passerelle : ligne tampon entre le véhicule et le quai ─────── */
+
+.magtris-gangway {
+  position: relative;
+  width: 100%;
+  margin-top: 3px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, #7c5a34 42%, transparent) 0 2px,
+      transparent 2px 14px
+    ),
+    color-mix(in srgb, #3a4a5e 82%, transparent);
+  box-shadow:
+    inset 0 0 0 1px #8b6a3f,
+    inset 0 2px 4px rgb(0 0 0 / 35%);
+}
+
+.magtris-gangway-grid {
+  display: grid;
+  gap: 0;
+  width: 100%;
+}
+
+.magtris-gangway-grid .cell {
+  aspect-ratio: 1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f5d9a8 14%, transparent);
+}
+
+/* L'élément sur la passerelle peut dépasser vers le haut (poutres,
+   flight-cases hauts) : le dessin reste visible au-dessus de la ligne. */
+.magtris-gangway-pieces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 55%));
+}
+
 /* ─── Quai collé aux portes arrière ──────────────────────────────── */
 
 .magtris-quai {
@@ -309,20 +413,10 @@
   opacity: 0.55;
 }
 
-.magtris-quai-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #f5d9a8;
-  font-size: 0.7rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
 .magtris-quai-row {
   display: grid;
-  grid-template-columns: 26px 1fr 26px;
-  gap: 3px;
+  grid-template-columns: 32px 1fr 32px;
+  gap: 0;
   align-items: end;
 }
 
@@ -353,6 +447,17 @@
   opacity: 0.5;
 }
 
+/* Élément pas encore entré sur le quai : la place est réservée. */
+.magtris-quai-item.is-pending {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.magtris-quai-item.is-arriving {
+  z-index: 2;
+}
+
 .magtris-quai-item:not(:disabled):active {
   transform: scale(0.97);
 }
@@ -365,43 +470,84 @@
 /* ─── Techniciens qui poussent ───────────────────────────────────── */
 
 .magtris-tech {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   width: 100%;
-  height: 52px;
+  height: 54px;
+  transform: translateX(0);
+  transition: transform 280ms ease;
 }
 
-.magtris-tech-figure {
-  animation: magtris-push 1.25s ease-in-out infinite;
+/* Équipe sortie du quai pour chercher un élément. */
+.magtris-tech--left.is-away {
+  transform: translateX(-140%);
 }
 
-/* Le bras pousse l'élément, comme sur un quai de chargement. */
+.magtris-tech--right.is-away {
+  transform: translateX(140%);
+}
+
+/* Les techniciens de droite sont retournés : ils poussent vers la gauche. */
+.magtris-tech--right .magtris-tech-worker {
+  transform: scaleX(-1);
+}
+
+.magtris-tech-worker {
+  display: block;
+  width: 50%;
+  height: 100%;
+}
+
+/* Au repos, les techniciens attendent le quai plein. */
 .magtris-tech-arm {
-  animation: magtris-arm 1.05s ease-in-out infinite;
   transform-box: view-box;
-  transform-origin: 6.4px 12px;
+  transform-origin: 6.8px 12.2px;
+}
+
+.magtris-tech-trail {
+  opacity: 0;
+}
+
+/* Ils poussent l'élément seulement pendant son entrée dans le quai. */
+.magtris-tech.is-pushing .magtris-tech-figure {
+  animation: magtris-push 0.8s ease-in-out infinite;
+}
+
+.magtris-tech.is-pushing .magtris-tech-arm {
+  animation: magtris-arm 0.8s ease-in-out infinite;
+}
+
+.magtris-tech.is-pushing .magtris-tech-trail {
+  animation: magtris-trail 0.8s ease-in-out infinite;
+}
+
+@keyframes magtris-trail {
+  0%,
+  35%,
+  100% {
+    opacity: 0;
+  }
+
+  50%,
+  60% {
+    opacity: 0.9;
+  }
 }
 
 /* Technicien qui apporte un élément depuis l'extérieur du quai. */
 .magtris-porter {
   position: absolute;
-  bottom: 8px;
-  width: 12px;
-  height: 30px;
+  bottom: 10px;
+  width: 14px;
+  height: 32px;
   pointer-events: none;
-}
-
-.from-left .magtris-porter {
-  left: -13px;
-}
-
-.from-right .magtris-porter {
-  right: -13px;
-  transform: scaleX(-1);
 }
 
 .from-front .magtris-porter {
   left: 50%;
-  bottom: -13px;
-  margin-left: -6px;
+  bottom: -12px;
+  margin-left: -7px;
 }
 
 .magtris-porter-walk {
@@ -412,15 +558,15 @@
 
 /* L'élément entre dans le quai avec son porteur. */
 .magtris-quai-item.is-arriving.from-left {
-  animation: magtris-arrive-left 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: magtris-arrive-left 800ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
 .magtris-quai-item.is-arriving.from-right {
-  animation: magtris-arrive-right 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: magtris-arrive-right 800ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
 .magtris-quai-item.is-arriving.from-front {
-  animation: magtris-arrive-front 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: magtris-arrive-front 800ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
 @keyframes magtris-arrive-left {
@@ -474,11 +620,12 @@
 @keyframes magtris-arm {
   0%,
   100% {
-    transform: rotate(-16deg);
+    transform: rotate(-8deg);
   }
 
-  50% {
-    transform: rotate(34deg);
+  35%,
+  60% {
+    transform: rotate(10deg);
   }
 }
 
@@ -491,10 +638,6 @@
   50% {
     transform: translateY(-2.2px) rotate(6deg);
   }
-}
-
-.magtris-tech--right .magtris-tech-figure {
-  animation-name: magtris-push-left;
 }
 
 /* ─── Conducteur impatient ───────────────────────────────────────── */
@@ -514,19 +657,9 @@
     transform: translateX(0);
   }
 
-  50% {
-    transform: translateX(3.2px);
-  }
-}
-
-@keyframes magtris-push-left {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  50% {
-    transform: translateX(-3.2px);
+  35%,
+  60% {
+    transform: translateX(6.4px);
   }
 }
 
@@ -586,10 +719,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .magtris-tech {
+    transition: none;
+  }
+
   .magtris-tech-figure,
   .magtris-tech-arm,
+  .magtris-tech-trail,
   .magtris-porter-walk,
-  .magtris-quai-item.is-arriving,
+  .magtris-quai-item,
   .magtris-driver,
   .magtris-driver-foot,
   .magtris-bubble,
@@ -630,32 +768,110 @@
   background: var(--theme-primary, #3b82f6);
 }
 
-/* ─── Résultat ───────────────────────────────────────────────────── */
+/* ─── Bilan de fin de partie ─────────────────────────────────────── */
 
-.magtris-result {
-  position: absolute;
-  inset: 0;
+.magtris-bilan {
+  max-width: 420px;
+}
+
+.magtris-bilan-card {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   padding: var(--space-3);
   border: 1px solid var(--theme-border-light);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, #0b1220 97%, transparent);
-  backdrop-filter: blur(2px);
+  background: var(--theme-bg-darker);
+}
+
+.magtris-bilan-status {
   text-align: center;
 }
 
-.magtris-result h3 {
+.magtris-bilan-status h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.25rem;
 }
 
-.magtris-result p {
-  margin: 0;
+.magtris-bilan-card.is-win .magtris-bilan-status h3 {
+  color: #86efac;
+}
+
+.magtris-bilan-card.is-lost .magtris-bilan-status h3 {
+  color: #fca5a5;
+}
+
+.magtris-bilan-status p {
+  margin: 4px 0 0;
   color: var(--theme-text-muted);
   font-size: 0.85rem;
+}
+
+.magtris-bilan-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.magtris-bilan-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2);
+  border: 1px solid var(--theme-border-light);
+  border-radius: var(--radius-sm);
+  background: var(--theme-bg);
+}
+
+.magtris-bilan-stat.is-main,
+.magtris-bilan-stat.is-penalty {
+  grid-column: 1 / -1;
+}
+
+.magtris-bilan-stat.is-main {
+  align-items: center;
+  border-color: var(--theme-primary, #3b82f6);
+}
+
+.magtris-bilan-stat dt {
+  color: var(--theme-text-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.magtris-bilan-stat dd {
+  margin: 0;
+  color: var(--theme-text);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.magtris-bilan-stat.is-main dd {
+  font-size: 1.45rem;
+}
+
+.magtris-bilan-stat.is-penalty dd {
+  color: #fca5a5;
+}
+
+.magtris-bilan-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--theme-bg);
+}
+
+.magtris-bilan-progress i {
+  display: block;
+  height: 100%;
+  background: var(--theme-primary, #3b82f6);
+}
+
+.magtris-bilan-card.is-win .magtris-bilan-progress i {
+  background: #22c55e;
 }
 
 .magtris-error {
@@ -737,8 +953,14 @@
 
 /* ─── Pause : chrono arrêté et bouton de reprise ─────────── */
 
-.magtris-pause {
+.magtris-pause,
+.magtris-sound {
   flex: none;
+}
+
+.magtris-sound.is-off {
+  color: var(--theme-text-muted);
+  opacity: 0.7;
 }
 
 .magtris-pause-overlay {

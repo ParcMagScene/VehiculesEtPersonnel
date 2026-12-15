@@ -1,18 +1,20 @@
 // ═══════════════════════════════════════════════════════════════════
 // MagtrisSettings.jsx — réglages du jeu Magtris (Paramètres d'eMag)
 // ═══════════════════════════════════════════════════════════════════
-// Deux réglages :
+// Trois réglages :
 //   - les phrases du conducteur (il les dit pendant la partie) ;
+//   - les réponses des techniciens (ils lui répondent parfois) ;
 //   - la vitesse de descente et le temps en plus par véhicule.
 // Les valeurs sont communes à tous les joueurs.
 
 import './MagtrisSettings.css';
 
-import { Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { Plus, RefreshCw, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/design-system';
 
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import api from '../../utils/api';
 
 const DEFAULT_PHRASES = [
@@ -25,6 +27,8 @@ const DEFAULT_PHRASES = [
   'Dépêchez-vous bande de feignasses !',
 ];
 
+const DEFAULT_REPLIES = ['Ta gueule !', "Ouais c'est ça, ouais…", 'Oh, ça va !'];
+
 const GRAVITY_CHOICES = [
   { value: 1100, label: 'Lente' },
   { value: 750, label: 'Normale' },
@@ -33,14 +37,18 @@ const GRAVITY_CHOICES = [
 
 function MagtrisSettings() {
   const [phrases, setPhrases] = useState(DEFAULT_PHRASES);
+  const [replies, setReplies] = useState(DEFAULT_REPLIES);
   const [gravityMs, setGravityMs] = useState(750);
   const [extraSeconds, setExtraSeconds] = useState(0);
   const [publicAccess, setPublicAccess] = useState(false);
   const [draft, setDraft] = useState('');
+  const [replyDraft, setReplyDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,6 +58,7 @@ function MagtrisSettings() {
       const settings = data?.settings;
       if (settings) {
         setPhrases(settings.phrases?.length ? settings.phrases : DEFAULT_PHRASES);
+        setReplies(settings.replies?.length ? settings.replies : DEFAULT_REPLIES);
         setGravityMs(settings.options?.gravityMs ?? 750);
         setExtraSeconds(settings.options?.extraSeconds ?? 0);
         setPublicAccess(Boolean(settings.options?.publicAccess));
@@ -79,6 +88,48 @@ function MagtrisSettings() {
     setMessage('');
   };
 
+  const addReply = () => {
+    const value = replyDraft.trim();
+    if (!value) return;
+    setReplies((previous) => [...previous, value]);
+    setReplyDraft('');
+    setMessage('');
+  };
+
+  const removeReply = (index) => {
+    setReplies((previous) => previous.filter((_, position) => position !== index));
+    setMessage('');
+  };
+
+  const resetScores = () => {
+    confirm({
+      title: 'Remise à zéro des scores',
+      message:
+        'Effacer tous les scores et classements de TetriMag (solo et duels) pour tous les joueurs ? Les véhicules débloqués seront aussi remis à zéro. Cette action est définitive.',
+      variant: 'danger',
+      destructive: true,
+      confirmLabel: 'Remise à zéro',
+      onConfirm: async () => {
+        setResetting(true);
+        setError('');
+        setMessage('');
+        try {
+          const data = await api.request('/magtris/reset', { method: 'POST' });
+          const deleted = Number(data?.deleted) || 0;
+          setMessage(
+            deleted > 0
+              ? `Scores et classements remis à zéro (${deleted} score${deleted > 1 ? 's' : ''} supprimé${deleted > 1 ? 's' : ''}).`
+              : 'Scores et classements remis à zéro.',
+          );
+        } catch (err) {
+          setError(err?.message || 'Remise à zéro impossible.');
+        } finally {
+          setResetting(false);
+        }
+      },
+    });
+  };
+
   const save = async () => {
     setSaving(true);
     setError('');
@@ -86,11 +137,16 @@ function MagtrisSettings() {
     try {
       const data = await api.request('/magtris/settings', {
         method: 'PUT',
-        body: JSON.stringify({ phrases, options: { gravityMs, extraSeconds, publicAccess } }),
+        body: JSON.stringify({
+          phrases,
+          replies,
+          options: { gravityMs, extraSeconds, publicAccess },
+        }),
       });
       const settings = data?.settings;
       if (settings) {
         setPhrases(settings.phrases?.length ? settings.phrases : phrases);
+        setReplies(settings.replies?.length ? settings.replies : replies);
         setGravityMs(settings.options?.gravityMs ?? gravityMs);
         setExtraSeconds(settings.options?.extraSeconds ?? extraSeconds);
         setPublicAccess(Boolean(settings.options?.publicAccess));
@@ -106,7 +162,7 @@ function MagtrisSettings() {
   return (
     <div className="magtris-settings">
       <p className="magtris-settings-intro">
-        Le jeu se trouve dans l’onglet « Magtris » du menu. Ces réglages valent pour tous les
+        Le jeu se trouve dans l’onglet « TetriMag » du menu. Ces réglages valent pour tous les
         joueurs.
       </p>
 
@@ -149,6 +205,53 @@ function MagtrisSettings() {
             }}
           />
           <Button onClick={addPhrase} disabled={!draft.trim()}>
+            <Plus size={14} /> Ajouter
+          </Button>
+        </div>
+      </section>
+
+      <section className="magtris-settings-block">
+        <h4>Réponses des techniciens</h4>
+        <p>
+          De temps en temps, un technicien répond au conducteur. Une de ces réponses est choisie au
+          hasard.
+        </p>
+        {loading ? (
+          <p className="magtris-settings-empty">Chargement…</p>
+        ) : (
+          <ul className="magtris-settings-phrases">
+            {replies.map((reply, index) => (
+              <li key={`${reply}-${index}`}>
+                <span>{reply}</span>
+                <Button
+                  variant="ghost"
+                  onClick={() => removeReply(index)}
+                  aria-label={`Supprimer : ${reply}`}
+                  title="Supprimer"
+                >
+                  <Trash2 size={14} />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="magtris-settings-add">
+          <input
+            className="magtris-settings-input"
+            type="text"
+            value={replyDraft}
+            maxLength={160}
+            placeholder="Nouvelle réponse"
+            aria-label="Nouvelle réponse"
+            onChange={(event) => setReplyDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                addReply();
+              }
+            }}
+          />
+          <Button onClick={addReply} disabled={!replyDraft.trim()}>
             <Plus size={14} /> Ajouter
           </Button>
         </div>
@@ -198,6 +301,19 @@ function MagtrisSettings() {
         </p>
       </section>
 
+      <section className="magtris-settings-block">
+        <h4>Scores et classements</h4>
+        <p>
+          Efface tous les scores et classements, en solo et en duel, pour tous les joueurs. Les
+          véhicules débloqués sont aussi remis à zéro. Les réglages du jeu ne changent pas.
+        </p>
+        <div className="magtris-settings-actions">
+          <Button variant="danger" onClick={resetScores} disabled={resetting || loading}>
+            <RotateCcw size={15} /> {resetting ? 'Remise à zéro…' : 'Remise à zéro'}
+          </Button>
+        </div>
+      </section>
+
       {error && <p className="magtris-settings-error">{error}</p>}
       {message && <p className="magtris-settings-ok">{message}</p>}
 
@@ -209,6 +325,7 @@ function MagtrisSettings() {
           <RefreshCw size={15} /> Recharger
         </Button>
       </div>
+      {ConfirmDialogRenderer}
     </div>
   );
 }

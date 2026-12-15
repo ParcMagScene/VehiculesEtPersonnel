@@ -113,6 +113,7 @@ const DEFAULT_SETTINGS = {
     "C'est comme ça que je bossais la dernière fois qu'on m'a viré…",
     'Dépêchez-vous bande de feignasses !',
   ],
+  replies: ['Ta gueule !', "Ouais c'est ça, ouais…", 'Oh, ça va !'],
   options: { gravityMs: 750, extraSeconds: 0, publicAccess: false },
 };
 
@@ -129,8 +130,13 @@ function readSettings() {
     Array.isArray(stored.phrases) && stored.phrases.length
       ? stored.phrases.filter((value) => typeof value === 'string' && value.trim())
       : DEFAULT_SETTINGS.phrases;
+  const storedReplies =
+    Array.isArray(stored.replies) && stored.replies.length
+      ? stored.replies.filter((value) => typeof value === 'string' && value.trim())
+      : DEFAULT_SETTINGS.replies;
+  const replies = storedReplies.length ? storedReplies : DEFAULT_SETTINGS.replies;
   const options = { ...DEFAULT_SETTINGS.options, ...(stored.options || {}) };
-  return { phrases, options };
+  return { phrases, replies, options };
 }
 
 /** Enregistre les reglages (une seule ligne). */
@@ -177,6 +183,15 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
       if (phrases.length === 0) phrases = DEFAULT_SETTINGS.phrases;
     }
 
+    let replies = current.replies;
+    if (Array.isArray(body.replies)) {
+      replies = body.replies
+        .map((value) => String(value || '').trim())
+        .filter((value) => value.length > 0 && value.length <= 160)
+        .slice(0, 30);
+      if (replies.length === 0) replies = DEFAULT_SETTINGS.replies;
+    }
+
     const options = { ...current.options };
     if (body.options && typeof body.options === 'object') {
       const gravity = Number.parseInt(body.options.gravityMs, 10);
@@ -188,10 +203,19 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
       }
     }
 
-    const settings = { phrases, options };
+    const settings = { phrases, replies, options };
     writeSettings(settings);
     res.json({ settings });
   });
+  // ─── Remise à zéro des scores et classements (administrateurs) ───
+  app.post('/api/magtris/reset', authenticateToken, requireAdmin, (req, res) => {
+    const info = db.prepare('DELETE FROM magtris_scores').run();
+    logger.info(
+      `🎮 Magtris : remise à zéro des scores par ${req.user?.id} (${info.changes} supprimé(s))`,
+    );
+    res.json({ ok: true, deleted: info.changes });
+  });
+
   // ─── État du joueur : scores, véhicules terminés, déblocage ───
   app.get('/api/magtris/state', authenticateToken, requireGameAccess, (req, res) => {
     const state = playerState(req.user.id);

@@ -3,8 +3,9 @@
 // ═══════════════════════════════════════════════════════════════════
 // La grille est l'espace de chargement d'un véhicule vu de dessus : la
 // cabine est en haut, les portes arrière en bas. Les éléments entrent
-// donc par le bas et montent vers la cabine. Une ligne pleine est
-// chargée et libère la place.
+// donc par le bas et montent vers la cabine. Une ligne pleine reste
+// chargée dans le véhicule ; quand plus aucun élément du quai ne peut
+// entrer, les cases vides coûtent des points.
 //
 // Les éléments attendent sur un quai, collé aux portes arrière (voir
 // `createQuai`). Le joueur choisit celui qu'il pousse dans le véhicule.
@@ -132,6 +133,27 @@ export const MAGTRIS_PIECES = [
       [1, 1],
     ],
   },
+  {
+    id: 'beam-t',
+    label: 'Poutre alu en T',
+    kind: 'beam',
+    tone: 'beam-c',
+    matrix: [
+      [1, 1, 1],
+      [0, 1, 0],
+    ],
+  },
+  {
+    id: 'beam-plus',
+    label: 'Poutre alu en croix',
+    kind: 'beam',
+    tone: 'beam-b',
+    matrix: [
+      [0, 1, 0],
+      [1, 1, 1],
+      [0, 1, 0],
+    ],
+  },
 ];
 
 let uidCounter = 0;
@@ -209,27 +231,52 @@ export const mergePiece = (board, piece) => {
   return next;
 };
 
+/** Une ligne est pleine quand toutes ses cases sont prises. */
+export const isFullRow = (row) => row.length > 0 && row.every((cell) => Boolean(cell));
+
+/** Lignes chargées : les lignes pleines restent dans le véhicule. */
+export const countFullRows = (board) =>
+  board.reduce((total, row) => total + (isFullRow(row) ? 1 : 0), 0);
+
+/** Cases encore vides dans le véhicule. */
+export const countEmptyCells = (board) =>
+  board.reduce((total, row) => total + row.filter((cell) => !cell).length, 0);
+
+/** Points retirés pour chaque case vide quand le véhicule est plein. */
+export const EMPTY_CELL_PENALTY = 10;
+
 /**
- * Retire les lignes pleines. Elles quittent le véhicule et les lignes
- * placées devant glissent vers l'arrière ; des lignes vides arrivent
- * donc par le bas (côté portes).
+ * Sanction de fin de manche : chaque case vide coûte des points.
+ * Le total ne descend pas sous zéro.
  */
-export const clearFullRows = (board) => {
-  const kept = board.filter((row) => row.some((cell) => !cell));
-  const lines = board.length - kept.length;
-  if (!lines) return { board: board.map((row) => row.slice()), lines: 0 };
-  const empty = Array.from({ length: lines }, () => board[0].map(() => null));
-  return { board: [...kept, ...empty], lines };
+export const penalizeEmptyCells = (score, board) => {
+  const emptyCells = countEmptyCells(board);
+  const penalty = emptyCells * EMPTY_CELL_PENALTY;
+  return { emptyCells, penalty, score: Math.max(0, (Number(score) || 0) - penalty) };
+};
+
+/** Un élément peut-il encore entrer par les portes arrière ? */
+export const canEnterFromQuai = (board, matrix) => {
+  if (!Array.isArray(board) || board.length === 0) return false;
+  const y = board.length - pieceHeight(matrix);
+  if (y < 0) return false;
+  return Array.from({ length: board[0].length }, (_, x) => canPlace(board, matrix, x, y)).some(
+    Boolean,
+  );
 };
 
 /**
  * Place un élément neuf devant les portes arrière (en bas de la grille).
- * `null` si la place manque.
+ * La position centrée est essayée d'abord, puis les autres colonnes.
+ * `null` si la place manque partout.
  */
 export const spawnPiece = (board, cols, piece) => {
-  const x = centeredX(cols, piece.matrix);
   const y = board.length - pieceHeight(piece.matrix);
-  if (y < 0 || !canPlace(board, piece.matrix, x, y)) return null;
+  if (y < 0) return null;
+  const start = centeredX(cols, piece.matrix);
+  const columns = [start, ...Array.from({ length: cols }, (_, x) => x).filter((x) => x !== start)];
+  const x = columns.find((col) => canPlace(board, piece.matrix, col, y));
+  if (x === undefined) return null;
   return { ...piece, matrix: cloneMatrix(piece.matrix), x, y };
 };
 

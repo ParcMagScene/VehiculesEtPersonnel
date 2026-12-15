@@ -29,6 +29,8 @@ import {
   RotateCw,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -36,29 +38,40 @@ import { Button } from '@/design-system';
 
 import api from '../../utils/api';
 import {
+  canEnterFromQuai,
   canPlace,
-  clearFullRows,
+  centeredX,
+  countFullRows,
   createBoard,
   createQuai,
   groupPieces,
   isLevelDone,
   MAGTRIS_LEVELS,
   mergePiece,
-  pieceHeight,
+  penalizeEmptyCells,
   pushY,
   QUAI_SIZE,
   rotateMatrix,
   scoreForPlacement,
-  spawnPiece,
   takeFromQuai,
 } from '../../utils/magtris';
 import { clearSoloGame, loadSoloGame, saveSoloGame } from '../../utils/magtrisResume';
 import { playSound } from '../../utils/notificationSound';
 
 const GRAVITY_MS = 750;
+// Rythme des allers-retours des techniciens sur le quai.
+const QUAI_LEAVE_MS = 280;
+const QUAI_ARRIVE_MS = 830;
+const QUAI_GAP_MS = 120;
 const DEFAULT_OPTIONS = { gravityMs: GRAVITY_MS, extraSeconds: 0 };
 const POLL_MS = 2000;
 const URGENT_SECONDS = 20;
+/** Réponses par défaut des techniciens au conducteur. */
+const CREW_REPLIES = ['Ta gueule !', "Ouais c'est ça, ouais…", 'Oh, ça va !'];
+/** Probabilité qu'un technicien réponde à une phrase du conducteur. */
+const CREW_REPLY_CHANCE = 0.35;
+/** Temps passé sur la passerelle avant l'entrée automatique dans le véhicule. */
+const STAGING_MS = 2000;
 
 /** « 4 min 12 s » : temps restant avant l'expiration d'une invitation. */
 const formatRemaining = (ms) => {
@@ -102,173 +115,651 @@ const formatDay = (value) => {
  * fermetures métal, poutre alu avec lisses et traverses.
  */
 const TONES = {
-  'case-a': { body: '#7a5130', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
-  'case-b': { body: '#8a5d36', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
-  'case-c': { body: '#6b4527', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
-  'case-d': { body: '#96683c', edge: '#2b1a0e', lid: 'rgba(247,229,196,0.55)' },
-  'beam-a': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
-  'beam-b': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
-  'beam-c': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
-  'beam-d': { body: '#3b4a5f', edge: '#e2e8f0', lid: '#e2e8f0' },
+  'case-a': { body: '#2b323c', edge: '#e2e8f0', lid: '#171c23' },
+  'case-b': { body: '#303844', edge: '#e2e8f0', lid: '#1a2028' },
+  'case-c': { body: '#252b34', edge: '#e2e8f0', lid: '#141920' },
+  'case-d': { body: '#343c48', edge: '#e2e8f0', lid: '#1b212a' },
+  'beam-a': { body: '#aebccd', edge: '#f1f5f9', lid: '#cbd5e1' },
+  'beam-b': { body: '#9fb1c5', edge: '#e2e8f0', lid: '#cbd5e1' },
+  'beam-c': { body: '#bcc9d7', edge: '#f8fafc', lid: '#cbd5e1' },
+  'beam-d': { body: '#a5b6c9', edge: '#f1f5f9', lid: '#cbd5e1' },
 };
 
-/** Flight-case vu de dessus : bois, couvercle, cornières, fermetures. */
+/** Flight-case vu de dessus : panneaux noirs, profilés alu à rainures et
+ *  rivets, coins à cloche chromés, poignées encastrées et fermetures
+ *  papillon sur la grande face. */
 function CaseTop({ piece }) {
   const { x, y, w, h, tone } = piece;
   const colors = TONES[tone] || TONES['case-a'];
-  const pad = 0.05;
+  const uid = useId().replace(/:/g, '');
+  const metalId = `case-metal-${uid}`;
+  const chromeId = `case-chrome-${uid}`;
+  const panelId = `case-panel-${uid}`;
+  const recessId = `case-recess-${uid}`;
+
+  const pad = 0.045;
   const left = x + pad;
   const top = y + pad;
-  const width = Math.max(0.6, w - pad * 2);
-  const height = Math.max(0.6, h - pad * 2);
-  const horizontal = width >= height;
-  const capSize = Math.min(0.26, width / 3, height / 3);
-  const caps = [
-    [left, top],
-    [left + width - capSize, top],
-    [left, top + height - capSize],
-    [left + width - capSize, top + height - capSize],
-  ];
-  const latchW = Math.min(0.34, (horizontal ? width : height) / 3);
-  const latches = horizontal
-    ? [
-        [left + width / 2 - latchW / 2, top - 0.02, latchW, 0.1],
-        [left + width / 2 - latchW / 2, top + height - 0.08, latchW, 0.1],
-      ]
-    : [
-        [left - 0.02, top + height / 2 - latchW / 2, 0.1, latchW],
-        [left + width - 0.08, top + height / 2 - latchW / 2, 0.1, latchW],
-      ];
+  const width = w - pad * 2;
+  const height = h - pad * 2;
+  const frame = 0.085;
+  const panelLeft = left + frame;
+  const panelTop = top + frame;
+  const panelWidth = width - frame * 2;
+  const panelHeight = height - frame * 2;
+  const horizontal = w >= h;
 
-  // Veines du bois : deux traits clairs dans le sens de la longueur.
-  const grain = horizontal
-    ? [0.35, 0.65].map((ratio) => [left, top + height * ratio, left + width, top + height * ratio])
-    : [0.35, 0.65].map((ratio) => [left + width * ratio, top, left + width * ratio, top + height]);
+  // Coins chromés.
+  const corners = [
+    [left + 0.075, top + 0.075],
+    [left + width - 0.075, top + 0.075],
+    [left + 0.075, top + height - 0.075],
+    [left + width - 0.075, top + height - 0.075],
+  ];
+
+  // Rivets répartis sur les profilés.
+  const rivets = [];
+  const rivetGap = 0.34;
+  const rivetInset = 0.25;
+  for (let rx = left + rivetInset; rx <= left + width - rivetInset + 0.001; rx += rivetGap) {
+    rivets.push([rx, top + frame * 0.5], [rx, top + height - frame * 0.5]);
+  }
+  for (let ry = top + rivetInset; ry <= top + height - rivetInset + 0.001; ry += rivetGap) {
+    rivets.push([left + frame * 0.5, ry], [left + width - frame * 0.5, ry]);
+  }
+
+  // Fermetures papillon sur la grande face (bas si horizontal, droite si vertical).
+  const latches = horizontal
+    ? [0.3, 0.7].map((ratio) => ({
+        cx: left + width * ratio,
+        cy: top + height - frame - 0.13,
+        rotate: 0,
+      }))
+    : [0.3, 0.7].map((ratio) => ({
+        cx: left + width - frame - 0.13,
+        cy: top + height * ratio,
+        rotate: 90,
+      }));
+
+  // Poignées encastrées sur le dessus : 2 par grande dimension.
+  const dishCols = w >= 2 ? 2 : 1;
+  const dishRows = h >= 2 ? 2 : 1;
+  const dishWidth = dishCols === 2 ? Math.min(0.55, width * 0.32) : Math.min(0.42, width * 0.48);
+  const dishHeight = dishRows === 2 ? Math.min(0.34, height * 0.22) : Math.min(0.26, height * 0.3);
+  const dishXs =
+    dishCols === 2
+      ? [left + width * 0.29, left + width * 0.71]
+      : [left + width * (h > w ? 0.38 : 0.5)];
+  const dishYs =
+    dishRows === 2 ? [top + height * 0.29, top + height * 0.71] : [top + height * 0.42];
+  const dishes = [];
+  dishYs.forEach((dy) => {
+    dishXs.forEach((dx) => dishes.push([dx, dy]));
+  });
 
   return (
     <g>
+      <defs>
+        <linearGradient id={metalId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f8fafc" />
+          <stop offset="0.35" stopColor="#cbd5e1" />
+          <stop offset="0.65" stopColor="#94a3b8" />
+          <stop offset="1" stopColor="#e2e8f0" />
+        </linearGradient>
+        <radialGradient id={chromeId} cx="35%" cy="30%" r="75%">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.4" stopColor="#cbd5e1" />
+          <stop offset="0.8" stopColor="#64748b" />
+          <stop offset="1" stopColor="#334155" />
+        </radialGradient>
+        <linearGradient id={panelId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={colors.body} />
+          <stop offset="1" stopColor={colors.lid} />
+        </linearGradient>
+        <linearGradient id={recessId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#05080c" />
+          <stop offset="0.55" stopColor="#1f2630" />
+          <stop offset="1" stopColor="#3a4350" />
+        </linearGradient>
+      </defs>
+
+      {/* Profilé alu périphérique et panneau noir. */}
       <rect
         x={left}
         y={top}
         width={width}
         height={height}
-        rx={0.06}
-        fill={colors.body}
-        stroke={colors.edge}
-        strokeWidth={0.05}
-      />
-      {grain.map(([x1, y1, x2, y2], index) => (
-        <line
-          key={`grain-${index}`}
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke={colors.lid}
-          strokeWidth={0.03}
-          opacity={0.4}
-        />
-      ))}
-      <rect
-        x={left + 0.1}
-        y={top + 0.1}
-        width={Math.max(0.3, width - 0.2)}
-        height={Math.max(0.3, height - 0.2)}
-        rx={0.04}
-        fill="none"
-        stroke={colors.lid}
+        rx={0.11}
+        fill={`url(#${metalId})`}
+        stroke="#0b1220"
         strokeWidth={0.035}
       />
-      {caps.map(([cx, cy], index) => (
-        <rect
-          key={`cap-${index}`}
-          x={cx}
-          y={cy}
-          width={capSize}
-          height={capSize}
-          rx={0.04}
-          fill="rgba(226,232,240,0.8)"
-          stroke={colors.edge}
-          strokeWidth={0.03}
+      <rect
+        x={panelLeft}
+        y={panelTop}
+        width={panelWidth}
+        height={panelHeight}
+        rx={0.04}
+        fill={`url(#${panelId})`}
+        stroke="#05080c"
+        strokeWidth={0.025}
+      />
+      <line
+        x1={panelLeft + 0.07}
+        y1={panelTop + 0.045}
+        x2={panelLeft + panelWidth - 0.07}
+        y2={panelTop + 0.045}
+        stroke="#ffffff"
+        strokeWidth={0.018}
+        opacity="0.13"
+      />
+
+      {/* Rainure du profilé. */}
+      <rect
+        x={left + 0.045}
+        y={top + 0.045}
+        width={width - 0.09}
+        height={height - 0.09}
+        rx={0.075}
+        fill="none"
+        stroke="#475569"
+        strokeWidth={0.02}
+        opacity="0.85"
+      />
+
+      {/* Rivets. */}
+      {rivets.map(([rx, ry], index) => (
+        <circle
+          key={`rivet-${index}`}
+          cx={rx}
+          cy={ry}
+          r={0.021}
+          fill="#f8fafc"
+          stroke="#334155"
+          strokeWidth={0.008}
         />
       ))}
-      {latches.map(([lx, ly, lw, lh], index) => (
-        <rect
+
+      {/* Poignées encastrées : rebord alu, cuvette noire, barre alu. */}
+      {dishes.map(([dx, dy], index) => (
+        <g key={`dish-${index}`}>
+          <rect
+            x={dx - dishWidth / 2}
+            y={dy - dishHeight / 2}
+            width={dishWidth}
+            height={dishHeight}
+            rx={0.055}
+            fill={`url(#${metalId})`}
+            stroke="#0b1220"
+            strokeWidth={0.022}
+          />
+          <rect
+            x={dx - dishWidth / 2 + 0.04}
+            y={dy - dishHeight / 2 + 0.04}
+            width={Math.max(0.1, dishWidth - 0.08)}
+            height={Math.max(0.08, dishHeight - 0.08)}
+            rx={0.035}
+            fill={`url(#${recessId})`}
+            stroke="#05080c"
+            strokeWidth={0.015}
+          />
+          <rect
+            x={dx - dishWidth * 0.27}
+            y={dy - 0.028}
+            width={dishWidth * 0.54}
+            height={0.056}
+            rx={0.028}
+            fill="#94a3b8"
+            stroke="#0f172a"
+            strokeWidth={0.012}
+          />
+        </g>
+      ))}
+
+      {/* Fermetures papillon : platine alu, ailes et verrou central. */}
+      {latches.map((latch, index) => (
+        <g
           key={`latch-${index}`}
-          x={lx}
-          y={ly}
-          width={lw}
-          height={lh}
-          rx={0.03}
-          fill="#e2e8f0"
-        />
+          transform={`translate(${latch.cx} ${latch.cy}) rotate(${latch.rotate})`}
+        >
+          <rect
+            x={-0.19}
+            y={-0.12}
+            width={0.38}
+            height={0.24}
+            rx={0.055}
+            fill={`url(#${metalId})`}
+            stroke="#0b1220"
+            strokeWidth={0.028}
+          />
+          <rect
+            x={-0.15}
+            y={-0.08}
+            width={0.125}
+            height={0.16}
+            rx={0.035}
+            fill="#64748b"
+            stroke="#0f172a"
+            strokeWidth={0.012}
+          />
+          <rect
+            x={0.025}
+            y={-0.08}
+            width={0.125}
+            height={0.16}
+            rx={0.035}
+            fill="#64748b"
+            stroke="#0f172a"
+            strokeWidth={0.012}
+          />
+          <circle
+            cx={0}
+            cy={0}
+            r={0.05}
+            fill={`url(#${chromeId})`}
+            stroke="#0b1220"
+            strokeWidth={0.02}
+          />
+          <circle cx={-0.018} cy={-0.018} r={0.015} fill="#ffffff" opacity="0.8" />
+        </g>
+      ))}
+
+      {/* Coins à cloche chromés. */}
+      {corners.map(([cx, cy], index) => (
+        <g key={`corner-${index}`}>
+          <circle
+            cx={cx}
+            cy={cy}
+            r={0.095}
+            fill={`url(#${chromeId})`}
+            stroke="#0b1220"
+            strokeWidth={0.03}
+          />
+          <circle cx={cx - 0.028} cy={cy - 0.028} r={0.028} fill="#ffffff" opacity="0.75" />
+        </g>
       ))}
     </g>
   );
 }
 
-/** Poutre alu vue de dessus : deux lisses et des traverses. */
+/** Tube alu : ombre, corps métallique et reflet. */
+function BeamTube({ x1, y1, x2, y2, width = 0.07, colors, dim = false }) {
+  return (
+    <g opacity={dim ? 0.6 : 1}>
+      <line
+        x1={x1}
+        y1={y1}
+        x2={x2}
+        y2={y2}
+        stroke="#0f172a"
+        strokeWidth={width + 0.05}
+        strokeLinecap="round"
+        opacity="0.65"
+      />
+      <line
+        x1={x1}
+        y1={y1}
+        x2={x2}
+        y2={y2}
+        stroke={colors.body}
+        strokeWidth={width}
+        strokeLinecap="round"
+      />
+      <line
+        x1={x1}
+        y1={y1}
+        x2={x2}
+        y2={y2}
+        stroke={colors.edge}
+        strokeWidth={Math.max(0.018, width * 0.32)}
+        strokeLinecap="round"
+        opacity="0.9"
+      />
+    </g>
+  );
+}
+
+/** Membrure (lisse) alu, éventuellement coudée en L. */
+function BeamChord({ points, width = 0.105, colors }) {
+  return (
+    <g>
+      <polyline
+        points={points}
+        fill="none"
+        stroke="#0f172a"
+        strokeWidth={width + 0.055}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.65"
+      />
+      <polyline
+        points={points}
+        fill="none"
+        stroke={colors.body}
+        strokeWidth={width}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <polyline
+        points={points}
+        fill="none"
+        stroke={colors.edge}
+        strokeWidth={Math.max(0.022, width * 0.32)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.9"
+      />
+    </g>
+  );
+}
+
+/** Ogive d'extrémité de poutre : collier, nez profilé et goupille. */
+function BeamOgive({ x, tipX, y, colors }) {
+  const collarEnd = x + 0.145;
+  return (
+    <g>
+      {/* Collier cylindrique */}
+      <rect
+        x={x - 0.01}
+        y={y - 0.135}
+        width={0.155}
+        height={0.27}
+        rx={0.045}
+        fill={colors.body}
+        stroke="#0f172a"
+        strokeWidth="0.035"
+      />
+      <rect
+        x={x + 0.035}
+        y={y - 0.105}
+        width={0.035}
+        height={0.21}
+        rx={0.018}
+        fill={colors.edge}
+        opacity="0.85"
+      />
+
+      {/* Nez en ogive dans le sens de la longueur */}
+      <path
+        d={`M ${collarEnd} ${y - 0.105}
+            Q ${collarEnd + 0.13} ${y - 0.125}, ${tipX} ${y - 0.02}
+            Q ${tipX + 0.02} ${y}, ${tipX} ${y + 0.02}
+            Q ${collarEnd + 0.13} ${y + 0.125}, ${collarEnd} ${y + 0.105} Z`}
+        fill={colors.body}
+        stroke="#0f172a"
+        strokeWidth="0.035"
+        strokeLinejoin="round"
+      />
+      <path
+        d={`M ${collarEnd + 0.03} ${y - 0.035}
+            Q ${collarEnd + 0.11} ${y - 0.06}, ${tipX - 0.02} ${y - 0.015}`}
+        fill="none"
+        stroke={colors.edge}
+        strokeWidth="0.03"
+        strokeLinecap="round"
+        opacity="0.85"
+      />
+
+      {/* Goupille de verrouillage avec anneau */}
+      <rect
+        x={collarEnd + 0.025}
+        y={y - 0.155}
+        width={0.045}
+        height={0.31}
+        rx={0.022}
+        fill="#64748b"
+        stroke="#0f172a"
+        strokeWidth="0.02"
+      />
+      <circle
+        cx={collarEnd + 0.047}
+        cy={y - 0.185}
+        r="0.03"
+        fill="none"
+        stroke={colors.edge}
+        strokeWidth="0.022"
+      />
+    </g>
+  );
+}
+
+/**
+ * Treillis droit dessiné à l'horizontale dans un repère local :
+ * `length` cases de long sur une case de large. Les rotations sont
+ * appliquées au groupe complet pour garder les membrures et croisillons
+ * dans le bon sens.
+ */
+function BeamTruss({ length, colors, ogive = false }) {
+  const yTop = 0.24;
+  const yBottom = 0.76;
+  const startX = 0.16;
+  const endX = ogive ? length - 0.46 : length - 0.16;
+  const frames = [0.3];
+  for (let index = 1; index < length; index += 1) {
+    if (!ogive || index < length - 0.72) frames.push(index);
+  }
+  frames.push(ogive ? endX - 0.07 : length - 0.3);
+  const bays = frames.slice(1).map((x, index) => [frames[index], x]);
+
+  return (
+    <g>
+      {/* Membrures longitudinales */}
+      <BeamChord points={`${startX},${yTop} ${endX},${yTop}`} colors={colors} />
+      <BeamChord points={`${startX},${yBottom} ${endX},${yBottom}`} colors={colors} />
+
+      {/* Croisillons : une croix par travée */}
+      {bays.map(([fromX, toX], index) => (
+        <g key={`bay-${index}`}>
+          <BeamTube x1={fromX} y1={yTop} x2={toX} y2={yBottom} width={0.05} colors={colors} />
+          <BeamTube x1={fromX} y1={yBottom} x2={toX} y2={yTop} width={0.05} colors={colors} />
+        </g>
+      ))}
+
+      {/* Traverses aux extrémités et aux jonctions */}
+      {frames.map((x, index) => (
+        <BeamTube
+          key={`frame-${index}`}
+          x1={x}
+          y1={yTop}
+          x2={x}
+          y2={yBottom}
+          width={index === 0 || index === frames.length - 1 ? 0.085 : 0.07}
+          colors={colors}
+        />
+      ))}
+
+      {/* Ogives : uniquement sur les poutres droites, à une seule extrémité */}
+      {ogive && (
+        <>
+          <BeamOgive x={endX} tipX={length - 0.04} y={yTop} colors={colors} />
+          <BeamOgive x={endX} tipX={length - 0.04} y={yBottom} colors={colors} />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Treillis coudé en L (2 x 2) : deux bras et un angle de membrure. */
+function BeamCornerTruss({ colors }) {
+  const outer = '0.24,0.16 0.24,1.76 1.84,1.76';
+  const inner = '0.76,0.16 0.76,1.24 1.84,1.24';
+  return (
+    <g>
+      <BeamChord points={outer} colors={colors} />
+      <BeamChord points={inner} colors={colors} />
+
+      {/* Croisillons du bras vertical */}
+      <BeamTube x1={0.24} y1={0.3} x2={0.76} y2={1.24} width={0.05} colors={colors} />
+      <BeamTube x1={0.76} y1={0.3} x2={0.24} y2={1.24} width={0.05} colors={colors} />
+
+      {/* Croisillons du bras horizontal */}
+      <BeamTube x1={0.76} y1={1.24} x2={1.7} y2={1.76} width={0.05} colors={colors} />
+      <BeamTube x1={0.76} y1={1.76} x2={1.7} y2={1.24} width={0.05} colors={colors} />
+
+      {/* Traverses et angle */}
+      <BeamTube x1={0.24} y1={0.3} x2={0.76} y2={0.3} width={0.085} colors={colors} />
+      <BeamTube x1={1.7} y1={1.24} x2={1.7} y2={1.76} width={0.085} colors={colors} />
+      <BeamTube x1={0.24} y1={1.76} x2={0.76} y2={1.24} width={0.095} colors={colors} />
+    </g>
+  );
+}
+
+/** Treillis en T (3 x 2) : traverse horizontale et jambe centrale. */
+function BeamTTruss({ colors }) {
+  const yBottom = 0.76;
+  const stemLeft = 1.24;
+  const stemRight = 1.76;
+  const stemFrame = 1.7;
+  return (
+    <g>
+      <BeamTruss length={3} colors={colors} />
+      <BeamChord points={`${stemLeft},${yBottom} ${stemLeft},1.84`} colors={colors} />
+      <BeamChord points={`${stemRight},${yBottom} ${stemRight},1.84`} colors={colors} />
+      <BeamTube
+        x1={stemLeft}
+        y1={yBottom}
+        x2={stemRight}
+        y2={stemFrame}
+        width={0.05}
+        colors={colors}
+      />
+      <BeamTube
+        x1={stemRight}
+        y1={yBottom}
+        x2={stemLeft}
+        y2={stemFrame}
+        width={0.05}
+        colors={colors}
+      />
+      <BeamTube
+        x1={stemLeft}
+        y1={stemFrame}
+        x2={stemRight}
+        y2={stemFrame}
+        width={0.085}
+        colors={colors}
+      />
+    </g>
+  );
+}
+
+/** Treillis en croix + (3 x 3) : quatre bras autour d'un nœud central. */
+function BeamPlusTruss({ colors }) {
+  const low = 1.24;
+  const high = 1.76;
+  const start = 0.16;
+  const end = 2.84;
+  return (
+    <g>
+      <BeamChord points={`${start},${low} ${end},${low}`} colors={colors} />
+      <BeamChord points={`${start},${high} ${end},${high}`} colors={colors} />
+      <BeamChord points={`${low},${start} ${low},${end}`} colors={colors} />
+      <BeamChord points={`${high},${start} ${high},${end}`} colors={colors} />
+
+      {/* Croisillons des quatre bras et du nœud central */}
+      <BeamTube x1={low} y1={0.3} x2={high} y2={low} width={0.05} colors={colors} />
+      <BeamTube x1={high} y1={0.3} x2={low} y2={low} width={0.05} colors={colors} />
+      <BeamTube x1={low} y1={high} x2={high} y2={2.7} width={0.05} colors={colors} />
+      <BeamTube x1={high} y1={high} x2={low} y2={2.7} width={0.05} colors={colors} />
+      <BeamTube x1={0.3} y1={low} x2={low} y2={high} width={0.05} colors={colors} />
+      <BeamTube x1={0.3} y1={high} x2={low} y2={low} width={0.05} colors={colors} />
+      <BeamTube x1={high} y1={low} x2={2.7} y2={high} width={0.05} colors={colors} />
+      <BeamTube x1={high} y1={high} x2={2.7} y2={low} width={0.05} colors={colors} />
+      <BeamTube x1={low} y1={low} x2={high} y2={high} width={0.055} colors={colors} />
+      <BeamTube x1={high} y1={low} x2={low} y2={high} width={0.055} colors={colors} />
+
+      {/* Traverses aux extrémités des bras */}
+      <BeamTube x1={low} y1={0.3} x2={high} y2={0.3} width={0.085} colors={colors} />
+      <BeamTube x1={low} y1={2.7} x2={high} y2={2.7} width={0.085} colors={colors} />
+      <BeamTube x1={0.3} y1={low} x2={0.3} y2={high} width={0.085} colors={colors} />
+      <BeamTube x1={2.7} y1={low} x2={2.7} y2={high} width={0.085} colors={colors} />
+    </g>
+  );
+}
+
+/**
+ * Poutre alu vue de dessus : treillis métallique inspiré d'une structure
+ * de scène (membrures, traverses et croisillons en croix).
+ * Les poutres droites ont une ogive à une seule extrémité ; les L, T et
+ * croix n'en ont pas. Le treillis suit la rotation de la pièce.
+ */
 function BeamTop({ piece }) {
   const { x, y, w, h, tone } = piece;
   const colors = TONES[tone] || TONES['beam-a'];
-  const pad = 0.06;
-  const left = x + pad;
-  const top = y + pad;
-  const width = Math.max(0.8, w - pad * 2);
-  const height = Math.max(0.8, h - pad * 2);
-  const horizontal = width >= height;
-  const railA = horizontal ? top + height * 0.28 : left + width * 0.28;
-  const railB = horizontal ? top + height * 0.72 : left + width * 0.72;
-  const rungs = [];
-  const count = Math.max(1, Math.round(horizontal ? width : height) - 1);
-  for (let index = 1; index <= count; index += 1) {
-    const ratio = index / (count + 1);
-    rungs.push(
-      horizontal
-        ? [left + width * ratio, top + height * 0.18, left + width * ratio, top + height * 0.82]
-        : [left + width * 0.18, top + height * ratio, left + width * 0.82, top + height * ratio],
+  const occupied = new Set((piece.cells || []).map(([col, row]) => `${col - x}-${row - y}`));
+
+  // Poutre droite verticale : le treillis horizontal est tourné d'un quart
+  // de tour dans la largeur de la pièce.
+  if (w === 1 && h > 1) {
+    return (
+      <g transform={`translate(${x + 1} ${y}) rotate(90)`}>
+        <BeamTruss length={h} colors={colors} ogive />
+      </g>
+    );
+  }
+
+  // Poutre droite horizontale.
+  if (h === 1) {
+    return (
+      <g transform={`translate(${x} ${y})`}>
+        <BeamTruss length={w} colors={colors} ogive />
+      </g>
+    );
+  }
+
+  // Poutre en L : on repère le coin manquant pour faire pivoter le L.
+  if (w === 2 && h === 2) {
+    const corners = [
+      [1, 0, 0],
+      [1, 1, 90],
+      [0, 1, 180],
+      [0, 0, 270],
+    ];
+    const missing = corners.find(([col, row]) => !occupied.has(`${col}-${row}`));
+    const angle = missing ? missing[2] : 0;
+    return (
+      <g transform={`translate(${x} ${y}) rotate(${angle} 1 1)`}>
+        <BeamCornerTruss colors={colors} />
+      </g>
+    );
+  }
+
+  // Poutre en T couchée (3 x 2) : barre en haut ou en bas.
+  if (w === 3 && h === 2) {
+    const barTop = [0, 1, 2].every((col) => occupied.has(`${col}-0`));
+    return (
+      <g transform={`translate(${x} ${y})${barTop ? '' : ' rotate(180 1.5 1)'}`}>
+        <BeamTTruss colors={colors} />
+      </g>
+    );
+  }
+
+  // Poutre en T debout (2 x 3) : barre à droite ou à gauche.
+  if (w === 2 && h === 3) {
+    const barRight = [0, 1, 2].every((row) => occupied.has(`1-${row}`));
+    return (
+      <g
+        transform={
+          barRight ? `translate(${x + 2} ${y}) rotate(90)` : `translate(${x} ${y + 3}) rotate(-90)`
+        }
+      >
+        <BeamTTruss colors={colors} />
+      </g>
+    );
+  }
+
+  // Poutre en croix (+).
+  if (w === 3 && h === 3) {
+    return (
+      <g transform={`translate(${x} ${y})`}>
+        <BeamPlusTruss colors={colors} />
+      </g>
     );
   }
 
   return (
-    <g>
-      <rect
-        x={left}
-        y={top}
-        width={width}
-        height={height}
-        rx={0.03}
-        fill={colors.body}
-        stroke={colors.edge}
-        strokeWidth={0.04}
-      />
-      <line
-        x1={horizontal ? left : railA}
-        y1={horizontal ? railA : top}
-        x2={horizontal ? left + width : railA}
-        y2={horizontal ? railA : top + height}
-        stroke={colors.lid}
-        strokeWidth={0.09}
-      />
-      <line
-        x1={horizontal ? left : railB}
-        y1={horizontal ? railB : top}
-        x2={horizontal ? left + width : railB}
-        y2={horizontal ? railB : top + height}
-        stroke={colors.lid}
-        strokeWidth={0.09}
-      />
-      {rungs.map(([x1, y1, x2, y2], index) => (
-        <line
-          key={`rung-${index}`}
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke={colors.lid}
-          strokeWidth={0.05}
-        />
-      ))}
+    <g transform={`translate(${x} ${y})`}>
+      <BeamTruss length={Math.max(w, h)} colors={colors} />
     </g>
   );
 }
@@ -415,117 +906,252 @@ function RearDoors() {
   );
 }
 
+/** Tenues des techniciens du quai : chacun a la sienne. L'équipe compte
+ *  des femmes et des hommes, avec casques, gilets et pantalons différents. */
+const WORKER_LOOKS = {
+  ama: {
+    skin: '#8d5524',
+    hair: '#1c120c',
+    hairStyle: 'ponytail',
+    beard: false,
+    lips: '#be123c',
+    helmet: '#f472b6',
+    helmetDark: '#be185d',
+    vest: '#fb923c',
+    stripe: '#fef9c3',
+    collar: '#fdba74',
+    sleeve: '#f97316',
+    glove: '#b91c1c',
+    pants: '#1e3a8a',
+    boots: '#0f172a',
+  },
+  theo: {
+    skin: '#f3c7a1',
+    hair: '#6b4423',
+    hairStyle: 'short',
+    beard: false,
+    lips: '#7c2d12',
+    helmet: '#facc15',
+    helmetDark: '#ca8a04',
+    vest: '#bef264',
+    stripe: '#f8fafc',
+    collar: '#ecfccb',
+    sleeve: '#84cc16',
+    glove: '#334155',
+    pants: '#334155',
+    boots: '#111827',
+  },
+  lea: {
+    skin: '#fbd3b6',
+    hair: '#b45309',
+    hairStyle: 'bun',
+    beard: false,
+    lips: '#be123c',
+    helmet: '#f8fafc',
+    helmetDark: '#64748b',
+    vest: '#fde047',
+    stripe: '#f8fafc',
+    collar: '#fef08a',
+    sleeve: '#0ea5e9',
+    glove: '#7c3aed',
+    pants: '#365314',
+    boots: '#292524',
+  },
+  karim: {
+    skin: '#c68642',
+    hair: '#0f172a',
+    hairStyle: 'short',
+    beard: true,
+    lips: '#7c2d12',
+    helmet: '#38bdf8',
+    helmetDark: '#0369a1',
+    vest: '#f87171',
+    stripe: '#fff7ed',
+    collar: '#fecaca',
+    sleeve: '#dc2626',
+    glove: '#facc15',
+    pants: '#57534e',
+    boots: '#1c1917',
+  },
+};
+
 /**
- * Un technicien du quai : casque de chantier jaune, gilet fluo à bandes
- * réfléchissantes, pantalon de travail bleu et chaussures de sécurité.
+ * Un technicien du quai : casque de chantier, gilet à bandes réfléchissantes,
+ * pantalon de travail et chaussures de sécurité. Sa tenue vient de `look`.
+ * Le bras tendu pousse l'élément vers l'intérieur du quai.
  */
-function WorkerFigure({ x = 0, delay = 0 }) {
+function WorkerFigure({ look }) {
+  const {
+    skin,
+    hair,
+    hairStyle,
+    beard,
+    lips,
+    helmet,
+    helmetDark,
+    vest,
+    stripe,
+    collar,
+    sleeve,
+    glove,
+    pants,
+    boots,
+  } = look;
+
   return (
-    <g transform={`translate(${x} 0)`}>
-      <g className="magtris-tech-figure" style={{ animationDelay: `${delay}s` }}>
-        <line
-          className="magtris-tech-arm"
-          x1="6.4"
-          y1="12"
-          x2="10.4"
-          y2="13.4"
-          stroke="#d9f99d"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-        {/* tête et casque de chantier */}
-        <circle cx="4.6" cy="5.4" r="3" fill="#f0c090" />
-        <path
-          d="M1.5 5.3 A3.1 3.1 0 0 1 7.7 5.3 Z"
-          fill="#f8fafc"
-          stroke="#94a3b8"
-          strokeWidth="0.35"
-        />
-        {/* gilet fluo à bandes réfléchissantes */}
-        <rect x="2" y="8.4" width="5.4" height="12" rx="2" fill="#d9f99d" />
-        <rect x="2" y="11" width="5.4" height="0.9" fill="#f8fafc" />
-        <rect x="2" y="14.6" width="5.4" height="0.9" fill="#f8fafc" />
-        {/* pantalon de travail */}
-        <line
-          x1="3.2"
-          y1="20"
-          x2="2.6"
-          y2="30"
-          stroke="#1e3a8a"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-        <line
-          x1="6.2"
-          y1="20"
-          x2="7"
-          y2="30"
-          stroke="#1e3a8a"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-        {/* chaussures de sécurité */}
-        <rect x="1.2" y="30" width="4.2" height="1.8" rx="0.9" fill="#111827" />
-        <rect x="5.8" y="30" width="4.2" height="1.8" rx="0.9" fill="#111827" />
+    <>
+      {/* Trait de vitesse derrière le technicien quand il pousse. */}
+      <g className="magtris-tech-trail" stroke="#fde68a" strokeWidth="0.9" strokeLinecap="round">
+        <line x1="0.3" y1="15.4" x2="1.6" y2="15.4" />
+        <line x1="0.5" y1="18.4" x2="1.8" y2="18.4" />
       </g>
-    </g>
+      <g className="magtris-tech-figure">
+        {/* cheveux derrière la tête (queue de cheval, chignon ou cheveux longs) */}
+        {hairStyle === 'ponytail' && (
+          <path
+            d="M2.4 4.8 C0.5 5.5 0.3 8.6 1.5 10.4 C2.4 11.4 3.6 10.8 3.4 9.5 C2.5 8.2 2.7 6.2 3.5 5.4 Z"
+            fill={hair}
+          />
+        )}
+        {hairStyle === 'bun' && <circle cx="1.8" cy="4.4" r="1.7" fill={hair} />}
+        {hairStyle === 'long' && (
+          <rect x="2.2" y="4.6" width="6.4" height="5.6" rx="2.4" fill={hair} />
+        )}
+        {hairStyle === 'short' && (
+          <path
+            d="M2.4 5.4 C2.5 4.4 3.0 3.7 3.7 3.3 L3.7 6.6 C3.0 6.4 2.5 6.0 2.4 5.4 Z"
+            fill={hair}
+          />
+        )}
+
+        {/* jambes et chaussures de sécurité */}
+        <line
+          x1="4.3"
+          y1="20.2"
+          x2="3.6"
+          y2="30"
+          stroke={pants}
+          strokeWidth="2.3"
+          strokeLinecap="round"
+        />
+        <line
+          x1="6.9"
+          y1="20.2"
+          x2="7.6"
+          y2="30"
+          stroke={pants}
+          strokeWidth="2.3"
+          strokeLinecap="round"
+        />
+        <rect x="1.4" y="29.8" width="4.3" height="2.1" rx="0.95" fill={boots} />
+        <rect x="5.8" y="29.8" width="4.5" height="2.1" rx="0.95" fill={boots} />
+
+        {/* gilet fluo à bandes réfléchissantes */}
+        <rect x="2.6" y="8.6" width="5.8" height="12" rx="2.2" fill={vest} />
+        <rect x="2.6" y="11.4" width="5.8" height="1" fill={stripe} />
+        <rect x="2.6" y="15.2" width="5.8" height="1" fill={stripe} />
+        <rect x="4.4" y="8.6" width="1.8" height="1.7" fill={collar} />
+        <line
+          x1="5.5"
+          y1="10.2"
+          x2="5.5"
+          y2="20.3"
+          stroke="#0f172a"
+          strokeWidth="0.35"
+          opacity="0.35"
+        />
+
+        {/* tête, cheveux et barbe */}
+        <circle cx="5.4" cy="5.6" r="3.1" fill={skin} />
+        {hairStyle === 'long' && (
+          <path
+            d="M3.0 4.8 C3.4 3.6 4.2 3.2 5.4 3.2 C6.6 3.2 7.4 3.6 7.8 4.8 L7.4 5.6 C6.8 4.6 6.2 4.2 5.4 4.2 C4.6 4.2 4.0 4.6 3.4 5.6 Z"
+            fill={hair}
+          />
+        )}
+        {beard && (
+          <path
+            d="M3.3 6.6 Q3.6 8.9 5.4 8.9 Q7.2 8.9 7.5 6.6 Q6.9 7.9 5.4 7.9 Q3.9 7.9 3.3 6.6 Z"
+            fill={hair}
+          />
+        )}
+
+        {/* yeux et sourire */}
+        <circle cx="4.5" cy="5.6" r="0.45" fill="#1f2937" />
+        <circle cx="6.3" cy="5.6" r="0.45" fill="#1f2937" />
+        <path
+          d="M4.5 6.9 Q5.4 7.6 6.3 6.9"
+          stroke={lips}
+          strokeWidth="0.45"
+          fill="none"
+          strokeLinecap="round"
+        />
+
+        {/* casque de chantier avec visière */}
+        <path
+          d="M2.0 5.2 A3.4 3.4 0 0 1 8.8 5.2 Z"
+          fill={helmet}
+          stroke={helmetDark}
+          strokeWidth="0.4"
+        />
+        <rect x="8.3" y="4.9" width="2.3" height="1.05" rx="0.5" fill={helmetDark} />
+        <line
+          x1="5.4"
+          y1="2.0"
+          x2="5.4"
+          y2="4.4"
+          stroke={helmetDark}
+          strokeWidth="0.45"
+          opacity="0.7"
+        />
+
+        {/* bras tendu et main gantée qui poussent l'élément */}
+        <g className="magtris-tech-arm">
+          <line
+            x1="6.8"
+            y1="12.2"
+            x2="11.6"
+            y2="13.4"
+            stroke={sleeve}
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+          <circle cx="12.4" cy="13.6" r="1.5" fill={glove} />
+        </g>
+      </g>
+    </>
   );
 }
 
-/** Techniciens du quai : ils poussent les éléments vers le véhicule. */
-function Technicians({ side }) {
+/** Techniciens du quai : deux par côté, habillés chacun différemment.
+ *  Ceux de gauche poussent vers la droite, ceux de droite vers la gauche. */
+function Technicians({ side, state = 'waiting' }) {
+  const looks =
+    side === 'left'
+      ? [WORKER_LOOKS.ama, WORKER_LOOKS.theo]
+      : [WORKER_LOOKS.lea, WORKER_LOOKS.karim];
   return (
-    <svg
-      className={`magtris-tech magtris-tech--${side}`}
-      viewBox="0 0 24 42"
-      preserveAspectRatio="xMidYMax meet"
-      aria-hidden="true"
-    >
-      <WorkerFigure x={0} delay={0} />
-      <WorkerFigure x={11} delay={0.45} />
-    </svg>
+    <div className={`magtris-tech magtris-tech--${side} is-${state}`} aria-hidden="true">
+      {looks.map((look) => (
+        <svg
+          key={look.helmet}
+          className="magtris-tech-worker"
+          viewBox="0 0 15 33"
+          preserveAspectRatio="xMidYMax meet"
+        >
+          <WorkerFigure look={look} />
+        </svg>
+      ))}
+    </div>
   );
 }
 
 /** Technicien qui apporte un élément depuis l'extérieur du quai. */
-function Porter() {
+function Porter({ look }) {
   return (
-    <svg className="magtris-porter" viewBox="0 0 14 34" aria-hidden="true">
+    <svg className="magtris-porter" viewBox="0 0 15 33" aria-hidden="true">
       <g className="magtris-porter-walk">
-        {/* tête et casque de chantier */}
-        <circle cx="5" cy="4.3" r="2.7" fill="#f0c090" />
-        <path
-          d="M2.3 4.2 A2.7 2.7 0 0 1 7.7 4.2 Z"
-          fill="#f8fafc"
-          stroke="#94a3b8"
-          strokeWidth="0.3"
-        />
-        {/* gilet fluo à bandes réfléchissantes */}
-        <rect x="2.6" y="7" width="5" height="11" rx="2" fill="#d9f99d" />
-        <rect x="2.6" y="9.4" width="5" height="0.8" fill="#f8fafc" />
-        <rect x="2.6" y="12.4" width="5" height="0.8" fill="#f8fafc" />
-        {/* pantalon de travail */}
-        <line
-          x1="3.8"
-          y1="18"
-          x2="3"
-          y2="27"
-          stroke="#1e3a8a"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-        />
-        <line
-          x1="6.4"
-          y1="18"
-          x2="7.4"
-          y2="27"
-          stroke="#1e3a8a"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-        />
-        {/* chaussures de sécurité */}
-        <rect x="1.4" y="27" width="4.4" height="1.8" rx="0.9" fill="#111827" />
-        <rect x="6" y="27" width="4.4" height="1.8" rx="0.9" fill="#111827" />
+        <WorkerFigure look={look} />
       </g>
     </svg>
   );
@@ -552,8 +1178,24 @@ function MagtrisGame({ currentUser, onBack }) {
   const [deadline, setDeadline] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
   const [bubble, setBubble] = useState('');
+  const [crewReply, setCrewReply] = useState(null);
+  const [soundOn, setSoundOn] = useState(() => {
+    try {
+      return localStorage.getItem('magtris:sound') !== 'off';
+    } catch {
+      return true;
+    }
+  });
   const [carry, setCarry] = useState(null);
-  const [settings, setSettings] = useState({ phrases: DRIVER_LINES, options: DEFAULT_OPTIONS });
+  // Uids encore cachés sur le quai (pas encore entrés par les côtés).
+  const [quaiHidden, setQuaiHidden] = useState([]);
+  // État des deux équipes : away (hors du quai), waiting, pushing.
+  const [techState, setTechState] = useState({ left: 'away', right: 'away' });
+  const [settings, setSettings] = useState({
+    phrases: DRIVER_LINES,
+    replies: CREW_REPLIES,
+    options: DEFAULT_OPTIONS,
+  });
 
   // Duel
   const [match, setMatch] = useState(null);
@@ -571,6 +1213,7 @@ function MagtrisGame({ currentUser, onBack }) {
   // Refs lues par les minuteurs : elles évitent qu'ils rejouent un
   // élément déjà posé ou une partie déjà finie.
   const pieceRef = useRef(null);
+  const soundOnRef = useRef(soundOn);
   const boardRef = useRef(null);
   const lockRef = useRef(null);
   const endGameRef = useRef(null);
@@ -583,6 +1226,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const soloSnapshotRef = useRef(null);
 
   pieceRef.current = piece;
+  soundOnRef.current = soundOn;
   boardRef.current = board;
   scoreRef.current = score;
   rowsRef.current = rowsLoaded;
@@ -600,6 +1244,7 @@ function MagtrisGame({ currentUser, onBack }) {
   const myId = currentUser?.id;
   const unlocked = profile.unlocked || ['vl'];
   const driverLines = settings.phrases?.length ? settings.phrases : DRIVER_LINES;
+  const crewReplies = settings.replies?.length ? settings.replies : CREW_REPLIES;
   const gravityMs = settings.options?.gravityMs || GRAVITY_MS;
 
   // ─── Données du joueur ───────────────────────────────────────────
@@ -631,6 +1276,7 @@ function MagtrisGame({ currentUser, onBack }) {
         if (cancelled || !data?.settings) return;
         setSettings({
           phrases: data.settings.phrases?.length ? data.settings.phrases : DRIVER_LINES,
+          replies: data.settings.replies?.length ? data.settings.replies : CREW_REPLIES,
           options: { ...DEFAULT_OPTIONS, ...(data.settings.options || {}) },
         });
       })
@@ -728,7 +1374,12 @@ function MagtrisGame({ currentUser, onBack }) {
       setLevel(gameLevel);
       setBoard(createBoard(gameLevel.cols, gameLevel.rows));
       setPiece(null);
-      setQuai(createQuai(QUAI_SIZE));
+      const startingQuai = createQuai(QUAI_SIZE);
+      setQuai(startingQuai);
+      quaiUids.current = [];
+      setQuaiHidden(startingQuai.map((element) => element.uid));
+      setCarry(null);
+      setTechState({ left: 'away', right: 'away' });
       setRowsLoaded(0);
       setScore(0);
       setStatus('playing');
@@ -765,23 +1416,44 @@ function MagtrisGame({ currentUser, onBack }) {
     }
   }, []);
 
+  /** Joue un son du jeu sauf si le joueur les a coupés. */
+  const playGameSound = useCallback((type) => {
+    if (!soundOnRef.current) return;
+    playSound(type);
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundOn((previous) => {
+      const next = !previous;
+      soundOnRef.current = next;
+      try {
+        localStorage.setItem('magtris:sound', next ? 'on' : 'off');
+      } catch {
+        /* préférence non mémorisée : le bouton marche quand même */
+      }
+      return next;
+    });
+  }, []);
+
   // ─── Fin de partie : score enregistré tout seul ──────────────────
   const endGame = useCallback(
-    async (won, finalScore, loaded, reason = 'full') => {
+    async (won, finalScore, loaded, reason = 'full', penalty = null) => {
       if (statusRef.current !== 'playing') return;
       statusRef.current = won ? 'won' : 'lost';
       setStatus(won ? 'won' : 'lost');
       setPiece(null);
-      playSound(won ? 'chime' : 'error');
+      playGameSound(won ? 'chime' : 'error');
+      const durationMs = Date.now() - startedAt.current;
       const payload = {
         level: level?.id,
         score: finalScore,
         rowsLoaded: loaded,
         completed: won,
         mode,
-        durationMs: Date.now() - startedAt.current,
+        durationMs,
       };
-      setSummary({ won, score: finalScore, rowsLoaded: loaded, reason });
+      setSummary({ won, score: finalScore, rowsLoaded: loaded, reason, penalty, durationMs });
+      setScore(finalScore);
       if (mode === 'solo' && myId) {
         // Partie terminée : plus rien à reprendre.
         clearSoloGame(myId);
@@ -803,7 +1475,7 @@ function MagtrisGame({ currentUser, onBack }) {
         setError('Score non enregistré (serveur injoignable).');
       }
     },
-    [level, mode, myId],
+    [level, mode, myId, playGameSound],
   );
 
   endGameRef.current = endGame;
@@ -818,12 +1490,13 @@ function MagtrisGame({ currentUser, onBack }) {
       lastLockedRef.current = active;
 
       const merged = mergePiece(board, active);
-      const { board: cleared, lines } = clearFullRows(merged);
+      // Les lignes pleines restent chargées : on compte les nouvelles.
+      const lines = countFullRows(merged) - countFullRows(board);
       const gained = scoreForPlacement(active, lines);
       const newScore = score + gained;
-      const loaded = rowsLoaded + lines;
+      const loaded = countFullRows(merged);
 
-      setBoard(cleared);
+      setBoard(merged);
       setScore(newScore);
       setRowsLoaded(loaded);
       setPiece(null);
@@ -833,54 +1506,63 @@ function MagtrisGame({ currentUser, onBack }) {
         endGame(true, newScore, loaded);
         return;
       }
-      // Aucun élément du quai ne rentre par les portes : c'est fini.
-      const fits = quai.some((element) => {
-        const startRow = level.rows - pieceHeight(element.matrix);
-        return Array.from({ length: level.cols }, (_, start) =>
-          canPlace(cleared, element.matrix, start, startRow),
-        ).some(Boolean);
-      });
+      // Aucun élément du quai ne rentre par les portes : le véhicule
+      // est plein. Les cases vides coûtent des points.
+      const fits = quai.some((element) => canEnterFromQuai(merged, element.matrix));
       if (!fits) {
-        endGame(false, newScore, loaded, 'full');
+        const sanction = penalizeEmptyCells(newScore, merged);
+        endGame(false, sanction.score, loaded, 'full', sanction);
         return;
       }
-      playSound(lines > 0 ? 'success' : 'pop');
+      playGameSound(lines > 0 ? 'success' : 'pop');
     },
-    [board, endGame, level, piece, quai, reportProgress, rowsLoaded, score],
+    [board, endGame, level, piece, playGameSound, quai, reportProgress, score],
   );
 
   lockRef.current = lock;
 
-  // ─── Choix sur le quai ──────────────────────────────────────────
+  // ─── Choix sur le quai : l'élément arrive sur la passerelle ───────
   const chooseFromQuai = useCallback(
     (index) => {
       if (status !== 'playing' || piece || !board || !level) return;
       const { piece: chosen, quai: nextQuai } = takeFromQuai(quai, index);
       if (!chosen) return;
-      const spawned = spawnPiece(board, level.cols, chosen);
-      if (!spawned) {
-        endGame(false, score, rowsLoaded, 'full');
-        return;
-      }
       setQuai(nextQuai);
-      setPiece(spawned);
+      setPiece({
+        ...chosen,
+        x: centeredX(level.cols, chosen.matrix),
+        y: board.length,
+        staged: true,
+      });
     },
-    [board, endGame, level, piece, quai, rowsLoaded, score, status],
+    [board, level, piece, quai, status],
   );
 
   const move = useCallback(
     (dx) => {
-      if (status !== 'playing' || !piece || !board) return;
+      if (status !== 'playing' || !piece || !board || !level) return;
+      if (piece.staged) {
+        const width = piece.matrix[0].length;
+        const nextX = piece.x + dx;
+        if (nextX < 0 || nextX + width > level.cols) return;
+        setPiece({ ...piece, x: nextX });
+        return;
+      }
       if (canPlace(board, piece.matrix, piece.x + dx, piece.y)) {
         setPiece({ ...piece, x: piece.x + dx });
       }
     },
-    [board, piece, status],
+    [board, level, piece, status],
   );
 
   const rotate = useCallback(() => {
-    if (status !== 'playing' || !piece || !board) return;
+    if (status !== 'playing' || !piece || !board || !level) return;
     const matrix = rotateMatrix(piece.matrix);
+    if (piece.staged) {
+      const maxX = Math.max(0, level.cols - matrix[0].length);
+      setPiece({ ...piece, matrix, x: Math.min(Math.max(0, piece.x), maxX) });
+      return;
+    }
     if (canPlace(board, matrix, piece.x, piece.y)) {
       setPiece({ ...piece, matrix });
       return;
@@ -891,25 +1573,69 @@ function MagtrisGame({ currentUser, onBack }) {
       setPiece({ ...piece, matrix, x: piece.x + shift });
       return true;
     });
-  }, [board, piece, status]);
+  }, [board, level, piece, status]);
 
-  /** Avance d'une case vers la cabine, ou pose l'élément. */
-  const stepForward = useCallback(() => {
-    if (status !== 'playing' || !piece || !board) return;
-    if (canPlace(board, piece.matrix, piece.x, piece.y - 1)) {
-      setPiece({ ...piece, y: piece.y - 1 });
-    } else {
-      lock();
+  /** Fait entrer l'élément de la passerelle dans le véhicule. */
+  const placeStaged = useCallback(() => {
+    if (statusRef.current !== 'playing' || !level) return;
+    const active = pieceRef.current;
+    const activeBoard = boardRef.current;
+    if (!active || !active.staged || !activeBoard) return;
+
+    const findPlacement = (matrix) => {
+      const bottomY = activeBoard.length - matrix.length;
+      if (bottomY < 0) return null;
+      const columns = [];
+      for (let col = 0; col < level.cols; col += 1) {
+        if (canPlace(activeBoard, matrix, col, bottomY)) columns.push(col);
+      }
+      if (columns.length === 0) return null;
+      // Si la colonne choisie est bouchée, on prend la plus proche libre.
+      const x = columns.reduce(
+        (best, col) => (Math.abs(col - active.x) < Math.abs(best - active.x) ? col : best),
+        columns[0],
+      );
+      return { matrix, x, y: bottomY };
+    };
+
+    let placement = findPlacement(active.matrix);
+    let rotated = active.matrix;
+    for (let turn = 0; turn < 3 && !placement; turn += 1) {
+      rotated = rotateMatrix(rotated);
+      placement = findPlacement(rotated);
     }
-  }, [board, lock, piece, status]);
-
-  /** Pousse l'élément jusqu'au fond du véhicule. */
-  const pushIn = useCallback(() => {
-    if (status !== 'playing' || !piece || !board) return;
-    const pushed = { ...piece, y: pushY(board, piece.matrix, piece.x, piece.y) };
+    if (!placement) {
+      pieceRef.current = null;
+      const sanction = penalizeEmptyCells(scoreRef.current, activeBoard);
+      endGameRef.current?.(false, sanction.score, rowsRef.current, 'full', sanction);
+      return;
+    }
+    const pushed = {
+      ...active,
+      matrix: placement.matrix,
+      x: placement.x,
+      y: pushY(activeBoard, placement.matrix, placement.x, placement.y),
+      staged: false,
+    };
+    // Évite un double envoi si le clic et le minuteur partent ensemble.
+    pieceRef.current = null;
     setPiece(pushed);
-    lock(pushed);
-  }, [board, lock, piece, status]);
+    lockRef.current?.(pushed);
+  }, [level]);
+
+  /** Pousse l'élément depuis la passerelle dans le véhicule. */
+  const pushIn = useCallback(() => {
+    if (status !== 'playing' || !piece || !board || !level) return;
+    placeStaged();
+  }, [board, level, piece, placeStaged, status]);
+
+  // ─── Passerelle : entrée automatique après deux secondes ────────
+  const stagedUid = piece?.staged ? piece.uid : null;
+  useEffect(() => {
+    if (status !== 'playing' || stagedUid === null) return undefined;
+    const timer = setTimeout(() => placeStaged(), STAGING_MS);
+    return () => clearTimeout(timer);
+  }, [placeStaged, stagedUid, status]);
 
   // ─── Gravité : l'élément monte vers la cabine ───────────────────
   useEffect(() => {
@@ -917,7 +1643,8 @@ function MagtrisGame({ currentUser, onBack }) {
     const timer = setInterval(() => {
       const current = pieceRef.current;
       const currentBoard = boardRef.current;
-      if (!current || !currentBoard) return;
+      // Sur la passerelle, l'élément attend le joueur : pas de gravité.
+      if (!current || !currentBoard || current.staged) return;
       if (canPlace(currentBoard, current.matrix, current.x, current.y - 1)) {
         setPiece({ ...current, y: current.y - 1 });
       } else {
@@ -927,27 +1654,53 @@ function MagtrisGame({ currentUser, onBack }) {
     return () => clearInterval(timer);
   }, [gravityMs, status]);
 
-  // ─── Le conducteur parle aux techniciens ───────────────────────
+  // ─── Le conducteur parle aux techniciens, qui répondent parfois ──
   useEffect(() => {
     if (status !== 'playing') {
       setBubble('');
+      setCrewReply(null);
       return undefined;
     }
-    let showTimer;
-    let hideTimer;
+    const timers = new Set();
+    const later = (callback, delay) => {
+      const id = setTimeout(() => {
+        timers.delete(id);
+        callback();
+      }, delay);
+      timers.add(id);
+    };
     let last = -1;
+    let lastReply = -1;
 
     const schedule = () => {
-      showTimer = setTimeout(
+      later(
         () => {
           let next = Math.floor(Math.random() * driverLines.length);
           if (next === last) next = (next + 1) % driverLines.length;
           last = next;
           setBubble(driverLines[next]);
-          hideTimer = setTimeout(() => {
+          const willAnswer = crewReplies.length > 0 && Math.random() < CREW_REPLY_CHANCE;
+          later(() => {
             setBubble('');
-            schedule();
-          }, 3200);
+            if (!willAnswer) {
+              schedule();
+              return;
+            }
+            // Un technicien répond après un court silence.
+            later(() => {
+              let pick = Math.floor(Math.random() * crewReplies.length);
+              if (pick === lastReply) pick = (pick + 1) % crewReplies.length;
+              lastReply = pick;
+              setCrewReply({
+                text: crewReplies[pick],
+                side: Math.random() < 0.5 ? 'left' : 'right',
+              });
+              later(() => {
+                setCrewReply(null);
+                schedule();
+              }, 2600);
+            }, 320);
+          }, 3000);
         },
         3500 + Math.random() * 4500,
       );
@@ -955,24 +1708,116 @@ function MagtrisGame({ currentUser, onBack }) {
 
     schedule();
     return () => {
-      clearTimeout(showTimer);
-      clearTimeout(hideTimer);
+      timers.forEach((id) => clearTimeout(id));
       setBubble('');
+      setCrewReply(null);
     };
-  }, [status, driverLines]);
+  }, [status, driverLines, crewReplies]);
 
-  // ─── Un technicien apporte le nouvel élément depuis l'extérieur ──
+  // ─── Animation du quai : les techniciens amènent les éléments ────
+  // Au départ rien n'est visible. Les équipes entrent de chaque côté en
+  // poussant les éléments un par un. Quand le quai est plein, elles
+  // attendent. Dès qu'un élément est chargé, l'équipe concernée sort,
+  // va chercher le nouvel élément et le pousse dans le quai.
   useLayoutEffect(() => {
     const previous = quaiUids.current;
-    quaiUids.current = quai.map((element) => element.uid);
-    if (status !== 'playing' || previous.length === 0) return undefined;
-    const index = quai.findIndex((element, position) => previous[position] !== element.uid);
-    if (index === -1) return undefined;
-    const side = index === 0 ? 'left' : index === quai.length - 1 ? 'right' : 'front';
-    setCarry({ index, side });
-    const timer = setTimeout(() => setCarry(null), 1300);
-    return () => clearTimeout(timer);
-  }, [quai, status]);
+    const uids = quai.map((element) => element.uid);
+    quaiUids.current = uids;
+    if (screen !== 'play' && screen !== 'battle-play') return undefined;
+    if (statusRef.current !== 'playing' || quai.length === 0) return undefined;
+
+    let cancelled = false;
+    const timers = [];
+    const wait = (ms) =>
+      new Promise((resolve) => {
+        timers.push(setTimeout(resolve, ms));
+      });
+
+    if (previous.length === 0) {
+      // Début de partie : tout est caché, puis les éléments entrent
+      // de gauche, de droite, puis du fond.
+      setQuaiHidden(uids);
+      setCarry(null);
+      setTechState({ left: 'away', right: 'away' });
+      const steps = [{ index: 0, side: 'left' }];
+      if (quai.length > 1) {
+        steps.push({ index: quai.length - 1, side: 'right' });
+        for (let index = 1; index < quai.length - 1; index += 1) {
+          steps.push({ index, side: 'front' });
+        }
+      }
+      (async () => {
+        // Un court instant de quai vide avant l'arrivée des éléments.
+        await wait(180);
+        for (const step of steps) {
+          if (cancelled) return;
+          const uid = uids[step.index];
+          setQuaiHidden((prev) => prev.filter((id) => id !== uid));
+          setCarry({ index: step.index, side: step.side });
+          setTechState((prev) => ({
+            left: step.side === 'left' ? 'pushing' : prev.left === 'away' ? 'away' : 'waiting',
+            right: step.side === 'right' ? 'pushing' : prev.right === 'away' ? 'away' : 'waiting',
+          }));
+          await wait(QUAI_ARRIVE_MS);
+          if (cancelled) return;
+          setCarry(null);
+          setTechState((prev) => ({
+            left: prev.left === 'away' ? 'away' : 'waiting',
+            right: prev.right === 'away' ? 'away' : 'waiting',
+          }));
+          await wait(QUAI_GAP_MS);
+        }
+      })();
+    } else {
+      // Un élément vient d'être chargé : son remplaçant est caché et
+      // l'équipe du côté concerné sort du quai pour aller le chercher.
+      const index = quai.findIndex((element, position) => previous[position] !== element.uid);
+      if (index === -1) return undefined;
+      const side = index === 0 ? 'left' : index === quai.length - 1 ? 'right' : 'front';
+      const uid = uids[index];
+      setCarry(null);
+      setQuaiHidden((prev) => (prev.includes(uid) ? prev : [...prev, uid]));
+      if (side === 'front') {
+        // Élément du milieu : les deux équipes sortent, un technicien
+        // l'apporte depuis l'avant, puis les équipes reprennent place.
+        setTechState({ left: 'away', right: 'away' });
+        (async () => {
+          await wait(QUAI_LEAVE_MS);
+          if (cancelled) return;
+          setQuaiHidden((prev) => prev.filter((id) => id !== uid));
+          setCarry({ index, side });
+          setTechState({ left: 'waiting', right: 'waiting' });
+          await wait(QUAI_ARRIVE_MS);
+          if (cancelled) return;
+          setCarry(null);
+        })();
+      } else {
+        setTechState({
+          left: side === 'left' ? 'away' : 'waiting',
+          right: side === 'right' ? 'away' : 'waiting',
+        });
+        (async () => {
+          await wait(QUAI_LEAVE_MS);
+          if (cancelled) return;
+          setQuaiHidden((prev) => prev.filter((id) => id !== uid));
+          setCarry({ index, side });
+          setTechState((prev) => ({
+            left: side === 'left' ? 'pushing' : prev.left,
+            right: side === 'right' ? 'pushing' : prev.right,
+          }));
+          await wait(QUAI_ARRIVE_MS);
+          if (cancelled) return;
+          setCarry(null);
+          setTechState({ left: 'waiting', right: 'waiting' });
+        })();
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      timers.forEach((id) => clearTimeout(id));
+    };
+  }, [quai, screen]);
 
   // ─── Compte à rebours avant le départ ───────────────────────────
   useEffect(() => {
@@ -996,13 +1841,13 @@ function MagtrisGame({ currentUser, onBack }) {
       }
       if (event.key === 'ArrowLeft') move(-1);
       else if (event.key === 'ArrowRight') move(1);
-      else if (event.key === 'ArrowDown') stepForward();
+      else if (event.key === 'ArrowDown') pushIn();
       else if (event.key === 'ArrowUp') rotate();
       else if (event.key === ' ') pushIn();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [move, pushIn, rotate, status, stepForward]);
+  }, [move, pushIn, rotate, status]);
 
   // ─── Compte à rebours de l'invitation reçue ─────────────────────
   useEffect(() => {
@@ -1053,7 +1898,7 @@ function MagtrisGame({ currentUser, onBack }) {
           setScreen('battle-result');
           if (status === 'playing') {
             setStatus('idle');
-            playSound(cancelled ? 'warning' : fresh.winnerId === myId ? 'chime' : 'error');
+            playGameSound(cancelled ? 'warning' : fresh.winnerId === myId ? 'chime' : 'error');
           }
         }
         if (fresh.status === 'expired') {
@@ -1068,7 +1913,7 @@ function MagtrisGame({ currentUser, onBack }) {
       }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [match, myId, screen, startGame, status]);
+  }, [match, myId, playGameSound, screen, startGame, status]);
 
   // ─── Actions de duel ────────────────────────────────────────────
   const createMatch = useCallback(async () => {
@@ -1179,11 +2024,36 @@ function MagtrisGame({ currentUser, onBack }) {
   // ─── Vue du véhicule ────────────────────────────────────────────
   const displayBoard = useMemo(() => {
     if (!board) return [];
-    if (!piece || status !== 'playing') return board;
+    if (!piece || piece.staged || status !== 'playing') return board;
     return mergePiece(board, piece);
   }, [board, piece, status]);
 
   const drawnPieces = useMemo(() => groupPieces(displayBoard), [displayBoard]);
+
+  // Élément posé sur la passerelle : dessiné à part, hors du véhicule.
+  const stagedDrawing = useMemo(() => {
+    if (!piece?.staged) return null;
+    const height = piece.matrix.length;
+    const width = piece.matrix[0].length;
+    return {
+      uid: piece.uid,
+      tone: piece.tone,
+      kind: piece.kind,
+      x: piece.x,
+      y: 1 - height,
+      w: width,
+      h: height,
+      cells: cellsOf(piece.matrix).map(([col, row]) => [piece.x + col, 1 - height + row]),
+    };
+  }, [piece]);
+
+  // Le quai bouge encore (arrivée ou départ des techniciens) : on ne
+  // laisse pas choisir un élément tant que ce n'est pas fini.
+  const quaiAnimating =
+    Boolean(carry) ||
+    quaiHidden.length > 0 ||
+    techState.left !== 'waiting' ||
+    techState.right !== 'waiting';
 
   const opponentProgress = useMemo(() => {
     if (!match) return null;
@@ -1200,9 +2070,28 @@ function MagtrisGame({ currentUser, onBack }) {
     const seconds = Math.max(10, Math.round(savedSolo.timeLeft));
     setLevel(gameLevel);
     setBoard(savedSolo.board);
-    setPiece(savedSolo.piece || null);
-    setQuai(savedSolo.quai || []);
-    setRowsLoaded(Number(savedSolo.rowsLoaded) || 0);
+    const savedPiece = savedSolo.piece;
+    const savedWidth = savedPiece?.matrix?.[0]?.length || 1;
+    setPiece(
+      savedPiece
+        ? {
+            ...savedPiece,
+            x: Math.min(
+              Math.max(0, Number(savedPiece.x) || 0),
+              Math.max(0, gameLevel.cols - savedWidth),
+            ),
+            y: gameLevel.rows,
+            staged: true,
+          }
+        : null,
+    );
+    const savedQuai = savedSolo.quai || [];
+    quaiUids.current = savedQuai.map((element) => element.uid);
+    setQuai(savedQuai);
+    setQuaiHidden([]);
+    setCarry(null);
+    setTechState({ left: 'waiting', right: 'waiting' });
+    setRowsLoaded(countFullRows(savedSolo.board));
     setScore(Number(savedSolo.score) || 0);
     setStatus('playing');
     setMode('solo');
@@ -1280,7 +2169,7 @@ function MagtrisGame({ currentUser, onBack }) {
             <ArrowLeft size={18} />
           </Button>
           <div>
-            <h2>Magtris</h2>
+            <h2>TetriMag</h2>
             <p>Charge les véhicules avec des flight-cases et des poutres alu.</p>
           </div>
         </header>
@@ -1393,6 +2282,98 @@ function MagtrisGame({ currentUser, onBack }) {
     );
   }
 
+  // ─── Bilan de la partie (véhicule plein, parti ou objectif atteint) ──
+  if (
+    (screen === 'play' || screen === 'battle-play') &&
+    (status === 'won' || status === 'lost') &&
+    summary
+  ) {
+    const isBattle = screen === 'battle-play';
+    const duration = formatTime(Math.max(0, Math.round((summary.durationMs || 0) / 1000)));
+    const progress = Math.min(100, ((summary.rowsLoaded || 0) / (level?.target || 1)) * 100);
+    return (
+      <div className="magtris magtris-bilan">
+        <header className="magtris-head">
+          <div>
+            <h2>Bilan de la partie</h2>
+            <p>
+              {level?.label}
+              {level?.detail ? ` · ${level.detail}` : ''}
+            </p>
+          </div>
+        </header>
+        <section className={`magtris-bilan-card ${summary.won ? 'is-win' : 'is-lost'}`}>
+          <div className="magtris-bilan-status">
+            <h3>
+              {summary.won
+                ? 'Véhicule plein !'
+                : summary.reason === 'time'
+                  ? 'Le véhicule est parti'
+                  : 'Plus de place'}
+            </h3>
+            <p>
+              {summary.won
+                ? 'Il part à l’heure. Bien joué !'
+                : summary.reason === 'time'
+                  ? 'Le conducteur n’a pas attendu.'
+                  : 'Le véhicule est plein : plus aucun élément du quai ne rentre.'}
+            </p>
+          </div>
+          <dl className="magtris-bilan-stats">
+            <div className="magtris-bilan-stat is-main">
+              <dt>Score</dt>
+              <dd>{formatScore(summary.score)} pts</dd>
+            </div>
+            <div className="magtris-bilan-stat">
+              <dt>Lignes chargées</dt>
+              <dd>
+                {summary.rowsLoaded} / {level?.target}
+              </dd>
+            </div>
+            <div className="magtris-bilan-stat">
+              <dt>Durée</dt>
+              <dd>{duration}</dd>
+            </div>
+            {summary.penalty && (
+              <div
+                className={`magtris-bilan-stat ${summary.penalty.penalty > 0 ? 'is-penalty' : ''}`}
+              >
+                <dt>Cases vides</dt>
+                <dd>
+                  {summary.penalty.emptyCells}
+                  {summary.penalty.penalty > 0 && ` · −${formatScore(summary.penalty.penalty)} pts`}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <div
+            className="magtris-bilan-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={level?.target || 0}
+            aria-valuenow={summary.rowsLoaded}
+            aria-label={`${summary.rowsLoaded} lignes chargées sur ${level?.target}`}
+          >
+            <i style={{ width: `${progress}%` }} />
+          </div>
+          {error && <p className="magtris-error">{error}</p>}
+          <div className="magtris-actions">
+            {/* En duel, la partie est liée au serveur : on ne rejoue pas
+                tout seul, on revient au menu pour relancer un défi. */}
+            {!isBattle && (
+              <Button className="magtris-btn primary" onClick={() => startGame(level, mode, match)}>
+                Rejouer
+              </Button>
+            )}
+            <Button className="magtris-btn" onClick={goHome}>
+              Menu
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   // ─── Terrain (solo et duel) ─────────────────────────────────────
   if (screen === 'play' || screen === 'battle-play') {
     const isBattle = screen === 'battle-play';
@@ -1429,6 +2410,16 @@ function MagtrisGame({ currentUser, onBack }) {
             </strong>
             <span>{paused ? 'en pause' : running ? 'départ' : 'terminé'}</span>
           </div>
+          <Button
+            variant="ghost"
+            className={`magtris-sound ${soundOn ? '' : 'is-off'}`}
+            onClick={toggleSound}
+            aria-label={soundOn ? 'Couper les sons' : 'Activer les sons'}
+            title={soundOn ? 'Couper les sons' : 'Activer les sons'}
+            aria-pressed={!soundOn}
+          >
+            {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </Button>
           <Button
             variant="ghost"
             className="magtris-pause"
@@ -1487,6 +2478,28 @@ function MagtrisGame({ currentUser, onBack }) {
                 </svg>
               </div>
               <RearDoors />
+              {/* Passerelle : ligne tampon hors du véhicule, même largeur
+                  que la grille, entre les portes et le quai. */}
+              <div className="magtris-gangway">
+                <div
+                  className="magtris-gangway-grid"
+                  style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
+                >
+                  {Array.from({ length: cols }, (_, index) => (
+                    <i key={index} className="cell" />
+                  ))}
+                </div>
+                {stagedDrawing && (
+                  <svg
+                    className="magtris-gangway-pieces"
+                    viewBox={`0 0 ${cols} 1`}
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <PieceDrawing key={stagedDrawing.uid} piece={stagedDrawing} />
+                  </svg>
+                )}
+              </div>
             </div>
           </div>
 
@@ -1500,77 +2513,45 @@ function MagtrisGame({ currentUser, onBack }) {
               </Button>
             </div>
           )}
-
-          {/* Résultat en surimpression : visible sur les petits écrans. */}
-          {status !== 'playing' && summary && (
-            <div className="magtris-result">
-              <h3>
-                {summary.won
-                  ? 'Véhicule plein !'
-                  : summary.reason === 'time'
-                    ? 'Le véhicule est parti'
-                    : 'Plus de place'}
-              </h3>
-              <p>
-                {formatScore(summary.score)} points · {summary.rowsLoaded} lignes chargées
-              </p>
-              {summary.won && <p>Il part à l’heure. Bien joué !</p>}
-              {summary.reason === 'time' && <p>Le conducteur n’a pas attendu.</p>}
-              {error && <p className="magtris-error">{error}</p>}
-              <div className="magtris-actions">
-                {/* En duel, la partie est liée au serveur : on ne rejoue pas
-                    tout seul, on revient au menu pour relancer un défi. */}
-                {!isBattle && (
-                  <Button
-                    className="magtris-btn primary"
-                    onClick={() => startGame(level, mode, match)}
-                  >
-                    Rejouer
-                  </Button>
-                )}
-                <Button className="magtris-btn" onClick={goHome}>
-                  Menu
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Quai : collé aux portes arrière, les techniciens amènent les éléments. */}
-        <div
-          className={`magtris-quai ${piece ? 'is-busy' : ''} ${running || paused ? '' : 'is-done'}`}
-        >
-          <div className="magtris-quai-head">
-            <Users size={13} />
-            <span>
-              {running || paused
-                ? piece && running
-                  ? 'Élément poussé'
-                  : 'Quai — choisis un élément'
-                : 'Chargement terminé'}
-            </span>
-          </div>
-          <div className="magtris-quai-row">
-            <Technicians side="left" />
-            <div className="magtris-quai-list">
-              {quai.map((element, index) => (
-                <button
-                  key={element.uid}
-                  type="button"
-                  className={`magtris-quai-item ${
-                    carry && carry.index === index ? `is-arriving from-${carry.side}` : ''
-                  }`}
-                  onClick={() => chooseFromQuai(index)}
-                  disabled={!running || Boolean(piece)}
-                  aria-label={`Charger ${element.label}`}
-                >
-                  <QuaiPreview piece={element} />
-                  {carry && carry.index === index && <Porter />}
-                </button>
-              ))}
+        <div className="magtris-quai-wrap">
+          <div
+            className={`magtris-quai ${piece ? 'is-busy' : ''} ${running || paused ? '' : 'is-done'}`}
+          >
+            <div className="magtris-quai-row">
+              <Technicians side="left" state={techState.left} />
+              <div className="magtris-quai-list">
+                {quai.map((element, index) => (
+                  <button
+                    key={element.uid}
+                    type="button"
+                    className={`magtris-quai-item ${
+                      quaiHidden.includes(element.uid) ? 'is-pending' : ''
+                    } ${carry && carry.index === index ? `is-arriving from-${carry.side}` : ''}`}
+                    onClick={() => chooseFromQuai(index)}
+                    disabled={!running || Boolean(piece) || quaiAnimating}
+                    aria-label={`Charger ${element.label}`}
+                  >
+                    <QuaiPreview piece={element} />
+                    {carry && carry.index === index && carry.side === 'front' && (
+                      <Porter look={WORKER_LOOKS.ama} />
+                    )}
+                  </button>
+                ))}
+              </div>
+              <Technicians side="right" state={techState.right} />
             </div>
-            <Technicians side="right" />
           </div>
+          {crewReply && (
+            <div
+              className={`magtris-bubble magtris-bubble--crew is-${crewReply.side}`}
+              role="status"
+            >
+              {crewReply.text}
+            </div>
+          )}
         </div>
 
         {running && piece && (

@@ -177,6 +177,11 @@ export function registerVehicleMethods(ApiClient) {
       return this.request('/garages');
     },
 
+    // Chauffeurs (route de compatibilité, retourne [] côté API)
+    async getDrivers() {
+      return this.request('/drivers');
+    },
+
     // Trip Details (détails de trajet)
     async getTripDetails(reservationId) {
       if (!this._tripDetailsCache) this._tripDetailsCache = new Map();

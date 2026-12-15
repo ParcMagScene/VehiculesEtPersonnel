@@ -7,6 +7,7 @@ import {
   FileText,
   Gamepad2,
   Map,
+  Music,
   Package,
   ShoppingCart,
   Truck,
@@ -91,6 +92,10 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInv
         >
           <Map size={28} />
           <span>Plan</span>
+        </Button>
+        <Button type="button" className="home-grid-item sonos" onClick={() => onNavigate('sonos')}>
+          <Music size={28} />
+          <span>Sonos</span>
         </Button>
         {isAdmin && (
           <Button

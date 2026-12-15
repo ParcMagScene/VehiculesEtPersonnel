@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Mail,
   Phone,
+  Plus,
   Shield,
   Star,
   Truck,
@@ -25,12 +26,26 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { Avatar, Button, SegmentedControl, Skeleton } from '@/design-system';
+import {
+  Avatar,
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  SegmentedControl,
+  Select,
+  Skeleton,
+  Textarea,
+} from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
+import usePersonalActionGuard from '../../hooks/usePersonalActionGuard';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import api from '../../utils/api';
+import PersonalActionDialog from '../auth/PersonalActionDialog';
 import { formatPhoneDisplay } from '../PhoneInput';
 import MobileLocationButton from './MobileLocationButton';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
@@ -57,6 +72,16 @@ const TASK_SOURCE_COLORS = {
   google_event: ACCENT_COLORS.cyan,
 };
 
+const UNAVAILABILITY_TYPES = [
+  { value: 'absence', label: 'Absence' },
+  { value: 'unavailable', label: 'Indisponible' },
+  { value: 'formation', label: 'Formation' },
+  { value: 'entreprise', label: 'Entreprise' },
+  { value: 'workshop', label: 'Workshop' },
+  { value: 'examen', label: 'Examen' },
+  { value: 'rdv', label: 'RDV' },
+];
+
 function MobilePersonnel({ currentUser }) {
   const [persons, setPersons] = useState([]);
   const [planning, setPlanning] = useState({
@@ -70,9 +95,21 @@ function MobilePersonnel({ currentUser }) {
   const [currentDate, setCurrentDate] = useState(startOfDay(new Date()));
   const [myPersonId, setMyPersonId] = useState(null);
   const [scope, setScope] = useState('me'); // 'me' | 'team' (admin)
+  const [unavailOpen, setUnavailOpen] = useState(false);
+  const [unavailSaving, setUnavailSaving] = useState(false);
+  const [unavailError, setUnavailError] = useState('');
+  const [unavailForm, setUnavailForm] = useState({
+    startDate: '',
+    endDate: '',
+    startPeriod: 'AM',
+    endPeriod: 'PM',
+    type: 'absence',
+    reason: '',
+  });
 
   const isAdmin = currentUser?.isAdmin === true || currentUser?.role === 'admin';
   const showMine = !isAdmin || scope === 'me';
+  const guard = usePersonalActionGuard();
 
   // Personnes permanentes actives uniquement
   const permanentPersons = useMemo(
@@ -201,6 +238,64 @@ function MobilePersonnel({ currentUser }) {
   const navigate = (dir) => {
     const delta = viewMode === 'day' ? 1 : 7;
     setCurrentDate((prev) => addDays(prev, dir * delta));
+  };
+
+  const openUnavailabilityForm = () => {
+    const day = format(currentDate, 'yyyy-MM-dd');
+    setUnavailForm({
+      startDate: day,
+      endDate: day,
+      startPeriod: 'AM',
+      endPeriod: 'PM',
+      type: 'absence',
+      reason: '',
+    });
+    setUnavailError('');
+    setUnavailOpen(true);
+  };
+
+  const handleSaveUnavailability = async () => {
+    if (!myPersonId) return;
+    const { startDate, endDate, startPeriod, endPeriod, type, reason } = unavailForm;
+    if (!startDate || !endDate) {
+      setUnavailError('Choisissez une date de début et une date de fin.');
+      return;
+    }
+    if (endDate < startDate) {
+      setUnavailError('La date de fin doit être après la date de début.');
+      return;
+    }
+    setUnavailError('');
+    setUnavailSaving(true);
+    const payload = {
+      person_id: myPersonId,
+      start_date: startDate,
+      end_date: endDate,
+      start_period: startPeriod,
+      end_period: endPeriod,
+      type,
+      reason: reason.trim() || null,
+      source: 'personal',
+    };
+    try {
+      await guard.run({
+        actionType: 'declare_unavailability',
+        payload,
+        defaultPersonId: myPersonId,
+        actionLabel: 'Déclarer mon indisponibilité',
+        description: 'Confirmez votre identité pour déclarer cette indisponibilité.',
+        direct: () => api.createAvailability(payload),
+        onSuccess: () => {
+          setUnavailOpen(false);
+          setUnavailForm((prev) => ({ ...prev, reason: '' }));
+          loadData();
+        },
+      });
+    } catch (err) {
+      setUnavailError(err?.message || "Erreur lors de l'enregistrement de l'indisponibilité");
+    } finally {
+      setUnavailSaving(false);
+    }
   };
 
   // Vue détail personne
@@ -411,6 +506,17 @@ function MobilePersonnel({ currentUser }) {
                   <div className="mpers-my-name">{fullName}</div>
                 </div>
 
+                <div className="mpers-my-actions">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="mpers-add-unavail-btn"
+                    onClick={openUnavailabilityForm}
+                  >
+                    <Plus size={16} /> Déclarer une indisponibilité
+                  </Button>
+                </div>
+
                 {/* Statut du jour */}
                 {isUnavailable ? (
                   <div className="mpers-my-section">
@@ -516,6 +622,17 @@ function MobilePersonnel({ currentUser }) {
                   <Avatar name={fullName} size={48} />
                 )}
                 <div className="mpers-my-name">{fullName}</div>
+              </div>
+
+              <div className="mpers-my-actions">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="mpers-add-unavail-btn"
+                  onClick={openUnavailabilityForm}
+                >
+                  <Plus size={16} /> Déclarer une indisponibilité
+                </Button>
               </div>
 
               <div className="mpers-my-week-grid">
@@ -820,6 +937,130 @@ function MobilePersonnel({ currentUser }) {
           </div>
         </div>
       )}
+
+      <Modal
+        open={unavailOpen}
+        onClose={() => {
+          if (!unavailSaving) setUnavailOpen(false);
+        }}
+        size="sm"
+      >
+        <ModalHeader
+          icon={<Calendar size={18} />}
+          onClose={() => {
+            if (!unavailSaving) setUnavailOpen(false);
+          }}
+        >
+          Déclarer une indisponibilité
+        </ModalHeader>
+        <ModalBody>
+          <div className="mpers-unavail-form">
+            {unavailError && (
+              <p className="mpers-form-error" role="alert">
+                {unavailError}
+              </p>
+            )}
+            <div className="mpers-form-row">
+              <label htmlFor="mpers-unavail-start">Du</label>
+              <Input
+                id="mpers-unavail-start"
+                size="md"
+                type="date"
+                value={unavailForm.startDate}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setUnavailForm((prev) => ({
+                    ...prev,
+                    startDate: value,
+                    endDate: !prev.endDate || prev.endDate < value ? value : prev.endDate,
+                  }));
+                }}
+              />
+            </div>
+            <div className="mpers-form-row">
+              <label htmlFor="mpers-unavail-end">Au</label>
+              <Input
+                id="mpers-unavail-end"
+                size="md"
+                type="date"
+                value={unavailForm.endDate}
+                min={unavailForm.startDate || undefined}
+                onChange={(e) => setUnavailForm((prev) => ({ ...prev, endDate: e.target.value }))}
+              />
+            </div>
+            <div className="mpers-form-row mpers-form-row-split">
+              <div>
+                <label htmlFor="mpers-unavail-start-period">Début</label>
+                <Select
+                  id="mpers-unavail-start-period"
+                  size="md"
+                  value={unavailForm.startPeriod}
+                  onChange={(e) =>
+                    setUnavailForm((prev) => ({ ...prev, startPeriod: e.target.value }))
+                  }
+                >
+                  <option value="AM">Matin</option>
+                  <option value="PM">Après-midi</option>
+                </Select>
+              </div>
+              <div>
+                <label htmlFor="mpers-unavail-end-period">Fin</label>
+                <Select
+                  id="mpers-unavail-end-period"
+                  size="md"
+                  value={unavailForm.endPeriod}
+                  onChange={(e) =>
+                    setUnavailForm((prev) => ({ ...prev, endPeriod: e.target.value }))
+                  }
+                >
+                  <option value="AM">Matin</option>
+                  <option value="PM">Après-midi</option>
+                </Select>
+              </div>
+            </div>
+            <div className="mpers-form-row">
+              <label htmlFor="mpers-unavail-type">Motif</label>
+              <Select
+                id="mpers-unavail-type"
+                size="md"
+                value={unavailForm.type}
+                onChange={(e) => setUnavailForm((prev) => ({ ...prev, type: e.target.value }))}
+              >
+                {UNAVAILABILITY_TYPES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="mpers-form-row">
+              <label htmlFor="mpers-unavail-reason">Précisions (facultatif)</label>
+              <Textarea
+                id="mpers-unavail-reason"
+                size="md"
+                rows={3}
+                value={unavailForm.reason}
+                placeholder="Ex. rendez-vous médical, formation…"
+                onChange={(e) => setUnavailForm((prev) => ({ ...prev, reason: e.target.value }))}
+              />
+            </div>
+          </div>
+        </ModalBody>
+        <ModalFooter align="end">
+          <Button variant="ghost" disabled={unavailSaving} onClick={() => setUnavailOpen(false)}>
+            Annuler
+          </Button>
+          <Button variant="primary" loading={unavailSaving} onClick={handleSaveUnavailability}>
+            Enregistrer
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      <PersonalActionDialog
+        personnel={persons}
+        title="Déclarer une indisponibilité"
+        {...guard.dialogProps}
+      />
     </div>
   );
 }

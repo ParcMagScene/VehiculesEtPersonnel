@@ -967,3 +967,55 @@
 .mpers-toolbar > * {
   flex: 1 1 140px;
 }
+
+/* Bouton de déclaration d'indisponibilité */
+.mpers-my-actions {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-4);
+}
+.mpers-add-unavail-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Formulaire d'indisponibilité */
+.mpers-unavail-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.mpers-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mpers-form-row label {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--theme-text-secondary);
+}
+.mpers-form-row-split {
+  flex-direction: row;
+  gap: var(--space-3);
+}
+.mpers-form-row-split > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mpers-form-error {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--theme-danger-bg, rgba(239, 68, 68, 0.1));
+  color: var(--theme-danger);
+  font-size: var(--font-sm);
+}
+
+.mpers-nav-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}

@@ -1790,7 +1790,7 @@ function MagtrisGame({ currentUser, onBack }) {
                     {item.levelLabel} · {item.target} lignes à charger
                   </span>
                   <span>
-                    Vous : {item.myRows} · {item.opponentName} : {item.theirRows}
+                    Vous : {item.myRows} · Adversaire : {item.theirRows}
                   </span>
                   <span>{formatDay(item.playedAt)}</span>
                 </div>

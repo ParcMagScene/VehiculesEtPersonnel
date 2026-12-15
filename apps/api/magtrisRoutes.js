@@ -11,11 +11,11 @@ import logger from './logger.js';
 
 /** Véhicules jouables. Doit rester aligné avec apps/web/src/utils/magtris.js. */
 export const MAGTRIS_LEVELS = [
-  { id: 'vl', label: 'VL', target: 6 },
-  { id: 'vl17', label: 'VL 17 m³', target: 8 },
-  { id: 'vl20', label: 'VL 20 m³', target: 10 },
-  { id: 'porteur', label: 'Porteur 19T', target: 12 },
-  { id: 'semi', label: 'Semi-remorque', target: 14 },
+  { id: 'vl', label: 'VL', target: 6, timeLimit: 150, cols: 6, rows: 10 },
+  { id: 'vl17', label: 'VL 17 m³', target: 8, timeLimit: 165, cols: 7, rows: 12 },
+  { id: 'vl20', label: 'VL 20 m³', target: 10, timeLimit: 175, cols: 8, rows: 12 },
+  { id: 'porteur', label: 'Porteur 19T', target: 12, timeLimit: 190, cols: 9, rows: 14 },
+  { id: 'semi', label: 'Semi-remorque', target: 14, timeLimit: 200, cols: 10, rows: 16 },
 ];
 
 const LEVEL_MAP = new Map(MAGTRIS_LEVELS.map((level) => [level.id, level]));
@@ -26,16 +26,33 @@ const levelOf = (id) => LEVEL_MAP.get(String(id || '')) || null;
 export const INVITE_TTL_MS = 5 * 60 * 1000;
 const INVITE_TTL_MINUTES = INVITE_TTL_MS / 60000;
 
+/** Un duel en cours sans aucune activite depuis 30 minutes est abandonne. */
+export const MATCH_TTL_MS = 30 * 60 * 1000;
+const MATCH_TTL_MINUTES = MATCH_TTL_MS / 60000;
+
+/** Duree minimale (ms) par ligne pour accepter une progression en duel. */
+export const MIN_DUEL_MS_PER_ROW = 1000;
+
+/** Bonus maximal d'ecrasement : jusqu'a 100 % du score (aligner sur le web). */
+const MAX_CRUSH_BONUS_PERCENT = 100;
+
+/** Score maximal theorique d'un vehicule, bonus d'ecrasement compris. */
+const maxScoreForLevel = (level) =>
+  Math.round(
+    (level.cols * level.rows * 5 + level.rows * 100) * (1 + MAX_CRUSH_BONUS_PERCENT / 100),
+  );
+
+/** Entier JSON dans un intervalle ferme, ou null si la valeur est invalide. */
+const parseBoundedInt = (value, min, max) => {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < min || number > max) return null;
+  return number;
+};
+
 /** Date SQLite (« 2026-12-14 08:00:00 », UTC) → millisecondes. */
 const sqliteToMs = (value) => {
   const ms = Date.parse(String(value || '').replace(' ', 'T') + 'Z');
   return Number.isFinite(ms) ? ms : Date.now();
-};
-
-const toInt = (value, max) => {
-  const number = Number.parseInt(value, 10);
-  if (!Number.isFinite(number) || number < 0) return 0;
-  return Math.min(number, max);
 };
 
 const userName = (userId) => {
@@ -69,6 +86,7 @@ function playerState(userId) {
 function matchView(match) {
   if (!match) return null;
   const level = levelOf(match.level);
+  const deadlineMs = match.deadline_at ? sqliteToMs(match.deadline_at) : null;
   return {
     id: match.id,
     level: match.level,
@@ -82,6 +100,12 @@ function matchView(match) {
     hostRows: match.host_rows,
     guestRows: match.guest_rows,
     winnerId: match.winner_id,
+    startedAt: match.started_at ? new Date(sqliteToMs(match.started_at)).toISOString() : null,
+    deadlineAt: deadlineMs === null ? null : new Date(deadlineMs).toISOString(),
+    remainingMs:
+      match.status === 'playing' && deadlineMs !== null
+        ? Math.max(0, deadlineMs - Date.now())
+        : null,
     updatedAt: match.updated_at,
     // Une invitation non acceptée expire : l'UI affiche le temps restant.
     expiresAt:
@@ -91,15 +115,38 @@ function matchView(match) {
   };
 }
 
-/** Passe en « expired » les invitations non acceptées depuis trop longtemps. */
-function expireOldInvites() {
-  const info = db
+/**
+ * Expire les invitations non acceptées, ferme les duels arrivés à
+ * l'échéance et ceux laissés sans activité : les joueurs ne restent
+ * pas bloqués.
+ */
+function expireOldMatches() {
+  const invites = db
     .prepare(
       `UPDATE magtris_matches SET status = 'expired', updated_at = CURRENT_TIMESTAMP
        WHERE status = 'pending' AND created_at <= datetime('now', ?)`,
     )
     .run(`-${INVITE_TTL_MINUTES} minutes`);
-  if (info.changes > 0) logger.info(`🎮 Magtris : ${info.changes} invitation(s) expirée(s)`);
+  const timedOut = db
+    .prepare(
+      `UPDATE magtris_matches SET status = 'finished', winner_id = NULL,
+              updated_at = CURRENT_TIMESTAMP
+       WHERE status = 'playing' AND deadline_at IS NOT NULL
+         AND deadline_at <= CURRENT_TIMESTAMP`,
+    )
+    .run();
+  const abandoned = db
+    .prepare(
+      `UPDATE magtris_matches SET status = 'finished', winner_id = NULL,
+              updated_at = CURRENT_TIMESTAMP
+       WHERE status = 'playing' AND updated_at <= datetime('now', ?)`,
+    )
+    .run(`-${MATCH_TTL_MINUTES} minutes`);
+  if (invites.changes > 0 || timedOut.changes > 0 || abandoned.changes > 0) {
+    logger.info(
+      `🎮 Magtris : ${invites.changes} invitation(s) expirée(s), ${timedOut.changes} duel(s) arrivé(s) à échéance, ${abandoned.changes} duel(s) abandonné(s)`,
+    );
+  }
 }
 
 /** Reglages par defaut du jeu. */
@@ -207,13 +254,17 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     writeSettings(settings);
     res.json({ settings });
   });
-  // ─── Remise à zéro des scores et classements (administrateurs) ───
+  // ─── Remise à zéro des scores, duels et classements (administrateurs) ───
   app.post('/api/magtris/reset', authenticateToken, requireAdmin, (req, res) => {
-    const info = db.prepare('DELETE FROM magtris_scores').run();
+    const reset = db.transaction(() => ({
+      scores: db.prepare('DELETE FROM magtris_scores').run().changes,
+      matches: db.prepare('DELETE FROM magtris_matches').run().changes,
+    }));
+    const { scores, matches } = reset();
     logger.info(
-      `🎮 Magtris : remise à zéro des scores par ${req.user?.id} (${info.changes} supprimé(s))`,
+      `🎮 Magtris : remise à zéro par ${req.user?.id} (${scores} score(s), ${matches} duel(s) supprimé(s))`,
     );
-    res.json({ ok: true, deleted: info.changes });
+    res.json({ ok: true, deleted: scores, deletedMatches: matches });
   });
 
   // ─── État du joueur : scores, véhicules terminés, déblocage ───
@@ -239,11 +290,17 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     const level = levelOf(req.body?.level);
     if (!level) return res.status(400).json({ error: 'Véhicule inconnu' });
 
-    const score = toInt(req.body?.score, 999999);
-    const rowsLoaded = toInt(req.body?.rowsLoaded, level.target);
-    const completed = Boolean(req.body?.completed) && rowsLoaded >= level.target;
+    const maxScore = maxScoreForLevel(level);
+    const score = parseBoundedInt(req.body?.score ?? 0, 0, maxScore);
+    if (score === null) return res.status(400).json({ error: 'Score incohérent' });
+
+    const rawRows = parseBoundedInt(req.body?.rowsLoaded ?? 0, 0, level.rows);
+    if (rawRows === null) return res.status(400).json({ error: 'Progression incohérente' });
+    const rowsLoaded = Math.min(rawRows, level.target);
+    const completed = Boolean(req.body?.completed) && rawRows >= level.target;
     const mode = req.body?.mode === 'battle' ? 'battle' : 'solo';
-    const durationMs = toInt(req.body?.durationMs, 24 * 3600 * 1000);
+    const rawDuration = parseBoundedInt(req.body?.durationMs ?? 0, 0, 24 * 3600 * 1000);
+    const durationMs = rawDuration === null ? 0 : rawDuration;
 
     db.prepare(
       'INSERT INTO magtris_scores (user_id, level, score, rows_loaded, completed, mode, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -269,7 +326,13 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
           `SELECT s.score, s.rows_loaded AS rowsLoaded, s.created_at AS createdAt,
                   s.user_id AS userId, COALESCE(NULLIF(u.name, ''), u.email, 'Utilisateur') AS name
            FROM magtris_scores s LEFT JOIN users u ON u.id = s.user_id
-           WHERE s.level = ? AND s.mode = ? ORDER BY s.score DESC, s.id ASC LIMIT 5`,
+           WHERE s.level = ? AND s.mode = ?
+             AND s.id = (
+               SELECT s2.id FROM magtris_scores s2
+               WHERE s2.level = s.level AND s2.mode = s.mode AND s2.user_id = s.user_id
+               ORDER BY s2.score DESC, s2.id ASC LIMIT 1
+             )
+           ORDER BY s.score DESC, s.id ASC LIMIT 5`,
         )
         .all(level.id, mode);
     });
@@ -289,7 +352,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Invitations reçues : badge et notification ───
   app.get('/api/magtris/inbox', authenticateToken, requireGameAccess, (req, res) => {
-    expireOldInvites();
+    expireOldMatches();
     const rows = db
       .prepare(
         `SELECT * FROM magtris_matches
@@ -313,7 +376,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Créer un duel ───
   app.post('/api/magtris/matches', authenticateToken, requireGameAccess, (req, res) => {
-    expireOldInvites();
+    expireOldMatches();
     const level = levelOf(req.body?.level);
     const opponentId = Number.parseInt(req.body?.opponentId, 10);
     if (!level) return res.status(400).json({ error: 'Véhicule inconnu' });
@@ -347,7 +410,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Duels en attente ou en cours pour moi ───
   app.get('/api/magtris/matches', authenticateToken, requireGameAccess, (req, res) => {
-    expireOldInvites();
+    expireOldMatches();
     const rows = db
       .prepare(
         `SELECT * FROM magtris_matches
@@ -360,7 +423,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Accepter l'invitation ───
   app.post('/api/magtris/matches/:id/accept', authenticateToken, requireGameAccess, (req, res) => {
-    expireOldInvites();
+    expireOldMatches();
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
     if (!match) return res.status(404).json({ error: 'Duel introuvable' });
     if (match.status === 'expired') return res.status(409).json({ error: 'Invitation expirée' });
@@ -370,9 +433,18 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     const isHost = match.host_id === req.user.id;
     if (!isGuest && !isHost) return res.status(403).json({ error: 'Duel réservé aux joueurs' });
 
+    const level = levelOf(match.level);
+    const extra = Number.parseInt(readSettings().options.extraSeconds, 10);
+    const seconds = Math.max(
+      30,
+      (level ? level.timeLimit : 150) + (Number.isFinite(extra) ? extra : 0),
+    );
     db.prepare(
-      "UPDATE magtris_matches SET status = 'playing', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-    ).run(match.id);
+      `UPDATE magtris_matches
+       SET status = 'playing', started_at = CURRENT_TIMESTAMP,
+           deadline_at = datetime('now', ?), updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+    ).run(`+${seconds} seconds`, match.id);
     res.json({
       match: matchView(db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(match.id)),
     });
@@ -384,6 +456,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
     authenticateToken,
     requireGameAccess,
     (req, res) => {
+      expireOldMatches();
       const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
       if (!match) return res.status(404).json({ error: 'Duel introuvable' });
       if (match.status !== 'playing') return res.status(409).json({ error: 'Duel non lancé' });
@@ -393,8 +466,23 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
       if (!isHost && !isGuest) return res.status(403).json({ error: 'Duel réservé aux joueurs' });
 
       const level = levelOf(match.level);
-      const rows = toInt(req.body?.rowsLoaded, level ? level.target : 0);
-      const done = Boolean(level) && rows >= level.target;
+      if (!level) return res.status(409).json({ error: 'Véhicule inconnu' });
+      const rawRows = parseBoundedInt(req.body?.rowsLoaded, 0, level.rows);
+      if (rawRows === null) return res.status(400).json({ error: 'Progression incohérente' });
+      const rows = Math.min(rawRows, level.target);
+
+      // Le serveur borne la progression au temps de jeu écoulé.
+      const startedMs = match.started_at ? sqliteToMs(match.started_at) : null;
+      const elapsedMs =
+        startedMs === null ? Number.POSITIVE_INFINITY : Math.max(0, Date.now() - startedMs);
+      const maxRows =
+        elapsedMs === Number.POSITIVE_INFINITY
+          ? level.target
+          : Math.max(1, Math.floor(elapsedMs / MIN_DUEL_MS_PER_ROW));
+      if (rows > Math.min(level.target, maxRows)) {
+        return res.status(400).json({ error: 'Progression trop rapide' });
+      }
+      const done = rows >= level.target;
 
       if (isHost) {
         db.prepare(
@@ -408,7 +496,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
       if (done) {
         db.prepare(
-          "UPDATE magtris_matches SET status = 'finished', winner_id = ? WHERE id = ?",
+          "UPDATE magtris_matches SET status = 'finished', winner_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
         ).run(req.user.id, match.id);
         logger.info(`🏁 Magtris : duel ${match.id} gagné par ${req.user.id}`);
       }
@@ -421,6 +509,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Historique des duels terminés ───
   app.get('/api/magtris/matches/history', authenticateToken, requireGameAccess, (req, res) => {
+    expireOldMatches();
     const rows = db
       .prepare(
         `SELECT * FROM magtris_matches
@@ -453,6 +542,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── État d'un duel (sondage) ───
   app.get('/api/magtris/matches/:id', authenticateToken, requireGameAccess, (req, res) => {
+    expireOldMatches();
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
     if (!match) return res.status(404).json({ error: 'Duel introuvable' });
     if (match.host_id !== req.user.id && match.guest_id !== req.user.id) {
@@ -463,6 +553,7 @@ export function setupMagtrisRoutes(app, authenticateToken, requireAdmin) {
 
   // ─── Annuler ou abandonner ───
   app.post('/api/magtris/matches/:id/cancel', authenticateToken, requireGameAccess, (req, res) => {
+    expireOldMatches();
     const match = db.prepare('SELECT * FROM magtris_matches WHERE id = ?').get(req.params.id);
     if (!match) return res.status(404).json({ error: 'Duel introuvable' });
     if (match.host_id !== req.user.id && match.guest_id !== req.user.id) {

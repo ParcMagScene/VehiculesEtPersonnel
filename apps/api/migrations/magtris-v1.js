@@ -35,12 +35,21 @@ export function runMagtrisMigrations(db) {
       host_rows INTEGER NOT NULL DEFAULT 0,
       guest_rows INTEGER NOT NULL DEFAULT 0,
       winner_id INTEGER,
+      started_at DATETIME,
+      deadline_at DATETIME,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
     db.exec(
       'CREATE INDEX IF NOT EXISTS idx_magtris_matches_status ON magtris_matches (status, guest_id)',
     );
+    const matchColumns = db.pragma('table_info(magtris_matches)').map((column) => column.name);
+    if (!matchColumns.includes('started_at')) {
+      db.exec('ALTER TABLE magtris_matches ADD COLUMN started_at DATETIME');
+    }
+    if (!matchColumns.includes('deadline_at')) {
+      db.exec('ALTER TABLE magtris_matches ADD COLUMN deadline_at DATETIME');
+    }
     // Reglages du jeu : une seule ligne, stockee en JSON.
     db.exec(`CREATE TABLE IF NOT EXISTS magtris_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),

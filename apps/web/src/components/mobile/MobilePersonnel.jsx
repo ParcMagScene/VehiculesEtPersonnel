@@ -57,7 +57,7 @@ const TASK_SOURCE_COLORS = {
   google_event: ACCENT_COLORS.cyan,
 };
 
-function MobilePersonnel({ onBack, currentUser }) {
+function MobilePersonnel({ currentUser }) {
   const [persons, setPersons] = useState([]);
   const [planning, setPlanning] = useState({
     missions: [],
@@ -69,8 +69,10 @@ function MobilePersonnel({ onBack, currentUser }) {
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'week'
   const [currentDate, setCurrentDate] = useState(startOfDay(new Date()));
   const [myPersonId, setMyPersonId] = useState(null);
+  const [scope, setScope] = useState('me'); // 'me' | 'team' (admin)
 
-  const isSimpleUser = currentUser && !currentUser.isAdmin;
+  const isAdmin = currentUser?.isAdmin === true || currentUser?.role === 'admin';
+  const showMine = !isAdmin || scope === 'me';
 
   // Personnes permanentes actives uniquement
   const permanentPersons = useMemo(
@@ -110,9 +112,9 @@ function MobilePersonnel({ onBack, currentUser }) {
       const persData = await api.getPersons();
       setPersons(persData);
 
-      // Pour un utilisateur simple, trouver son person_id
+      // Résoudre le lien user → fiche personnel pour tous les profils
       let personId = myPersonId;
-      if (isSimpleUser && !personId && currentUser?.id) {
+      if (!personId && currentUser?.id) {
         const myPerson = persData.find(
           (p) => p.userId == currentUser.id || p.user_id == currentUser.id,
         );
@@ -123,7 +125,13 @@ function MobilePersonnel({ onBack, currentUser }) {
       }
 
       const planParams = { startDate: startStr, endDate: endStr };
-      if (isSimpleUser && personId) planParams.personId = personId;
+      if (showMine) {
+        if (!personId) {
+          setPlanning({ missions: [], availabilities: [], taskAssignments: [] });
+          return;
+        }
+        planParams.personId = personId;
+      }
 
       const planData = await api.getPersonnelPlanning(planParams);
       setPlanning(planData);
@@ -132,7 +140,7 @@ function MobilePersonnel({ onBack, currentUser }) {
     } finally {
       setLoading(false);
     }
-  }, [dateRange, isSimpleUser, currentUser?.id, myPersonId]);
+  }, [dateRange, showMine, currentUser?.id, myPersonId]);
 
   useEffect(() => {
     loadData();
@@ -304,11 +312,18 @@ function MobilePersonnel({ onBack, currentUser }) {
   return (
     <div className="mobile-personnel" {...ptrProps}>
       <PullToRefreshIndicator indicator={ptrIndicator} />
-      <div className="mpers-header">
-        <Button variant="ghost" className="mpers-back" onClick={onBack} aria-label="Retour">
-          <ArrowLeft size={20} />
-        </Button>
-        <h2>{isSimpleUser ? 'Mon planning' : 'Personnel'}</h2>
+      <div className="mpers-toolbar">
+        {isAdmin && (
+          <SegmentedControl
+            label="Planning affiché"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'me', label: 'Mon planning' },
+              { value: 'team', label: 'Équipe' },
+            ]}
+          />
+        )}
         <SegmentedControl
           label="Vue du planning"
           value={viewMode}
@@ -354,7 +369,7 @@ function MobilePersonnel({ onBack, currentUser }) {
           <Skeleton width="50%" height={18} style={{ margin: '0 auto 16px' }} />
           <Skeleton count={5} width="100%" height={52} gap={8} style={{ borderRadius: 10 }} />
         </div>
-      ) : isSimpleUser ? (
+      ) : showMine ? (
         /* ═══ VUE UTILISATEUR SIMPLE — Mon planning ═══ */
         (() => {
           const myPerson = persons.find((p) => p.id === myPersonId);
@@ -363,6 +378,11 @@ function MobilePersonnel({ onBack, currentUser }) {
               <div className="mpers-empty-list">
                 <User size={40} />
                 <p>Aucun profil personnel associé à votre compte</p>
+                {isAdmin && (
+                  <Button variant="secondary" size="sm" onClick={() => setScope('team')}>
+                    Voir le planning de l'équipe
+                  </Button>
+                )}
               </div>
             );
           }

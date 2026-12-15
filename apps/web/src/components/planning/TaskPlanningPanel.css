@@ -3140,10 +3140,10 @@
     padding-left: 0;
   }
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-nom {
-    flex: 1 1 55%;
+    flex: 1 1 50%;
   }
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-client {
-    flex: 1 1 40%;
+    flex: 1 1 30%;
   }
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-vehicle {
     order: 1;
@@ -3160,15 +3160,18 @@
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-client {
     order: 6;
   }
-  /* Le placeholder devient le retour à la ligne, juste après l'heure :
-     l'en-tête garde les mêmes groupes que les lignes. */
+}
+
+/* Au-dessus de 480 px, le placeholder vide sert de retour à la ligne, juste
+   après l'heure : l'en-tête garde les groupes des lignes. Sa hauteur nulle crée
+   une rangée vide ; la marge négative annule l'espace qu'elle ajoute.
+   À 480 px et moins, « Heure » se retrouverait seule sur une rangée : l'en-tête
+   se replie alors tout seul, sans retour forcé. */
+@media (min-width: 481px) and (max-width: 900px) {
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-spacer {
-    flex: 0 0 100%;
-    width: 100%;
+    flex-basis: 100%;
     height: 0;
-    padding: 0;
-    border: 0;
-    order: 3;
     margin-bottom: calc(-1 * var(--space-1));
+    order: 3;
   }
 }

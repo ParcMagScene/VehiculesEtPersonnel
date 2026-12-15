@@ -51,7 +51,6 @@ const MobileMessaging = lazy(() => import('./MobileMessaging'));
 const MobileEquipment = lazy(() => import('./MobileEquipment'));
 const MobileEquipmentQR = lazy(() => import('./MobileEquipmentQR'));
 const MobileOrders = lazy(() => import('./MobileOrders'));
-const MobileLeaves = lazy(() => import('./MobileLeaves'));
 const MobileInventory = lazy(() => import('./MobileInventory'));
 const MobileLocation = lazy(() => import('./MobileLocation'));
 const MobileSonos = lazy(() => import('./MobileSonos'));
@@ -880,12 +879,6 @@ function MobileApp({ onSwitchToDesktop }) {
         {currentScreen === 'orders' && (
           <Suspense fallback={<MobileScreenFallback />}>
             <MobileOrders onBack={() => setCurrentScreen('home')} currentUser={currentUser} />
-          </Suspense>
-        )}
-
-        {currentScreen === 'leaves' && (
-          <Suspense fallback={<MobileScreenFallback />}>
-            <MobileLeaves currentUser={currentUser} onBack={() => setCurrentScreen('home')} />
           </Suspense>
         )}
 

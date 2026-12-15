@@ -8,7 +8,6 @@ import {
   Gamepad2,
   Map,
   Package,
-  Palmtree,
   ShoppingCart,
   Truck,
   Users,
@@ -85,14 +84,6 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInv
             <span>Commandes</span>
           </Button>
         )}
-        <Button
-          type="button"
-          className="home-grid-item leaves"
-          onClick={() => onNavigate('leaves')}
-        >
-          <Palmtree size={28} />
-          <span>Congés</span>
-        </Button>
         <Button
           type="button"
           className="home-grid-item location"

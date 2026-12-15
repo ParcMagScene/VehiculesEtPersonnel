@@ -132,11 +132,11 @@ describe('useMobileRouter', () => {
     expect(result.current.currentScreen).toBe('home');
 
     act(() => {
-      window.location.hash = '#/mobile/leaves';
+      window.location.hash = '#/mobile/tasks';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
 
-    expect(result.current.currentScreen).toBe('leaves');
+    expect(result.current.currentScreen).toBe('tasks');
   });
 
   /* ─── Hash inconnu ─── */

@@ -127,7 +127,6 @@ export const MOBILE_ROUTES = {
   sav: '/mobile/sav',
   'equipment-qr': '/mobile/equipment-qr',
   orders: '/mobile/orders',
-  leaves: '/mobile/leaves',
   inventory: '/mobile/inventory',
   location: '/mobile/location',
   sonos: '/mobile/sonos',

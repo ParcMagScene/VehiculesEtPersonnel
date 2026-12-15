@@ -21,7 +21,6 @@ const SCREEN_TITLES = {
   sav: 'SAV',
   'equipment-qr': 'Fiche équipement',
   orders: 'Commandes',
-  leaves: 'Congés',
   inventory: 'Inventaire',
   location: 'Plan',
   sonos: 'Sonos',

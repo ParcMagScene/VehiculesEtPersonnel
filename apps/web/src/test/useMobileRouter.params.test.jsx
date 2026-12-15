@@ -88,11 +88,11 @@ describe('useMobileRouter — query params', () => {
   it('hashchange (back navigateur) met à jour les params', () => {
     const { result } = renderHook(() => useMobileRouter());
     act(() => {
-      window.location.hash = '#/mobile/leaves?view=admin&filter=pending';
+      window.location.hash = '#/mobile/tasks?date=2026-12-15';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(result.current.currentScreen).toBe('leaves');
-    expect(result.current.params).toEqual({ view: 'admin', filter: 'pending' });
+    expect(result.current.currentScreen).toBe('tasks');
+    expect(result.current.params).toEqual({ date: '2026-12-15' });
   });
 
   it('QR deep link conserve les params', () => {

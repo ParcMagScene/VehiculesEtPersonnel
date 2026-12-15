@@ -378,3 +378,56 @@
 .mobile-module-header-end {
   justify-content: flex-end;
 }
+
+/* Toolbar Équipements / SAV : contrôles design system sur mobile */
+.mobile-module-content .eq-toolbar-primary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0 var(--space-2);
+}
+
+.mobile-module-content .eq-toolbar-primary-actions > .ui-search-bar {
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: none;
+}
+
+.mobile-module-content .eq-toolbar-primary-actions > .eq-cascade-filter {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.mobile-module-content .eq-toolbar-primary-actions > .eq-zone-filter {
+  flex: 1 1 140px;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.mobile-module-content .eq-toolbar-primary-actions > .ui-btn--primary {
+  flex: 0 0 100%;
+  width: 100%;
+  justify-content: center;
+}
+
+.mobile-module-content .eq-table-name {
+  max-width: none;
+  width: 100%;
+}
+
+.mobile-module-content .eq-table-name-cell {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.mobile-module-content .eq-table-name-cell > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

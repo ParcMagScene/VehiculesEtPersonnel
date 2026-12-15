@@ -55,10 +55,18 @@ class ErrorBoundary extends React.Component {
 
       return (
         <div
+          className={[
+            'u-dyn-padding',
+            bg ? 'u-dyn-background' : '',
+            textColor ? 'u-dyn-color' : '',
+            (isInline ? '16px' : undefined) ? 'u-dyn-margin' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           style={{
-            padding: isInline ? '24px' : '40px',
-            background: bg,
-            color: textColor,
+            '--u-padding': isInline ? '24px' : '40px',
+            '--u-background': bg,
+            '--u-color': textColor,
             fontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
             fontSize: '14px',
             overflow: 'auto',
@@ -69,21 +77,27 @@ class ErrorBoundary extends React.Component {
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: isInline ? '12px' : undefined,
-            margin: isInline ? '16px' : undefined,
+            '--u-margin': isInline ? '16px' : undefined,
           }}
         >
           <h1 style={{ fontSize: isInline ? '18px' : '24px', marginBottom: '12px' }}>
             {moduleName ? `Erreur dans le module ${moduleName}` : 'Une erreur est survenue'}
           </h1>
-          <p style={{ color: mutedColor, marginBottom: '20px', textAlign: 'center' }}>
+          <p
+            className={mutedColor ? 'u-dyn-color' : undefined}
+            style={{ '--u-color': mutedColor, marginBottom: '20px', textAlign: 'center' }}
+          >
             L'application a rencontré un problème inattendu.
           </p>
           {isDev && (
             <>
               <pre
+                className={['u-dyn-padding', preBg ? 'u-dyn-background' : '']
+                  .filter(Boolean)
+                  .join(' ')}
                 style={{
-                  background: preBg,
-                  padding: '10px',
+                  '--u-background': preBg,
+                  '--u-padding': '10px',
                   overflow: 'auto',
                   maxWidth: '90%',
                   marginBottom: '10px',
@@ -94,9 +108,12 @@ class ErrorBoundary extends React.Component {
                 {this.state.error && this.state.error.toString()}
               </pre>
               <pre
+                className={['u-dyn-padding', preBg ? 'u-dyn-background' : '']
+                  .filter(Boolean)
+                  .join(' ')}
                 style={{
-                  background: preBg,
-                  padding: '10px',
+                  '--u-background': preBg,
+                  '--u-padding': '10px',
                   overflow: 'auto',
                   maxWidth: '90%',
                   fontSize: '11px',
@@ -108,6 +125,9 @@ class ErrorBoundary extends React.Component {
             </>
           )}
           <Button
+            className={['u-dyn-padding u-dyn-color u-dyn-border', btnBg ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
             variant="ghost"
             onClick={() =>
               isInline
@@ -116,10 +136,10 @@ class ErrorBoundary extends React.Component {
             }
             style={{
               marginTop: '20px',
-              padding: '10px 24px',
-              background: btnBg,
-              color: 'var(--theme-text-on-accent, white)',
-              border: 'none',
+              '--u-padding': '10px 24px',
+              '--u-background': btnBg,
+              '--u-color': 'var(--theme-text-on-accent, white)',
+              '--u-border': 'none',
               borderRadius: '8px',
               fontSize: '16px',
               cursor: 'pointer',

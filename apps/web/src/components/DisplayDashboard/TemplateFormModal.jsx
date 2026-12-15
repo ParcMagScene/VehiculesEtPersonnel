@@ -95,7 +95,7 @@ function TemplateFormModal({ template, onSave, onClose }) {
     } finally {
       setSaving(false);
     }
-  }, [form, template, toast, onSave]);
+  }, [form, template, toast, onSave, resetDirty]);
 
   return (
     <>

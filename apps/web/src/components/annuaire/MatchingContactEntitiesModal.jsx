@@ -137,57 +137,79 @@ export default function MatchingContactEntitiesModal({ onClose, onLinked }) {
             <table className="matching-table u-table-base">
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--border-color)' }}>
-                  <th style={{ width: 40, padding: '8px 4px' }}></th>
-                  <th style={{ padding: '8px 4px' }}>Contact</th>
-                  <th style={{ padding: '8px 4px' }}>Entité</th>
-                  <th style={{ padding: '8px 4px' }}>Critère</th>
-                  <th style={{ padding: '8px 4px' }}>Confiance</th>
+                  <th
+                    className="u-dyn-padding"
+                    style={{ width: 40, '--u-padding': '8px 4px' }}
+                  ></th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Contact
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Entité
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Critère
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Confiance
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {matches.map((m, idx) => (
                   <tr
+                    className={
+                      (selected.has(idx) ? 'var(--bg-accent-subtle)' : undefined)
+                        ? 'u-dyn-background'
+                        : undefined
+                    }
                     key={`${m.contact_id}-${m.entity_type}-${m.entity_id}`}
                     style={{
                       borderBottom: '1px solid var(--border-color)',
-                      background: selected.has(idx) ? 'var(--bg-accent-subtle)' : undefined,
+                      '--u-background': selected.has(idx) ? 'var(--bg-accent-subtle)' : undefined,
                       cursor: 'pointer',
                     }}
                     onClick={() => toggleSelection(idx)}
                   >
-                    <td style={{ padding: '6px 4px' }}>
+                    <td className="u-dyn-padding" style={{ '--u-padding': '6px 4px' }}>
                       <Checkbox checked={selected.has(idx)} onChange={() => toggleSelection(idx)} />
                     </td>
-                    <td style={{ padding: '6px 4px' }}>
+                    <td className="u-dyn-padding" style={{ '--u-padding': '6px 4px' }}>
                       <div style={{ fontWeight: 600 }}>
                         {[m.contact_prenom, m.contact_nom].filter(Boolean).join(' ') ||
                           m.contact_name}
                       </div>
                       {m.contact_email && (
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        <div
+                          className="u-dyn-color"
+                          style={{ fontSize: '0.8rem', '--u-color': 'var(--text-secondary)' }}
+                        >
                           {m.contact_email}
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '6px 4px' }}>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    <td className="u-dyn-padding" style={{ '--u-padding': '6px 4px' }}>
+                      <div
+                        className="u-dyn-color"
+                        style={{ fontSize: '0.82rem', '--u-color': 'var(--text-secondary)' }}
+                      >
                         {TYPE_LABELS[m.entity_type] || m.entity_type}
                       </div>
                       <div style={{ fontWeight: 600 }}>{m.entity_name}</div>
                     </td>
-                    <td style={{ padding: '6px 4px' }}>
+                    <td className="u-dyn-padding" style={{ '--u-padding': '6px 4px' }}>
                       <span
-                        className="matching-badge"
+                        className="matching-badge u-dyn-padding u-dyn-background u-dyn-color"
                         style={{
                           display: 'inline-block',
-                          padding: '2px 8px',
+                          '--u-padding': '2px 8px',
                           borderRadius: 12,
                           fontSize: '0.75rem',
-                          background:
+                          '--u-background':
                             m.match_reason === 'domain_exact'
                               ? 'var(--color-success-bg)'
                               : 'var(--color-info-bg)',
-                          color:
+                          '--u-color':
                             m.match_reason === 'domain_exact'
                               ? 'var(--color-success)'
                               : 'var(--color-info)',
@@ -196,7 +218,10 @@ export default function MatchingContactEntitiesModal({ onClose, onLinked }) {
                         {REASON_LABELS[m.match_reason] || m.match_reason}
                       </span>
                     </td>
-                    <td style={{ padding: '6px 4px', fontWeight: 600 }}>
+                    <td
+                      className="u-dyn-padding"
+                      style={{ '--u-padding': '6px 4px', fontWeight: 600 }}
+                    >
                       {Math.round(Number(m.confidence || 0) * 100)}%
                     </td>
                   </tr>

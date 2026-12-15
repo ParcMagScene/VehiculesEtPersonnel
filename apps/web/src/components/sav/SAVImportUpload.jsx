@@ -55,9 +55,11 @@ export default function SAVImportUpload({ onPreviewReady }) {
   };
 
   return (
-    <div style={{ padding: 16 }}>
-      <h3 style={{ margin: '0 0 12px 0' }}>Import SAV depuis LocMat</h3>
-      <p style={{ marginTop: 0, color: '#666', fontSize: 14 }}>
+    <div className="u-dyn-padding" style={{ '--u-padding': '16px' }}>
+      <h3 className="u-dyn-margin" style={{ '--u-margin': '0 0 12px 0' }}>
+        Import SAV depuis LocMat
+      </h3>
+      <p className="u-dyn-color" style={{ marginTop: 0, '--u-color': '#666', fontSize: 14 }}>
         Glissez-déposez un fichier .csv ou .txt exporté depuis LocMat, ou cliquez pour sélectionner.
         <br />
         Colonnes attendues (export tabulé ou séparé par ;/,) :{' '}
@@ -65,6 +67,7 @@ export default function SAVImportUpload({ onPreviewReady }) {
       </p>
 
       <div
+        className="u-dyn-border u-dyn-padding u-dyn-background"
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
@@ -73,22 +76,24 @@ export default function SAVImportUpload({ onPreviewReady }) {
         onDrop={onDrop}
         onClick={() => inputRef.current?.click()}
         style={{
-          border: '2px dashed ' + (dragOver ? '#3b82f6' : '#d1d5db'),
+          '--u-border': '2px dashed ' + (dragOver ? '#3b82f6' : '#d1d5db'),
           borderRadius: 8,
-          padding: 32,
+          '--u-padding': '32px',
           textAlign: 'center',
           cursor: 'pointer',
-          background: dragOver ? '#eff6ff' : '#f9fafb',
+          '--u-background': dragOver ? '#eff6ff' : '#f9fafb',
           transition: 'border-color 0.15s, background-color 0.15s',
         }}
       >
         <Upload size={32} color="#6b7280" style={{ marginBottom: 8 }} />
-        <div style={{ fontSize: 14, color: '#374151' }}>
+        <div className="u-dyn-color" style={{ fontSize: 14, '--u-color': '#374151' }}>
           {file ? (
             <>
               <FileText size={16} style={{ verticalAlign: 'middle' }} />{' '}
               <strong>{file.name}</strong>{' '}
-              <span style={{ color: '#9ca3af' }}>({Math.round(file.size / 1024)} Ko)</span>
+              <span className="u-dyn-color" style={{ '--u-color': '#9ca3af' }}>
+                ({Math.round(file.size / 1024)} Ko)
+              </span>
             </>
           ) : (
             'Cliquer ou glisser un export LocMat .csv ou .txt ici'
@@ -109,7 +114,10 @@ export default function SAVImportUpload({ onPreviewReady }) {
         </div>
       )}
 
-      <div style={{ marginTop: 16, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      <div
+        className="u-dyn-gap"
+        style={{ marginTop: 16, display: 'flex', '--u-gap': '8px', justifyContent: 'flex-end' }}
+      >
         <Button variant="primary" disabled={!file || loading} onClick={launchPreview}>
           {loading ? <Spinner size="sm" /> : 'Analyser le fichier'}
         </Button>

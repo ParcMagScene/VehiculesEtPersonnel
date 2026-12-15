@@ -46,8 +46,19 @@ export default function AffaireDashboard() {
           const meta = AFFAIRE_STATUS_MAP[status];
           if (!meta) return null;
           return (
-            <div key={status} className="ad-card" style={{ borderColor: meta.color }}>
-              <span className="ad-card-value" style={{ color: meta.color }}>
+            <div
+              key={status}
+              className={['ad-card', meta.color ? 'u-dyn-border-color' : '']
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-border-color': meta.color }}
+            >
+              <span
+                className={['ad-card-value', meta.color ? 'u-dyn-color' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ '--u-color': meta.color }}
+              >
                 {meta.emoji} {count}
               </span>
               <span className="ad-card-label">{meta.label}</span>
@@ -92,13 +103,23 @@ export default function AffaireDashboard() {
                 <div key={t.id} className="ad-transition-item">
                   <span className="ad-t-num">{t.numero_affaire}</span>
                   {from && (
-                    <span className="ad-t-badge" style={{ background: from.color, color: '#fff' }}>
+                    <span
+                      className={['ad-t-badge', 'u-dyn-color', from.color ? 'u-dyn-background' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': from.color, '--u-color': '#fff' }}
+                    >
                       {from.emoji}
                     </span>
                   )}
-                  <ArrowRight size={10} style={{ color: '#999' }} />
+                  <ArrowRight className="u-dyn-color" size={10} style={{ '--u-color': '#999' }} />
                   {to && (
-                    <span className="ad-t-badge" style={{ background: to.color, color: '#fff' }}>
+                    <span
+                      className={['ad-t-badge', 'u-dyn-color', to.color ? 'u-dyn-background' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': to.color, '--u-color': '#fff' }}
+                    >
                       {to.emoji}
                     </span>
                   )}

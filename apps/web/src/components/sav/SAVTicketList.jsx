@@ -91,14 +91,15 @@ export default function SAVTicketList({ onSelect, refreshKey = 0 }) {
         <div className="u-flex-1">
           <label className="u-font-xs u-text-secondary">Recherche</label>
           <Input
+            className="u-dyn-padding u-dyn-border"
             type="text"
             value={q}
             placeholder="Titre, SN, UID, code LocMat, équipement…"
             onChange={(e) => setQ(e.target.value)}
             style={{
               width: '100%',
-              padding: '6px 8px',
-              border: '1px solid #d1d5db',
+              '--u-padding': '6px 8px',
+              '--u-border': '1px solid #d1d5db',
               borderRadius: 4,
               fontSize: 13,
             }}
@@ -106,20 +107,24 @@ export default function SAVTicketList({ onSelect, refreshKey = 0 }) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div
+        className="u-dyn-gap"
+        style={{ display: 'flex', '--u-gap': '6px', flexWrap: 'wrap', marginBottom: 12 }}
+      >
         {STATUS_OPTIONS.map((o) => {
           const active = statuses.includes(o.value);
           return (
             <Button
+              className="u-dyn-padding u-dyn-border u-dyn-background u-dyn-color"
               type="button"
               key={o.value}
               onClick={() => toggleStatus(o.value)}
               style={{
-                padding: '4px 10px',
-                border: '1px solid ' + (active ? '#3b82f6' : '#e5e7eb'),
+                '--u-padding': '4px 10px',
+                '--u-border': '1px solid ' + (active ? '#3b82f6' : '#e5e7eb'),
                 borderRadius: 4,
-                background: active ? '#3b82f6' : '#fff',
-                color: active ? '#fff' : '#374151',
+                '--u-background': active ? '#3b82f6' : '#fff',
+                '--u-color': active ? '#fff' : '#374151',
                 cursor: 'pointer',
                 fontSize: 11,
                 fontWeight: 500,
@@ -177,10 +182,12 @@ export default function SAVTicketList({ onSelect, refreshKey = 0 }) {
                     setSelectedId(t.id);
                     onSelect?.(t.id);
                   }}
-                  className="u-cursor-pointer"
+                  className={['u-cursor-pointer', selectedId === t.id ? 'u-dyn-background' : '']
+                    .filter(Boolean)
+                    .join(' ')}
                   style={
                     selectedId === t.id
-                      ? { background: 'var(--theme-primary-soft, #eff6ff)' }
+                      ? { '--u-background': 'var(--theme-primary-soft, #eff6ff)' }
                       : undefined
                   }
                 >
@@ -192,10 +199,11 @@ export default function SAVTicketList({ onSelect, refreshKey = 0 }) {
                   <td style={td}>{t.serial_number || t.uid || '—'}</td>
                   <td style={td}>
                     <span
+                      className="u-dyn-padding u-dyn-background"
                       style={{
-                        padding: '2px 6px',
+                        '--u-padding': '2px 6px',
                         borderRadius: 4,
-                        background: '#f1f5f9',
+                        '--u-background': '#f1f5f9',
                         fontSize: 10,
                         fontWeight: 600,
                       }}

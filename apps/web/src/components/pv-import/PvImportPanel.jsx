@@ -128,7 +128,7 @@ export default function PvImportPanel({ open, onClose }) {
     } finally {
       setLoading(false);
     }
-  }, [filterStatus]);
+  }, [filterStatus, toast]);
 
   useEffect(() => {
     if (open) loadAll();
@@ -521,6 +521,7 @@ export default function PvImportPanel({ open, onClose }) {
                                 )
                               </span>
                               <select
+                                className="u-dyn-padding u-dyn-border"
                                 multiple
                                 size={Math.min(
                                   6,
@@ -539,9 +540,9 @@ export default function PvImportPanel({ open, onClose }) {
                                 style={{
                                   width: '100%',
                                   fontSize: 12,
-                                  padding: 4,
+                                  '--u-padding': '4px',
                                   borderRadius: 6,
-                                  border: '1px solid var(--theme-border)',
+                                  '--u-border': '1px solid var(--theme-border)',
                                 }}
                               >
                                 {/* Candidats détectés en priorité */}

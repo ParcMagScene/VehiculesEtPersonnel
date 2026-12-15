@@ -478,8 +478,17 @@ const MonEspacePanel = ({ currentUser, onClose }) => {
                               {leave.workingDays || leave.working_days} j
                             </span>
                             <span
-                              className="mep-status-badge"
-                              style={{ background: statusConf.bg, color: statusConf.color }}
+                              className={[
+                                'mep-status-badge',
+                                statusConf.bg ? 'u-dyn-background' : '',
+                                statusConf.color ? 'u-dyn-color' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              style={{
+                                '--u-background': statusConf.bg,
+                                '--u-color': statusConf.color,
+                              }}
                             >
                               {statusConf.label}
                             </span>

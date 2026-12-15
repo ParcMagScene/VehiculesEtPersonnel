@@ -53,7 +53,12 @@ export const LeaveAdminOverview = ({
                     {req.first_name || req.firstName} {req.last_name || req.lastName}
                   </div>
                   <div className="lt-pending-info">
-                    <span className="lt-pending-type" style={{ color: typeCfg.color }}>
+                    <span
+                      className={['lt-pending-type', typeCfg.color ? 'u-dyn-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-color': typeCfg.color }}
+                    >
                       {typeCfg.icon} {typeCfg.label}
                     </span>
                     <span className="lt-pending-dates">
@@ -104,7 +109,12 @@ export const LeaveAdminOverview = ({
                   <div className="lt-team-person">
                     {req.first_name || req.firstName} {req.last_name || req.lastName}
                   </div>
-                  <div className="lt-team-type" style={{ color: typeCfg.color }}>
+                  <div
+                    className={['lt-team-type', typeCfg.color ? 'u-dyn-color' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-color': typeCfg.color }}
+                  >
                     {typeCfg.icon} {typeCfg.label}
                   </div>
                   <div className="lt-team-dates">

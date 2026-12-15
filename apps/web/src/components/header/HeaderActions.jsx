@@ -236,16 +236,22 @@ const HeaderActions = ({
             <Settings size={18} />
             {currentUser?.isAdmin && pendingAccessRequests > 0 && (
               <span
-                className="u-absolute u-rounded-full u-flex-center u-font-bold"
+                className={[
+                  'u-absolute u-rounded-full u-flex-center u-font-bold',
+                  'u-dyn-color u-dyn-border',
+                  STATUS_COLORS.danger ? 'u-dyn-background' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 style={{
                   top: '-4px',
                   right: '-4px',
-                  background: STATUS_COLORS.danger,
-                  color: 'white',
+                  '--u-background': STATUS_COLORS.danger,
+                  '--u-color': 'white',
                   width: '20px',
                   height: '20px',
                   fontSize: '11px',
-                  border: '2px solid white',
+                  '--u-border': '2px solid white',
                   boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
                 }}
               >
@@ -262,15 +268,15 @@ const HeaderActions = ({
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 title={currentUser.name}
                 aria-label={`Menu utilisateur (${currentUser.name})`}
-                className="u-rounded-full u-flex-center u-cursor-pointer u-overflow-hidden"
+                className="u-rounded-full u-flex-center u-cursor-pointer u-overflow-hidden u-dyn-border u-dyn-padding u-dyn-background"
                 style={{
                   width: '40px',
                   height: '40px',
-                  border: '2px solid rgba(255, 255, 255, 0.3)',
+                  '--u-border': '2px solid rgba(255, 255, 255, 0.3)',
                   boxShadow: '0 2px 6px rgba(0, 0, 0, 0.2)',
                   transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
-                  padding: 0,
-                  background: 'transparent',
+                  '--u-padding': '0',
+                  '--u-background': 'transparent',
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = 'scale(1.1)';

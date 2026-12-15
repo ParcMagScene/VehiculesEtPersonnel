@@ -625,12 +625,21 @@ function EventTaskModal({
                     onClick={planned ? undefined : () => toggleStep(step.key)}
                   >
                     <div
-                      className={`etm-step-check ${s.enabled ? 'checked' : ''}`}
-                      style={s.enabled ? { background: step.color } : {}}
+                      className={[
+                        `etm-step-check ${s.enabled ? 'checked' : ''}`,
+                        s.enabled && step.color ? 'u-dyn-background' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={s.enabled ? { '--u-background': step.color } : {}}
                     >
                       {s.enabled && <Check size={12} />}
                     </div>
-                    <Icon size={16} style={{ color: step.color }} />
+                    <Icon
+                      className={step.color ? 'u-dyn-color' : undefined}
+                      size={16}
+                      style={{ '--u-color': step.color }}
+                    />
                     <span className="etm-step-label">{step.label}</span>
                     {planned && (
                       <span

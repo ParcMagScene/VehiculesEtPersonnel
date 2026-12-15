@@ -133,7 +133,12 @@ export default function AnnuaireGlobalSearchModal({ open, onClose }) {
             {view.groups.map((group) => (
               <section key={group.type} className="annuaire-gs-group">
                 <header className="annuaire-gs-group-header">
-                  <span className="annuaire-gs-dot" style={{ background: group.color }} />
+                  <span
+                    className={['annuaire-gs-dot', group.color ? 'u-dyn-background' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-background': group.color }}
+                  />
                   <h3>{group.label}</h3>
                   <span className="annuaire-gs-count">{group.items.length}</span>
                 </header>

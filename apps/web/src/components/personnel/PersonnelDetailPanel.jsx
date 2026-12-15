@@ -88,8 +88,13 @@ const LEAVE_APPROVAL_COLORS = {
 const PersonnelDetailContent = ({ person, positions = [], _skills = [], onRequestLeave }) => {
   if (!person || !person.id) {
     return (
-      <div className="pdp-section" style={{ textAlign: 'center', padding: '20px' }}>
-        <p style={{ color: 'var(--theme-text-muted)' }}>Aucune donnée à afficher</p>
+      <div
+        className="pdp-section u-dyn-padding"
+        style={{ textAlign: 'center', '--u-padding': '20px' }}
+      >
+        <p className="u-dyn-color" style={{ '--u-color': 'var(--theme-text-muted)' }}>
+          Aucune donnée à afficher
+        </p>
       </div>
     );
   }
@@ -313,10 +318,20 @@ const PersonnelAbsences = ({ personId, onRequestLeave }) => {
             return (
               <div key={a.id} className="pdp-absence-item" style={{ borderLeftColor: leaveColor }}>
                 <div className="pdp-absence-row">
-                  <span className="pdp-absence-type" style={{ color: leaveColor }}>
+                  <span
+                    className={['pdp-absence-type', leaveColor ? 'u-dyn-color' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-color': leaveColor }}
+                  >
                     {leaveLabel}
                   </span>
-                  <span className="pdp-absence-status" style={{ color: statusColor }}>
+                  <span
+                    className={['pdp-absence-status', statusColor ? 'u-dyn-color' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-color': statusColor }}
+                  >
                     {a.status === STATUS.PENDING && <Clock size={10} />}
                     {a.status === STATUS.APPROVED && <Check size={10} />}
                     {a.status === STATUS.REJECTED && <XCircle size={10} />}

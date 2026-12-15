@@ -833,14 +833,14 @@ export default function MailingPanel({ isOpen, onClose }) {
                   <h3>Configuration SMTP</h3>
 
                   <div
-                    className="mailing-form-group"
+                    className="mailing-form-group u-dyn-gap u-dyn-padding u-dyn-background"
                     style={{
                       display: 'flex',
-                      gap: 8,
+                      '--u-gap': '8px',
                       alignItems: 'center',
                       flexWrap: 'wrap',
-                      padding: '8px 12px',
-                      background: 'var(--theme-bg-subtle, rgba(0,0,0,0.03))',
+                      '--u-padding': '8px 12px',
+                      '--u-background': 'var(--theme-bg-subtle, rgba(0,0,0,0.03))',
                       borderRadius: 6,
                       marginBottom: 12,
                     }}
@@ -980,7 +980,10 @@ export default function MailingPanel({ isOpen, onClose }) {
                       className={`mailing-config-result ${configTestResult.success ? 'success' : 'error'}`}
                     >
                       {configTestResult.success ? <Check size={14} /> : <AlertTriangle size={14} />}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div
+                        className="u-dyn-gap"
+                        style={{ display: 'flex', flexDirection: 'column', '--u-gap': '4px' }}
+                      >
                         <span>
                           {configTestResult.code ? `[${configTestResult.code}] ` : ''}
                           {configTestResult.message}

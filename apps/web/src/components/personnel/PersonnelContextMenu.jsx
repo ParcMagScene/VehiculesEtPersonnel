@@ -143,7 +143,12 @@ const PersonnelContextMenu = ({ x, y, person, onSelect, onClose }) => {
             className="pp-context-menu-item"
             onClick={() => onSelect(item.type, person)}
           >
-            <span className="pp-context-menu-icon" style={{ color: item.color }}>
+            <span
+              className={['pp-context-menu-icon', item.color ? 'u-dyn-color' : '']
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-color': item.color }}
+            >
               <Icon size={16} />
             </span>
             <span className="pp-context-menu-label">{item.label}</span>
@@ -161,7 +166,7 @@ const PersonnelContextMenu = ({ x, y, person, onSelect, onClose }) => {
         className="pp-context-menu-item pp-context-menu-suivi"
         onClick={() => onSelect('suivi', person)}
       >
-        <span className="pp-context-menu-icon" style={{ color: '#38bdf8' }}>
+        <span className="pp-context-menu-icon u-dyn-color" style={{ '--u-color': '#38bdf8' }}>
           <ClipboardCheck size={16} />
         </span>
         <span className="pp-context-menu-label">Suivi du personnel</span>

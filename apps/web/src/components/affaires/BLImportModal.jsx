@@ -843,16 +843,27 @@ function BLImportModal({ onClose, onImported, defaultAffaireId, defaultAffaireTy
                       variant="ghost"
                       key={opt.value}
                       type="button"
-                      className={`bl-loc-type-btn ${affaireType === opt.value ? 'active' : ''}`}
+                      className={[
+                        `bl-loc-type-btn ${affaireType === opt.value ? 'active' : ''}`,
+                        (affaireType === opt.value ? opt.color : undefined)
+                          ? 'u-dyn-border-color'
+                          : '',
+                        (affaireType === opt.value ? `${opt.color}18` : undefined)
+                          ? 'u-dyn-background'
+                          : '',
+                        (affaireType === opt.value ? opt.color : undefined) ? 'u-dyn-color' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       onClick={() => {
                         setAffaireType(opt.value);
                         setAffaireTypeUserSet(true);
                       }}
                       style={{
                         '--type-color': opt.color,
-                        borderColor: affaireType === opt.value ? opt.color : undefined,
-                        background: affaireType === opt.value ? `${opt.color}18` : undefined,
-                        color: affaireType === opt.value ? opt.color : undefined,
+                        '--u-border-color': affaireType === opt.value ? opt.color : undefined,
+                        '--u-background': affaireType === opt.value ? `${opt.color}18` : undefined,
+                        '--u-color': affaireType === opt.value ? opt.color : undefined,
                       }}
                     >
                       {opt.icon} {opt.label}
@@ -869,7 +880,11 @@ function BLImportModal({ onClose, onImported, defaultAffaireId, defaultAffaireTy
                   return (
                     <div className="bl-loc-results">
                       <h4>
-                        <CheckCircle size={16} style={{ color: STATUS_COLORS.success }} />
+                        <CheckCircle
+                          className={STATUS_COLORS.success ? 'u-dyn-color' : undefined}
+                          size={16}
+                          style={{ '--u-color': STATUS_COLORS.success }}
+                        />
                         Données extraites
                         <span className="bl-loc-results-meta">
                           {parsedData.fieldsFound}/{parsedData.fieldsTotal} champs •{' '}
@@ -886,10 +901,17 @@ function BLImportModal({ onClose, onImported, defaultAffaireId, defaultAffaireTy
                           return (
                             <div key={field.key} className="bl-loc-parsed-field">
                               <span
-                                className="bl-loc-conf-dot"
+                                className={[
+                                  'bl-loc-conf-dot',
+                                  (conf ? CONF_COLORS[conf] : 'var(--theme-text-muted)')
+                                    ? 'u-dyn-color'
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
                                 title={conf ? `${CONF_LABELS[conf]} (${conf})` : 'Non détecté'}
                                 style={{
-                                  color: conf ? CONF_COLORS[conf] : 'var(--theme-text-muted)',
+                                  '--u-color': conf ? CONF_COLORS[conf] : 'var(--theme-text-muted)',
                                 }}
                               >
                                 ●
@@ -995,8 +1017,13 @@ function BLImportModal({ onClose, onImported, defaultAffaireId, defaultAffaireTy
                                                 style={{ cursor: 'help' }}
                                               >
                                                 <Link2
+                                                  className={
+                                                    STATUS_COLORS.success
+                                                      ? 'u-dyn-color'
+                                                      : undefined
+                                                  }
                                                   size={13}
-                                                  style={{ color: STATUS_COLORS.success }}
+                                                  style={{ '--u-color': STATUS_COLORS.success }}
                                                 />
                                               </span>
                                             ) : item.reference ? (
@@ -1052,8 +1079,11 @@ function BLImportModal({ onClose, onImported, defaultAffaireId, defaultAffaireTy
                                   <span className="bl-loc-col-match">
                                     {match ? (
                                       <Link2
+                                        className={
+                                          STATUS_COLORS.success ? 'u-dyn-color' : undefined
+                                        }
                                         size={13}
-                                        style={{ color: STATUS_COLORS.success }}
+                                        style={{ '--u-color': STATUS_COLORS.success }}
                                         title={`✅ ${match.name}`}
                                       />
                                     ) : null}
@@ -1116,10 +1146,16 @@ function BLImportModal({ onClose, onImported, defaultAffaireId, defaultAffaireTy
             )}
             {isWrongDocType && (
               <span
-                className="bl-loc-badge"
+                className={[
+                  'bl-loc-badge',
+                  'u-dyn-background',
+                  STATUS_COLORS.warning ? 'u-dyn-color' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 style={{
-                  background: 'rgba(245, 158, 11, 0.12)',
-                  color: STATUS_COLORS.warning,
+                  '--u-background': 'rgba(245, 158, 11, 0.12)',
+                  '--u-color': STATUS_COLORS.warning,
                 }}
               >
                 <AlertTriangle size={12} /> {getDocTypeLabel(docType)}

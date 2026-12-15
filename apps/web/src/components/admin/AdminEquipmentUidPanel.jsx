@@ -46,9 +46,13 @@ const STAT_STYLE = {
   minWidth: 120,
 };
 
-const STAT_NUMBER_STYLE = {
+const STAT_NUMBER_BASE_STYLE = {
   fontSize: '1.5rem',
   fontWeight: 700,
+};
+
+const STAT_NUMBER_STYLE = {
+  ...STAT_NUMBER_BASE_STYLE,
   color: 'var(--theme-text-primary)',
 };
 
@@ -189,15 +193,15 @@ export default function AdminEquipmentUidPanel({ apiOverride, flagOverride } = {
             <strong>Diagnostics UID equipement</strong>
             {isOk ? (
               <span
-                className="u-flex-center u-gap-1"
-                style={{ color: 'var(--theme-success, green)' }}
+                className="u-flex-center u-gap-1 u-dyn-color"
+                style={{ '--u-color': 'var(--theme-success, green)' }}
               >
                 <CheckCircle2 size={14} /> OK
               </span>
             ) : (
               <span
-                className="u-flex-center u-gap-1"
-                style={{ color: 'var(--theme-warning, orange)' }}
+                className="u-flex-center u-gap-1 u-dyn-color"
+                style={{ '--u-color': 'var(--theme-warning, orange)' }}
               >
                 <AlertTriangle size={14} /> A corriger
               </span>
@@ -219,9 +223,11 @@ export default function AdminEquipmentUidPanel({ apiOverride, flagOverride } = {
           </div>
           <div style={STAT_STYLE}>
             <span
+              className={report.equipmentWithoutUid > 0 ? 'u-dyn-color' : undefined}
               style={{
-                ...STAT_NUMBER_STYLE,
-                color: report.equipmentWithoutUid > 0 ? 'var(--theme-warning, orange)' : undefined,
+                ...STAT_NUMBER_BASE_STYLE,
+                '--u-color':
+                  report.equipmentWithoutUid > 0 ? 'var(--theme-warning, orange)' : undefined,
               }}
             >
               {report.equipmentWithoutUid}
@@ -235,14 +241,17 @@ export default function AdminEquipmentUidPanel({ apiOverride, flagOverride } = {
         </div>
 
         {report.verdict && (
-          <p className="u-mt-3" style={{ fontStyle: 'italic', color: 'var(--theme-text-muted)' }}>
+          <p
+            className="u-mt-3 u-dyn-color"
+            style={{ fontStyle: 'italic', '--u-color': 'var(--theme-text-muted)' }}
+          >
             Verdict : {report.verdict}
           </p>
         )}
       </div>
 
       <div style={CARD_STYLE}>
-        <h3 style={{ margin: '0 0 12px 0' }}>
+        <h3 className="u-dyn-margin" style={{ '--u-margin': '0 0 12px 0' }}>
           Doublons <code>serial_number</code> ({report.duplicateSerials.length})
         </h3>
         {report.duplicateSerials.length === 0 ? (
@@ -251,17 +260,35 @@ export default function AdminEquipmentUidPanel({ apiOverride, flagOverride } = {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                <th style={{ textAlign: 'left', padding: 6 }}>Serial</th>
-                <th style={{ textAlign: 'left', padding: 6 }}>Nombre</th>
-                <th style={{ textAlign: 'left', padding: 6 }}>Equipment IDs</th>
+                <th className="u-dyn-padding" style={{ textAlign: 'left', '--u-padding': '6px' }}>
+                  Serial
+                </th>
+                <th className="u-dyn-padding" style={{ textAlign: 'left', '--u-padding': '6px' }}>
+                  Nombre
+                </th>
+                <th className="u-dyn-padding" style={{ textAlign: 'left', '--u-padding': '6px' }}>
+                  Equipment IDs
+                </th>
               </tr>
             </thead>
             <tbody>
               {report.duplicateSerials.map((d) => (
                 <tr key={`serial-${d.serialNumber}`}>
-                  <td style={{ padding: 6, fontFamily: 'monospace' }}>{d.serialNumber}</td>
-                  <td style={{ padding: 6 }}>{d.count}</td>
-                  <td style={{ padding: 6, fontFamily: 'monospace' }}>{d.ids.join(', ')}</td>
+                  <td
+                    className="u-dyn-padding"
+                    style={{ fontFamily: 'monospace', '--u-padding': '6px' }}
+                  >
+                    {d.serialNumber}
+                  </td>
+                  <td className="u-dyn-padding" style={{ '--u-padding': '6px' }}>
+                    {d.count}
+                  </td>
+                  <td
+                    className="u-dyn-padding"
+                    style={{ fontFamily: 'monospace', '--u-padding': '6px' }}
+                  >
+                    {d.ids.join(', ')}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -270,7 +297,7 @@ export default function AdminEquipmentUidPanel({ apiOverride, flagOverride } = {
       </div>
 
       <div style={CARD_STYLE}>
-        <h3 style={{ margin: '0 0 12px 0' }}>
+        <h3 className="u-dyn-margin" style={{ '--u-margin': '0 0 12px 0' }}>
           Doublons <code>uid</code> ({report.duplicateUids.length})
         </h3>
         {report.duplicateUids.length === 0 ? (
@@ -279,19 +306,39 @@ export default function AdminEquipmentUidPanel({ apiOverride, flagOverride } = {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                <th style={{ textAlign: 'left', padding: 6 }}>UID</th>
-                <th style={{ textAlign: 'left', padding: 6 }}>Nombre</th>
-                <th style={{ textAlign: 'left', padding: 6 }}>Equipment IDs</th>
-                <th style={{ textAlign: 'left', padding: 6 }}>Actions</th>
+                <th className="u-dyn-padding" style={{ textAlign: 'left', '--u-padding': '6px' }}>
+                  UID
+                </th>
+                <th className="u-dyn-padding" style={{ textAlign: 'left', '--u-padding': '6px' }}>
+                  Nombre
+                </th>
+                <th className="u-dyn-padding" style={{ textAlign: 'left', '--u-padding': '6px' }}>
+                  Equipment IDs
+                </th>
+                <th className="u-dyn-padding" style={{ textAlign: 'left', '--u-padding': '6px' }}>
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>
               {report.duplicateUids.map((d) => (
                 <tr key={`uid-${d.uid}`}>
-                  <td style={{ padding: 6, fontFamily: 'monospace' }}>{d.uid}</td>
-                  <td style={{ padding: 6 }}>{d.count}</td>
-                  <td style={{ padding: 6, fontFamily: 'monospace' }}>{d.ids.join(', ')}</td>
-                  <td style={{ padding: 6 }}>
+                  <td
+                    className="u-dyn-padding"
+                    style={{ fontFamily: 'monospace', '--u-padding': '6px' }}
+                  >
+                    {d.uid}
+                  </td>
+                  <td className="u-dyn-padding" style={{ '--u-padding': '6px' }}>
+                    {d.count}
+                  </td>
+                  <td
+                    className="u-dyn-padding"
+                    style={{ fontFamily: 'monospace', '--u-padding': '6px' }}
+                  >
+                    {d.ids.join(', ')}
+                  </td>
+                  <td className="u-dyn-padding" style={{ '--u-padding': '6px' }}>
                     <div className="u-flex u-gap-1 u-flex-wrap">
                       {d.ids.map((eqId) => (
                         <Button
@@ -313,9 +360,9 @@ export default function AdminEquipmentUidPanel({ apiOverride, flagOverride } = {
                     </div>
                     {regenErrorId !== null && d.ids.includes(regenErrorId) && (
                       <p
-                        className="u-mt-1"
+                        className="u-mt-1 u-dyn-color"
                         style={{
-                          color: 'var(--theme-danger, red)',
+                          '--u-color': 'var(--theme-danger, red)',
                           fontSize: '0.8rem',
                         }}
                       >

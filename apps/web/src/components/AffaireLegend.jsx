@@ -15,7 +15,13 @@ const legendContent = (
     <div className="affaire-legend-title">Types d&apos;affaires</div>
     {AFFAIRE_TYPES.map((t) => (
       <div key={t.value} className="affaire-legend-row">
-        <span className="affaire-legend-dot" style={{ background: t.color }} aria-hidden="true" />
+        <span
+          className={['affaire-legend-dot', t.color ? 'u-dyn-background' : '']
+            .filter(Boolean)
+            .join(' ')}
+          style={{ '--u-background': t.color }}
+          aria-hidden="true"
+        />
         <span className="affaire-legend-icon" aria-hidden="true">
           {t.icon}
         </span>

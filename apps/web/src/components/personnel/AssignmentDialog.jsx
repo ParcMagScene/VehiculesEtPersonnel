@@ -131,10 +131,17 @@ const PositionSelector = ({ positions, selectedPositions, setSelectedPositions }
               return (
                 <span
                   key={name}
-                  className="asd-position-tag"
-                  style={{ borderColor: catColor, color: catColor }}
+                  className={[
+                    'asd-position-tag',
+                    catColor ? 'u-dyn-border-color' : '',
+                    catColor ? 'u-dyn-color' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{ '--u-border-color': catColor, '--u-color': catColor }}
                 >
                   {name}
+                  {/* eslint-disable-next-line react/forbid-elements -- Croix de retrait d'une étiquette de poste, bouton nu sans style DS */}
                   <button
                     type="button"
                     className="asd-position-tag-remove"
@@ -173,8 +180,8 @@ const PositionSelector = ({ positions, selectedPositions, setSelectedPositions }
             {commonPositions.length > 0 && (
               <div className="asd-position-group">
                 <div
-                  className="asd-position-group-label"
-                  style={{ color: 'var(--theme-warning, #d97706)' }}
+                  className="asd-position-group-label u-dyn-color"
+                  style={{ '--u-color': 'var(--theme-warning, #d97706)' }}
                 >
                   ⭐ Courants
                 </div>
@@ -194,7 +201,12 @@ const PositionSelector = ({ positions, selectedPositions, setSelectedPositions }
                       onKeyDown={(e) => triggerOnEnterSpace(e, () => toggle(p.name))}
                     >
                       <span className="asd-position-check">{checked ? '✓' : ''}</span>
-                      <span className="asd-position-dot" style={{ background: catColor }} />
+                      <span
+                        className={['asd-position-dot', catColor ? 'u-dyn-background' : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{ '--u-background': catColor }}
+                      />
                       <span className="asd-position-name">{p.name}</span>
                     </div>
                   );
@@ -207,7 +219,12 @@ const PositionSelector = ({ positions, selectedPositions, setSelectedPositions }
               if (!catPositions || catPositions.length === 0) return null;
               return (
                 <div key={cat.value} className="asd-position-group">
-                  <div className="asd-position-group-label" style={{ color: cat.color }}>
+                  <div
+                    className={['asd-position-group-label', cat.color ? 'u-dyn-color' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-color': cat.color }}
+                  >
                     {cat.label}
                   </div>
                   {catPositions.map((p) => {
@@ -223,7 +240,12 @@ const PositionSelector = ({ positions, selectedPositions, setSelectedPositions }
                         onKeyDown={(e) => triggerOnEnterSpace(e, () => toggle(p.name))}
                       >
                         <span className="asd-position-check">{checked ? '✓' : ''}</span>
-                        <span className="asd-position-dot" style={{ background: cat.color }} />
+                        <span
+                          className={['asd-position-dot', cat.color ? 'u-dyn-background' : '']
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{ '--u-background': cat.color }}
+                        />
                         <span className="asd-position-name">{p.name}</span>
                       </div>
                     );
@@ -1043,11 +1065,17 @@ const AssignmentDialog = ({
                         return (
                           <span
                             key={s.skillId}
-                            className="asd-skill-tag"
+                            className={[
+                              'asd-skill-tag',
+                              'u-dyn-background-color u-dyn-border-color',
+                              cat?.color ? 'u-dyn-color' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
                             style={{
-                              backgroundColor: cat?.color + '20',
-                              color: cat?.color,
-                              borderColor: cat?.color + '40',
+                              '--u-background-color': cat?.color + '20',
+                              '--u-color': cat?.color,
+                              '--u-border-color': cat?.color + '40',
                             }}
                           >
                             {s.name}
@@ -1181,14 +1209,14 @@ const AssignmentDialog = ({
                       />
                     ) : (
                       <span
-                        className="asd-affaire-free-tag"
+                        className="asd-affaire-free-tag u-dyn-padding u-dyn-border u-dyn-color"
                         title="Nom libre (sans affaire)"
                         style={{
                           fontSize: '0.7rem',
-                          padding: '2px 6px',
+                          '--u-padding': '2px 6px',
                           borderRadius: '4px',
-                          border: '1px dashed var(--theme-border)',
-                          color: 'var(--theme-text-muted)',
+                          '--u-border': '1px dashed var(--theme-border)',
+                          '--u-color': 'var(--theme-text-muted)',
                           fontStyle: 'italic',
                         }}
                       >
@@ -1262,7 +1290,12 @@ const AssignmentDialog = ({
                           }}
                         >
                           <div className="asd-affaire-opt-left">
-                            <span style={{ color: 'var(--theme-primary)' }}>+</span>
+                            <span
+                              className="u-dyn-color"
+                              style={{ '--u-color': 'var(--theme-primary)' }}
+                            >
+                              +
+                            </span>
                             <span className="asd-affaire-opt-title">
                               Utiliser «&nbsp;{affaireSearch.trim()}&nbsp;» comme nom libre
                             </span>
@@ -1427,7 +1460,12 @@ const AssignmentDialog = ({
                     const catInfo = SKILL_CATEGORIES.find((c) => c.value === cat);
                     return (
                       <div key={cat} className="asd-skills-category">
-                        <span className="asd-skills-cat-label" style={{ color: catInfo?.color }}>
+                        <span
+                          className={['asd-skills-cat-label', catInfo?.color ? 'u-dyn-color' : '']
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{ '--u-color': catInfo?.color }}
+                        >
                           {catInfo?.label || cat}
                         </span>
                         <div className="asd-skills-cat-items">

@@ -81,23 +81,48 @@ export const PersonnelAgendaSidebar = ({
       {/* Légende */}
       <div className="agenda-legend">
         <div className="legend-item">
-          <span className="legend-dot" style={{ background: EVENT_COLORS.mission.border }} />
+          <span
+            className={['legend-dot', EVENT_COLORS.mission.border ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': EVENT_COLORS.mission.border }}
+          />
           <span>Missions</span>
         </div>
         <div className="legend-item">
-          <span className="legend-dot" style={{ background: EVENT_COLORS.task.border }} />
+          <span
+            className={['legend-dot', EVENT_COLORS.task.border ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': EVENT_COLORS.task.border }}
+          />
           <span>Tâches</span>
         </div>
         <div className="legend-item">
-          <span className="legend-dot" style={{ background: EVENT_COLORS.leave.border }} />
+          <span
+            className={['legend-dot', EVENT_COLORS.leave.border ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': EVENT_COLORS.leave.border }}
+          />
           <span>Congés</span>
         </div>
         <div className="legend-item">
-          <span className="legend-dot" style={{ background: EVENT_COLORS.unavailability.border }} />
+          <span
+            className={['legend-dot', EVENT_COLORS.unavailability.border ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': EVENT_COLORS.unavailability.border }}
+          />
           <span>Indisponible</span>
         </div>
         <div className="legend-item">
-          <span className="legend-dot" style={{ background: EVENT_COLORS.google.border }} />
+          <span
+            className={['legend-dot', EVENT_COLORS.google.border ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': EVENT_COLORS.google.border }}
+          />
           <span>Google</span>
         </div>
       </div>

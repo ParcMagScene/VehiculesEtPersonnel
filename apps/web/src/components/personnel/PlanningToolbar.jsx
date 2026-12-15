@@ -72,6 +72,7 @@ export const PlanningToolbar = ({
 
               {searchResults.map((person) => (
                 <li key={person.id} className="pp-search-item">
+                  {/* eslint-disable-next-line react/forbid-elements -- Ligne de résultat multi-éléments en pleine largeur, hors Button */}
                   <button
                     type="button"
                     className="pp-search-main"
@@ -95,6 +96,7 @@ export const PlanningToolbar = ({
                       }
                       position="bottom"
                     >
+                      {/* eslint-disable-next-line react/forbid-elements -- Bouton icône 26 px des actions de résultat, taille hors DS */}
                       <button
                         type="button"
                         className={`pp-search-action${isFavorite(person.id) ? ' active' : ''}`}
@@ -109,6 +111,7 @@ export const PlanningToolbar = ({
 
                     {onEditPerson && (
                       <Tooltip content="Modifier la personne" position="bottom">
+                        {/* eslint-disable-next-line react/forbid-elements -- Bouton icône 26 px des actions de résultat, taille hors DS */}
                         <button
                           type="button"
                           className="pp-search-action"
@@ -125,6 +128,7 @@ export const PlanningToolbar = ({
 
                     {onDeletePerson && (
                       <Tooltip content="Supprimer la personne" position="bottom">
+                        {/* eslint-disable-next-line react/forbid-elements -- Bouton icône 26 px des actions de résultat, taille hors DS */}
                         <button
                           type="button"
                           className="pp-search-action danger"

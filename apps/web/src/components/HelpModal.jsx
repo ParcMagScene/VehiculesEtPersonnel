@@ -315,7 +315,12 @@ const HelpModal = ({ isOpen, onClose }) => {
                 )}
                 {filteredGuides.map((guide) => (
                   <div className="help-section" key={guide.id}>
-                    <div className="help-section-title" style={{ color: guide.color }}>
+                    <div
+                      className={['help-section-title', guide.color ? 'u-dyn-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-color': guide.color }}
+                    >
                       <guide.icon size={16} /> {guide.title}
                     </div>
                     {guide.tips.map((tip, idx) => (

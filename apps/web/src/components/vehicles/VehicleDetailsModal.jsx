@@ -240,9 +240,16 @@ const VehicleDetailsModal = ({
       <ModalHeader onClose={onClose}>
         <div className="header-content">
           <div
-            className="vehicle-color-indicator"
+            className={[
+              'vehicle-color-indicator',
+              vehicle.displayColor || vehicle.color || STATUS_COLORS.info
+                ? 'u-dyn-background-color'
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             style={{
-              backgroundColor: vehicle.displayColor || vehicle.color || STATUS_COLORS.info,
+              '--u-background-color': vehicle.displayColor || vehicle.color || STATUS_COLORS.info,
             }}
           />
           <div className="header-info">
@@ -512,10 +519,11 @@ const VehicleDetailsModal = ({
                         {labelType}
                         {isMigrated && (
                           <span
+                            className="u-dyn-color"
                             style={{
                               marginLeft: 8,
                               fontSize: '0.75em',
-                              color: '#888',
+                              '--u-color': '#888',
                               fontWeight: 'normal',
                             }}
                             title="Importé depuis l'ancien système"

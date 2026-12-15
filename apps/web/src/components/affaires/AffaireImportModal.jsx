@@ -816,7 +816,10 @@ const AffaireImportModal = ({
               <div className="drop-zone-icon">📁</div>
               <p className="drop-zone-text">Glissez-déposez un ou plusieurs PDF ici</p>
               <p className="drop-zone-or">ou</p>
-              <div className="u-flex" style={{ gap: '10px', justifyContent: 'center' }}>
+              <div
+                className="u-flex u-dyn-gap"
+                style={{ '--u-gap': '10px', justifyContent: 'center' }}
+              >
                 <Button
                   variant="ghost"
                   className="browse-button"
@@ -885,11 +888,17 @@ const AffaireImportModal = ({
                   ) : (
                     <div className="batch-result-meta">
                       <span
-                        className="doc-type-badge"
+                        className={[
+                          'doc-type-badge',
+                          'u-dyn-background u-dyn-border',
+                          getConfidenceColor(result.confidence) ? 'u-dyn-color' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
                         style={{
-                          background: getConfidenceColor(result.confidence) + '20',
-                          color: getConfidenceColor(result.confidence),
-                          border: `1px solid ${getConfidenceColor(result.confidence)}40`,
+                          '--u-background': getConfidenceColor(result.confidence) + '20',
+                          '--u-color': getConfidenceColor(result.confidence),
+                          '--u-border': `1px solid ${getConfidenceColor(result.confidence)}40`,
                         }}
                       >
                         {result.docTypeLabel}
@@ -957,20 +966,26 @@ const AffaireImportModal = ({
             {/* Informations de l'événement Google */}
             {event && (
               <div
-                className="event-info"
+                className="event-info u-dyn-background u-dyn-padding u-dyn-border"
                 style={{
-                  background: 'var(--theme-info-bg)',
-                  padding: '12px',
+                  '--u-background': 'var(--theme-info-bg)',
+                  '--u-padding': '12px',
                   borderRadius: '6px',
                   marginBottom: '20px',
                   fontSize: '14px',
-                  border: '1px solid var(--theme-info-border)',
+                  '--u-border': '1px solid var(--theme-info-border)',
                 }}
               >
-                <div className="u-font-bold u-mb-2" style={{ color: 'var(--theme-info-text)' }}>
+                <div
+                  className="u-font-bold u-mb-2 u-dyn-color"
+                  style={{ '--u-color': 'var(--theme-info-text)' }}
+                >
                   📅 Événement Google Calendar
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div
+                  className="u-dyn-gap"
+                  style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', '--u-gap': '8px' }}
+                >
                   <div>
                     <strong>Début :</strong> {getDateString(event.start) || 'Non défini'}
                   </div>
@@ -991,18 +1006,29 @@ const AffaireImportModal = ({
               <div className="detected-doc-banner">
                 <div className="doc-type-info">
                   <span
-                    className="doc-type-badge"
+                    className={[
+                      'doc-type-badge',
+                      'u-dyn-background u-dyn-border',
+                      getConfidenceColor(detectedDocType.confidence) ? 'u-dyn-color' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                     style={{
-                      background: getConfidenceColor(detectedDocType.confidence) + '20',
-                      color: getConfidenceColor(detectedDocType.confidence),
-                      border: `1px solid ${getConfidenceColor(detectedDocType.confidence)}40`,
+                      '--u-background': getConfidenceColor(detectedDocType.confidence) + '20',
+                      '--u-color': getConfidenceColor(detectedDocType.confidence),
+                      '--u-border': `1px solid ${getConfidenceColor(detectedDocType.confidence)}40`,
                     }}
                   >
                     {detectedDocType.docTypeLabel}
                   </span>
                   <span className="doc-confidence">
                     Confiance :{' '}
-                    <strong style={{ color: getConfidenceColor(detectedDocType.confidence) }}>
+                    <strong
+                      className={
+                        getConfidenceColor(detectedDocType.confidence) ? 'u-dyn-color' : undefined
+                      }
+                      style={{ '--u-color': getConfidenceColor(detectedDocType.confidence) }}
+                    >
                       {detectedDocType.confidence}%
                     </strong>
                     <span className="confidence-label">
@@ -1187,7 +1213,10 @@ const AffaireImportModal = ({
                   value={formData.dateDebut}
                   onChange={(value) => setFormData((prev) => ({ ...prev, dateDebut: value }))}
                 />
-                <small className="u-font-xs" style={{ color: 'var(--theme-text-gray)' }}>
+                <small
+                  className="u-font-xs u-dyn-color"
+                  style={{ '--u-color': 'var(--theme-text-gray)' }}
+                >
                   Date de la prestation (doit être dans la période de l'événement)
                 </small>
               </FormField>

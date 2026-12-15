@@ -288,9 +288,10 @@ function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequ
                   >
                     <td className="name-cell">
                       <MapPin
+                        className={STATUS_COLORS.success ? 'u-dyn-color' : undefined}
                         size={14}
                         style={{
-                          color: STATUS_COLORS.success,
+                          '--u-color': STATUS_COLORS.success,
                           verticalAlign: -2,
                           marginRight: 6,
                         }}
@@ -404,7 +405,9 @@ function LocationsTab({ currentUser, selectedId, onSelect, mapRequest, onMapRequ
       {showMapPanel && (
         <Suspense
           fallback={
-            <div style={{ padding: '2rem', textAlign: 'center' }}>Chargement de la carte…</div>
+            <div className="u-dyn-padding" style={{ '--u-padding': '2rem', textAlign: 'center' }}>
+              Chargement de la carte…
+            </div>
           }
         >
           <LocationsMapPanel

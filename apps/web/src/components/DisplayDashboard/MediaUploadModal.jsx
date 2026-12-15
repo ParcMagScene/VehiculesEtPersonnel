@@ -105,7 +105,7 @@ function MediaUploadModal({ onSave, onClose }) {
     } finally {
       setUploading(false);
     }
-  }, [file, tags, toast, onSave]);
+  }, [file, tags, toast, onSave, resetDirty]);
 
   return (
     <>

@@ -387,11 +387,14 @@ export default function SupplierCatalogPanel({ currentUser }) {
 
           {/* Table */}
           {loading ? (
-            <div className="u-text-center" style={{ padding: '3rem' }}>
+            <div className="u-text-center u-dyn-padding" style={{ '--u-padding': '3rem' }}>
               Chargement…
             </div>
           ) : articles.length === 0 ? (
-            <div className="u-text-center u-text-secondary" style={{ padding: '3rem' }}>
+            <div
+              className="u-text-center u-text-secondary u-dyn-padding"
+              style={{ '--u-padding': '3rem' }}
+            >
               <Package size={48} className="u-opacity-30 u-mb-4" />
               <p>Aucun article fournisseur</p>
               {canWrite && (
@@ -437,10 +440,11 @@ export default function SupplierCatalogPanel({ currentUser }) {
                         <td>
                           <Tooltip content="Supprimer">
                             <Button
+                              className="u-dyn-padding"
                               variant="danger"
                               size="sm"
                               iconOnly
-                              style={{ padding: '0.25rem' }}
+                              style={{ '--u-padding': '0.25rem' }}
                               aria-label="Supprimer"
                               onClick={() => handleDeleteArticle(a.id)}
                             >
@@ -488,7 +492,10 @@ export default function SupplierCatalogPanel({ currentUser }) {
       {view === 'imports' && (
         <div>
           {imports.length === 0 ? (
-            <div className="u-text-center u-text-secondary" style={{ padding: '3rem' }}>
+            <div
+              className="u-text-center u-text-secondary u-dyn-padding"
+              style={{ '--u-padding': '3rem' }}
+            >
               <History size={48} className="u-opacity-30 u-mb-4" />
               <p>Aucun import réalisé</p>
             </div>
@@ -526,10 +533,11 @@ export default function SupplierCatalogPanel({ currentUser }) {
                       <td>
                         <Tooltip content="Supprimer import + articles">
                           <Button
+                            className="u-dyn-padding"
                             variant="danger"
                             size="sm"
                             iconOnly
-                            style={{ padding: '0.25rem' }}
+                            style={{ '--u-padding': '0.25rem' }}
                             aria-label="Supprimer"
                             onClick={() => handleDeleteImport(imp)}
                           >
@@ -567,10 +575,10 @@ export default function SupplierCatalogPanel({ currentUser }) {
             {stats.bySupplier?.map((s, i) => (
               <div
                 key={i}
-                className="u-flex"
+                className="u-flex u-dyn-padding"
                 style={{
                   justifyContent: 'space-between',
-                  padding: '0.25rem 0',
+                  '--u-padding': '0.25rem 0',
                   borderBottom: '1px solid var(--theme-border-light)',
                 }}
               >
@@ -585,10 +593,10 @@ export default function SupplierCatalogPanel({ currentUser }) {
             {stats.byBrand?.slice(0, 10).map((b, i) => (
               <div
                 key={i}
-                className="u-flex"
+                className="u-flex u-dyn-padding"
                 style={{
                   justifyContent: 'space-between',
-                  padding: '0.25rem 0',
+                  '--u-padding': '0.25rem 0',
                   borderBottom: '1px solid var(--theme-border-light)',
                 }}
               >

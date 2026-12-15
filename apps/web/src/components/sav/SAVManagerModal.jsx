@@ -43,20 +43,21 @@ export default function SAVManagerModal({ onClose, onImportDone, defaultTab = 'i
     const active = tab === key;
     return (
       <Button
+        className="u-dyn-padding u-dyn-border u-dyn-background u-dyn-color u-dyn-gap"
         type="button"
         onClick={() => setTab(key)}
         style={{
-          padding: '8px 16px',
-          border: 'none',
-          background: active ? '#fff' : 'transparent',
+          '--u-padding': '8px 16px',
+          '--u-border': 'none',
+          '--u-background': active ? '#fff' : 'transparent',
           borderBottom: '2px solid ' + (active ? '#3b82f6' : 'transparent'),
-          color: active ? '#1e40af' : '#64748b',
+          '--u-color': active ? '#1e40af' : '#64748b',
           fontWeight: active ? 600 : 400,
           cursor: 'pointer',
           fontSize: 13,
           display: 'inline-flex',
           alignItems: 'center',
-          gap: 6,
+          '--u-gap': '6px',
         }}
       >
         <Icon size={14} /> {label}
@@ -72,7 +73,14 @@ export default function SAVManagerModal({ onClose, onImportDone, defaultTab = 'i
         title="Module SAV — Synchronisation LocMat / eM@g"
         size="lg"
       >
-        <div style={{ display: 'flex', borderBottom: '1px solid #e5e7eb', background: '#f8fafc' }}>
+        <div
+          className="u-dyn-background"
+          style={{
+            display: 'flex',
+            borderBottom: '1px solid #e5e7eb',
+            '--u-background': '#f8fafc',
+          }}
+        >
           {tabBtn('import', 'Import LocMat', Upload)}
           {tabBtn('tickets', 'Tickets SAV', Folder)}
         </div>

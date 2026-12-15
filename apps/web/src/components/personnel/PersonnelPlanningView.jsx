@@ -786,7 +786,7 @@ export const PlanningTab = ({
           return (
             <div
               key={slotIndex}
-              className={`pp-slot${weekend ? ' weekend' : ''}${todayCls}${isCovered && !isOriginalBeingMoved ? ' has-assignment' : ''}${isHovered ? ' pp-cell-hovered' : ''}${isDragSel ? ' pp-drag-selected' : ''}${hasBlockingAbsence ? ' pp-slot-absence' : ''}${isHalfDay ? ' pp-slot-half' : ''}${slotPeriod === 'PM' ? ' pp-slot-pm' : ''}`}
+              className={`pp-slot${weekend ? ' weekend' : ''}${todayCls}${isCovered && !isOriginalBeingMoved ? ' has-assignment' : ''}${isHovered ? ' pp-cell-hovered' : ''}${isDragSel ? ' pp-drag-selected' : ''}${hasBlockingAbsence ? ' pp-slot-absence' : ''}${isHalfDay ? ' pp-slot-half' : ''}${slotPeriod === 'PM' ? ' pp-slot-pm' : ''}${hasAbsence ? ' u-dyn-background-color' : ''}`}
               role={!isCovered && !isFullAbsence && view !== 'year' ? 'button' : undefined}
               tabIndex={!isCovered && !isFullAbsence && view !== 'year' ? 0 : undefined}
               onMouseDown={(e) =>
@@ -864,7 +864,7 @@ export const PlanningTab = ({
                       // Demi-journée : la cellule est déjà AM ou PM, on la peint entière.
                       if (isHalfDay) {
                         return {
-                          backgroundColor: absenceColor + baseAlpha,
+                          '--u-background-color': absenceColor + baseAlpha,
                           ...(isPending
                             ? {
                                 outline: `1.5px dashed ${absenceColor}`,
@@ -882,7 +882,7 @@ export const PlanningTab = ({
                         backgroundImage = `repeating-linear-gradient(45deg, transparent 0, transparent 5px, ${absenceColor}${stripesAlpha} 5px, ${absenceColor}${stripesAlpha} 8px)`;
                       }
                       return {
-                        backgroundColor:
+                        '--u-background-color':
                           absence.period === 'FULL' ? absenceColor + baseAlpha : 'transparent',
                         backgroundImage,
                         ...(isPending
@@ -941,9 +941,9 @@ export const PlanningTab = ({
                 })()}
               {hasAbsence && !isCovered && (
                 <span
-                  className="pp-absence-label"
+                  className="pp-absence-label u-dyn-color"
                   style={{
-                    color: absenceColor,
+                    '--u-color': absenceColor,
                     fontStyle: absence.status === STATUS.PENDING ? 'italic' : 'normal',
                     opacity: absence.status === STATUS.PENDING ? 0.85 : 1,
                   }}
@@ -990,11 +990,11 @@ export const PlanningTab = ({
     const stripeCount = Math.max(1, Math.ceil(spanHere.slotCount / unitsPerDay));
     return (
       <div
-        className={`pp-assignment-block${spanHere.clippedLeft ? ' clipped-left' : ''}${spanHere.clippedRight ? ' clipped-right' : ''}${isGhost ? ' pp-ghost' : ''}`}
+        className={`pp-assignment-block${spanHere.clippedLeft ? ' clipped-left' : ''}${spanHere.clippedRight ? ' clipped-right' : ''}${isGhost ? ' pp-ghost' : ''} u-dyn-background`}
         role={!isGhost ? 'button' : undefined}
         tabIndex={!isGhost ? 0 : undefined}
         style={{
-          backgroundColor: 'transparent',
+          '--u-background': 'transparent',
           '--indicator-color': getStatusColor(assignStatus),
           borderRight: spanHere.clippedRight
             ? `3px dashed ${getStatusColor(assignStatus)}40`
@@ -1041,10 +1041,10 @@ export const PlanningTab = ({
             return (
               <div
                 key={dayKey}
-                className={`pp-assignment-day-stripe${isOn ? ' on' : ' off'}${isWe ? ' we' : ''}`}
+                className={`pp-assignment-day-stripe u-dyn-background${isOn ? ' on' : ' off'}${isWe ? ' we' : ''}`}
                 style={{
                   width: `${100 / stripeCount}%`,
-                  backgroundColor: isOn
+                  '--u-background': isOn
                     ? getStatusColor(assignStatus) + 'C0'
                     : getStatusColor(assignStatus) + '25',
                 }}
@@ -1122,10 +1122,10 @@ export const PlanningTab = ({
           {Array.from({ length: span.slotCount }, (_, i) => (
             <div
               key={i}
-              className="pp-assignment-day-stripe on"
+              className="pp-assignment-day-stripe on u-dyn-background"
               style={{
                 width: `${100 / span.slotCount}%`,
-                backgroundColor: getStatusColor(assignStatus) + '80',
+                '--u-background': getStatusColor(assignStatus) + '80',
               }}
             />
           ))}
@@ -1292,6 +1292,7 @@ export const PlanningTab = ({
                 ref={personColumnRef}
                 style={{ width: personColumnWidth }}
               >
+                {/* eslint-disable-next-line react/forbid-elements -- Poignée de redimensionnement de 6 px sur toute la hauteur */}
                 <button
                   type="button"
                   className="pp-column-resize-handle"

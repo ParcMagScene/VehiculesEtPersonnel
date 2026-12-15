@@ -62,7 +62,7 @@ function PlaylistFormModal({ playlist, onSave, onClose }) {
     } finally {
       setSaving(false);
     }
-  }, [form, playlist, toast, onSave]);
+  }, [form, playlist, toast, onSave, resetDirty]);
 
   return (
     <>

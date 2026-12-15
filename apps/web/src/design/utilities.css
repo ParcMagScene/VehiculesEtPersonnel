@@ -403,3 +403,44 @@
 .u-overflow-y-auto {
   overflow-y: auto;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   VALEURS DYNAMIQUES — variables CSS posées dans le JSX
+   ═══════════════════════════════════════════════════════════════
+   Remplacent les styles inline `color/background/border/padding/
+   margin/gap`. La valeur passe par une variable CSS posée dans le
+   style de l'élément : style={{ '--u-color': couleur }}.
+   La répétition du sélecteur reproduit la priorité d'un style
+   inline face aux règles de composant, sans `!important`. */
+
+.u-dyn-color.u-dyn-color.u-dyn-color.u-dyn-color.u-dyn-color.u-dyn-color {
+  color: var(--u-color);
+}
+
+.u-dyn-background.u-dyn-background.u-dyn-background.u-dyn-background.u-dyn-background.u-dyn-background {
+  background: var(--u-background);
+}
+
+.u-dyn-background-color.u-dyn-background-color.u-dyn-background-color.u-dyn-background-color.u-dyn-background-color.u-dyn-background-color {
+  background-color: var(--u-background-color);
+}
+
+.u-dyn-border.u-dyn-border.u-dyn-border.u-dyn-border.u-dyn-border.u-dyn-border {
+  border: var(--u-border);
+}
+
+.u-dyn-border-color.u-dyn-border-color.u-dyn-border-color.u-dyn-border-color.u-dyn-border-color.u-dyn-border-color {
+  border-color: var(--u-border-color);
+}
+
+.u-dyn-padding.u-dyn-padding.u-dyn-padding.u-dyn-padding.u-dyn-padding.u-dyn-padding {
+  padding: var(--u-padding);
+}
+
+.u-dyn-margin.u-dyn-margin.u-dyn-margin.u-dyn-margin.u-dyn-margin.u-dyn-margin {
+  margin: var(--u-margin);
+}
+
+.u-dyn-gap.u-dyn-gap.u-dyn-gap.u-dyn-gap.u-dyn-gap.u-dyn-gap {
+  gap: var(--u-gap);
+}

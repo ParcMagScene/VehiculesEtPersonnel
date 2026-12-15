@@ -55,8 +55,17 @@ const VehicleCell = ({
       style={{ cursor: onVehicleClick ? 'pointer' : 'default' }}
     >
       <div
-        className="vehicle-color"
-        style={{ backgroundColor: vehicle.displayColor || vehicle.color || STATUS_COLORS.info }}
+        className={[
+          'vehicle-color',
+          vehicle.displayColor || vehicle.color || STATUS_COLORS.info
+            ? 'u-dyn-background-color'
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        style={{
+          '--u-background-color': vehicle.displayColor || vehicle.color || STATUS_COLORS.info,
+        }}
       />
       <div className="vehicle-photo">
         {vehicle.photo ? (

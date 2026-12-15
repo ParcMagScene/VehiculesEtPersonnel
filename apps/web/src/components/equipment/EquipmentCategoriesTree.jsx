@@ -157,8 +157,8 @@ const EquipmentCategoriesTree = ({
             >
               <ChevronRight size={14} className={`eq-cat-chevron ${isOpen ? 'rotated' : ''}`} />
               <span
-                className="eq-cat-family-icon"
-                style={{ color: fam.color || 'var(--theme-text-gray)' }}
+                className="eq-cat-family-icon u-dyn-color"
+                style={{ '--u-color': fam.color || 'var(--theme-text-gray)' }}
               >
                 {fam.icon || '📦'}
               </span>

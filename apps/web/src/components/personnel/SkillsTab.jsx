@@ -138,7 +138,12 @@ const SkillsTab = ({ skills, setSkills, currentUser }) => {
         {groupedSkills.map((group) => (
           <div key={group.value} className="skill-group">
             <h4 className="skill-group-title" style={{ '--group-color': group.color }}>
-              <span className="skill-group-dot" style={{ background: group.color }} />
+              <span
+                className={['skill-group-dot', group.color ? 'u-dyn-background' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ '--u-background': group.color }}
+              />
               {group.label} ({group.skills.length})
             </h4>
             <div className="skill-group-items">

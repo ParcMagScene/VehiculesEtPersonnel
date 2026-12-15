@@ -301,7 +301,11 @@ const PeriodCalendarModal = ({
   return (
     <>
       <Modal open onClose={onClose} size="lg" className="pcm-modal no-resize">
-        <ModalHeader onClose={onClose} style={{ background: periodInfo.color }}>
+        <ModalHeader
+          className={periodInfo.color ? 'u-dyn-background' : undefined}
+          onClose={onClose}
+          style={{ '--u-background': periodInfo.color }}
+        >
           <span className="pcm-header-emoji">{periodInfo.emoji}</span>
           <div>
             <div className="pcm-header-title">{periodInfo.label}</div>
@@ -500,7 +504,12 @@ const PeriodCalendarModal = ({
                 </>
               )}
 
-              <div className="pcm-days-count" style={{ color: periodInfo.color }}>
+              <div
+                className={['pcm-days-count', periodInfo.color ? 'u-dyn-color' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ '--u-color': periodInfo.color }}
+              >
                 {isRdv ? (
                   <>
                     {startTime} — {endTime}
@@ -548,8 +557,17 @@ const PeriodCalendarModal = ({
 
           {/* Message de succès */}
           {successCount > 0 && !startDate && (
-            <div className="pcm-success-banner" style={{ borderColor: periodInfo.color }}>
-              <Check size={16} style={{ color: periodInfo.color }} />
+            <div
+              className={['pcm-success-banner', periodInfo.color ? 'u-dyn-border-color' : '']
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-border-color': periodInfo.color }}
+            >
+              <Check
+                className={periodInfo.color ? 'u-dyn-color' : undefined}
+                size={16}
+                style={{ '--u-color': periodInfo.color }}
+              />
               <span>
                 {successCount} période{successCount > 1 ? 's' : ''} enregistrée
                 {successCount > 1 ? 's' : ''}
@@ -565,8 +583,9 @@ const PeriodCalendarModal = ({
             {successCount > 0 ? 'Fermer' : 'Annuler'}
           </Button>
           <Button
+            className={periodInfo.color ? 'u-dyn-background' : undefined}
             variant="primary"
-            style={{ background: periodInfo.color }}
+            style={{ '--u-background': periodInfo.color }}
             disabled={!startDate || submitting}
             onClick={handleSubmit}
           >

@@ -636,28 +636,46 @@ export default function MapDualPrintModal({
         {/* Légende */}
         <div className="dual-print-legend">
           <span
-            className="dual-print-legend-dot"
-            style={{ background: 'linear-gradient(135deg, #667eea, #764ba2)' }}
+            className="dual-print-legend-dot u-dyn-background"
+            style={{ '--u-background': 'linear-gradient(135deg, #667eea, #764ba2)' }}
           />{' '}
           Siège
           <span
-            className="dual-print-legend-dot"
-            style={{ background: STATUS_COLORS.successSoft }}
+            className={[
+              'dual-print-legend-dot',
+              STATUS_COLORS.successSoft ? 'u-dyn-background' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': STATUS_COLORS.successSoft }}
           />{' '}
           Dépôt
-          <span className="dual-print-legend-dot" style={{ background: STATUS_COLORS.info }} />{' '}
+          <span
+            className={['dual-print-legend-dot', STATUS_COLORS.info ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': STATUS_COLORS.info }}
+          />{' '}
           Salle de spectacle
           <span
-            className="dual-print-legend-dot"
-            style={{ background: STATUS_COLORS.warning }}
+            className={['dual-print-legend-dot', STATUS_COLORS.warning ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': STATUS_COLORS.warning }}
           />{' '}
           Prestataire
           <span
-            className="dual-print-legend-dot"
-            style={{ background: STATUS_COLORS.danger }}
+            className={['dual-print-legend-dot', STATUS_COLORS.danger ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': STATUS_COLORS.danger }}
           />{' '}
           Garage
-          <span className="dual-print-legend-dot" style={{ background: '#94a3b8' }} /> Autre
+          <span
+            className="dual-print-legend-dot u-dyn-background"
+            style={{ '--u-background': '#94a3b8' }}
+          />{' '}
+          Autre
         </div>
       </ModalBody>
     </Modal>

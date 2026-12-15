@@ -62,7 +62,6 @@ function GlobalOverlays({
   handleRequestMaintenance,
   handleReportBreakdown,
   handleScheduleMaintenance,
-  toast,
   handleNavigateToEntity,
   toastRef,
 }) {

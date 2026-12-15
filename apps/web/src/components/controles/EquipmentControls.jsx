@@ -56,7 +56,11 @@ export default function EquipmentControls({ entityType, entityId, entityName, is
         }
       />
 
-      {error && <div style={{ color: '#991b1b' }}>{error.message}</div>}
+      {error && (
+        <div className="u-dyn-color" style={{ '--u-color': '#991b1b' }}>
+          {error.message}
+        </div>
+      )}
       {!items && !error && <Spinner />}
 
       {items && items.length === 0 && (
@@ -67,36 +71,47 @@ export default function EquipmentControls({ entityType, entityId, entityName, is
       )}
 
       {items && items.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div
+          className="u-dyn-gap"
+          style={{ display: 'flex', flexDirection: 'column', '--u-gap': '8px' }}
+        >
           {items.map((c) => {
             const colors = STATUS_COLORS[c.status] || STATUS_COLORS.A_FAIRE;
             return (
               <div
+                className="u-dyn-gap u-dyn-padding u-dyn-border u-dyn-background"
                 key={c.id}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 12,
-                  padding: 10,
-                  border: '1px solid #e2e8f0',
+                  '--u-gap': '12px',
+                  '--u-padding': '10px',
+                  '--u-border': '1px solid #e2e8f0',
                   borderRadius: 8,
-                  background: '#fff',
+                  '--u-background': '#fff',
                 }}
               >
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 600 }}>
                     {c.type_code} · {c.type_name}
                   </div>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                  <div className="u-dyn-color" style={{ fontSize: 12, '--u-color': '#64748b' }}>
                     Échéance : {formatDueLabel(c.next_due_date)}
                     {c.last_done_date && ` · Dernière : ${c.last_done_date}`}
                   </div>
                 </div>
                 <StatusBadge
+                  className={[
+                    'u-dyn-border',
+                    colors.bg ? 'u-dyn-background' : '',
+                    colors.fg ? 'u-dyn-color' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   style={{
-                    background: colors.bg,
-                    color: colors.fg,
-                    border: `1px solid ${colors.border}`,
+                    '--u-background': colors.bg,
+                    '--u-color': colors.fg,
+                    '--u-border': `1px solid ${colors.border}`,
                   }}
                 >
                   {STATUS_LABELS[c.status] || c.status}

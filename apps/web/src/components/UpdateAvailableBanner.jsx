@@ -2,9 +2,9 @@
 // automatique via `controllerchange` arrive dans la seconde ; ce composant sert
 // de filet de sécurité si le user reste sur un onglet inactif ou si son
 // navigateur bloque le reload auto.
-import { useEffect, useState } from 'react';
-
 import './UpdateAvailableBanner.css';
+
+import { useEffect, useState } from 'react';
 
 export default function UpdateAvailableBanner() {
   const [visible, setVisible] = useState(false);
@@ -25,6 +25,7 @@ export default function UpdateAvailableBanner() {
   return (
     <div className="emag-update-banner" role="status" aria-live="polite">
       <span>🚀 Nouvelle version disponible</span>
+      {/* eslint-disable-next-line react/forbid-elements -- Bouton translucide du bandeau, style et taille hors DS */}
       <button type="button" onClick={handleReload}>
         Recharger
       </button>

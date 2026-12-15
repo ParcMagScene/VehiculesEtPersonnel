@@ -359,7 +359,12 @@ export const RequestDetailDialog = React.memo(
             <StatusBadge color={status.color}>
               {status.icon} {status.label}
             </StatusBadge>
-            <span className="priority-badge" style={{ color: priority.color }}>
+            <span
+              className={['priority-badge', priority.color ? 'u-dyn-color' : '']
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-color': priority.color }}
+            >
               {priority.icon} {priority.label}
             </span>
           </div>

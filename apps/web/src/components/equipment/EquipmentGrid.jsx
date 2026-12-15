@@ -579,6 +579,7 @@ const EquipmentGrid = ({
       <>
         <td className="eq-table-thumb">
           {eq.isReferenceGroup ? (
+            // eslint-disable-next-line react/forbid-elements -- Bouton chevron 30 px de la table, taille hors gabarits DS
             <button
               type="button"
               className="eq-group-toggle"
@@ -624,8 +625,13 @@ const EquipmentGrid = ({
         <td className="eq-table-ref">{eq.reference || '—'}</td>
         <td>
           <span
-            className="eq-table-cat"
-            style={{ background: eq.categoryColor || ACCENT_COLORS.indigo }}
+            className={[
+              'eq-table-cat',
+              eq.categoryColor || ACCENT_COLORS.indigo ? 'u-dyn-background' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': eq.categoryColor || ACCENT_COLORS.indigo }}
           >
             {eq.categoryIcon || '📦'} {eq.categoryName || '—'}
           </span>
@@ -663,10 +669,16 @@ const EquipmentGrid = ({
                 return (
                   <Tooltip content="Voir sur le plan" position="bottom">
                     <span
-                      className="eq-zone-badge eq-zone-clickable"
+                      className={[
+                        'eq-zone-badge eq-zone-clickable',
+                        'u-dyn-color',
+                        z.color ? 'u-dyn-background' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       role="button"
                       tabIndex={0}
-                      style={{ background: z.color, color: z.textColor || '#fff' }}
+                      style={{ '--u-background': z.color, '--u-color': z.textColor || '#fff' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpenDepotMap && onOpenDepotMap(zoneId, eq.name);
@@ -685,12 +697,12 @@ const EquipmentGrid = ({
               return (
                 <Tooltip content="Voir sur le plan" position="bottom">
                   <span
-                    className="eq-zone-badge eq-zone-clickable"
+                    className="eq-zone-badge eq-zone-clickable u-dyn-background u-dyn-color"
                     role="button"
                     tabIndex={0}
                     style={{
-                      background: 'var(--theme-text-secondary)',
-                      color: 'var(--theme-text-on-accent)',
+                      '--u-background': 'var(--theme-text-secondary)',
+                      '--u-color': 'var(--theme-text-on-accent)',
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -708,7 +720,10 @@ const EquipmentGrid = ({
           })()}
         </td>
         <td>
-          <span className="eq-table-status" style={{ color: st.color }}>
+          <span
+            className={['eq-table-status', st.color ? 'u-dyn-color' : ''].filter(Boolean).join(' ')}
+            style={{ '--u-color': st.color }}
+          >
             {st.icon} {st.label}
           </span>
         </td>

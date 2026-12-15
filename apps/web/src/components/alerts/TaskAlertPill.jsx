@@ -166,6 +166,7 @@ function TaskAlertPill({ variant = 'header' }) {
 
   const trigger =
     variant === 'mobile' ? (
+      // eslint-disable-next-line react/forbid-elements -- Pastille mobile avec badge superposé, gabarit propre au header
       <button
         type="button"
         ref={triggerRef}
@@ -178,6 +179,7 @@ function TaskAlertPill({ variant = 'header' }) {
         <span className="mh-badge">{count > 9 ? '9+' : count}</span>
       </button>
     ) : (
+      // eslint-disable-next-line react/forbid-elements -- Pastille de notification du header, forme et couleurs propres
       <button
         type="button"
         ref={triggerRef}
@@ -208,6 +210,7 @@ function TaskAlertPill({ variant = 'header' }) {
             <div className="task-alert-popup-header">
               <Bell size={15} />
               <strong>{label}</strong>
+              {/* eslint-disable-next-line react/forbid-elements -- Bouton fermer rond 24 px de l'en-tête du panneau */}
               <button
                 type="button"
                 className="task-alert-popup-close"
@@ -225,6 +228,7 @@ function TaskAlertPill({ variant = 'header' }) {
                     <span className="task-alert-popup-section">{a.sectionLabel}</span>
                   </div>
                   <span className="task-alert-popup-title">{a.title || 'Sans titre'}</span>
+                  {/* eslint-disable-next-line react/forbid-elements -- Bouton compact 0,72 rem de la liste, taille hors gabarits DS */}
                   <button
                     type="button"
                     className="task-alert-popup-ack"

@@ -512,13 +512,20 @@ const StockSlidePanel = ({
     >
       {current.category_name && (
         <span
-          className="stock-cat-badge"
+          className={[
+            'stock-cat-badge',
+            current.category_color ? 'u-dyn-background' : '',
+            current.category_color && current.category_color ? 'u-dyn-color' : '',
+            current.category_color && current.category_color ? 'u-dyn-border-color' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           style={
             current.category_color
               ? {
-                  background: current.category_color + '20',
-                  color: current.category_color,
-                  borderColor: current.category_color,
+                  '--u-background': current.category_color + '20',
+                  '--u-color': current.category_color,
+                  '--u-border-color': current.category_color,
                 }
               : undefined
           }
@@ -593,7 +600,10 @@ function _DashboardView({ stats, _items, onSelectItem }) {
       {/* KPIs */}
       <div className="stock-kpis">
         <div className="stock-kpi">
-          <div className="kpi-icon" style={{ background: 'var(--theme-info-bg-strong)' }}>
+          <div
+            className="kpi-icon u-dyn-background"
+            style={{ '--u-background': 'var(--theme-info-bg-strong)' }}
+          >
             <Package size={20} color={STATUS_COLORS.info} />
           </div>
           <div className="kpi-info">
@@ -602,7 +612,10 @@ function _DashboardView({ stats, _items, onSelectItem }) {
           </div>
         </div>
         <div className="stock-kpi">
-          <div className="kpi-icon" style={{ background: 'var(--theme-success-bg-strong)' }}>
+          <div
+            className="kpi-icon u-dyn-background"
+            style={{ '--u-background': 'var(--theme-success-bg-strong)' }}
+          >
             <Euro size={20} color={STATUS_COLORS.success} />
           </div>
           <div className="kpi-info">
@@ -611,7 +624,10 @@ function _DashboardView({ stats, _items, onSelectItem }) {
           </div>
         </div>
         <div className="stock-kpi warning">
-          <div className="kpi-icon" style={{ background: 'var(--btn-warning-bg)' }}>
+          <div
+            className="kpi-icon u-dyn-background"
+            style={{ '--u-background': 'var(--btn-warning-bg)' }}
+          >
             <AlertTriangle size={20} color={STATUS_COLORS.warning} />
           </div>
           <div className="kpi-info">
@@ -620,7 +636,10 @@ function _DashboardView({ stats, _items, onSelectItem }) {
           </div>
         </div>
         <div className="stock-kpi danger">
-          <div className="kpi-icon" style={{ background: 'var(--btn-danger-bg)' }}>
+          <div
+            className="kpi-icon u-dyn-background"
+            style={{ '--u-background': 'var(--btn-danger-bg)' }}
+          >
             <Archive size={20} color={STATUS_COLORS.danger} />
           </div>
           <div className="kpi-info">
@@ -900,13 +919,20 @@ function ItemsListView({
                     <td>
                       {item.category_name ? (
                         <span
-                          className="stock-cat-badge"
+                          className={[
+                            'stock-cat-badge',
+                            item.category_color ? 'u-dyn-background' : '',
+                            item.category_color && item.category_color ? 'u-dyn-color' : '',
+                            item.category_color && item.category_color ? 'u-dyn-border-color' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
                           style={
                             item.category_color
                               ? {
-                                  background: item.category_color + '20',
-                                  color: item.category_color,
-                                  borderColor: item.category_color,
+                                  '--u-background': item.category_color + '20',
+                                  '--u-color': item.category_color,
+                                  '--u-border-color': item.category_color,
                                 }
                               : undefined
                           }
@@ -1011,13 +1037,20 @@ function ItemDetailView({
               <span>
                 {item.category_name ? (
                   <span
-                    className="stock-cat-badge"
+                    className={[
+                      'stock-cat-badge',
+                      item.category_color ? 'u-dyn-background' : '',
+                      item.category_color && item.category_color ? 'u-dyn-color' : '',
+                      item.category_color && item.category_color ? 'u-dyn-border-color' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                     style={
                       item.category_color
                         ? {
-                            background: item.category_color + '20',
-                            color: item.category_color,
-                            borderColor: item.category_color,
+                            '--u-background': item.category_color + '20',
+                            '--u-color': item.category_color,
+                            '--u-border-color': item.category_color,
                           }
                         : undefined
                     }
@@ -1152,11 +1185,21 @@ function ItemDetailView({
                 const mt = MOVEMENT_TYPES[m.type] || {};
                 return (
                   <div key={m.id} className="stock-movement-row">
-                    <span className="movement-icon" style={{ color: mt.color }}>
+                    <span
+                      className={['movement-icon', mt.color ? 'u-dyn-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-color': mt.color }}
+                    >
                       {mt.icon}
                     </span>
                     <div className="movement-info">
-                      <span className="movement-type" style={{ color: mt.color }}>
+                      <span
+                        className={['movement-type', mt.color ? 'u-dyn-color' : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{ '--u-color': mt.color }}
+                      >
                         {mt.label}
                       </span>
                       <span className="movement-reason">{m.reason || '—'}</span>
@@ -1639,8 +1682,13 @@ export function CategoryFormModal({ category, categories, onSave, onClose }) {
                   variant="ghost"
                   key={color}
                   type="button"
-                  className={`color-pick ${form.color === color ? 'active' : ''}`}
-                  style={{ background: color }}
+                  className={[
+                    `color-pick ${form.color === color ? 'active' : ''}`,
+                    color ? 'u-dyn-background' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{ '--u-background': color }}
                   onClick={() => setForm((f) => ({ ...f, color }))}
                 />
               ))}

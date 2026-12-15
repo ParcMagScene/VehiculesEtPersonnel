@@ -44,7 +44,11 @@ export default function ControlHistoryModal({ control, onClose }) {
         Historique — {control?.type_name}
       </ModalHeader>
       <ModalBody>
-        {error && <div style={{ color: '#991b1b' }}>{error}</div>}
+        {error && (
+          <div className="u-dyn-color" style={{ '--u-color': '#991b1b' }}>
+            {error}
+          </div>
+        )}
         {!items && !error && <Spinner />}
         {items && (
           <Table

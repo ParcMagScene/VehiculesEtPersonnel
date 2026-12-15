@@ -435,8 +435,10 @@ export const EnhancedSuppliersList = React.memo(
                         return st ? (
                           <span
                             key={s}
-                            className="mini-status"
-                            style={{ color: st.color }}
+                            className={['mini-status', st.color ? 'u-dyn-color' : '']
+                              .filter(Boolean)
+                              .join(' ')}
+                            style={{ '--u-color': st.color }}
                             title={st.label}
                           >
                             {st.icon}
@@ -487,19 +489,20 @@ export const MyLinkedOrdersList = React.memo(({ orders, loading }) => {
           order.item_count > 0 ? Math.round((order.completed_items / order.item_count) * 100) : 0;
         return (
           <div
+            className="u-dyn-background u-dyn-border u-dyn-padding"
             key={order.id}
             style={{
-              background: 'var(--theme-bg-card, #fff)',
-              border: '1px solid var(--theme-border)',
+              '--u-background': 'var(--theme-bg-card, #fff)',
+              '--u-border': '1px solid var(--theme-border)',
               borderRadius: 10,
-              padding: '0.85rem',
+              '--u-padding': '0.85rem',
               boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
             }}
           >
             <div className="u-flex-between u-mb-2">
               <span
-                className="u-font-bold"
-                style={{ fontSize: '0.9rem', color: 'var(--theme-text-primary)' }}
+                className="u-font-bold u-dyn-color"
+                style={{ fontSize: '0.9rem', '--u-color': 'var(--theme-text-primary)' }}
               >
                 <Hash size={14} style={{ verticalAlign: -2 }} /> {order.reference}
               </span>
@@ -518,19 +521,24 @@ export const MyLinkedOrdersList = React.memo(({ orders, loading }) => {
             </div>
             {/* Barre de progression */}
             <div
-              className="u-overflow-hidden"
+              className="u-overflow-hidden u-dyn-background"
               style={{
-                background: 'var(--theme-bg-secondary, #f3f4f6)',
+                '--u-background': 'var(--theme-bg-secondary, #f3f4f6)',
                 borderRadius: 6,
                 height: 8,
               }}
             >
               <div
+                className={
+                  (completion === 100 ? STATUS_COLORS.success : STATUS_COLORS.info)
+                    ? 'u-dyn-background'
+                    : undefined
+                }
                 style={{
                   height: '100%',
                   width: `${completion}%`,
                   borderRadius: 6,
-                  background: completion === 100 ? STATUS_COLORS.success : STATUS_COLORS.info,
+                  '--u-background': completion === 100 ? STATUS_COLORS.success : STATUS_COLORS.info,
                   transition: 'width 0.3s ease',
                 }}
               />
@@ -620,8 +628,8 @@ export const MaterialRequestsList = React.memo(
     if (isSimpleUser) {
       return (
         <div
-          className="u-flex-col u-p-2"
-          style={{ gap: '0.6rem' }}
+          className="u-flex-col u-p-2 u-dyn-gap"
+          style={{ '--u-gap': '0.6rem' }}
           ref={wrapperRef}
           onKeyDown={nav.onKeyDown}
         >
@@ -632,15 +640,15 @@ export const MaterialRequestsList = React.memo(
               <div
                 key={req.id}
                 data-row-key={String(req.id)}
-                className="u-cursor-pointer"
+                className="u-cursor-pointer u-dyn-background u-dyn-border u-dyn-padding"
                 role="button"
                 tabIndex={0}
                 onClick={() => onClick?.(req)}
                 style={{
-                  background: 'var(--theme-bg-card, #fff)',
-                  border: `1px solid ${selectedId === req.id ? 'var(--theme-accent, #2563eb)' : 'var(--theme-border)'}`,
+                  '--u-background': 'var(--theme-bg-card, #fff)',
+                  '--u-border': `1px solid ${selectedId === req.id ? 'var(--theme-accent, #2563eb)' : 'var(--theme-border)'}`,
                   borderRadius: 10,
-                  padding: '0.8rem',
+                  '--u-padding': '0.8rem',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
                 }}
               >
@@ -654,16 +662,17 @@ export const MaterialRequestsList = React.memo(
                 >
                   <div className="u-flex-1" style={{ minWidth: 0 }}>
                     <div
-                      className="u-font-bold"
-                      style={{ fontSize: '0.9rem', color: 'var(--theme-text-primary)' }}
+                      className="u-font-bold u-dyn-color"
+                      style={{ fontSize: '0.9rem', '--u-color': 'var(--theme-text-primary)' }}
                     >
                       {req.article}
                       {Array.isArray(req.lines) && req.lines.length > 1 && (
                         <span
+                          className="u-dyn-color"
                           style={{
                             marginLeft: 6,
                             fontSize: '0.7rem',
-                            color: 'var(--theme-text-muted)',
+                            '--u-color': 'var(--theme-text-muted)',
                           }}
                         >
                           +{req.lines.length - 1} réf.
@@ -685,7 +694,10 @@ export const MaterialRequestsList = React.memo(
                   style={{ fontSize: '0.75rem' }}
                 >
                   <span>Qté: {req.quantity}</span>
-                  <span style={{ color: priority.color }}>
+                  <span
+                    className={priority.color ? 'u-dyn-color' : undefined}
+                    style={{ '--u-color': priority.color }}
+                  >
                     {priority.icon} {priority.label}
                   </span>
                   {req.supplier_name && <span>📦 {req.supplier_name}</span>}
@@ -698,11 +710,11 @@ export const MaterialRequestsList = React.memo(
                 </div>
                 {req.order_id && (
                   <div
-                    className="u-font-semibold"
+                    className="u-font-semibold u-dyn-color"
                     style={{
                       marginTop: '0.4rem',
                       fontSize: '0.75rem',
-                      color: 'var(--theme-accent, #2563eb)',
+                      '--u-color': 'var(--theme-accent, #2563eb)',
                     }}
                   >
                     → {req.linked_order_reference || `Commande #${req.order_id}`}
@@ -711,10 +723,11 @@ export const MaterialRequestsList = React.memo(
                 )}
                 {!req.order_id && req.target_order_id && (
                   <div
+                    className="u-dyn-color"
                     style={{
                       marginTop: '0.4rem',
                       fontSize: '0.72rem',
-                      color: 'var(--theme-text-muted)',
+                      '--u-color': 'var(--theme-text-muted)',
                       fontStyle: 'italic',
                     }}
                   >
@@ -814,7 +827,12 @@ export const MaterialRequestsList = React.memo(
                     </td>
                     <td className="center">{req.quantity}</td>
                     <td>
-                      <span className="priority-badge" style={{ color: priority.color }}>
+                      <span
+                        className={['priority-badge', priority.color ? 'u-dyn-color' : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{ '--u-color': priority.color }}
+                      >
                         {priority.icon} {priority.label}
                       </span>
                     </td>

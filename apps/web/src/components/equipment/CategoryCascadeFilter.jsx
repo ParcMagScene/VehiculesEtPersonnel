@@ -132,8 +132,8 @@ const CategoryCascadeFilter = ({
                   }}
                 >
                   <span
-                    className="eq-cascade-icon"
-                    style={{ color: fam.color || 'var(--theme-text-gray)' }}
+                    className="eq-cascade-icon u-dyn-color"
+                    style={{ '--u-color': fam.color || 'var(--theme-text-gray)' }}
                   >
                     {fam.icon || '📦'}
                   </span>
@@ -177,8 +177,8 @@ const CategoryCascadeFilter = ({
                             }}
                           >
                             <span
-                              className="eq-cascade-icon"
-                              style={{ color: sf.color || 'var(--theme-text-gray)' }}
+                              className="eq-cascade-icon u-dyn-color"
+                              style={{ '--u-color': sf.color || 'var(--theme-text-gray)' }}
                             >
                               {sf.icon || '📂'}
                             </span>
@@ -213,8 +213,8 @@ const CategoryCascadeFilter = ({
                                   }}
                                 >
                                   <span
-                                    className="eq-cascade-icon"
-                                    style={{ color: cat.color || 'var(--theme-text-gray)' }}
+                                    className="eq-cascade-icon u-dyn-color"
+                                    style={{ '--u-color': cat.color || 'var(--theme-text-gray)' }}
                                   >
                                     {cat.icon || '📄'}
                                   </span>
@@ -249,8 +249,8 @@ const CategoryCascadeFilter = ({
                             }}
                           >
                             <span
-                              className="eq-cascade-icon"
-                              style={{ color: sf.color || 'var(--theme-text-gray)' }}
+                              className="eq-cascade-icon u-dyn-color"
+                              style={{ '--u-color': sf.color || 'var(--theme-text-gray)' }}
                             >
                               {sf.icon || '📂'}
                             </span>
@@ -274,8 +274,8 @@ const CategoryCascadeFilter = ({
                                   }}
                                 >
                                   <span
-                                    className="eq-cascade-icon"
-                                    style={{ color: cat.color || 'var(--theme-text-gray)' }}
+                                    className="eq-cascade-icon u-dyn-color"
+                                    style={{ '--u-color': cat.color || 'var(--theme-text-gray)' }}
                                   >
                                     {cat.icon || '📄'}
                                   </span>

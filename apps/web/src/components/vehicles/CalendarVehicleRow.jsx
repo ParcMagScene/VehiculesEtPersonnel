@@ -172,17 +172,36 @@ const CalendarVehicleRow = ({
               data-reservation-id={block.id}
             >
               <div
-                className={`reservation u-relative ${isBeingResized ? 'resizing' : ''} ${isBeingDragged ? 'block-drag-ghost' : ''} ${highlightedReservationIds.includes(block.id) ? 'highlighted' : ''} ${startsBeforeView ? 'reservation-overflow-start' : ''} ${endsAfterView ? 'reservation-overflow-end' : ''} ${block.isMaintenance ? `maintenance-block maintenance-status-${block.maintenanceStatus || 'scheduled'} ${getMaintenanceConflicts(block).length > 0 ? 'maintenance-conflict' : ''}` : ''}`}
+                className={[
+                  `reservation u-relative ${isBeingResized ? 'resizing' : ''} ${isBeingDragged ? 'block-drag-ghost' : ''} ${highlightedReservationIds.includes(block.id) ? 'highlighted' : ''} ${startsBeforeView ? 'reservation-overflow-start' : ''} ${endsAfterView ? 'reservation-overflow-end' : ''} ${block.isMaintenance ? `maintenance-block maintenance-status-${block.maintenanceStatus || 'scheduled'} ${getMaintenanceConflicts(block).length > 0 ? 'maintenance-conflict' : ''}` : ''}`,
+                  'u-dyn-color',
+                  (
+                    block.isMaintenance
+                      ? undefined
+                      : (vehicle.displayColor || vehicle.color || STATUS_COLORS.info) + '40'
+                  )
+                    ? 'u-dyn-background-color'
+                    : '',
+                  (
+                    block.isMaintenance
+                      ? undefined
+                      : `2px solid ${vehicle.displayColor || vehicle.color || STATUS_COLORS.info}`
+                  )
+                    ? 'u-dyn-border'
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 onMouseEnter={(e) => handleTooltipShow(e, block)}
                 onMouseLeave={handleTooltipHide}
                 style={{
-                  backgroundColor: block.isMaintenance
+                  '--u-background-color': block.isMaintenance
                     ? undefined
                     : (vehicle.displayColor || vehicle.color || STATUS_COLORS.info) + '40',
-                  border: block.isMaintenance
+                  '--u-border': block.isMaintenance
                     ? undefined
                     : `2px solid ${vehicle.displayColor || vehicle.color || STATUS_COLORS.info}`,
-                  color: 'var(--theme-text-primary)',
+                  '--u-color': 'var(--theme-text-primary)',
                 }}
                 title={
                   `${startsBeforeView ? 'Débute avant la vue. ' : ''}${endsAfterView ? 'Se termine après la vue.' : ''}`.trim() ||

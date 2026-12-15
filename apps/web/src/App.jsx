@@ -627,12 +627,14 @@ function AppContent() {
       toast,
     });
 
+  const { ensureData } = data;
+
   // ── Chargement des datasets lourds au changement de module ──
   // clients / persons / réservations ne sont plus chargés au démarrage (cf. moduleDataNeeds.js)
   useEffect(() => {
     if (!isAuthenticated) return;
-    data.ensureData(dataNeedsForModule(activeModule));
-  }, [isAuthenticated, activeModule, data.ensureData]);
+    ensureData(dataNeedsForModule(activeModule));
+  }, [isAuthenticated, activeModule, ensureData]);
 
   // Les panneaux globaux (gestion, réservation, maintenance) ont besoin des réservations
   // et des clients quel que soit le module courant : on les garantit à l'ouverture.
@@ -650,8 +652,8 @@ function AppContent() {
 
   useEffect(() => {
     if (!isAuthenticated || !overlayNeedsData) return;
-    data.ensureData(OVERLAY_DATA_NEEDS);
-  }, [isAuthenticated, overlayNeedsData, data.ensureData]);
+    ensureData(OVERLAY_DATA_NEEDS);
+  }, [isAuthenticated, overlayNeedsData, ensureData]);
 
   // ═══ Render ═══
 

@@ -278,7 +278,7 @@ export const ApproveRequestModal = React.memo(({ request, eligibleData, onConfir
             {eligibleData?.request_supplier || request?.supplier_name || '— non spécifié —'}
           </div>
           {request?.target_order_id ? (
-            <div style={{ color: 'var(--theme-accent, #2563eb)' }}>
+            <div className="u-dyn-color" style={{ '--u-color': 'var(--theme-accent, #2563eb)' }}>
               <strong>🎯 Commande cible demandée :</strong>{' '}
               {(() => {
                 const all = [...sameSupplier, ...otherSupplier];

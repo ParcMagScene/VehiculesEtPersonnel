@@ -413,10 +413,10 @@ function MultiParserComparison({ reports }) {
                   <td>
                     <div className="parser-quality-bar" title={`Score: ${score}/100`}>
                       <div
-                        className="parser-quality-fill"
+                        className="parser-quality-fill u-dyn-background"
                         style={{
                           width: `${score}%`,
-                          background:
+                          '--u-background':
                             score > 70
                               ? 'var(--theme-success)'
                               : score > 40
@@ -429,8 +429,8 @@ function MultiParserComparison({ reports }) {
                   <td>
                     <Button
                       variant="ghost"
-                      className="catalog-btn catalog-btn-secondary u-font-xs"
-                      style={{ padding: '2px 8px' }}
+                      className="catalog-btn catalog-btn-secondary u-font-xs u-dyn-padding"
+                      style={{ '--u-padding': '2px 8px' }}
                       onClick={() => setExpandedParser(expandedParser === i ? null : i)}
                     >
                       {expandedParser === i ? 'Masquer' : 'Détails'}
@@ -439,8 +439,8 @@ function MultiParserComparison({ reports }) {
                 </tr>
                 {expandedParser === i && (
                   <tr>
-                    <td colSpan={8} style={{ padding: 0 }}>
-                      <div style={{ padding: '1rem' }}>
+                    <td className="u-dyn-padding" colSpan={8} style={{ '--u-padding': '0' }}>
+                      <div className="u-dyn-padding" style={{ '--u-padding': '1rem' }}>
                         <SingleParserReport
                           report={{ result: r.result, analysis: r.analysis, parserLabel: r.label }}
                         />
@@ -590,7 +590,10 @@ function TaxonomyTab() {
           ))}
         </div>
       ) : (
-        <div className="catalog-import-empty u-text-center" style={{ padding: '2rem' }}>
+        <div
+          className="catalog-import-empty u-text-center u-dyn-padding"
+          style={{ '--u-padding': '2rem' }}
+        >
           <CheckCircle2 size={36} className="icon-success" />
           <p>Aucun regroupement suggéré — la taxonomie semble propre !</p>
         </div>
@@ -723,7 +726,12 @@ function MetricCard({ label, value, color }) {
   };
   return (
     <div className="parser-metric-card">
-      <div className="parser-metric-value" style={color ? { color: colorMap[color] } : {}}>
+      <div
+        className={['parser-metric-value', color && colorMap[color] ? 'u-dyn-color' : '']
+          .filter(Boolean)
+          .join(' ')}
+        style={color ? { '--u-color': colorMap[color] } : {}}
+      >
         {value}
       </div>
       <div className="parser-metric-label">{label}</div>

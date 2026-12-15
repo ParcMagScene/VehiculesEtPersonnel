@@ -82,13 +82,14 @@ const UserAvatar = ({ name, avatar, size = 40, gradient = true, style = {} }) =>
 
   return (
     <div
+      className="u-dyn-color"
       style={{
         width: `${size}px`,
         height: `${size}px`,
         minWidth: `${size}px`,
         borderRadius: '50%',
         ...bgStyle,
-        color: 'var(--theme-text-on-accent)',
+        '--u-color': 'var(--theme-text-on-accent)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

@@ -211,9 +211,17 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
               {Object.entries(EVENT_TYPES).map(([key, info]) => (
                 <span
                   key={key}
-                  className={`type-chip ${form.type === key ? 'selected' : ''}`}
+                  className={[
+                    `type-chip ${form.type === key ? 'selected' : ''}`,
+                    form.type === key && info.color ? 'u-dyn-background' : '',
+                    form.type === key && info.color ? 'u-dyn-border-color' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   style={
-                    form.type === key ? { background: info.color, borderColor: info.color } : {}
+                    form.type === key
+                      ? { '--u-background': info.color, '--u-border-color': info.color }
+                      : {}
                   }
                   onClick={() => updateField('type', key)}
                 >
@@ -229,9 +237,17 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
               {Object.entries(EVENT_CATEGORIES).map(([key, info]) => (
                 <span
                   key={key}
-                  className={`cat-pill ${form.category === key ? 'selected' : ''}`}
+                  className={[
+                    `cat-pill ${form.category === key ? 'selected' : ''}`,
+                    form.category === key && info.color ? 'u-dyn-background' : '',
+                    form.category === key && info.color ? 'u-dyn-border-color' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   style={
-                    form.category === key ? { background: info.color, borderColor: info.color } : {}
+                    form.category === key
+                      ? { '--u-background': info.color, '--u-border-color': info.color }
+                      : {}
                   }
                   onClick={() => updateField('category', key)}
                 >
@@ -355,7 +371,10 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
             }
             style={{ marginBottom: 16 }}
           >
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <div
+              className="u-dyn-gap"
+              style={{ display: 'flex', '--u-gap': '6px', alignItems: 'center' }}
+            >
               <AddressAutocomplete
                 value={form.location}
                 onChange={(v) => updateField('location', v)}
@@ -371,6 +390,7 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
               />
               {(locationCoords || form.location) && (
                 <a
+                  className="u-dyn-color"
                   href={
                     locationCoords
                       ? `https://www.google.com/maps/search/?api=1&query=${locationCoords.lat},${locationCoords.lng}`
@@ -379,7 +399,7 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Ouvrir dans Google Maps"
-                  style={{ color: 'var(--theme-primary)', flexShrink: 0 }}
+                  style={{ '--u-color': 'var(--theme-primary)', flexShrink: 0 }}
                 >
                   <ExternalLink size={16} />
                 </a>

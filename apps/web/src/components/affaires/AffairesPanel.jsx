@@ -1105,6 +1105,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                         <span
                           className="ar-print-check"
                           role="checkbox"
+                          tabIndex={0}
                           aria-checked={printSelection.has(affaireKey)}
                           aria-label={`Sélectionner l'affaire ${affaire.numeroAffaire || ''}`}
                           onClick={(e) => {
@@ -1125,8 +1126,13 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                             return (
                               <Tooltip content={wfStatus.label} position="bottom">
                                 <span
-                                  className="status-dot"
-                                  style={{ background: wfStatus.color }}
+                                  className={[
+                                    'status-dot',
+                                    wfStatus.color ? 'u-dyn-background' : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' ')}
+                                  style={{ '--u-background': wfStatus.color }}
                                   title={wfStatus.label}
                                 />
                               </Tooltip>
@@ -1155,7 +1161,12 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                       {affaire.numeroAffaire || '—'}
                     </span>
                     <span className="ar-type" style={colStyle('type')}>
-                      <span className="affaire-type-tag" style={{ background: typeInfo.color }}>
+                      <span
+                        className={['affaire-type-tag', typeInfo.color ? 'u-dyn-background' : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{ '--u-background': typeInfo.color }}
+                      >
                         {typeInfo.label}
                       </span>
                     </span>
@@ -1282,11 +1293,17 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                           return (
                             <span
                               key={sec}
-                              className={`ar-task-chip${allDone ? ' done' : ''}`}
+                              className={[
+                                `ar-task-chip${allDone ? ' done' : ''}`,
+                                'u-dyn-background u-dyn-border-color',
+                                meta.c ? 'u-dyn-color' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
                               style={{
-                                background: `${meta.c}18`,
-                                color: meta.c,
-                                borderColor: `${meta.c}40`,
+                                '--u-background': `${meta.c}18`,
+                                '--u-color': meta.c,
+                                '--u-border-color': `${meta.c}40`,
                               }}
                               title={`${meta.l}: ${done}/${count} terminée(s)`}
                             >

@@ -73,6 +73,8 @@ export const PersonnelPlanningEditModal = ({
   // Quand le person prop change, mise à jour du formulaire
   useEffect(() => {
     setEditForm(createFormFromPerson(person));
+    // Dépend volontairement de l'id : se réinitialiser sur l'objet écraserait la saisie.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [person?.id, open]);
 
   const [submitting, setSubmitting] = useState(false);
@@ -291,7 +293,15 @@ export const PersonnelPlanningEditModal = ({
             </FormField>
             {['permanent', 'apprenti', 'stagiaire'].includes(editForm.type) && (
               <FormField className="form-group" label="Affichage dans planning">
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <label
+                  className="u-dyn-gap"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    '--u-gap': '8px',
+                    cursor: 'pointer',
+                  }}
+                >
                   <Input
                     type="checkbox"
                     checked={!!editForm.showInPlanning}

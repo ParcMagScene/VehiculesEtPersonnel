@@ -104,8 +104,8 @@ const CategoryCascadePicker = ({ families, subfamilies, leafCategories, value, o
                   onClick={() => handleSelect(fam.id, '', '')}
                 >
                   <span
-                    className="eq-cascade-icon"
-                    style={{ color: fam.color || 'var(--theme-text-gray)' }}
+                    className="eq-cascade-icon u-dyn-color"
+                    style={{ '--u-color': fam.color || 'var(--theme-text-gray)' }}
                   >
                     {fam.icon || '📦'}
                   </span>
@@ -133,8 +133,8 @@ const CategoryCascadePicker = ({ families, subfamilies, leafCategories, value, o
                             }}
                           >
                             <span
-                              className="eq-cascade-icon"
-                              style={{ color: sf.color || 'var(--theme-text-gray)' }}
+                              className="eq-cascade-icon u-dyn-color"
+                              style={{ '--u-color': sf.color || 'var(--theme-text-gray)' }}
                             >
                               {sf.icon || '📂'}
                             </span>
@@ -158,8 +158,8 @@ const CategoryCascadePicker = ({ families, subfamilies, leafCategories, value, o
                                   }}
                                 >
                                   <span
-                                    className="eq-cascade-icon"
-                                    style={{ color: cat.color || 'var(--theme-text-gray)' }}
+                                    className="eq-cascade-icon u-dyn-color"
+                                    style={{ '--u-color': cat.color || 'var(--theme-text-gray)' }}
                                   >
                                     {cat.icon || '📄'}
                                   </span>

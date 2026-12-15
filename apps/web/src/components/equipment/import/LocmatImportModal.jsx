@@ -440,7 +440,10 @@ export default function LocmatImportModal({ onDone, onClose }) {
 
         {/* ─── STEP: IMPORTING ─── */}
         {isImporting && (
-          <div className="locmat-importing" style={{ textAlign: 'center', padding: '2rem' }}>
+          <div
+            className="locmat-importing u-dyn-padding"
+            style={{ textAlign: 'center', '--u-padding': '2rem' }}
+          >
             <Loader2 size={48} className="u-spin" />
             <p>Import en cours… Veuillez patienter.</p>
           </div>
@@ -496,7 +499,7 @@ export default function LocmatImportModal({ onDone, onClose }) {
                 </li>
               )}
               {result.errors?.length > 0 && (
-                <li style={{ color: 'var(--color-danger, #c62828)' }}>
+                <li className="u-dyn-color" style={{ '--u-color': 'var(--color-danger, #c62828)' }}>
                   Erreurs : <strong>{result.errors.length}</strong>
                 </li>
               )}
@@ -559,7 +562,7 @@ function DiffTable({ tabKey, rows }) {
             key: 'diffs',
             label: 'Modifications',
             render: (_, r) => (
-              <ul style={{ margin: 0, paddingLeft: 16 }}>
+              <ul className="u-dyn-margin" style={{ '--u-margin': '0', paddingLeft: 16 }}>
                 {Object.entries(r.diffs || {}).map(([k, v]) => (
                   <li key={k}>
                     <strong>{k}</strong>: <s>{String(v.from ?? '∅')}</s> → {String(v.to ?? '∅')}

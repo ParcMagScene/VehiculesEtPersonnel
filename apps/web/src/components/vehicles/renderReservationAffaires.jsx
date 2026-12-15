@@ -313,7 +313,7 @@ export const renderReservationAffaires = (
 
       return (
         <div
-          className="u-absolute"
+          className="u-absolute u-dyn-gap u-dyn-padding"
           style={{
             top: '1.1rem',
             left: 0,
@@ -321,8 +321,8 @@ export const renderReservationAffaires = (
             bottom: '0.1rem',
             display: 'grid',
             gridTemplateColumns: `repeat(${block.span}, 1fr)`,
-            gap: '0.125rem',
-            padding: '0.25rem',
+            '--u-gap': '0.125rem',
+            '--u-padding': '0.25rem',
             pointerEvents: 'auto',
             zIndex: 10,
             alignItems: 'start',

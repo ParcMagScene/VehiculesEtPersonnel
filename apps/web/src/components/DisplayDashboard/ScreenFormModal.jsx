@@ -73,7 +73,7 @@ function ScreenFormModal({ screen, onSave, onClose }) {
     } finally {
       setSaving(false);
     }
-  }, [form, screen, toast, onSave]);
+  }, [form, screen, toast, onSave, resetDirty]);
 
   return (
     <>

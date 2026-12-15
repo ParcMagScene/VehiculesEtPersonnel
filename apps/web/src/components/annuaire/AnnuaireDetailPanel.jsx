@@ -165,6 +165,7 @@ function LocationMapPreview({ lat, lng, name, type, onOpen }) {
         </Marker>
       </MapContainer>
       {onOpen ? (
+        // eslint-disable-next-line react/forbid-elements -- Calque plein écran superposé à la carte Leaflet
         <button
           type="button"
           className="annuaire-detail-map-open"

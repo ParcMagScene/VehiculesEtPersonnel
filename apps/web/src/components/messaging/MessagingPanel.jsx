@@ -29,10 +29,10 @@ import {
   Tooltip,
 } from '@/design-system';
 
+import { AVATAR_COLORS } from '../../constants/colors';
 import { useMessagingFeed } from '../../hooks/useMessagingFeed';
 import { useToast } from '../../hooks/useToast';
 import api, { getApiUrl } from '../../utils/api';
-import { AVATAR_COLORS } from '../../constants/colors';
 
 const API_BASE_URL = getApiUrl();
 
@@ -1684,8 +1684,10 @@ const MessagingPanel = ({ isOpen, onClose, currentUser }) => {
                     className={`msg-bubble-wrapper ${isSent ? 'sent' : 'received'}`}
                   >
                     <div
-                      className="msg-bubble-avatar"
-                      style={{ background: avatarColor }}
+                      className={['msg-bubble-avatar', avatarColor ? 'u-dyn-background' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': avatarColor }}
                       title={senderLabel}
                       aria-label={senderLabel}
                     >

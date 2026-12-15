@@ -217,6 +217,7 @@ const EquipmentFormModal = ({
             {/* Photo picker */}
             <FormField className="eq-form-field eq-form-full" label="Photo">
               <div className="eq-photo-picker">
+                {/* eslint-disable-next-line react/forbid-elements -- Sélecteur d'aperçu photo pleine largeur, hauteur et contenu propres */}
                 <button
                   type="button"
                   className="eq-photo-picker-preview"
@@ -291,6 +292,7 @@ const EquipmentFormModal = ({
                     </Button>
                   </div>
                   <div className="eq-photo-picker-grid">
+                    {/* eslint-disable-next-line react/forbid-elements -- Case « Aucune photo » de la grille, disposition icône + libellé */}
                     <button
                       type="button"
                       className={`eq-photo-picker-item${!form.photo ? ' selected' : ''}`}
@@ -305,6 +307,7 @@ const EquipmentFormModal = ({
                     </button>
                     {pickerTab === 'photos' &&
                       filteredPickerPhotos.map((p) => (
+                        // eslint-disable-next-line react/forbid-elements -- Case photo de la grille, disposition image + libellé
                         <button
                           type="button"
                           key={p}
@@ -337,6 +340,7 @@ const EquipmentFormModal = ({
                               {showHeader && (
                                 <div className="eq-photo-picker-group-header">{g.group}</div>
                               )}
+                              {/* eslint-disable-next-line react/forbid-elements -- Case générique de la grille, disposition image + libellé */}
                               <button
                                 type="button"
                                 className="eq-photo-picker-item eq-generic-item"

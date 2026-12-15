@@ -32,11 +32,17 @@ export const PersonnelAgendaWeekView = ({ visibleDays, getEventsForDay }) => {
               {dayEvents.map((evt) => (
                 <div
                   key={evt.id}
-                  className="agenda-event"
+                  className={[
+                    'agenda-event',
+                    EVENT_COLORS[evt.type]?.bg ? 'u-dyn-background' : '',
+                    EVENT_COLORS[evt.type]?.text ? 'u-dyn-color' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   style={{
-                    background: EVENT_COLORS[evt.type]?.bg,
+                    '--u-background': EVENT_COLORS[evt.type]?.bg,
                     borderLeftColor: EVENT_COLORS[evt.type]?.border,
-                    color: EVENT_COLORS[evt.type]?.text,
+                    '--u-color': EVENT_COLORS[evt.type]?.text,
                   }}
                   title={`${evt.title}${evt.subtitle ? ' — ' + evt.subtitle : ''}`}
                 >

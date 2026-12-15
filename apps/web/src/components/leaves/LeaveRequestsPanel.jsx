@@ -302,7 +302,12 @@ const LeaveRequestsPanel = ({
                   onClick={() => setExpandedId(isExpanded ? null : req.id)}
                 >
                   <div className="lrp-card-header">
-                    <div className="lrp-card-type" style={{ color: typeCfg.color }}>
+                    <div
+                      className={['lrp-card-type', typeCfg.color ? 'u-dyn-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-color': typeCfg.color }}
+                    >
                       <span>{typeCfg.icon}</span>
                       <span>{typeCfg.label}</span>
                       {req.exceptional_type && (
@@ -312,8 +317,14 @@ const LeaveRequestsPanel = ({
                       )}
                     </div>
                     <div
-                      className="lrp-card-status"
-                      style={{ background: statusCfg.bg, color: statusCfg.color }}
+                      className={[
+                        'lrp-card-status',
+                        statusCfg.bg ? 'u-dyn-background' : '',
+                        statusCfg.color ? 'u-dyn-color' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': statusCfg.bg, '--u-color': statusCfg.color }}
                     >
                       <StatusIcon size={12} />
                       {statusCfg.label}

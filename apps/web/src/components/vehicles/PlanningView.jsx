@@ -462,8 +462,13 @@ function PlanningView({
                             </div>
                             <div className="planning-mission-info">
                               <div
-                                className="planning-mission-type"
-                                style={{ color: getMissionColor(mission.type) }}
+                                className={[
+                                  'planning-mission-type',
+                                  getMissionColor(mission.type) ? 'u-dyn-color' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                style={{ '--u-color': getMissionColor(mission.type) }}
                               >
                                 {getMissionLabel(mission.type)}
                               </div>

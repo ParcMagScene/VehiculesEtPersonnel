@@ -117,7 +117,12 @@ export const LeaveRequestsList = ({
               >
                 <div className="lt-card-main">
                   <div className="lt-card-left">
-                    <span className="lt-card-type" style={{ color: typeCfg.color }}>
+                    <span
+                      className={['lt-card-type', typeCfg.color ? 'u-dyn-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-color': typeCfg.color }}
+                    >
                       {typeCfg.icon} {typeCfg.label}
                     </span>
                     {adminView === 'all' && (
@@ -136,8 +141,14 @@ export const LeaveRequestsList = ({
                   </div>
                   <div className="lt-card-right">
                     <span
-                      className="lt-card-status"
-                      style={{ background: statusCfg.bg, color: statusCfg.color }}
+                      className={[
+                        'lt-card-status',
+                        statusCfg.bg ? 'u-dyn-background' : '',
+                        statusCfg.color ? 'u-dyn-color' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': statusCfg.bg, '--u-color': statusCfg.color }}
                     >
                       <StatusIcon size={12} />
                       {statusCfg.label}

@@ -1021,7 +1021,7 @@ function IncidentsSuiviPanel({ currentUser: _currentUser }) {
               </Button>
             )}
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className="u-dyn-gap" style={{ display: 'flex', '--u-gap': '0.5rem' }}>
             <Button variant="secondary" onClick={handleCloseEditor} disabled={saving}>
               Annuler
             </Button>

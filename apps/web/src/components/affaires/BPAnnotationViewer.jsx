@@ -831,8 +831,14 @@ export default function BPAnnotationViewer({ annotationResult, pdfUrl, onClose }
                 return Array.from(grouped.values()).map((g) => (
                   <div key={g.key} className="bp-legend-item">
                     <span
-                      className="bp-legend-swatch"
-                      style={{ background: g.color.bg, borderColor: g.color.border }}
+                      className={[
+                        'bp-legend-swatch',
+                        g.color.bg ? 'u-dyn-background' : '',
+                        g.color.border ? 'u-dyn-border-color' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': g.color.bg, '--u-border-color': g.color.border }}
                     />
                     <span>
                       {g.color.emoji} {g.color.label || g.name}

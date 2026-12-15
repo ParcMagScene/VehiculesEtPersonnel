@@ -77,7 +77,13 @@ function MonthSelector({ currentDate, onSelectMonth, onClose, reservations = [],
                 {Array.from(colors)
                   .slice(0, 3)
                   .map((color, idx) => (
-                    <div key={idx} className="day-dot" style={{ backgroundColor: color }} />
+                    <div
+                      key={idx}
+                      className={['day-dot', color ? 'u-dyn-background-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background-color': color }}
+                    />
                   ))}
               </div>
             )}

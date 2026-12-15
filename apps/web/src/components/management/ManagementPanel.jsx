@@ -29,7 +29,7 @@ import {
   UserCircle2,
   Video,
 } from 'lucide-react';
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import api from '../../utils/api';
 import { readEquipmentUidV2ClientFlag } from '../../utils/equipmentUid/v2Adapters.js';
@@ -108,11 +108,11 @@ const ManagementPanel = ({
   locations,
   setLocations,
   _calendarConfig,
-  setCalendarConfig,
+  _setCalendarConfig,
   _garages,
   setGarages,
   maintenances,
-  setMaintenances,
+  _setMaintenances,
   currentUser,
   onClose,
   activeModule = 'vehicles',
@@ -337,150 +337,162 @@ const ManagementPanel = ({
   // Les entrées portant `module` n'ouvrent pas d'onglet : elles ferment les
   // paramètres et ouvrent l'écran de gestion du module correspondant (véhicules,
   // matériel, stocks, caméras vidéo), pour éviter de dupliquer ces écrans ici.
-  const settingsTabGroups =
-    panelType === 'settings'
-      ? [
-          {
-            id: 'compte',
-            label: 'Mon compte',
-            items: [
-              {
-                id: 'account',
-                label: 'Compte et mot de passe',
-                icon: Lock,
-                color: 'var(--theme-text-gray)',
-              },
-            ],
-          },
-          {
-            id: 'gestion',
-            label: 'Gestion',
-            items: [
-              // Gestion : chaque entrée affiche son écran dans cet onglet.
-              { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
-              {
-                id: 'manage-annuaire',
-                label: 'Annuaire',
-                icon: BookOpen,
-                color: ACCENT_COLORS.indigo,
-              },
-              {
-                id: 'manage-equipment',
-                label: 'Équipements',
-                icon: Package,
-                color: ACCENT_COLORS.cyanLight,
-              },
-              { id: 'manage-stock', label: 'Stocks', icon: Boxes, color: ACCENT_COLORS.orange },
-              {
-                id: 'manage-video',
-                label: 'Caméras vidéo',
-                icon: Video,
-                color: ACCENT_COLORS.violetLight,
-              },
-              {
-                id: 'manage-surveillance',
-                label: 'Surveillance vidéo',
-                icon: ScanEye,
-                color: ACCENT_COLORS.violetLight,
-              },
-              {
-                id: 'manage-magtris',
-                label: 'Jeu TetriMag',
-                icon: Gamepad2,
-                color: STATUS_COLORS.info,
-              },
-              // Configuration réservée aux admins : les routes d'écriture du
-              // Dashboard TV exigent le rôle admin.
-              ...(currentUser?.isAdmin
-                ? [
-                    {
-                      id: 'dashboard-tv',
-                      label: 'Dashboard TV',
-                      icon: Tv2,
-                      color: ACCENT_COLORS.cyan,
-                    },
-                  ]
-                : []),
-            ],
-          },
-          ...(currentUser?.isAdmin
-            ? [
+  const settingsTabGroups = useMemo(
+    () =>
+      panelType === 'settings'
+        ? [
+            {
+              id: 'compte',
+              label: 'Mon compte',
+              items: [
                 {
-                  id: 'configuration',
-                  label: 'Configuration',
-                  items: [
-                    {
-                      id: 'google-config',
-                      label: 'Config Google',
-                      icon: Settings,
-                      color: ACCENT_COLORS.cyanLight,
-                    },
-                    {
-                      id: 'depot-map',
-                      label: 'Plan Dépôt',
-                      icon: MapPin,
-                      color: STATUS_COLORS.success,
-                    },
-                    {
-                      id: 'mobile',
-                      label: 'Accès Mobile',
-                      icon: Smartphone,
-                      color: ACCENT_COLORS.violetLight,
-                    },
-                    {
-                      id: 'sync',
-                      label: 'Import / Export',
-                      icon: Cloud,
-                      color: ACCENT_COLORS.pink,
-                    },
-                  ],
+                  id: 'account',
+                  label: 'Compte et mot de passe',
+                  icon: Lock,
+                  color: 'var(--theme-text-gray)',
+                },
+              ],
+            },
+            {
+              id: 'gestion',
+              label: 'Gestion',
+              items: [
+                // Gestion : chaque entrée affiche son écran dans cet onglet.
+                { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
+                {
+                  id: 'manage-annuaire',
+                  label: 'Annuaire',
+                  icon: BookOpen,
+                  color: ACCENT_COLORS.indigo,
                 },
                 {
-                  id: 'administration',
-                  label: 'Administration',
-                  items: [
-                    {
-                      id: 'users',
-                      label: 'Utilisateurs',
-                      icon: Shield,
-                      color: STATUS_COLORS.danger,
-                    },
-                    // T-P1-06c : onglet conditionné au flag VITE_FEATURE_V2_EQUIPMENT_UID.
-                    // Invisible en prod par défaut ; visible en dogfooding dev.
-                    ...(readEquipmentUidV2ClientFlag()
-                      ? [
-                          {
-                            id: 'diagnostics-uid',
-                            label: 'Diagnostics UID',
-                            icon: Fingerprint,
-                            color: ACCENT_COLORS.orange,
-                          },
-                        ]
-                      : []),
-                  ],
+                  id: 'manage-equipment',
+                  label: 'Équipements',
+                  icon: Package,
+                  color: ACCENT_COLORS.cyanLight,
                 },
-              ]
-            : []),
-        ]
-      : null;
+                { id: 'manage-stock', label: 'Stocks', icon: Boxes, color: ACCENT_COLORS.orange },
+                {
+                  id: 'manage-video',
+                  label: 'Caméras vidéo',
+                  icon: Video,
+                  color: ACCENT_COLORS.violetLight,
+                },
+                {
+                  id: 'manage-surveillance',
+                  label: 'Surveillance vidéo',
+                  icon: ScanEye,
+                  color: ACCENT_COLORS.violetLight,
+                },
+                {
+                  id: 'manage-magtris',
+                  label: 'Jeu TetriMag',
+                  icon: Gamepad2,
+                  color: STATUS_COLORS.info,
+                },
+                // Configuration réservée aux admins : les routes d'écriture du
+                // Dashboard TV exigent le rôle admin.
+                ...(currentUser?.isAdmin
+                  ? [
+                      {
+                        id: 'dashboard-tv',
+                        label: 'Dashboard TV',
+                        icon: Tv2,
+                        color: ACCENT_COLORS.cyan,
+                      },
+                    ]
+                  : []),
+              ],
+            },
+            ...(currentUser?.isAdmin
+              ? [
+                  {
+                    id: 'configuration',
+                    label: 'Configuration',
+                    items: [
+                      {
+                        id: 'google-config',
+                        label: 'Config Google',
+                        icon: Settings,
+                        color: ACCENT_COLORS.cyanLight,
+                      },
+                      {
+                        id: 'depot-map',
+                        label: 'Plan Dépôt',
+                        icon: MapPin,
+                        color: STATUS_COLORS.success,
+                      },
+                      {
+                        id: 'mobile',
+                        label: 'Accès Mobile',
+                        icon: Smartphone,
+                        color: ACCENT_COLORS.violetLight,
+                      },
+                      {
+                        id: 'sync',
+                        label: 'Import / Export',
+                        icon: Cloud,
+                        color: ACCENT_COLORS.pink,
+                      },
+                    ],
+                  },
+                  {
+                    id: 'administration',
+                    label: 'Administration',
+                    items: [
+                      {
+                        id: 'users',
+                        label: 'Utilisateurs',
+                        icon: Shield,
+                        color: STATUS_COLORS.danger,
+                      },
+                      // T-P1-06c : onglet conditionné au flag VITE_FEATURE_V2_EQUIPMENT_UID.
+                      // Invisible en prod par défaut ; visible en dogfooding dev.
+                      ...(readEquipmentUidV2ClientFlag()
+                        ? [
+                            {
+                              id: 'diagnostics-uid',
+                              label: 'Diagnostics UID',
+                              icon: Fingerprint,
+                              color: ACCENT_COLORS.orange,
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+                ]
+              : []),
+          ]
+        : null,
+    [panelType, currentUser],
+  );
 
-  const tabs = settingsTabGroups
-    ? settingsTabGroups.flatMap((group) => group.items)
-    : [
-        { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
-        { id: 'clients', label: 'Clients', icon: UserCircle2, color: ACCENT_COLORS.violet },
-        ...(currentUser?.isAdmin
-          ? [
-              { id: 'requests', label: 'Demandes', icon: Calendar, color: ACCENT_COLORS.orange },
-              {
-                id: 'rental-reports',
-                label: 'Rapports Locations',
-                icon: Gauge,
-                color: ACCENT_COLORS.cyan,
-              },
-            ]
-          : []),
-      ];
+  const tabs = useMemo(
+    () =>
+      settingsTabGroups
+        ? settingsTabGroups.flatMap((group) => group.items)
+        : [
+            { id: 'vehicles', label: 'Véhicules', icon: Truck, color: STATUS_COLORS.info },
+            { id: 'clients', label: 'Clients', icon: UserCircle2, color: ACCENT_COLORS.violet },
+            ...(currentUser?.isAdmin
+              ? [
+                  {
+                    id: 'requests',
+                    label: 'Demandes',
+                    icon: Calendar,
+                    color: ACCENT_COLORS.orange,
+                  },
+                  {
+                    id: 'rental-reports',
+                    label: 'Rapports Locations',
+                    icon: Gauge,
+                    color: ACCENT_COLORS.cyan,
+                  },
+                ]
+              : []),
+          ],
+    [settingsTabGroups, currentUser],
+  );
 
   useEffect(() => {
     const validTabIds = tabs.map((t) => t.id);
@@ -1126,7 +1138,7 @@ const ManagementPanel = ({
         <ModalBody>
           <Suspense
             fallback={
-              <div className="u-text-center" style={{ padding: '2rem' }}>
+              <div className="u-text-center u-dyn-padding" style={{ '--u-padding': '2rem' }}>
                 Chargement…
               </div>
             }
@@ -1172,10 +1184,19 @@ const ManagementPanel = ({
                     style={{ '--tab-color': tab.color }}
                   >
                     <div
-                      className="tab-icon"
-                      style={{ backgroundColor: isActive ? tab.color : 'transparent' }}
+                      className={[
+                        'tab-icon',
+                        (isActive ? tab.color : 'transparent') ? 'u-dyn-background-color' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background-color': isActive ? tab.color : 'transparent' }}
                     >
-                      <Icon size={20} style={{ color: isActive ? 'white' : tab.color }} />
+                      <Icon
+                        className={(isActive ? 'white' : tab.color) ? 'u-dyn-color' : undefined}
+                        size={20}
+                        style={{ '--u-color': isActive ? 'white' : tab.color }}
+                      />
                     </div>
                     <span className="tab-label">{tab.label}</span>
                     {tab.id === 'users' && pendingAccessCount > 0 && (
@@ -1376,8 +1397,13 @@ const ManagementPanel = ({
                               <Button
                                 variant="ghost"
                                 key={color}
-                                className={`color-option ${newItem.color === color ? 'selected' : ''}`}
-                                style={{ backgroundColor: color }}
+                                className={[
+                                  `color-option ${newItem.color === color ? 'selected' : ''}`,
+                                  color ? 'u-dyn-background-color' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                style={{ '--u-background-color': color }}
                                 onClick={() =>
                                   setNewItem({ ...newItem, color, displayColor: color })
                                 }
@@ -1505,22 +1531,35 @@ const ManagementPanel = ({
 
           {/* Plan du Dépôt (Admin uniquement) */}
           {activeTab === 'depot-map' && currentUser?.isAdmin && (
-            <div className="depot-map-settings-wrapper" style={{ padding: '0 8px' }}>
+            <div
+              className="depot-map-settings-wrapper u-dyn-padding"
+              style={{ '--u-padding': '0 8px' }}
+            >
               {/* Sélecteur de dépôt */}
               <div className="u-flex-center u-gap-2 u-mb-3">
                 <Button
                   variant="ghost"
-                  className="u-cursor-pointer"
+                  className={[
+                    'u-cursor-pointer',
+                    'u-dyn-padding u-dyn-border u-dyn-background',
+                    (activeDepot === 1 ? STATUS_COLORS.success : 'var(--theme-text-muted)')
+                      ? 'u-dyn-color'
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   onClick={() => setActiveDepot(1)}
                   style={{
-                    padding: '8px 18px',
+                    '--u-padding': '8px 18px',
                     borderRadius: 8,
-                    border:
+                    '--u-border':
                       activeDepot === 1
                         ? `2px solid ${STATUS_COLORS.success}`
                         : '1px solid #334155',
-                    background: activeDepot === 1 ? 'rgba(16,185,129,0.15)' : 'rgba(30,41,59,0.5)',
-                    color: activeDepot === 1 ? STATUS_COLORS.success : 'var(--theme-text-muted)',
+                    '--u-background':
+                      activeDepot === 1 ? 'rgba(16,185,129,0.15)' : 'rgba(30,41,59,0.5)',
+                    '--u-color':
+                      activeDepot === 1 ? STATUS_COLORS.success : 'var(--theme-text-muted)',
                     fontWeight: activeDepot === 1 ? 600 : 400,
                     fontSize: '0.9rem',
                     transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
@@ -1530,15 +1569,24 @@ const ManagementPanel = ({
                 </Button>
                 <Button
                   variant="ghost"
-                  className="u-cursor-pointer"
+                  className={[
+                    'u-cursor-pointer',
+                    'u-dyn-padding u-dyn-border u-dyn-background',
+                    (activeDepot === 2 ? STATUS_COLORS.info : 'var(--theme-text-muted)')
+                      ? 'u-dyn-color'
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   onClick={() => setActiveDepot(2)}
                   style={{
-                    padding: '8px 18px',
+                    '--u-padding': '8px 18px',
                     borderRadius: 8,
-                    border:
+                    '--u-border':
                       activeDepot === 2 ? `2px solid ${STATUS_COLORS.info}` : '1px solid #334155',
-                    background: activeDepot === 2 ? 'rgba(59,130,246,0.15)' : 'rgba(30,41,59,0.5)',
-                    color: activeDepot === 2 ? STATUS_COLORS.info : 'var(--theme-text-muted)',
+                    '--u-background':
+                      activeDepot === 2 ? 'rgba(59,130,246,0.15)' : 'rgba(30,41,59,0.5)',
+                    '--u-color': activeDepot === 2 ? STATUS_COLORS.info : 'var(--theme-text-muted)',
                     fontWeight: activeDepot === 2 ? 600 : 400,
                     fontSize: '0.9rem',
                     transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
@@ -1556,7 +1604,10 @@ const ManagementPanel = ({
                   onZoneFilter={() => {}}
                 />
               ) : (
-                <div className="u-text-center u-text-muted" style={{ padding: 32 }}>
+                <div
+                  className="u-text-center u-text-muted u-dyn-padding"
+                  style={{ '--u-padding': '32px' }}
+                >
                   Chargement du plan...
                 </div>
               )}
@@ -1743,8 +1794,13 @@ const ManagementPanel = ({
                                             <Button
                                               variant="ghost"
                                               key={color}
-                                              className={`color-option ${(editingItem.displayColor || editingItem.color) === color ? 'selected' : ''}`}
-                                              style={{ backgroundColor: color }}
+                                              className={[
+                                                `color-option ${(editingItem.displayColor || editingItem.color) === color ? 'selected' : ''}`,
+                                                color ? 'u-dyn-background-color' : '',
+                                              ]
+                                                .filter(Boolean)
+                                                .join(' ')}
+                                              style={{ '--u-background-color': color }}
                                               onClick={() =>
                                                 setEditingItem({
                                                   ...editingItem,
@@ -1772,9 +1828,16 @@ const ManagementPanel = ({
                                   <div className="item-info">
                                     {activeTab === 'vehicles' && (
                                       <div
-                                        className="item-color"
+                                        className={[
+                                          'item-color',
+                                          item.displayColor || item.color || STATUS_COLORS.info
+                                            ? 'u-dyn-background-color'
+                                            : '',
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' ')}
                                         style={{
-                                          backgroundColor:
+                                          '--u-background-color':
                                             item.displayColor || item.color || STATUS_COLORS.info,
                                         }}
                                       />
@@ -2061,8 +2124,13 @@ const ManagementPanel = ({
                                         <Button
                                           variant="ghost"
                                           key={color}
-                                          className={`color-option ${(editingItem.displayColor || editingItem.color) === color ? 'selected' : ''}`}
-                                          style={{ backgroundColor: color }}
+                                          className={[
+                                            `color-option ${(editingItem.displayColor || editingItem.color) === color ? 'selected' : ''}`,
+                                            color ? 'u-dyn-background-color' : '',
+                                          ]
+                                            .filter(Boolean)
+                                            .join(' ')}
+                                          style={{ '--u-background-color': color }}
                                           onClick={() =>
                                             setEditingItem({
                                               ...editingItem,
@@ -2131,9 +2199,16 @@ const ManagementPanel = ({
                                 <>
                                   <div className="item-info">
                                     <div
-                                      className="item-color"
+                                      className={[
+                                        'item-color',
+                                        item.displayColor || item.color || STATUS_COLORS.info
+                                          ? 'u-dyn-background-color'
+                                          : '',
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' ')}
                                       style={{
-                                        backgroundColor:
+                                        '--u-background-color':
                                           item.displayColor || item.color || STATUS_COLORS.info,
                                       }}
                                     />
@@ -2307,12 +2382,12 @@ const ManagementPanel = ({
                                                 {item.name}
                                                 {item.isCompanyLocation && (
                                                   <span
-                                                    className="u-font-xs u-font-semibold u-rounded-sm"
+                                                    className="u-font-xs u-font-semibold u-rounded-sm u-dyn-padding u-dyn-background u-dyn-color"
                                                     style={{
                                                       marginLeft: '8px',
-                                                      padding: '2px 8px',
-                                                      background: 'var(--theme-gradient)',
-                                                      color: 'var(--theme-text-on-accent)',
+                                                      '--u-padding': '2px 8px',
+                                                      '--u-background': 'var(--theme-gradient)',
+                                                      '--u-color': 'var(--theme-text-on-accent)',
                                                     }}
                                                   >
                                                     Lieu principal

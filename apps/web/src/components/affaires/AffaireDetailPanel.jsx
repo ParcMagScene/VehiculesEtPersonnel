@@ -1,7 +1,6 @@
 import './AffaireDetailPanel.css';
 
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import {
   AlertCircle,
   ArrowRight,
@@ -76,7 +75,6 @@ import api, { getApiUrl } from '../../utils/api';
 import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
 import { capitalizeText } from '../../utils/dateUtils';
 import { formatDateSimple } from '../../utils/formatUtils';
-import AffaireTasksList from './AffaireTasksList';
 import { fetchGoogleEventsByIds } from '../../utils/googleEventsCache';
 import { openAttachmentInBrowserTab } from '../../utils/openAttachmentInBrowser';
 import { refreshBus } from '../../utils/refresh-bus';
@@ -89,6 +87,7 @@ import {
   fmtDate,
   triggerOnEnterSpace,
 } from './affaireDetailUtils';
+import AffaireTasksList from './AffaireTasksList';
 import TaskStepsSummary from './TaskStepsSummary';
 
 const ReservationModal = lazy(() => import('../vehicles/ReservationModal'));
@@ -1307,8 +1306,14 @@ const AffaireDetailContent = ({
       <section className="detail-section workflow-section">
         <div className="workflow-status-row">
           <span
-            className="workflow-status-badge"
-            style={{ background: currentStatus.color, color: '#fff' }}
+            className={[
+              'workflow-status-badge',
+              'u-dyn-color',
+              currentStatus.color ? 'u-dyn-background' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': currentStatus.color, '--u-color': '#fff' }}
           >
             {currentStatus.emoji} {currentStatus.label}
           </span>
@@ -1318,8 +1323,14 @@ const AffaireDetailContent = ({
                 <Button
                   key={t.value}
                   variant="ghost"
-                  className="workflow-transition-btn"
-                  style={{ borderColor: t.color, color: t.color }}
+                  className={[
+                    'workflow-transition-btn',
+                    t.color ? 'u-dyn-border-color' : '',
+                    t.color ? 'u-dyn-color' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={{ '--u-border-color': t.color, '--u-color': t.color }}
                   onClick={() => handleChangeStatus(t.value)}
                   disabled={statusLoading}
                 >
@@ -1353,13 +1364,23 @@ const AffaireDetailContent = ({
                 <div key={h.id} className="workflow-history-item">
                   <span className="wh-date">{fmtDate(h.changed_at)}</span>
                   {from && (
-                    <span className="wh-badge" style={{ background: from.color, color: '#fff' }}>
+                    <span
+                      className={['wh-badge', 'u-dyn-color', from.color ? 'u-dyn-background' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': from.color, '--u-color': '#fff' }}
+                    >
                       {from.emoji} {from.label}
                     </span>
                   )}
                   <ArrowRight size={12} className="wh-arrow" />
                   {to && (
-                    <span className="wh-badge" style={{ background: to.color, color: '#fff' }}>
+                    <span
+                      className={['wh-badge', 'u-dyn-color', to.color ? 'u-dyn-background' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': to.color, '--u-color': '#fff' }}
+                    >
                       {to.emoji} {to.label}
                     </span>
                   )}
@@ -1440,6 +1461,7 @@ const AffaireDetailContent = ({
                 <ul className="autocomplete-dropdown">
                   {clientSuggestions.map((c) => (
                     <li key={c.id}>
+                      {/* eslint-disable-next-line react/forbid-elements -- Option d'autocomplete pleine largeur, hauteur libre et survol propres */}
                       <button
                         type="button"
                         className="autocomplete-option"
@@ -1483,6 +1505,7 @@ const AffaireDetailContent = ({
                 <ul className="autocomplete-dropdown">
                   {contactSuggestions.map((c) => (
                     <li key={c.id}>
+                      {/* eslint-disable-next-line react/forbid-elements -- Option d'autocomplete pleine largeur, hauteur libre et survol propres */}
                       <button
                         type="button"
                         className="autocomplete-option"
@@ -1606,7 +1629,12 @@ const AffaireDetailContent = ({
             </div>
             <div className="detail-field">
               <div className="detail-label">Type</div>
-              <span className="affaire-type-badge" style={{ background: typeInfo.color }}>
+              <span
+                className={['affaire-type-badge', typeInfo.color ? 'u-dyn-background' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ '--u-background': typeInfo.color }}
+              >
                 {typeInfo.label}
               </span>
             </div>
@@ -1677,6 +1705,7 @@ const AffaireDetailContent = ({
                 <span className="detail-lieu">
                   {capitalizeText(lieuAffiche) || '—'}
                   {editable && affaire.id ? (
+                    // eslint-disable-next-line react/forbid-elements -- Bouton icône 22 px du détail, taille hors gabarits DS
                     <button
                       type="button"
                       className="detail-lieu-btn"
@@ -2039,6 +2068,7 @@ const AffaireDetailContent = ({
               {linkSearchResults.length > 0 && (
                 <div className="link-search-results">
                   {linkSearchResults.map((a) => (
+                    // eslint-disable-next-line react/forbid-elements -- Résultat multi-colonnes en pleine largeur, mise en page hors Button
                     <button
                       type="button"
                       key={a.id}
@@ -2222,19 +2252,39 @@ const AffaireDetailContent = ({
                       onKeyDown={(e) => triggerOnEnterSpace(e, () => toggleTaskStep(step.key, e))}
                     >
                       <div
-                        className="task-step-check"
-                        style={s.enabled ? { background: step.color, borderColor: step.color } : {}}
+                        className={[
+                          'task-step-check',
+                          s.enabled && step.color ? 'u-dyn-background' : '',
+                          s.enabled && step.color ? 'u-dyn-border-color' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={
+                          s.enabled
+                            ? { '--u-background': step.color, '--u-border-color': step.color }
+                            : {}
+                        }
                       >
                         {s.enabled && <Check size={10} color="#fff" />}
                       </div>
-                      <Icon size={14} style={{ color: step.color }} />
+                      <Icon
+                        className={step.color ? 'u-dyn-color' : undefined}
+                        size={14}
+                        style={{ '--u-color': step.color }}
+                      />
                       <span className="task-step-label">
                         {step.emoji} {step.label}
                       </span>
                       {s.enabled && s.taskId && (
                         <span
-                          className="task-step-status"
-                          style={{ background: statusInfo.bg, color: statusInfo.color }}
+                          className={[
+                            'task-step-status',
+                            statusInfo.bg ? 'u-dyn-background' : '',
+                            statusInfo.color ? 'u-dyn-color' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{ '--u-background': statusInfo.bg, '--u-color': statusInfo.color }}
                         >
                           {statusInfo.label}
                         </span>
@@ -2776,18 +2826,18 @@ const AffaireDetailContent = ({
             <Package size={15} /> Matériel BP
             <span className="section-count">{bpMaterielItems.length}</span>
             <span
-              className="bp-match-badge"
+              className="bp-match-badge u-dyn-padding u-dyn-background u-dyn-color"
               style={{
                 marginLeft: 8,
                 fontSize: 11,
-                padding: '2px 8px',
+                '--u-padding': '2px 8px',
                 borderRadius: 10,
-                background: bpMaterielItems.every(
+                '--u-background': bpMaterielItems.every(
                   (i) => i.matchStatus === 'matched' || i.matchStatus === 'manual',
                 )
                   ? 'var(--theme-success-bg-strong)'
                   : 'var(--btn-warning-bg)',
-                color: bpMaterielItems.every(
+                '--u-color': bpMaterielItems.every(
                   (i) => i.matchStatus === 'matched' || i.matchStatus === 'manual',
                 )
                   ? 'var(--theme-success-text-alt)'
@@ -2806,15 +2856,15 @@ const AffaireDetailContent = ({
             {Object.entries(bpItemsBySection).map(([section, items]) => (
               <div key={section} className="bp-section-group">
                 <div
-                  className="bp-section-title"
+                  className="bp-section-title u-dyn-padding u-dyn-background u-dyn-color"
                   style={{
                     fontSize: 12,
                     fontWeight: 600,
-                    padding: '6px 10px',
-                    background: 'var(--theme-bg-tertiary)',
+                    '--u-padding': '6px 10px',
+                    '--u-background': 'var(--theme-bg-tertiary)',
                     borderRadius: 6,
                     marginBottom: 6,
-                    color: 'var(--theme-text-secondary)',
+                    '--u-color': 'var(--theme-text-secondary)',
                     textTransform: 'uppercase',
                     letterSpacing: '0.5px',
                   }}
@@ -2848,13 +2898,14 @@ const AffaireDetailContent = ({
                               content={`${item._groupedCount} lignes identiques fusionnées (sérialisés)`}
                             >
                               <span
+                                className="u-dyn-padding u-dyn-background u-dyn-color"
                                 style={{
                                   marginLeft: 4,
                                   fontSize: 10,
-                                  padding: '1px 5px',
+                                  '--u-padding': '1px 5px',
                                   borderRadius: 8,
-                                  background: 'var(--theme-bg-tertiary)',
-                                  color: 'var(--theme-text-secondary)',
+                                  '--u-background': 'var(--theme-bg-tertiary)',
+                                  '--u-color': 'var(--theme-text-secondary)',
                                   fontWeight: 500,
                                 }}
                               >
@@ -2866,20 +2917,24 @@ const AffaireDetailContent = ({
                         <td>
                           {item.matchStatus === 'matched' || item.matchStatus === 'manual' ? (
                             <span
+                              className="u-dyn-gap u-dyn-color"
                               title={item.catalogName || item.catalogReference}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: 3,
+                                '--u-gap': '3px',
                                 fontSize: 11,
-                                color: 'var(--theme-success-text-alt)',
+                                '--u-color': 'var(--theme-success-text-alt)',
                                 fontWeight: 500,
                               }}
                             >
                               <LinkIcon size={11} /> {item.catalogReference || 'Lié'}
                             </span>
                           ) : (
-                            <span style={{ fontSize: 11, color: STATUS_COLORS.warningDark }}>
+                            <span
+                              className={STATUS_COLORS.warningDark ? 'u-dyn-color' : undefined}
+                              style={{ fontSize: 11, '--u-color': STATUS_COLORS.warningDark }}
+                            >
                               Non lié
                             </span>
                           )}
@@ -2919,16 +2974,16 @@ const AffaireDetailContent = ({
             <ShoppingCart size={15} /> Articles Vente
             <span className="section-count">{bpArticleItems.length}</span>
             <span
-              className="bp-match-badge"
+              className="bp-match-badge u-dyn-padding u-dyn-background u-dyn-color"
               style={{
                 marginLeft: 8,
                 fontSize: 11,
-                padding: '2px 8px',
+                '--u-padding': '2px 8px',
                 borderRadius: 10,
-                background: bpArticleItems.every((i) => i.supplierArticleId || i.stockItemId)
+                '--u-background': bpArticleItems.every((i) => i.supplierArticleId || i.stockItemId)
                   ? 'var(--theme-success-bg-strong)'
                   : 'var(--btn-warning-bg)',
-                color: bpArticleItems.every((i) => i.supplierArticleId || i.stockItemId)
+                '--u-color': bpArticleItems.every((i) => i.supplierArticleId || i.stockItemId)
                   ? 'var(--theme-success-text-alt)'
                   : 'var(--theme-warning-text)',
               }}
@@ -2941,15 +2996,15 @@ const AffaireDetailContent = ({
             {Object.entries(bpArticlesBySection).map(([section, items]) => (
               <div key={section} className="bp-section-group">
                 <div
-                  className="bp-section-title"
+                  className="bp-section-title u-dyn-padding u-dyn-background u-dyn-color"
                   style={{
                     fontSize: 12,
                     fontWeight: 600,
-                    padding: '6px 10px',
-                    background: 'var(--theme-bg-tertiary)',
+                    '--u-padding': '6px 10px',
+                    '--u-background': 'var(--theme-bg-tertiary)',
                     borderRadius: 6,
                     marginBottom: 6,
-                    color: 'var(--theme-text-secondary)',
+                    '--u-color': 'var(--theme-text-secondary)',
                     textTransform: 'uppercase',
                     letterSpacing: '0.5px',
                   }}
@@ -2981,13 +3036,14 @@ const AffaireDetailContent = ({
                           {item._groupedCount > 1 && (
                             <Tooltip content={`${item._groupedCount} lignes identiques fusionnées`}>
                               <span
+                                className="u-dyn-padding u-dyn-background u-dyn-color"
                                 style={{
                                   marginLeft: 4,
                                   fontSize: 10,
-                                  padding: '1px 5px',
+                                  '--u-padding': '1px 5px',
                                   borderRadius: 8,
-                                  background: 'var(--theme-bg-tertiary)',
-                                  color: 'var(--theme-text-secondary)',
+                                  '--u-background': 'var(--theme-bg-tertiary)',
+                                  '--u-color': 'var(--theme-text-secondary)',
                                   fontWeight: 500,
                                 }}
                               >
@@ -2999,13 +3055,14 @@ const AffaireDetailContent = ({
                         <td>
                           {item.supplierArticleId ? (
                             <span
+                              className="u-dyn-gap u-dyn-color"
                               title={item.supplierArticleName}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: 3,
+                                '--u-gap': '3px',
                                 fontSize: 11,
-                                color: 'var(--theme-success-text-alt)',
+                                '--u-color': 'var(--theme-success-text-alt)',
                                 fontWeight: 500,
                               }}
                             >
@@ -3013,20 +3070,24 @@ const AffaireDetailContent = ({
                             </span>
                           ) : item.stockItemId ? (
                             <span
+                              className="u-dyn-gap u-dyn-color"
                               title={item.stockItemName}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: 3,
+                                '--u-gap': '3px',
                                 fontSize: 11,
-                                color: 'var(--theme-success-text-alt)',
+                                '--u-color': 'var(--theme-success-text-alt)',
                                 fontWeight: 500,
                               }}
                             >
                               <LinkIcon size={11} /> {item.stockItemRef || 'Stock'}
                             </span>
                           ) : (
-                            <span style={{ fontSize: 11, color: STATUS_COLORS.warningDark }}>
+                            <span
+                              className={STATUS_COLORS.warningDark ? 'u-dyn-color' : undefined}
+                              style={{ fontSize: 11, '--u-color': STATUS_COLORS.warningDark }}
+                            >
                               Non lié
                             </span>
                           )}
@@ -3246,17 +3307,28 @@ const AffaireSlidePanel = ({
       title={
         <span className="slide-panel-title-row">
           <span className="slide-panel-numero">{currentAffaire.numeroAffaire}</span>
-          <span className="slide-panel-type" style={{ background: typeInfo.color }}>
+          <span
+            className={['slide-panel-type', typeInfo.color ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': typeInfo.color }}
+          >
             {typeInfo.label}
           </span>
           {statusInfo ? (
             <span
-              className="workflow-status-badge"
+              className={[
+                'workflow-status-badge',
+                'u-dyn-color u-dyn-padding',
+                statusInfo.color ? 'u-dyn-background' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               style={{
-                background: statusInfo.color,
-                color: '#fff',
+                '--u-background': statusInfo.color,
+                '--u-color': '#fff',
                 fontSize: '0.72rem',
-                padding: '2px 8px',
+                '--u-padding': '2px 8px',
               }}
             >
               {statusInfo.emoji} {statusInfo.label}
@@ -3518,7 +3590,12 @@ const AffaireDetailModal = ({
             <span className="dialog-numero">
               {isEditing && editForm ? editForm.numeroAffaire : affaire.numeroAffaire}
             </span>
-            <span className="dialog-type" style={{ background: typeInfo.color }}>
+            <span
+              className={['dialog-type', typeInfo.color ? 'u-dyn-background' : '']
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-background': typeInfo.color }}
+            >
               {typeInfo.label}
             </span>
             {!isEditing && (affaire.nom || affaire.client) && (

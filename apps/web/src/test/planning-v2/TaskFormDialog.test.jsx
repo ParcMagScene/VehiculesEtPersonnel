@@ -25,8 +25,8 @@ vi.mock('../../utils/api', () => ({
   },
 }));
 
-import { changeDateField } from '../utils/dateField';
 import TaskFormDialog from '../../components/planning-v2/TaskFormDialog';
+import { changeDateField } from '../utils/dateField';
 
 function renderDialog(overrides = {}) {
   const props = {

@@ -349,7 +349,11 @@ const PlaybackPanel = ({ cameras, initialCameraId }) => {
           />
         </div>
         {searching && (
-          <Loader size={16} className="spin" style={{ color: 'var(--accent)', marginLeft: 8 }} />
+          <Loader
+            size={16}
+            className="spin u-dyn-color"
+            style={{ '--u-color': 'var(--accent)', marginLeft: 8 }}
+          />
         )}
       </div>
 

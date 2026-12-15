@@ -571,11 +571,17 @@ function TaskPDFExportModal({
           )}
           {courseInfo && (
             <span
-              className="task-cb-course-badge"
+              className={[
+                'task-cb-course-badge',
+                'u-dyn-background u-dyn-border-color',
+                courseInfo.color ? 'u-dyn-color' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               style={{
-                background: `${courseInfo.color}18`,
-                color: courseInfo.color,
-                borderColor: `${courseInfo.color}40`,
+                '--u-background': `${courseInfo.color}18`,
+                '--u-color': courseInfo.color,
+                '--u-border-color': `${courseInfo.color}40`,
               }}
             >
               {courseInfo.emoji} {courseInfo.label}
@@ -662,8 +668,8 @@ function TaskPDFExportModal({
           </span>
           <Briefcase
             size={11}
-            className="u-flex-shrink-0"
-            style={{ color: 'var(--theme-purple-accent)' }}
+            className="u-flex-shrink-0 u-dyn-color"
+            style={{ '--u-color': 'var(--theme-purple-accent)' }}
           />
           <span className="task-cb-title">
             {ti.emoji} {a.numeroAffaire} — {a.client || 'Sans client'}
@@ -769,11 +775,15 @@ function TaskPDFExportModal({
           </span>
           <Calendar
             size={11}
-            className="u-flex-shrink-0"
-            style={{ color: 'var(--theme-primary)' }}
+            className="u-flex-shrink-0 u-dyn-color"
+            style={{ '--u-color': 'var(--theme-primary)' }}
           />
           <span className="task-cb-title">
-            {ev.affaire && <strong style={{ color: '#059669' }}>{ev.affaire} </strong>}
+            {ev.affaire && (
+              <strong className="u-dyn-color" style={{ '--u-color': '#059669' }}>
+                {ev.affaire}{' '}
+              </strong>
+            )}
             {ev.summary || 'RDV'}
           </span>
           {timeStr && (
@@ -845,13 +855,35 @@ function TaskPDFExportModal({
                       }
                     }}
                   >
-                    <span className="section-cb" style={{ borderColor: info.color }}>
-                      {state === 'all' && <Check size={12} style={{ color: info.color }} />}
-                      {state === 'partial' && <Minus size={12} style={{ color: info.color }} />}
+                    <span
+                      className={['section-cb', info.color ? 'u-dyn-border-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-border-color': info.color }}
+                    >
+                      {state === 'all' && (
+                        <Check
+                          className={info.color ? 'u-dyn-color' : undefined}
+                          size={12}
+                          style={{ '--u-color': info.color }}
+                        />
+                      )}
+                      {state === 'partial' && (
+                        <Minus
+                          className={info.color ? 'u-dyn-color' : undefined}
+                          size={12}
+                          style={{ '--u-color': info.color }}
+                        />
+                      )}
                     </span>
                     <span className="section-cb-emoji">{info.emoji}</span>
                     <span className="section-cb-label">{info.label}</span>
-                    <span className="section-cb-count" style={{ color: info.color }}>
+                    <span
+                      className={['section-cb-count', info.color ? 'u-dyn-color' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-color': info.color }}
+                    >
                       {sectionItems.filter((i) => selectedIds.has(i.uid)).length}/
                       {sectionItems.length}
                     </span>

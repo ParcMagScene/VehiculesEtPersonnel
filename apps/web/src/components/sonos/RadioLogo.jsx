@@ -63,7 +63,9 @@ function RadioLogo({
   if (!resolvedSrc || failed) {
     return (
       <span
-        className={effectivePlaceholderClass}
+        className={[effectivePlaceholderClass, 'u-dyn-background u-dyn-color']
+          .filter(Boolean)
+          .join(' ')}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -71,8 +73,8 @@ function RadioLogo({
           aspectRatio: '1 / 1',
           overflow: 'hidden',
           borderRadius: 'var(--radius-md, 10px)',
-          background: 'var(--theme-bg-hover, rgba(0, 0, 0, 0.05))',
-          color: 'var(--theme-text-muted)',
+          '--u-background': 'var(--theme-bg-hover, rgba(0, 0, 0, 0.05))',
+          '--u-color': 'var(--theme-text-muted)',
         }}
       >
         {fallbackNode}

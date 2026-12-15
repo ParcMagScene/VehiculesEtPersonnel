@@ -434,7 +434,7 @@ export function ExternalProductsPanel({ currentUser }) {
     } finally {
       setLoading(false);
     }
-  }, [search, categoryFilter]);
+  }, [search, categoryFilter, toast]);
 
   useEffect(() => {
     load();

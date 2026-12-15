@@ -15,7 +15,12 @@ export default function MapPopup({ location, onEdit }) {
     <Popup className="emag-map-popup" maxWidth={280} minWidth={200}>
       <div className="map-popup-content">
         <div className="map-popup-header">
-          <span className="map-popup-type-badge" style={{ background: config.color }}>
+          <span
+            className={['map-popup-type-badge', config.color ? 'u-dyn-background' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background': config.color }}
+          >
             {config.label}
           </span>
           {location.isCompanyLocation && <span className="map-popup-hq-badge">Siège</span>}

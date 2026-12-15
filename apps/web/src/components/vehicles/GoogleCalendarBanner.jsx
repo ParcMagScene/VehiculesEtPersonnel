@@ -977,10 +977,15 @@ function GoogleCalendarBanner({
                   return (
                     <div
                       key={`${eventBlock.eventId}-${idx}`}
-                      className={`event-block-span clickable ${hasLinkedReservations ? 'linked' : ''} ${isRdv ? 'rdv-highlight' : ''}`}
+                      className={[
+                        `event-block-span clickable ${hasLinkedReservations ? 'linked' : ''} ${isRdv ? 'rdv-highlight' : ''}`,
+                        'u-dyn-background-color',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       style={{
                         gridColumn: `${eventBlock.startIndex + 1} / span ${eventBlock.span}`,
-                        backgroundColor: eventBlock.color + '40',
+                        '--u-background-color': eventBlock.color + '40',
                         borderLeft: `3px solid ${eventBlock.color}`,
                       }}
                       title={
@@ -1069,11 +1074,12 @@ function GoogleCalendarBanner({
 
         {/* Poignée de redimensionnement */}
         <div
+          className="u-dyn-background"
           onMouseDown={handleMouseDown}
           style={{
             width: '100%',
             height: '12px',
-            background: 'var(--theme-gradient)',
+            '--u-background': 'var(--theme-gradient)',
             cursor: 'ns-resize',
             display: displayMode === 'compact' ? 'flex' : 'none',
             alignItems: 'center',
@@ -1094,8 +1100,9 @@ function GoogleCalendarBanner({
           }}
         >
           <div
+            className="u-dyn-color"
             style={{
-              color: 'var(--theme-text-on-accent)',
+              '--u-color': 'var(--theme-text-on-accent)',
               fontSize: '12px',
               lineHeight: 1,
               letterSpacing: '-2px',

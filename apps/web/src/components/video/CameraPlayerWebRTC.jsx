@@ -192,7 +192,12 @@ const CameraPlayerWebRTC = ({
     >
       <div className="camera-player__header">
         <div className="camera-player__status">
-          <span className="camera-player__dot" style={{ backgroundColor: statusColor }} />
+          <span
+            className={['camera-player__dot', statusColor ? 'u-dyn-background-color' : '']
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--u-background-color': statusColor }}
+          />
           <span className="camera-player__name">{camera?.name || 'Caméra'}</span>
           {/* L'emplacement vient de la fiche caméra (Paramètres → Caméras vidéo). */}
           {camera?.location ? (
@@ -331,7 +336,7 @@ const CameraPlayerWebRTC = ({
                 <img
                   className="hd-frame__image"
                   src={hdFrame.url}
-                  alt={`Image 1080p de ${camera?.name || 'la caméra'}`}
+                  alt={`Aperçu 1080p de ${camera?.name || 'la caméra'}`}
                 />
                 <p className="hd-frame__meta" role="status">
                   Définition : {hdFrame.width} × {hdFrame.height} px — prise à{' '}

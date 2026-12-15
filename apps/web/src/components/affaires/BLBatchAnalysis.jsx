@@ -211,11 +211,18 @@ export default function BLBatchAnalysis({ onClose }) {
                   <span className="bl-batch-field-label">{FIELD_LABELS[k]}</span>
                   <div className="bl-batch-field-bar-track">
                     <div
-                      className="bl-batch-field-bar-fill"
-                      style={{ width: `${pct}%`, background: barColor }}
+                      className={['bl-batch-field-bar-fill', barColor ? 'u-dyn-background' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ width: `${pct}%`, '--u-background': barColor }}
                     />
                   </div>
-                  <span className="bl-batch-field-pct" style={{ color: barColor }}>
+                  <span
+                    className={['bl-batch-field-pct', barColor ? 'u-dyn-color' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-color': barColor }}
+                  >
                     {pct}%
                   </span>
                 </div>
@@ -245,8 +252,13 @@ export default function BLBatchAnalysis({ onClose }) {
                   {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                   <FileText
                     size={14}
-                    className="u-flex-shrink-0"
-                    style={{ color: r.error ? STATUS_COLORS.danger : STATUS_COLORS.info }}
+                    className={[
+                      'u-flex-shrink-0',
+                      (r.error ? STATUS_COLORS.danger : STATUS_COLORS.info) ? 'u-dyn-color' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-color': r.error ? STATUS_COLORS.danger : STATUS_COLORS.info }}
                   />
                   <span className="bl-batch-result-filename">{r.file.name}</span>
                   {r.error ? (
@@ -257,9 +269,17 @@ export default function BLBatchAnalysis({ onClose }) {
                     <>
                       <span className="bl-batch-result-doctype">{r.docTypeLabel}</span>
                       <span
-                        className="u-font-xs"
+                        className={[
+                          'u-font-xs',
+                          (r.confidence >= 70 ? STATUS_COLORS.success : STATUS_COLORS.warning)
+                            ? 'u-dyn-color'
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
                         style={{
-                          color: r.confidence >= 70 ? STATUS_COLORS.success : STATUS_COLORS.warning,
+                          '--u-color':
+                            r.confidence >= 70 ? STATUS_COLORS.success : STATUS_COLORS.warning,
                         }}
                       >
                         {r.confidence}%
@@ -281,18 +301,26 @@ export default function BLBatchAnalysis({ onClose }) {
                         return (
                           <div key={k} className="bl-batch-detail-field-row">
                             <span
-                              className="bl-batch-detail-conf-dot"
+                              className={[
+                                'bl-batch-detail-conf-dot',
+                                (conf ? CONF_COLORS[conf] : 'var(--theme-text-muted)')
+                                  ? 'u-dyn-color'
+                                  : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
                               style={{
-                                color: conf ? CONF_COLORS[conf] : 'var(--theme-text-muted)',
+                                '--u-color': conf ? CONF_COLORS[conf] : 'var(--theme-text-muted)',
                               }}
                             >
                               ●
                             </span>
                             <span className="bl-batch-detail-field-label">{FIELD_LABELS[k]}</span>
                             <span
+                              className="u-dyn-color"
                               style={{
                                 fontWeight: val ? 500 : 300,
-                                color: val
+                                '--u-color': val
                                   ? 'var(--theme-text-primary)'
                                   : 'var(--theme-text-muted)',
                                 overflow: 'hidden',
@@ -343,8 +371,11 @@ export default function BLBatchAnalysis({ onClose }) {
 
 function KPICard({ label, value, total, color }) {
   return (
-    <div className="bl-batch-kpi-card" style={{ background: `${color}08` }}>
-      <div className="bl-batch-kpi-value" style={{ color }}>
+    <div className="bl-batch-kpi-card u-dyn-background" style={{ '--u-background': `${color}08` }}>
+      <div
+        className={['bl-batch-kpi-value', color ? 'u-dyn-color' : ''].filter(Boolean).join(' ')}
+        style={{ '--u-color': color }}
+      >
         {value}
       </div>
       <div className="bl-batch-kpi-label">

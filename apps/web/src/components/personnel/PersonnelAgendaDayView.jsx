@@ -23,11 +23,17 @@ const PersonnelAgendaDayView = ({ day, events }) => {
           {sortedEvents.map((event) => (
             <div
               key={event.id}
-              className="agenda-event agenda-day-event"
+              className={[
+                'agenda-event agenda-day-event',
+                EVENT_COLORS[event.type]?.bg ? 'u-dyn-background' : '',
+                EVENT_COLORS[event.type]?.text ? 'u-dyn-color' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               style={{
-                background: EVENT_COLORS[event.type]?.bg,
+                '--u-background': EVENT_COLORS[event.type]?.bg,
                 borderLeftColor: EVENT_COLORS[event.type]?.border,
-                color: EVENT_COLORS[event.type]?.text,
+                '--u-color': EVENT_COLORS[event.type]?.text,
               }}
               title={`${event.title}${event.subtitle ? ` — ${event.subtitle}` : ''}`}
             >

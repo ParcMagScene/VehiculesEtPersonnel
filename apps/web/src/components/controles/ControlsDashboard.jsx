@@ -745,11 +745,18 @@ export default function ControlsDashboard({ user, onNavigateToEntity }) {
                       </td>
                       <td>
                         <span
-                          className="ctrl-status-pill"
+                          className={[
+                            'ctrl-status-pill',
+                            colors.bg ? 'u-dyn-background' : '',
+                            colors.fg ? 'u-dyn-color' : '',
+                            colors.border ? 'u-dyn-border-color' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
                           style={{
-                            background: colors.bg,
-                            color: colors.fg,
-                            borderColor: colors.border,
+                            '--u-background': colors.bg,
+                            '--u-color': colors.fg,
+                            '--u-border-color': colors.border,
                           }}
                         >
                           {STATUS_LABELS[c.status] || c.status}

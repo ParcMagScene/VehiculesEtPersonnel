@@ -39,11 +39,12 @@ function StatusBadge({ status, statusLabels }) {
   const label = statusLabels?.[status] || status || '—';
   return (
     <span
+      className="u-dyn-padding u-dyn-background"
       style={{
         display: 'inline-block',
-        padding: '2px 6px',
+        '--u-padding': '2px 6px',
         borderRadius: 4,
-        background: '#f1f5f9',
+        '--u-background': '#f1f5f9',
         fontSize: 10,
         fontWeight: 600,
       }}
@@ -129,7 +130,9 @@ export default function SAVImportPreview({ file, previewResp, onCancel, onDone }
   return (
     <div className="u-p-4">
       <div className="u-flex-between">
-        <h3 style={{ margin: 0 }}>Aperçu de l'import — {file?.name || 'CSV'}</h3>
+        <h3 className="u-dyn-margin" style={{ '--u-margin': '0' }}>
+          Aperçu de l'import — {file?.name || 'CSV'}
+        </h3>
         <span className="u-text-secondary u-font-xs">
           {counts.total} ligne{counts.total > 1 ? 's' : ''} traitée{counts.total > 1 ? 's' : ''} •{' '}
           {new Date(importedAt).toLocaleString('fr-FR')}
@@ -137,21 +140,27 @@ export default function SAVImportPreview({ file, previewResp, onCancel, onDone }
       </div>
 
       {/* Onglets + compteurs */}
-      <div className="u-flex u-gap-1 u-flex-wrap" style={{ margin: '16px 0' }}>
+      <div className="u-flex u-gap-1 u-flex-wrap u-dyn-margin" style={{ '--u-margin': '16px 0' }}>
         {TABS.map((t) => {
           const count = (preview[t.key] || []).length;
           const active = tab === t.key;
           return (
             <Button
+              className={[
+                'u-dyn-padding u-dyn-border u-dyn-color',
+                (active ? t.color : '#fff') ? 'u-dyn-background' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               type="button"
               key={t.key}
               onClick={() => setTab(t.key)}
               style={{
-                padding: '6px 12px',
-                border: '1px solid ' + (active ? t.color : '#e5e7eb'),
+                '--u-padding': '6px 12px',
+                '--u-border': '1px solid ' + (active ? t.color : '#e5e7eb'),
                 borderRadius: 6,
-                background: active ? t.color : '#fff',
-                color: active ? '#fff' : '#374151',
+                '--u-background': active ? t.color : '#fff',
+                '--u-color': active ? '#fff' : '#374151',
                 cursor: 'pointer',
                 fontSize: 12,
                 fontWeight: 500,
@@ -259,9 +268,10 @@ export default function SAVImportPreview({ file, previewResp, onCancel, onDone }
                   </td>
                   <td style={td}>
                     <Select
+                      className="u-dyn-padding"
                       value={collisionDecisions[r.existing_ticket_id] || 'keep_emag'}
                       onChange={(e) => setCollision(r.existing_ticket_id, e.target.value)}
-                      style={{ fontSize: 11, padding: '2px 4px' }}
+                      style={{ fontSize: 11, '--u-padding': '2px 4px' }}
                     >
                       <option value="keep_emag">Garder eM@g</option>
                       <option value="force_locmat">Forcer LocMat</option>
@@ -325,10 +335,11 @@ export default function SAVImportPreview({ file, previewResp, onCancel, onDone }
       )}
 
       <div
+        className="u-dyn-gap"
         style={{
           marginTop: 16,
           display: 'flex',
-          gap: 8,
+          '--u-gap': '8px',
           justifyContent: 'flex-end',
           alignItems: 'center',
         }}

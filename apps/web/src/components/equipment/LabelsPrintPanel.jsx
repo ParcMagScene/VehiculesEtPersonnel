@@ -384,7 +384,7 @@ export default function LabelsPrintPanel() {
       {previewUrl && (
         <div className="lpp-preview">
           <iframe src={previewUrl} title="Aperçu plaque étiquettes" />
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="u-dyn-gap" style={{ display: 'flex', '--u-gap': '8px' }}>
             <Button variant="primary" onClick={downloadSvg}>
               Télécharger SVG (LightBurn)
             </Button>

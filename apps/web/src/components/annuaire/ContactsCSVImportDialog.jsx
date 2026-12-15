@@ -173,7 +173,7 @@ export default function ContactsCSVImportDialog({ onClose, onSuccess, _toast }) 
       setError("Erreur lors de l'import : " + err.message);
       setStep('preview');
     }
-  }, [parsedRows, onSuccess]);
+  }, [parsedRows, onSuccess, resetDirty]);
 
   return (
     <ModalLayout

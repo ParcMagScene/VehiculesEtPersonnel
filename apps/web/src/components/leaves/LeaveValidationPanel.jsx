@@ -32,8 +32,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Avatar,
   Button,
-  DetailRow,
   DateField,
+  DetailRow,
   EmptyState,
   InlineAlert,
   Modal,
@@ -460,7 +460,12 @@ const LeaveValidationPanel = ({ onClose, onRefresh }) => {
 
                             {/* Type & dates */}
                             <div className="lvp-card-info">
-                              <div className="lvp-card-type" style={{ color: typeCfg.color }}>
+                              <div
+                                className={['lvp-card-type', typeCfg.color ? 'u-dyn-color' : '']
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                style={{ '--u-color': typeCfg.color }}
+                              >
                                 {typeCfg.icon} {typeCfg.label}
                               </div>
                               <div className="lvp-card-dates">
@@ -476,8 +481,17 @@ const LeaveValidationPanel = ({ onClose, onRefresh }) => {
                             {/* Status + priority */}
                             <div className="lvp-card-right">
                               <div
-                                className="lvp-card-status"
-                                style={{ background: statusCfg.bg, color: statusCfg.color }}
+                                className={[
+                                  'lvp-card-status',
+                                  statusCfg.bg ? 'u-dyn-background' : '',
+                                  statusCfg.color ? 'u-dyn-color' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                style={{
+                                  '--u-background': statusCfg.bg,
+                                  '--u-color': statusCfg.color,
+                                }}
                               >
                                 <StatusIcon size={12} /> {statusCfg.label}
                               </div>
@@ -778,7 +792,12 @@ const LeaveValidationPanel = ({ onClose, onRefresh }) => {
                               </div>
                             </div>
                             <div className="lvp-card-info">
-                              <div className="lvp-card-type" style={{ color: typeCfg.color }}>
+                              <div
+                                className={['lvp-card-type', typeCfg.color ? 'u-dyn-color' : '']
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                style={{ '--u-color': typeCfg.color }}
+                              >
                                 {typeCfg.icon} {typeCfg.label}
                               </div>
                               <div className="lvp-card-dates">
@@ -792,8 +811,17 @@ const LeaveValidationPanel = ({ onClose, onRefresh }) => {
                             </div>
                             <div className="lvp-card-right">
                               <div
-                                className="lvp-card-status"
-                                style={{ background: statusCfg.bg, color: statusCfg.color }}
+                                className={[
+                                  'lvp-card-status',
+                                  statusCfg.bg ? 'u-dyn-background' : '',
+                                  statusCfg.color ? 'u-dyn-color' : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                style={{
+                                  '--u-background': statusCfg.bg,
+                                  '--u-color': statusCfg.color,
+                                }}
                               >
                                 <StatusIcon size={12} /> {statusCfg.label}
                               </div>

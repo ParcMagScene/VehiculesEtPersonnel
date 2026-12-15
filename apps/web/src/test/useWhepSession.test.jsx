@@ -10,8 +10,8 @@ vi.mock('../utils/api', () => ({
   default: { closeVideoSession: vi.fn(() => Promise.resolve({ ok: true })) },
 }));
 
-import api from '../utils/api';
 import { useWhepSession } from '../hooks/useWhepSession';
+import api from '../utils/api';
 
 class FakePeerConnection {
   static instances = [];

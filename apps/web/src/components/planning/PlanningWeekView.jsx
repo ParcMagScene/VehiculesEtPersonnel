@@ -155,7 +155,11 @@ const WeekMiniCardInner = ({
         className={`wk-card wk-event ${item.visible === 0 ? 'hidden-display' : ''}`}
         style={{ borderLeftColor: typeInfo.color }}
       >
-        <Monitor size={10} style={{ color: typeInfo.color }} />
+        <Monitor
+          className={typeInfo.color ? 'u-dyn-color' : undefined}
+          size={10}
+          style={{ '--u-color': typeInfo.color }}
+        />
         <span
           className="wk-title"
           title={`${typeInfo.label}${item.client ? ' — ' + item.client : ''}`}
@@ -196,7 +200,11 @@ const WeekMiniCardInner = ({
         style={{ borderLeftColor: typeInfo.color }}
         onClick={() => onOpenAffaireTaskModal(item)}
       >
-        <Briefcase size={10} style={{ color: typeInfo.color }} />
+        <Briefcase
+          className={typeInfo.color ? 'u-dyn-color' : undefined}
+          size={10}
+          style={{ '--u-color': typeInfo.color }}
+        />
         <span
           className="wk-title"
           title={`${item.numeroAffaire}${item.client ? ' — ' + item.client : ''}${item.event_name || item.titre ? ' • ' + (item.event_name || item.titre) : ''}${item._googleTime ? ' • ' + item._googleTime : ''}`}
@@ -249,7 +257,11 @@ const WeekMiniCardInner = ({
         style={{ borderLeftColor: isProcessed ? STATUS_COLORS.success : GOOGLE_COLORS.blue }}
         onClick={() => onOpenEventTaskModal(item)}
       >
-        <Calendar size={10} style={{ color: GOOGLE_COLORS.blue }} />
+        <Calendar
+          className={GOOGLE_COLORS.blue ? 'u-dyn-color' : undefined}
+          size={10}
+          style={{ '--u-color': GOOGLE_COLORS.blue }}
+        />
         <span className="wk-title" title={summary}>
           {summary.slice(0, 22)}
           {summary.length > 22 ? '…' : ''}
@@ -407,7 +419,12 @@ const PlanningWeekViewInner = ({
           if (secTasks.length === 0) return null;
           return (
             <div key={secKey} className="wk-expanded-section">
-              <div className="wk-expanded-section-label" style={{ color: secInfo.color }}>
+              <div
+                className={['wk-expanded-section-label', secInfo.color ? 'u-dyn-color' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ '--u-color': secInfo.color }}
+              >
                 {secInfo.emoji} {secInfo.label}
               </div>
               {secTasks.map(renderTaskRow)}
@@ -566,7 +583,12 @@ const PlanningWeekViewInner = ({
                           const info = SECTIONS[secKey] || SECTIONS.manual;
                           return (
                             <div key={secKey} className="wk-compact-group">
-                              <div className="wk-task-group-label" style={{ color: info.color }}>
+                              <div
+                                className={['wk-task-group-label', info.color ? 'u-dyn-color' : '']
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                style={{ '--u-color': info.color }}
+                              >
                                 <span>{info.emoji}</span> {info.label}
                               </div>
                               {items.map((t) => (

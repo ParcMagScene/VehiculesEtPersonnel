@@ -111,15 +111,24 @@ function EquipmentControlsSection({ equipmentId }) {
                 <div className="eq-ticket-header">
                   <span className="eq-ticket-type">{c.type_code}</span>
                   <span
-                    className="eq-ticket-status"
-                    style={{ background: colors.bg, color: colors.fg }}
+                    className={[
+                      'eq-ticket-status',
+                      colors.bg ? 'u-dyn-background' : '',
+                      colors.fg ? 'u-dyn-color' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-background': colors.bg, '--u-color': colors.fg }}
                   >
                     {CONTROL_STATUS_LABELS[c.status] || c.status}
                   </span>
                 </div>
                 <strong>{c.type_name}</strong>
                 <div className="eq-ticket-meta">
-                  <span style={{ color: isLate ? '#991b1b' : undefined }}>
+                  <span
+                    className={(isLate ? '#991b1b' : undefined) ? 'u-dyn-color' : undefined}
+                    style={{ '--u-color': isLate ? '#991b1b' : undefined }}
+                  >
                     Échéance : {formatDateFR(c.next_due_date)}
                     {c.next_due_date ? ` · ${formatRelativeDays(c.next_due_date)}` : ''}
                   </span>
@@ -308,7 +317,12 @@ const EquipmentDetailContent = ({
             {eq.categoryIcon || eq.category_icon || '📦'} {cleanName(eq.name)}
           </h2>
           <div className="eq-detail-meta-row">
-            <span className="eq-detail-status" style={{ background: st.color }}>
+            <span
+              className={['eq-detail-status', st.color ? 'u-dyn-background' : '']
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-background': st.color }}
+            >
               {st.icon} {st.label}
             </span>
             {logo && (
@@ -385,8 +399,13 @@ const EquipmentDetailContent = ({
         <div className="eq-detail-hierarchy">
           {hierarchy.family && (
             <span
-              className="eq-hier-badge eq-hier-family"
-              style={{ background: hierarchy.family.color || ACCENT_COLORS.indigo }}
+              className={[
+                'eq-hier-badge eq-hier-family',
+                hierarchy.family.color || ACCENT_COLORS.indigo ? 'u-dyn-background' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-background': hierarchy.family.color || ACCENT_COLORS.indigo }}
             >
               {hierarchy.family.icon || '📦'} {hierarchy.family.name}
             </span>
@@ -559,10 +578,20 @@ const EquipmentDetailContent = ({
               >
                 <div className="eq-ticket-header">
                   <span className="eq-ticket-type">{SAV_TYPES[t.type] || t.type}</span>
-                  <span className="eq-ticket-priority" style={{ color: pri.color }}>
+                  <span
+                    className={['eq-ticket-priority', pri.color ? 'u-dyn-color' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-color': pri.color }}
+                  >
                     {pri.label}
                   </span>
-                  <span className="eq-ticket-status" style={{ background: tst.color }}>
+                  <span
+                    className={['eq-ticket-status', tst.color ? 'u-dyn-background' : '']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-background': tst.color }}
+                  >
                     {tst.label}
                   </span>
                 </div>
@@ -743,8 +772,17 @@ const EquipmentDetailDialog = ({
         className="eq-dialog-header"
         rightContent={
           <span
-            className="eq-dialog-cat"
-            style={{ background: eq.categoryColor || eq.category_color || ACCENT_COLORS.indigo }}
+            className={[
+              'eq-dialog-cat',
+              eq.categoryColor || eq.category_color || ACCENT_COLORS.indigo
+                ? 'u-dyn-background'
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={{
+              '--u-background': eq.categoryColor || eq.category_color || ACCENT_COLORS.indigo,
+            }}
           >
             {eq.categoryIcon || eq.category_icon || '📦'}{' '}
             {eq.categoryName || eq.category_name || ''}

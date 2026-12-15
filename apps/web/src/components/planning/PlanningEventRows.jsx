@@ -601,10 +601,16 @@ export const IcalEventRow = React.memo(function IcalEventRow({
       <span className="ev-col ev-col-personnel" />
       <div className="task-actions">
         <span
-          className="ical-origin-badge"
+          className={[
+            'ical-origin-badge',
+            event.calendarColor || STATUS_COLORS.info ? 'u-dyn-border-color' : '',
+            event.calendarColor || STATUS_COLORS.info ? 'u-dyn-color' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           style={{
-            borderColor: event.calendarColor || STATUS_COLORS.info,
-            color: event.calendarColor || STATUS_COLORS.info,
+            '--u-border-color': event.calendarColor || STATUS_COLORS.info,
+            '--u-color': event.calendarColor || STATUS_COLORS.info,
           }}
           title={event.calendarName}
         >

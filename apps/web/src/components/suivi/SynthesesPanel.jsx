@@ -465,7 +465,13 @@ function SynthesesPanel({ currentUser: _currentUser }) {
                                 key={sh.id}
                                 className={`syntheses-detail-row ${shWarning ? 'row-warning' : ''}`}
                               >
-                                <td style={{ paddingLeft: '2rem', color: 'var(--text-secondary)' }}>
+                                <td
+                                  className="u-dyn-color"
+                                  style={{
+                                    paddingLeft: '2rem',
+                                    '--u-color': 'var(--text-secondary)',
+                                  }}
+                                >
                                   {sh.date}
                                 </td>
                                 <td />
@@ -542,7 +548,7 @@ function SynthesesPanel({ currentUser: _currentUser }) {
               <h4>
                 <AlertTriangle size={16} /> Tickets incidents — aucun pour cette période
               </h4>
-              <p style={{ margin: 0, fontSize: '0.82rem' }}>
+              <p className="u-dyn-margin" style={{ '--u-margin': '0', fontSize: '0.82rem' }}>
                 Les incidents sont saisis par semaine. Consultez la semaine concernée ou la vue
                 Mois/Année.
               </p>

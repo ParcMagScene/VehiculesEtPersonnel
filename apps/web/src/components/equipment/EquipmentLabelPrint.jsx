@@ -287,8 +287,8 @@ const EquipmentLabelPrint = ({ equipment, onClose }) => {
             }}
           >
             <div
-              className="elp-label-content"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}
+              className="elp-label-content u-dyn-gap"
+              style={{ flexDirection: 'row', alignItems: 'center', '--u-gap': '8px' }}
             >
               {showLogo && (
                 <div className="elp-label-logo">

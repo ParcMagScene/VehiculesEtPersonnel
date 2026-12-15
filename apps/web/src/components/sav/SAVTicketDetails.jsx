@@ -118,7 +118,7 @@ export default function SAVTicketDetails({ ticketId, onClose, onSaved }) {
   return (
     <div className="u-p-4">
       <div className="u-flex-between u-mb-3">
-        <h3 style={{ margin: 0 }}>
+        <h3 className="u-dyn-margin" style={{ '--u-margin': '0' }}>
           Ticket SAV #{ticket.id}{' '}
           <small className="u-text-secondary" style={{ fontWeight: 400 }}>
             {ticket.locmat_code ? `· ${ticket.locmat_code}` : ''}
@@ -131,13 +131,13 @@ export default function SAVTicketDetails({ ticketId, onClose, onSaved }) {
 
       {/* Infos en lecture seule */}
       <div
-        className="u-mb-4"
+        className="u-mb-4 u-dyn-gap u-dyn-padding u-dyn-background"
         style={{
           display: 'grid',
           gridTemplateColumns: '1fr 1fr 1fr',
-          gap: 12,
-          padding: 12,
-          background: '#f8fafc',
+          '--u-gap': '12px',
+          '--u-padding': '12px',
+          '--u-background': '#f8fafc',
           borderRadius: 6,
           fontSize: 12,
         }}
@@ -177,7 +177,15 @@ export default function SAVTicketDetails({ ticketId, onClose, onSaved }) {
       </div>
 
       {/* Édition */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+      <div
+        className="u-dyn-gap"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          '--u-gap': '12px',
+          marginBottom: 16,
+        }}
+      >
         <div>
           <label style={labelStyle}>Statut</label>
           <Select
@@ -235,7 +243,9 @@ export default function SAVTicketDetails({ ticketId, onClose, onSaved }) {
       </div>
 
       {/* Historique */}
-      <h4 style={{ margin: '16px 0 8px 0' }}>Historique ({history.length})</h4>
+      <h4 className="u-dyn-margin" style={{ '--u-margin': '16px 0 8px 0' }}>
+        Historique ({history.length})
+      </h4>
       <div className="u-overflow-auto u-border u-radius-md" style={{ maxHeight: 300 }}>
         <table className="u-table-base" style={{ fontSize: 12 }}>
           <thead>
@@ -264,10 +274,11 @@ export default function SAVTicketDetails({ ticketId, onClose, onSaved }) {
                 <td style={histTdStyle}>{h.new_value || '—'}</td>
                 <td style={histTdStyle}>
                   <span
+                    className="u-dyn-padding u-dyn-background"
                     style={{
-                      padding: '1px 5px',
+                      '--u-padding': '1px 5px',
                       borderRadius: 3,
-                      background: h.source === 'locmat' ? '#fef3c7' : '#dbeafe',
+                      '--u-background': h.source === 'locmat' ? '#fef3c7' : '#dbeafe',
                       fontSize: 10,
                     }}
                   >

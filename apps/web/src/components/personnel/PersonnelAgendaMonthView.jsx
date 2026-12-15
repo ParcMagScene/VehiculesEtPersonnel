@@ -27,9 +27,14 @@ export const PersonnelAgendaMonthView = ({ visibleDays, agendaDate, getEventsFor
                 {dayEvents.slice(0, 3).map((evt) => (
                   <div
                     key={evt.id}
-                    className="month-event-dot"
+                    className={[
+                      'month-event-dot',
+                      EVENT_COLORS[evt.type]?.border ? 'u-dyn-background' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                     style={{
-                      background: EVENT_COLORS[evt.type]?.border,
+                      '--u-background': EVENT_COLORS[evt.type]?.border,
                     }}
                     title={evt.title}
                   >

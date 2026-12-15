@@ -331,29 +331,58 @@ const UserPreferencesModal = ({
                     onClick={() => onPaletteChange && onPaletteChange(p.id)}
                     title={p.description}
                   >
-                    <div className="prefs-palette-preview" style={{ background: colors.bg }}>
+                    <div
+                      className={['prefs-palette-preview', colors.bg ? 'u-dyn-background' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ '--u-background': colors.bg }}
+                    >
                       <div className="prefs-palette-swatches">
                         <span
-                          className="prefs-palette-swatch"
-                          style={{ background: colors.primary }}
+                          className={[
+                            'prefs-palette-swatch',
+                            colors.primary ? 'u-dyn-background' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{ '--u-background': colors.primary }}
                         />
                         <span
-                          className="prefs-palette-swatch"
-                          style={{ background: colors.secondary }}
+                          className={[
+                            'prefs-palette-swatch',
+                            colors.secondary ? 'u-dyn-background' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{ '--u-background': colors.secondary }}
                         />
                         <span
-                          className="prefs-palette-swatch"
-                          style={{ background: colors.accent }}
+                          className={[
+                            'prefs-palette-swatch',
+                            colors.accent ? 'u-dyn-background' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          style={{ '--u-background': colors.accent }}
                         />
                       </div>
                       <div
-                        className="prefs-palette-mini-card"
-                        style={{ background: colors.card, borderColor: colors.primary + '33' }}
+                        className={[
+                          'prefs-palette-mini-card',
+                          'u-dyn-border-color',
+                          colors.card ? 'u-dyn-background' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{
+                          '--u-background': colors.card,
+                          '--u-border-color': colors.primary + '33',
+                        }}
                       >
                         <div
-                          className="prefs-palette-mini-bar"
+                          className="prefs-palette-mini-bar u-dyn-background"
                           style={{
-                            background: `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`,
+                            '--u-background': `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`,
                           }}
                         />
                       </div>

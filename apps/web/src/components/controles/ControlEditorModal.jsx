@@ -170,7 +170,15 @@ export default function ControlEditorModal({
           <Textarea size="md" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </FormField>
         {error && (
-          <div style={{ color: '#991b1b', background: '#fee2e2', padding: 8, borderRadius: 6 }}>
+          <div
+            className="u-dyn-color u-dyn-background u-dyn-padding"
+            style={{
+              '--u-color': '#991b1b',
+              '--u-background': '#fee2e2',
+              '--u-padding': '8px',
+              borderRadius: 6,
+            }}
+          >
             {error}
           </div>
         )}

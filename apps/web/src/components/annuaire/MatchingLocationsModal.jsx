@@ -118,68 +118,101 @@ export default function MatchingLocationsModal({ onClose, onLinked }) {
             <table className="matching-table u-table-base">
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--border-color)' }}>
-                  <th style={{ width: 40, padding: '8px 4px' }}></th>
-                  <th style={{ padding: '8px 4px' }}>Type</th>
-                  <th style={{ padding: '8px 4px' }}>Entité</th>
-                  <th style={{ padding: '8px 4px' }}>Adresse entité</th>
-                  <th style={{ padding: '8px 4px' }}>Lieu proposé</th>
-                  <th style={{ padding: '8px 4px' }}>Adresse lieu</th>
-                  <th style={{ padding: '8px 4px' }}>Critère</th>
+                  <th
+                    className="u-dyn-padding"
+                    style={{ width: 40, '--u-padding': '8px 4px' }}
+                  ></th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Type
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Entité
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Adresse entité
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Lieu proposé
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Adresse lieu
+                  </th>
+                  <th className="u-dyn-padding" style={{ '--u-padding': '8px 4px' }}>
+                    Critère
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {matches.map((m, idx) => (
                   <tr
+                    className={
+                      (selected.has(idx) ? 'var(--bg-accent-subtle)' : undefined)
+                        ? 'u-dyn-background'
+                        : undefined
+                    }
                     key={`${m.entity_type}-${m.entity_id}-${m.location_id}`}
                     style={{
                       borderBottom: '1px solid var(--border-color)',
-                      background: selected.has(idx) ? 'var(--bg-accent-subtle)' : undefined,
+                      '--u-background': selected.has(idx) ? 'var(--bg-accent-subtle)' : undefined,
                       cursor: 'pointer',
                     }}
                     onClick={() => toggleSelection(idx)}
                   >
-                    <td style={{ padding: '6px 4px' }}>
+                    <td className="u-dyn-padding" style={{ '--u-padding': '6px 4px' }}>
                       <Checkbox checked={selected.has(idx)} onChange={() => toggleSelection(idx)} />
                     </td>
-                    <td style={{ padding: '6px 4px', fontSize: '0.85rem' }}>
+                    <td
+                      className="u-dyn-padding"
+                      style={{ '--u-padding': '6px 4px', fontSize: '0.85rem' }}
+                    >
                       {TYPE_LABELS[m.entity_type] || m.entity_type}
                     </td>
-                    <td style={{ padding: '6px 4px', fontWeight: 500 }}>{m.entity_name}</td>
                     <td
+                      className="u-dyn-padding"
+                      style={{ '--u-padding': '6px 4px', fontWeight: 500 }}
+                    >
+                      {m.entity_name}
+                    </td>
+                    <td
+                      className="u-dyn-padding u-dyn-color"
                       style={{
-                        padding: '6px 4px',
+                        '--u-padding': '6px 4px',
                         fontSize: '0.85rem',
-                        color: 'var(--text-secondary)',
+                        '--u-color': 'var(--text-secondary)',
                       }}
                     >
                       {[m.entity_address, m.entity_city].filter(Boolean).join(', ')}
                     </td>
-                    <td style={{ padding: '6px 4px', fontWeight: 500 }}>
+                    <td
+                      className="u-dyn-padding"
+                      style={{ '--u-padding': '6px 4px', fontWeight: 500 }}
+                    >
                       <MapPin size={13} style={{ marginRight: 4, verticalAlign: -2 }} />
                       {m.location_name}
                     </td>
                     <td
+                      className="u-dyn-padding u-dyn-color"
                       style={{
-                        padding: '6px 4px',
+                        '--u-padding': '6px 4px',
                         fontSize: '0.85rem',
-                        color: 'var(--text-secondary)',
+                        '--u-color': 'var(--text-secondary)',
                       }}
                     >
                       {m.location_address}
                     </td>
-                    <td style={{ padding: '6px 4px' }}>
+                    <td className="u-dyn-padding" style={{ '--u-padding': '6px 4px' }}>
                       <span
-                        className="matching-badge"
+                        className="matching-badge u-dyn-padding u-dyn-background u-dyn-color"
                         style={{
                           display: 'inline-block',
-                          padding: '2px 8px',
+                          '--u-padding': '2px 8px',
                           borderRadius: 12,
                           fontSize: '0.75rem',
-                          background:
+                          '--u-background':
                             m.match_reason === 'name'
                               ? 'var(--color-success-bg)'
                               : 'var(--color-info-bg)',
-                          color:
+                          '--u-color':
                             m.match_reason === 'name'
                               ? 'var(--color-success)'
                               : 'var(--color-info)',

@@ -614,7 +614,12 @@ function AnomaliesView({ anomalies, onDetect, onResolve }) {
           <div key={a.id} className={`inv-anomaly-card severity-${a.severity}`}>
             <div className="inv-anomaly-header">
               <span className="inv-anomaly-type">{a.type.replace(/_/g, ' ')}</span>
-              <span className="inv-anomaly-severity" style={{ color: severityColors[a.severity] }}>
+              <span
+                className={['inv-anomaly-severity', severityColors[a.severity] ? 'u-dyn-color' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ '--u-color': severityColors[a.severity] }}
+              >
                 {a.severity}
               </span>
             </div>
@@ -829,8 +834,17 @@ function MovementsView() {
                     <td>{formatDateTime(m.created_at)}</td>
                     <td>
                       <span
-                        className="inv-movement-badge"
-                        style={{ background: (mt.color || '#888') + '20', color: mt.color }}
+                        className={[
+                          'inv-movement-badge',
+                          'u-dyn-background',
+                          mt.color ? 'u-dyn-color' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{
+                          '--u-background': (mt.color || '#888') + '20',
+                          '--u-color': mt.color,
+                        }}
                       >
                         {mt.icon} {mt.label || m.type}
                       </span>

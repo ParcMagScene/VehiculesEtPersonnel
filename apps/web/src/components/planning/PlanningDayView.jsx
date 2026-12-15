@@ -75,7 +75,7 @@ const PlanningDaySection = React.memo(function PlanningDaySection({
         }}
         onClick={isCollapsible ? () => toggleSectionCollapse(sectionKey) : undefined}
       >
-        <h4 style={{ color: info.color }}>
+        <h4 className={info.color ? 'u-dyn-color' : undefined} style={{ '--u-color': info.color }}>
           {isCollapsible && (
             <ChevronDown
               size={16}
@@ -85,7 +85,12 @@ const PlanningDaySection = React.memo(function PlanningDaySection({
           <span>{info.emoji}</span>
           {info.label}
         </h4>
-        <span className="section-count" style={{ background: info.color }}>
+        <span
+          className={['section-count', info.color ? 'u-dyn-background' : '']
+            .filter(Boolean)
+            .join(' ')}
+          style={{ '--u-background': info.color }}
+        >
           {totalCount}
         </span>
         {isEvenements && (
@@ -276,8 +281,13 @@ const PlanningIcalManager = React.memo(function PlanningIcalManager({
             className={`ical-calendar-item ${cal.lastSyncError ? 'has-error' : ''}`}
           >
             <span
-              className="ical-color-dot"
-              style={{ background: cal.color || STATUS_COLORS.info }}
+              className={[
+                'ical-color-dot',
+                cal.color || STATUS_COLORS.info ? 'u-dyn-background' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{ '--u-background': cal.color || STATUS_COLORS.info }}
             />
             <div className="ical-cal-info">
               <span className="ical-cal-name">{cal.name}</span>

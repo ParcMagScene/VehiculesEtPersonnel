@@ -1156,6 +1156,89 @@ function Porter({ look }) {
   );
 }
 
+/**
+ * Technicien vu de dessus qui pousse un élément vers le fond du véhicule.
+ * Ses mains touchent le bas de l'élément ; il avance avec lui.
+ */
+function CargoPusher({ x, y, look }) {
+  const { helmet, helmetDark, vest, stripe, collar, sleeve, glove, pants, boots } = look;
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <g className="magtris-pusher-figure">
+        <ellipse cx="0" cy="0.72" rx="0.4" ry="0.52" fill="#000" opacity="0.35" />
+
+        {/* Jambes et chaussures de sécurité */}
+        <line
+          x1="-0.14"
+          y1="0.72"
+          x2="-0.17"
+          y2="1.1"
+          stroke={pants}
+          strokeWidth="0.18"
+          strokeLinecap="round"
+        />
+        <line
+          x1="0.14"
+          y1="0.72"
+          x2="0.17"
+          y2="1.1"
+          stroke={pants}
+          strokeWidth="0.18"
+          strokeLinecap="round"
+        />
+        <rect x="-0.27" y="1.06" width="0.2" height="0.12" rx="0.055" fill={boots} />
+        <rect x="0.07" y="1.06" width="0.2" height="0.12" rx="0.055" fill={boots} />
+
+        {/* Gilet fluo à bandes réfléchissantes */}
+        <rect
+          x="-0.32"
+          y="0.34"
+          width="0.64"
+          height="0.48"
+          rx="0.2"
+          fill={vest}
+          stroke="#0f172a"
+          strokeWidth="0.025"
+        />
+        <rect x="-0.32" y="0.46" width="0.64" height="0.075" fill={stripe} />
+        <rect x="-0.32" y="0.64" width="0.64" height="0.075" fill={stripe} />
+        <rect x="-0.1" y="0.34" width="0.2" height="0.07" fill={collar} />
+
+        {/* Bras tendus et mains gantées contre l'élément */}
+        <g className="magtris-pusher-arms">
+          <path
+            d="M -0.28 0.42 Q -0.32 0.18 -0.2 0.02"
+            fill="none"
+            stroke={sleeve}
+            strokeWidth="0.15"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 0.28 0.42 Q 0.32 0.18 0.2 0.02"
+            fill="none"
+            stroke={sleeve}
+            strokeWidth="0.15"
+            strokeLinecap="round"
+          />
+          <circle cx="-0.2" cy="0.01" r="0.1" fill={glove} />
+          <circle cx="0.2" cy="0.01" r="0.1" fill={glove} />
+        </g>
+
+        {/* Casque de chantier avec visière et lampe */}
+        <circle cx="0" cy="0.17" r="0.2" fill={look.skin} />
+        <path
+          d="M -0.23 0.18 A 0.23 0.23 0 0 1 0.23 0.18 Q 0.23 0.32 0 0.34 Q -0.23 0.32 -0.23 0.18 Z"
+          fill={helmet}
+          stroke={helmetDark}
+          strokeWidth="0.03"
+        />
+        <rect x="-0.17" y="-0.06" width="0.34" height="0.09" rx="0.045" fill={helmetDark} />
+        <circle cx="0" cy="0.02" r="0.045" fill="#fef9c3" />
+      </g>
+    </g>
+  );
+}
+
 function MagtrisGame({ currentUser, onBack }) {
   const [screen, setScreen] = useState('menu');
   const [profile, setProfile] = useState({ levels: MAGTRIS_LEVELS, best: {}, unlocked: ['vl'] });
@@ -2047,6 +2130,14 @@ function MagtrisGame({ currentUser, onBack }) {
     };
   }, [piece]);
 
+  // Technicien qui pousse l'élément actif dans le véhicule jusqu'à sa place.
+  const pusher = useMemo(() => {
+    if (!piece || piece.staged || status !== 'playing') return null;
+    const width = piece.matrix[0].length;
+    const height = piece.matrix.length;
+    return { x: piece.x + width / 2, y: piece.y + height };
+  }, [piece, status]);
+
   // Le quai bouge encore (arrivée ou départ des techniciens) : on ne
   // laisse pas choisir un élément tant que ce n'est pas fini.
   const quaiAnimating =
@@ -2476,6 +2567,16 @@ function MagtrisGame({ currentUser, onBack }) {
                     <PieceDrawing key={item.uid} piece={item} />
                   ))}
                 </svg>
+                {pusher && (
+                  <svg
+                    className={`magtris-pusher ${paused ? 'is-paused' : ''}`}
+                    viewBox={`0 0 ${cols} ${rows}`}
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <CargoPusher x={pusher.x} y={pusher.y} look={WORKER_LOOKS.ama} />
+                  </svg>
+                )}
               </div>
               <RearDoors />
               {/* Passerelle : ligne tampon hors du véhicule, même largeur

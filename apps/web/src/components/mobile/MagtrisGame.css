@@ -337,6 +337,37 @@
   height: 10px;
 }
 
+/* Technicien qui pousse l'élément actif dans le véhicule. */
+.magtris-pusher {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 55%));
+}
+
+.magtris-pusher-figure {
+  animation: magtris-pusher-bob 0.42s ease-in-out infinite;
+}
+
+.magtris-pusher.is-paused .magtris-pusher-figure {
+  animation-play-state: paused;
+}
+
+@keyframes magtris-pusher-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
 /* ─── Passerelle : ligne tampon entre le véhicule et le quai ─────── */
 
 .magtris-gangway {
@@ -726,6 +757,7 @@
   .magtris-tech-figure,
   .magtris-tech-arm,
   .magtris-tech-trail,
+  .magtris-pusher-figure,
   .magtris-porter-walk,
   .magtris-quai-item,
   .magtris-driver,

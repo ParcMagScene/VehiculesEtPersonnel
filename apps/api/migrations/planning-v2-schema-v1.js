@@ -9,7 +9,7 @@
 //
 // Ajoute :
 //   1. Table `task_sections_ref` (code TEXT PK, label, sort_order)
-//      seedée avec les 16 sections métier (15 CHECK actuel + `manual`).
+//      seedée avec les 22 sections métier (CHECK actuel + `manual`).
 //      Devient la source de vérité DB alignée avec la constante
 //      TASK_SECTIONS exposée par services/planning/tasks.js.
 //
@@ -47,6 +47,8 @@ const TASK_SECTIONS_SEED = Object.freeze([
   { code: 'enlevement', label: 'Enlèvement' },
   { code: 'retour', label: 'Retour' },
   { code: 'recuperation', label: 'Récupération' },
+  { code: 'retrait_client', label: 'Retrait Client' },
+  { code: 'retour_client', label: 'Retour Client' },
   { code: 'installation', label: 'Installation' },
   { code: 'montage', label: 'Montage' },
   { code: 'demontage', label: 'Démontage' },

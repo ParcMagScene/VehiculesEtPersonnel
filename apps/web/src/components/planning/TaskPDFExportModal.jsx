@@ -48,7 +48,13 @@ const SECTIONS = {
   manual: { ...PLANNING_SECTIONS.manual, color: 'var(--theme-text-secondary)' },
 };
 
-const SECTION_ALIASES = { enlevement: 'courses', retour: 'courses', recuperation: 'courses' };
+const SECTION_ALIASES = {
+  enlevement: 'courses',
+  retour: 'courses',
+  recuperation: 'courses',
+  retrait_client: 'courses',
+  retour_client: 'courses',
+};
 const normalizeSection = (sec) => SECTION_ALIASES[sec] || sec;
 
 const EVENT_TYPES = {
@@ -467,19 +473,23 @@ function TaskPDFExportModal({
           enlevement: 'enlevement',
           retour: 'retour',
           recuperation: 'recuperation',
+          retrait_client: 'retrait_client',
+          retour_client: 'retour_client',
         };
         const EVENT_COURSE = {
           livraison: 'livraison',
           enlevement: 'enlevement',
           retour: 'retour',
           recuperation: 'recuperation',
+          retrait_client: 'retrait_client',
+          retour_client: 'retour_client',
         };
         if (SECTION_COURSE[task.section]) courseType = SECTION_COURSE[task.section];
         else if (task.eventType && EVENT_COURSE[task.eventType])
           courseType = EVENT_COURSE[task.eventType];
         else {
           const m = (task.title || '').match(
-            /^[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]*\s*(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retour)\b/iu,
+            /^[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]*\s*(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retrait Client|Retour Client|Retour)\b/iu,
           );
           if (m) {
             const raw = m[1]
@@ -492,6 +502,8 @@ function TaskPDFExportModal({
                 recuperation: 'recuperation',
                 enlevement: 'enlevement',
                 retour: 'retour',
+                'retrait client': 'retrait_client',
+                'retour client': 'retour_client',
               }[raw] || null;
           }
         }
@@ -507,7 +519,7 @@ function TaskPDFExportModal({
               '',
             )
             .replace(
-              /^(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retour)\s*—?\s*/i,
+              /^(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retrait Client|Retour Client|Retour)\s*—?\s*/i,
               '',
             )
             .trim() ||

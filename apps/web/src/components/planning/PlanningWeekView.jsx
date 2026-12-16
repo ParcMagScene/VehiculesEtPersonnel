@@ -46,11 +46,18 @@ const WeekMiniCardInner = ({
   onOpenAffaireTaskModal,
   onOpenEventTaskModal,
   onHideAffaire,
+  onAssociateAffaire,
+  canAssociate = true,
 }) => {
   if (type === 'task') {
     const isDone = item.status === STATUS.DONE;
     const isProgress = item.status === 'in_progress';
     const sectionInfo = SECTIONS[normalizeSection(item.section || 'manual')] || SECTIONS.manual;
+    const linkedAffaireNum =
+      item.affaireNum ||
+      item.affaire_num ||
+      extractAffaireNum(item.title) ||
+      extractAffaireNum(item.googleEventTitle);
     return (
       <div
         key={`wt-${item.id}`}
@@ -65,31 +72,22 @@ const WeekMiniCardInner = ({
           {isDone && <Check size={10} />}
           {isProgress && <Clock size={10} />}
         </Button>
-        {(() => {
-          const an =
-            item.affaireNum ||
-            extractAffaireNum(item.title) ||
-            extractAffaireNum(item.googleEventTitle);
-          return an ? (
-            <AffaireBadge
-              numero={an}
-              type={affaireByNum.get(an.toUpperCase())?.type}
-              size="sm"
-              onNavigate={
-                onNavigateToEntity
-                  ? (num) => onNavigateToEntity('affaire', { numero: num })
-                  : undefined
-              }
-            />
-          ) : null;
-        })()}
+        {linkedAffaireNum ? (
+          <AffaireBadge
+            numero={linkedAffaireNum}
+            type={affaireByNum.get(linkedAffaireNum.toUpperCase())?.type}
+            size="sm"
+            onNavigate={
+              onNavigateToEntity
+                ? (num) => onNavigateToEntity('affaire', { numero: num })
+                : undefined
+            }
+          />
+        ) : null}
         {(() => {
           const isP = (item.section || '').startsWith('prep_');
           const cleaned = isP ? item.title.replace(/^🔧\s*Préparation\s*—\s*/i, '') : item.title;
-          const an =
-            item.affaireNum ||
-            extractAffaireNum(item.title) ||
-            extractAffaireNum(item.googleEventTitle);
+          const an = linkedAffaireNum;
           // Nom de l'événement Google ou titre de l'affaire liée
           const eventLabel =
             item.googleEventTitle ||
@@ -121,6 +119,21 @@ const WeekMiniCardInner = ({
           </span>
         )}
         <div className="wk-actions">
+          {!linkedAffaireNum && canAssociate && onAssociateAffaire && (
+            <Tooltip content="Associer une affaire" position="bottom">
+              <Button
+                variant="ghost"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAssociateAffaire(item);
+                }}
+                title="Associer une affaire"
+                aria-label="Associer une affaire"
+              >
+                <Briefcase size={10} />
+              </Button>
+            </Tooltip>
+          )}
           <Tooltip content="Modifier" position="bottom">
             <Button variant="ghost" onClick={() => onEdit(item)}>
               <Edit2 size={10} />
@@ -317,6 +330,8 @@ const PlanningWeekViewInner = ({
   onOpenAffaireTaskModal,
   onOpenEventTaskModal,
   onHideAffaire,
+  onAssociateAffaire,
+  canAssociate = true,
 }) => {
   const scrollRef = useRef(null);
   useOverlayScrollbar(scrollRef);
@@ -334,6 +349,8 @@ const PlanningWeekViewInner = ({
     onOpenAffaireTaskModal,
     onOpenEventTaskModal,
     onHideAffaire,
+    onAssociateAffaire,
+    canAssociate,
   };
 
   // ── Expanded events (Google, affaires, display events) ──

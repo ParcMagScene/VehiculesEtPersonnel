@@ -174,6 +174,8 @@ export function setupDisplayLegacyTvRoutes(app, deps) {
         enlevement: 'Enlèvement',
         retour: 'Retour',
         recuperation: 'Récupération',
+        retrait_client: 'Retrait Client',
+        retour_client: 'Retour Client',
         installation: 'Installation',
         taches_secondaires: 'Secondaire',
         manual: 'Divers',

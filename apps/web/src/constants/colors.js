@@ -64,6 +64,8 @@ export const PLANNING_SECTIONS = {
   evenements: { label: 'Événements Google', emoji: '📌', color: '#64748b' },
   taches_prioritaires: { label: 'Tâches Prioritaires', emoji: '🔴', color: '#ef4444' },
   courses: { label: 'Courses', emoji: '🚗', color: '#8b5cf6' },
+  retrait_client: { label: 'Retrait Client', emoji: '📤', color: '#f59e0b' },
+  retour_client: { label: 'Retour Client', emoji: '📥', color: '#8b5cf6' },
   prep_locations: {
     label: 'Préparations Locations',
     emoji: '📦',
@@ -108,6 +110,8 @@ export const EVENT_TYPE_COLORS = {
   depart: { label: 'Départ', emoji: '🚀', color: '#3b82f6' },
   retour: { label: 'Retour', emoji: '↩️', color: '#8b5cf6' },
   recuperation: { label: 'Récupération', emoji: '📥', color: '#ef4444' },
+  retrait_client: { label: 'Retrait Client', emoji: '📤', color: '#f59e0b' },
+  retour_client: { label: 'Retour Client', emoji: '📥', color: '#8b5cf6' },
   montage: { label: 'Montage', emoji: '🔩', color: '#0891b2' },
   demontage: { label: 'Démontage', emoji: '🔧', color: '#dc2626' },
 };

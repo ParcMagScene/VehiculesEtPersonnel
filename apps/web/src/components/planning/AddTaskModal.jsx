@@ -45,6 +45,8 @@ const EVENT_TYPES = {
   depart: { label: 'Départ', emoji: '🚀' },
   retour: { label: 'Retour', emoji: '↩️' },
   recuperation: { label: 'Récupération', emoji: '📥' },
+  retrait_client: { label: 'Retrait Client', emoji: '📤' },
+  retour_client: { label: 'Retour Client', emoji: '📥' },
   montage: { label: 'Montage', emoji: '🔩' },
   demontage: { label: 'Démontage', emoji: '🔧' },
 };
@@ -56,6 +58,8 @@ const VEHICLE_SECTIONS = new Set([
   'enlevement',
   'retour',
   'recuperation',
+  'retrait_client',
+  'retour_client',
 ]);
 const COURSE_SECTION = 'courses';
 
@@ -290,6 +294,10 @@ export default function AddTaskModal({
       finalTitle = finalTitle.charAt(0).toUpperCase() + finalTitle.slice(1);
       if (section === COURSE_SECTION && courseType) {
         const typeInfo = EVENT_TYPES[courseType];
+        if (typeInfo) finalTitle = `${typeInfo.emoji} ${typeInfo.label} — ${finalTitle}`;
+      }
+      if (section === 'retrait_client' || section === 'retour_client') {
+        const typeInfo = EVENT_TYPES[section];
         if (typeInfo) finalTitle = `${typeInfo.emoji} ${typeInfo.label} — ${finalTitle}`;
       }
 

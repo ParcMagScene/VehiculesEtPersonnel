@@ -96,6 +96,12 @@ export function registerPlanningMethods(ApiClient) {
         body: JSON.stringify({ tasks }),
       });
     },
+    async associateTasksAffaire(payload) {
+      return this.request('/planning/tasks/associate-affaire', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
     async deleteTasksBySource(sourceId) {
       return this.request(`/planning/tasks/by-source/${sourceId}`, { method: 'DELETE' });
     },

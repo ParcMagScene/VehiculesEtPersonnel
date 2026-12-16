@@ -481,6 +481,8 @@ export function setupTaskRoutes(app, authenticateToken) {
         rdv: { label: 'RDV du jour' },
         taches_prioritaires: { label: 'Tâches Prioritaires' },
         courses: { label: 'Courses' },
+        retrait_client: { label: 'Retrait Client' },
+        retour_client: { label: 'Retour Client' },
         prep_locations: { label: 'Préparations Locations' },
         prep_prestations: { label: 'Préparations Prestations' },
         prep_ventes: { label: 'Préparations Ventes' },
@@ -498,7 +500,13 @@ export function setupTaskRoutes(app, authenticateToken) {
       };
 
       // Aliases de section (identiques au frontend)
-      const SECTION_ALIASES = { enlevement: 'courses', retour: 'courses', recuperation: 'courses' };
+      const SECTION_ALIASES = {
+        enlevement: 'courses',
+        retour: 'courses',
+        recuperation: 'courses',
+        retrait_client: 'courses',
+        retour_client: 'courses',
+      };
       const normalizeSection = (sec) => SECTION_ALIASES[sec] || sec;
 
       // Couleurs et labels des types de course
@@ -507,6 +515,8 @@ export function setupTaskRoutes(app, authenticateToken) {
         enlevement: { label: 'Enlevement', color: '#f59e0b' },
         retour: { label: 'Retour', color: '#8b5cf6' },
         recuperation: { label: 'Recuperation', color: '#ef4444' },
+        retrait_client: { label: 'Retrait Client', color: '#f59e0b' },
+        retour_client: { label: 'Retour Client', color: '#8b5cf6' },
       };
 
       const SECTION_COLORS = {
@@ -526,6 +536,8 @@ export function setupTaskRoutes(app, authenticateToken) {
         taches_prioritaires: [239, 68, 68],
         taches_secondaires: [245, 158, 11],
         courses: [139, 92, 246],
+        retrait_client: [245, 158, 11],
+        retour_client: [139, 92, 246],
         manual: [100, 116, 139],
       };
 
@@ -621,7 +633,7 @@ export function setupTaskRoutes(app, authenticateToken) {
         if (AFFAIRE_ONLY_SECTIONS.has(sectionKey)) {
           title = title
             .replace(
-              /^(Preparation|Préparation|Chargement|Depart|Départ|Enlevement|Enlèvement|Retour|Recuperation|Récupération|Installation|Livraison|Montage|Demontage|Démontage|Dépôt|Depot)\s*[—–\-:]?\s*/i,
+              /^(Preparation|Préparation|Chargement|Depart|Départ|Enlevement|Enlèvement|Retrait Client|Retour Client|Retour|Recuperation|Récupération|Installation|Livraison|Montage|Demontage|Démontage|Dépôt|Depot)\s*[—–\-:]?\s*/i,
               '',
             )
             .trim();
@@ -632,7 +644,10 @@ export function setupTaskRoutes(app, authenticateToken) {
         }
         // Aussi retirer le label de section pour les courses (Livraison, Récupération, etc.)
         title = title
-          .replace(/^(Livraison|R[eé]cup[eé]ration|Enl[eè]vement|Retour)\s*[—–\-:]?\s*/i, '')
+          .replace(
+            /^(Livraison|R[eé]cup[eé]ration|Enl[eè]vement|Retrait Client|Retour Client|Retour)\s*[—–\-:]?\s*/i,
+            '',
+          )
           .trim();
         if (!title) {
           title = stripEmoji(googleTitle) || task.notes || '-';
@@ -1294,19 +1309,23 @@ export function setupTaskRoutes(app, authenticateToken) {
                 enlevement: 'enlevement',
                 retour: 'retour',
                 recuperation: 'recuperation',
+                retrait_client: 'retrait_client',
+                retour_client: 'retour_client',
               };
               const EVENT_COURSE = {
                 livraison: 'livraison',
                 enlevement: 'enlevement',
                 retour: 'retour',
                 recuperation: 'recuperation',
+                retrait_client: 'retrait_client',
+                retour_client: 'retour_client',
               };
               if (SECTION_COURSE[t.section]) courseType = SECTION_COURSE[t.section];
               else if (t.event_type && EVENT_COURSE[t.event_type])
                 courseType = EVENT_COURSE[t.event_type];
               else {
                 const cm = (t.title || '').match(
-                  /^[^a-zA-Z]*(Livraison|R[eé]cup[eé]ration|Enl[eè]vement|Retour)\b/i,
+                  /^[^a-zA-Z]*(Livraison|R[eé]cup[eé]ration|Enl[eè]vement|Retrait Client|Retour Client|Retour)\b/i,
                 );
                 if (cm) {
                   const raw = cm[1]
@@ -1319,6 +1338,8 @@ export function setupTaskRoutes(app, authenticateToken) {
                       recuperation: 'recuperation',
                       enlevement: 'enlevement',
                       retour: 'retour',
+                      'retrait client': 'retrait_client',
+                      'retour client': 'retour_client',
                     }[raw] || null;
                 }
               }
@@ -1327,7 +1348,7 @@ export function setupTaskRoutes(app, authenticateToken) {
                 titleStr =
                   titleStr
                     .replace(
-                      /^(Livraison|R[eé]cup(?:[eé]ration)?|Enl[eè]v(?:ement)?|Retour)\s*[—–\-:]?\s*/i,
+                      /^(Livraison|R[eé]cup(?:[eé]ration)?|Enl[eè]v(?:ement)?|Retrait Client|Retour Client|Retour)\s*[—–\-:]?\s*/i,
                       '',
                     )
                     .trim() ||
@@ -2068,6 +2089,124 @@ export function setupTaskRoutes(app, authenticateToken) {
             .json({ success: false, error: error.message, code: 'PHASE_ORDER' });
         }
         logger.error('POST /api/planning/tasks/batch error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
+
+  // ─── POST /api/planning/tasks/associate-affaire ───
+  // Associe une affaire (et éventuellement une opération/BL) à une ou
+  // plusieurs tâches sans affaire. Ne contrôle pas l'ordre des phases :
+  // l'association ne doit pas être bloquée par le planning existant.
+  app.post(
+    '/api/planning/tasks/associate-affaire',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const rawTaskIds = req.body?.taskIds;
+        const affaireNumRaw = req.body?.affaire_num;
+        const operationIdRaw = req.body?.operation_id;
+
+        if (!Array.isArray(rawTaskIds) || rawTaskIds.length === 0) {
+          return res.status(400).json({ success: false, error: 'taskIds requis' });
+        }
+        const taskIds = [
+          ...new Set(rawTaskIds.map((id) => String(id || '').trim()).filter(Boolean)),
+        ];
+        if (taskIds.length === 0 || taskIds.length > 200) {
+          return res.status(400).json({ success: false, error: 'taskIds invalides' });
+        }
+        const affaireNum = String(affaireNumRaw || '').trim();
+        if (!affaireNum) {
+          return res.status(400).json({ success: false, error: "Numéro d'affaire requis" });
+        }
+        const affaire = db
+          .prepare(
+            `SELECT id, numero_affaire, client FROM affaires
+             WHERE UPPER(TRIM(numero_affaire)) = UPPER(TRIM(?))`,
+          )
+          .get(affaireNum);
+        if (!affaire) {
+          return res.status(404).json({ success: false, error: 'Affaire introuvable' });
+        }
+
+        let operationId = null;
+        if (operationIdRaw !== undefined && operationIdRaw !== null && operationIdRaw !== '') {
+          operationId = Number(operationIdRaw);
+          if (!Number.isInteger(operationId) || operationId <= 0) {
+            return res.status(400).json({ success: false, error: 'Opération invalide' });
+          }
+          const operation = db
+            .prepare('SELECT id FROM affaire_operations WHERE id = ? AND affaire_id = ?')
+            .get(operationId, affaire.id);
+          if (!operation) {
+            return res
+              .status(400)
+              .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
+          }
+        }
+
+        const selectTask = db.prepare(
+          `SELECT id, location_address, client_name FROM task_assignments
+           WHERE id = ? AND deleted_at IS NULL
+             AND (affaire_num IS NULL OR TRIM(affaire_num) = '')`,
+        );
+        const defaultLocation =
+          resolveDefaultTaskLocation({
+            db,
+            affaireNum: affaire.numero_affaire,
+            operationId,
+          }) || null;
+        const updateTask = db.prepare(
+          `UPDATE task_assignments
+              SET affaire_num = ?,
+                  operation_id = ?,
+                  location_address = ?,
+                  client_name = ?,
+                  modified_by = ?,
+                  modified_at = datetime('now')
+            WHERE id = ? AND deleted_at IS NULL`,
+        );
+
+        const updatedIds = [];
+        const skippedIds = [];
+        const updateMany = db.transaction((ids) => {
+          for (const id of ids) {
+            const task = selectTask.get(id);
+            if (!task) {
+              skippedIds.push(id);
+              continue;
+            }
+            const locationAddress =
+              (typeof task.location_address === 'string' && task.location_address.trim()) ||
+              defaultLocation;
+            const clientName =
+              (typeof task.client_name === 'string' && task.client_name.trim()) ||
+              affaire.client ||
+              null;
+            updateTask.run(
+              affaire.numero_affaire,
+              operationId,
+              locationAddress,
+              clientName,
+              req.user.id,
+              id,
+            );
+            updatedIds.push(id);
+          }
+        });
+        updateMany(taskIds);
+        personnelPlanningCache.clear();
+
+        res.json({
+          success: true,
+          updated: updatedIds.length,
+          skipped: skippedIds,
+          affaire_num: affaire.numero_affaire,
+        });
+      } catch (error) {
+        logger.error('POST /api/planning/tasks/associate-affaire error:', error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });
       }
     },

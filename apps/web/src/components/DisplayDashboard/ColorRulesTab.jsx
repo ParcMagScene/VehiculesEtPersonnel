@@ -28,6 +28,8 @@ const TASK_SECTIONS = [
   { key: 'enlevement', label: '📤 Enlèvement' },
   { key: 'retour', label: '🔙 Retour' },
   { key: 'recuperation', label: '♻️ Récupération' },
+  { key: 'retrait_client', label: '📤 Retrait Client' },
+  { key: 'retour_client', label: '📥 Retour Client' },
   { key: 'installation', label: '🔧 Installation' },
   { key: 'montage', label: '🔩 Montage' },
   { key: 'demontage', label: '🔧 Démontage' },

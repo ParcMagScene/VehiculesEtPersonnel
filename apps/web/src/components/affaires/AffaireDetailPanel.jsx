@@ -158,6 +158,22 @@ const TASK_STEPS = [
     defaultSection: 'recuperation',
   },
   {
+    key: 'retrait_client',
+    label: 'Retrait Client',
+    emoji: '📤',
+    icon: Package,
+    color: STATUS_COLORS.warning,
+    defaultSection: 'retrait_client',
+  },
+  {
+    key: 'retour_client',
+    label: 'Retour Client',
+    emoji: '📥',
+    icon: RotateCcw,
+    color: ACCENT_COLORS.violet,
+    defaultSection: 'retour_client',
+  },
+  {
     key: 'installation',
     label: 'Installation',
     emoji: '🛠️',

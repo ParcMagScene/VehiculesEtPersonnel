@@ -95,6 +95,11 @@ describe('planning — écritures refusées aux comptes lecture seule', () => {
   const refused = [
     ['POST', '/api/planning/tasks', {}],
     ['POST', '/api/planning/tasks/batch', { tasks: [] }],
+    [
+      'POST',
+      '/api/planning/tasks/associate-affaire',
+      { taskIds: ['tache-1'], affaire_num: 'AF00001' },
+    ],
     ['POST', '/api/planning/tasks/tache-1/merge', {}],
     ['PUT', '/api/planning/tasks/tache-1', {}],
     ['DELETE', '/api/planning/tasks/tache-1', undefined],

@@ -997,6 +997,58 @@
 .task-planning-panel .ev-col-affaire {
   width: 100px;
   flex: 0 0 100px;
+  gap: var(--space-1);
+}
+
+.task-planning-panel .task-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.task-planning-panel .task-associate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border: var(--space-px) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-primary);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.task-planning-panel .task-associate-btn:hover {
+  background: var(--surface-tertiary);
+  color: var(--interactive-primary);
+  border-color: var(--interactive-primary);
+}
+
+.task-planning-panel .tp-associate-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-secondary);
+  border-bottom: var(--space-px) solid var(--border-default);
+  font-size: var(--font-sm);
+  color: var(--text-body);
+}
+
+.task-planning-panel .tp-associate-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex: 1;
+  min-width: 0;
+}
+
+.task-planning-panel .tp-associate-count {
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 .task-planning-panel .ev-col-type {
   width: 170px;

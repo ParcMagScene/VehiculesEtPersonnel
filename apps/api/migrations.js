@@ -31,6 +31,7 @@ import { runPlanningV2SchemaMigration } from './migrations/planning-v2-schema-v1
 import { runPvImportsMigrations } from './migrations/pv-imports-v1.js';
 import { runSavPartsMigration } from './migrations/sav-parts-v1.js';
 import { runTaskAlertRulesMigration } from './migrations/task-alert-rules-v1.js';
+import { runTaskClientSectionsMigration } from './migrations/task-client-sections-v1.js';
 import { runTaskCompletedByMigration } from './migrations/task-completed-by-v1.js';
 import { runBrandsMigrations } from './migrations/taxonomy-brands-v1.js';
 import { runTaxonomyMaintenanceMigrations } from './migrations/taxonomy-maintenance-v1.js';
@@ -1401,13 +1402,16 @@ export function runPostInitMigrations(db) {
   logger.info(`✅ Perf Equipment Index: ${perfEqOk}/${perfEquipmentIndexes.length} créés/vérifiés`);
 
   // ═══ Planning v2 — DB v2 (T-P0-02) ═══
-  // Additive : ajoute task_sections_ref (seed 16 sections) + index composites
+  // Additive : ajoute task_sections_ref (seed 22 sections) + index composites
   // cursor-based sur task_assignments. Aucune altération v1.
   // Placé avant ANALYZE pour bénéficier de la refresh des stats.
   runPlanningV2SchemaMigration(db);
 
   // Trace de validation des taches (qui a coche, quand).
   runTaskCompletedByMigration(db);
+
+  // Sections « Retrait Client » et « Retour Client » (CHECK task_assignments).
+  runTaskClientSectionsMigration(db);
 
   // ANALYZE après ajout d'index pour rafraîchir les stats du planner.
   try {

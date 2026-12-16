@@ -57,8 +57,8 @@ describe('Planning v2 — cadrage (T-P0-01)', () => {
     }
   });
 
-  it('TASK_SECTIONS aligne v2 sur le CHECK v1 (20 sections)', () => {
-    assert.equal(TASK_SECTIONS.length, 20);
+  it('TASK_SECTIONS aligne v2 sur le CHECK v1 (22 sections)', () => {
+    assert.equal(TASK_SECTIONS.length, 22);
     assert.ok(TASK_SECTIONS.includes('rdv'));
     assert.ok(TASK_SECTIONS.includes('manual'));
     assert.ok(TASK_SECTIONS.includes('taches_prioritaires'));
@@ -66,6 +66,8 @@ describe('Planning v2 — cadrage (T-P0-01)', () => {
     assert.ok(TASK_SECTIONS.includes('demontage'));
     assert.ok(TASK_SECTIONS.includes('intervention'));
     assert.ok(TASK_SECTIONS.includes('prep_tournees'));
+    assert.ok(TASK_SECTIONS.includes('retrait_client'));
+    assert.ok(TASK_SECTIONS.includes('retour_client'));
   });
 
   it('TASK_STATUSES canonique', () => {

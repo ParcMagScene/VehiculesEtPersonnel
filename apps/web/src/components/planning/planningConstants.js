@@ -93,6 +93,8 @@ export const SECTION_ALIASES = {
   enlevement: 'courses',
   retour: 'courses',
   recuperation: 'courses',
+  retrait_client: 'courses',
+  retour_client: 'courses',
 };
 export const normalizeSection = (sec) => SECTION_ALIASES[sec] || sec;
 

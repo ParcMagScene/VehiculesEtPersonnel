@@ -98,6 +98,22 @@ export const TASK_STEPS = [
     defaultSection: 'courses',
   },
   {
+    key: 'retrait_client',
+    label: 'Retrait Client',
+    emoji: '📤',
+    icon: Package,
+    color: STATUS_COLORS.warning,
+    defaultSection: 'retrait_client',
+  },
+  {
+    key: 'retour_client',
+    label: 'Retour Client',
+    emoji: '📥',
+    icon: RotateCcw,
+    color: ACCENT_COLORS.violet,
+    defaultSection: 'retour_client',
+  },
+  {
     key: 'installation',
     label: 'Installation',
     emoji: '🛠️',
@@ -168,6 +184,8 @@ const TASK_STEPS_WITHOUT_DISPLAY_EVENT = new Set([
   'taches_secondaires',
   'intervention',
   'manual',
+  'retrait_client',
+  'retour_client',
 ]);
 
 export const getDisplayEventSteps = (steps) =>
@@ -425,7 +443,8 @@ function EventTaskModal({
     return stepDef?.defaultSection || 'manual';
   }
 
-  const isCourseSection = (section) => section === 'courses';
+  const isCourseSection = (section) =>
+    section === 'courses' || section === 'retrait_client' || section === 'retour_client';
 
   // Mapping step → type d'événement d'affichage
   const STEP_TO_DISPLAY_TYPE = {

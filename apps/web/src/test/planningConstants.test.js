@@ -26,6 +26,12 @@ describe('planningConstants', () => {
     it('mappe recuperation → courses', () => {
       expect(normalizeSection('recuperation')).toBe('courses');
     });
+    it('mappe retrait_client → courses', () => {
+      expect(normalizeSection('retrait_client')).toBe('courses');
+    });
+    it('mappe retour_client → courses', () => {
+      expect(normalizeSection('retour_client')).toBe('courses');
+    });
     it('retourne la section inchangee si pas alias', () => {
       expect(normalizeSection('rdv')).toBe('rdv');
       expect(normalizeSection('depart')).toBe('depart');
@@ -197,6 +203,8 @@ describe('planningConstants', () => {
         enlevement: 'courses',
         retour: 'courses',
         recuperation: 'courses',
+        retrait_client: 'courses',
+        retour_client: 'courses',
       });
     });
     it('DAYS_FR contient 7 jours', () => {

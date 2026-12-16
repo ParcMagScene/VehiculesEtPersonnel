@@ -5,12 +5,12 @@
 // Tickets : T-P0-01 (cadrage), T-P0-03 (lecture cursor-based).
 //
 // Portée métier :
-//   - CRUD des tâches opérationnelles réparties en 20 sections
+//   - CRUD des tâches opérationnelles réparties en 22 sections
 //     (rdv, prep_locations, prep_prestations, prep_ventes,
 //     prep_installations, prep_tournees, chargement, depart,
-//     enlevement, retour, recuperation, installation, montage,
-//     demontage, intervention, evenements, taches_prioritaires,
-//     taches_secondaires, courses, manual).
+//     enlevement, retour, recuperation, retrait_client, retour_client,
+//     installation, montage, demontage, intervention, evenements,
+//     taches_prioritaires, taches_secondaires, courses, manual).
 //   - Batch (création, clear-completed, rollover minuit) — T-P0-04.
 //   - Filtres serveur + pagination cursor-based (T-P0-03 implementé).
 //
@@ -45,6 +45,8 @@ export const TASK_SECTIONS = Object.freeze([
   'enlevement',
   'retour',
   'recuperation',
+  'retrait_client',
+  'retour_client',
   'installation',
   'montage',
   'demontage',

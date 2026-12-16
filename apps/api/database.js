@@ -2226,7 +2226,7 @@ function initializeDatabase() {
         end_time TEXT,
         section TEXT NOT NULL DEFAULT 'manual' CHECK(section IN (
           'rdv', 'prep_locations', 'prep_prestations', 'prep_ventes', 'prep_installations',
-          'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'installation',
+          'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'retrait_client', 'retour_client', 'installation',
           'evenements', 'taches_prioritaires', 'taches_secondaires', 'courses', 'manual'
         )),
         title TEXT,
@@ -2384,7 +2384,7 @@ function initializeDatabase() {
             end_time TEXT,
             section TEXT NOT NULL DEFAULT 'manual' CHECK(section IN (
               'rdv', 'prep_locations', 'prep_prestations', 'prep_ventes', 'prep_installations',
-              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'installation',
+              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'retrait_client', 'retour_client', 'installation',
               'evenements', 'taches_prioritaires', 'taches_secondaires', 'courses', 'manual'
             )),
             title TEXT,
@@ -2446,7 +2446,7 @@ function initializeDatabase() {
             end_time TEXT,
             section TEXT NOT NULL DEFAULT 'manual' CHECK(section IN (
               'rdv', 'prep_locations', 'prep_prestations', 'prep_ventes', 'prep_installations',
-              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'installation',
+              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'retrait_client', 'retour_client', 'installation',
               'evenements', 'taches_prioritaires', 'taches_secondaires', 'courses', 'manual'
             )),
             title TEXT,
@@ -2507,7 +2507,7 @@ function initializeDatabase() {
             end_time TEXT,
             section TEXT NOT NULL DEFAULT 'manual' CHECK(section IN (
               'rdv', 'prep_locations', 'prep_prestations', 'prep_ventes', 'prep_installations',
-              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'installation',
+              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'retrait_client', 'retour_client', 'installation',
               'evenements', 'taches_prioritaires', 'taches_secondaires', 'courses', 'manual'
             )),
             title TEXT,
@@ -2586,7 +2586,7 @@ function initializeDatabase() {
             end_time TEXT,
             section TEXT NOT NULL DEFAULT 'manual' CHECK(section IN (
               'rdv', 'prep_locations', 'prep_prestations', 'prep_ventes', 'prep_installations',
-              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'installation',
+              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'retrait_client', 'retour_client', 'installation',
               'evenements', 'taches_prioritaires', 'taches_secondaires', 'courses', 'manual'
             )),
             title TEXT,
@@ -2666,7 +2666,7 @@ function initializeDatabase() {
             section TEXT NOT NULL DEFAULT 'manual' CHECK(section IN (
               'rdv', 'prep_locations', 'prep_prestations', 'prep_ventes', 'prep_installations',
               'prep_tournees',
-              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'installation',
+              'chargement', 'depart', 'enlevement', 'retour', 'recuperation', 'retrait_client', 'retour_client', 'installation',
               'evenements', 'taches_prioritaires', 'taches_secondaires', 'courses', 'manual',
               'montage', 'demontage', 'intervention'
             )),
@@ -2678,7 +2678,7 @@ function initializeDatabase() {
             affaire_num TEXT,
             status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'in_progress', 'done', 'cancelled')),
             visible INTEGER DEFAULT 1,
-            reservation_id INTEGER,
+            reservation_id TEXT,
             location_address TEXT,
             location_lat REAL,
             location_lng REAL,

@@ -1,8 +1,8 @@
 /* eslint-disable no-misleading-character-class */
-import { Check, Clock, MapPin, Truck } from 'lucide-react';
+import { Briefcase, Check, Clock, MapPin, Truck } from 'lucide-react';
 import React from 'react';
 
-import { Button, Tooltip } from '@/design-system';
+import { Button, Checkbox, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { formatRolledBadgeDate } from '../../utils/formatUtils';
@@ -26,6 +26,11 @@ export const PlanningTaskRow = React.memo(
     onEdit,
     onOpenTrip,
     renderMultiAssign,
+    canAssociate = true,
+    selectable = false,
+    selected = false,
+    onToggleSelect,
+    onAssociateAffaire,
   }) => {
     const sourceType = task.sourceType || task.source_type || '';
     const googleEventTitle = task.googleEventTitle || task.google_event_title || '';
@@ -56,7 +61,13 @@ export const PlanningTaskRow = React.memo(
     const rolledFrom = task.rolledFromDate || task.rolled_from_date || rolledFromMatch?.[1] || '';
     const rolledFromDisplay = formatRolledBadgeDate(rolledFrom);
     const affaireNum =
-      task.affaireNum || extractAffaireNum(task.title) || extractAffaireNum(googleEventTitle);
+      task.affaireNum ||
+      task.affaire_num ||
+      extractAffaireNum(task.title) ||
+      extractAffaireNum(googleEventTitle);
+    const hasLinkedAffaire = !!affaireNum;
+    const canQuickAssociate =
+      !inAffaireGroup && !hasLinkedAffaire && canAssociate && !!onAssociateAffaire && !selectable;
     const taskSection = normalizeSection(task.section || 'manual');
     const sectionInfo = SECTIONS[taskSection];
 
@@ -94,12 +105,16 @@ export const PlanningTaskRow = React.memo(
         enlevement: 'enlevement',
         retour: 'retour',
         recuperation: 'recuperation',
+        retrait_client: 'retrait_client',
+        retour_client: 'retour_client',
       };
       const EVENT_COURSE_TYPE = {
         livraison: 'livraison',
         enlevement: 'enlevement',
         retour: 'retour',
         recuperation: 'recuperation',
+        retrait_client: 'retrait_client',
+        retour_client: 'retour_client',
       };
       if (SECTION_COURSE_TYPE[task.section]) {
         courseType = SECTION_COURSE_TYPE[task.section];
@@ -107,7 +122,7 @@ export const PlanningTaskRow = React.memo(
         courseType = EVENT_COURSE_TYPE[taskEventType];
       } else {
         const courseMatch = displayTitle.match(
-          /^[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]*\s*(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retour)\b/iu,
+          /^[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]*\s*(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retrait Client|Retour Client|Retour)\b/iu,
         );
         if (courseMatch) {
           const rawType = courseMatch[1]
@@ -119,6 +134,8 @@ export const PlanningTaskRow = React.memo(
             recuperation: 'recuperation',
             enlevement: 'enlevement',
             retour: 'retour',
+            'retrait client': 'retrait_client',
+            'retour client': 'retour_client',
           };
           courseType = TYPE_MAP[rawType] || null;
         }
@@ -130,7 +147,7 @@ export const PlanningTaskRow = React.memo(
             '',
           )
           .replace(
-            /^(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retour)\s*—?\s*/i,
+            /^(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retrait Client|Retour Client|Retour)\s*—?\s*/i,
             '',
           )
           .trim();
@@ -278,6 +295,19 @@ export const PlanningTaskRow = React.memo(
           </Button>
 
           <span className="ev-col ev-col-affaire">
+            {selectable && !inAffaireGroup && !hasLinkedAffaire ? (
+              <label
+                className="task-select-wrap"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
+                <Checkbox
+                  checked={selected}
+                  onChange={() => onToggleSelect?.(task.id)}
+                  aria-label={`Sélectionner ${displayNom || 'la tâche'}`}
+                />
+              </label>
+            ) : null}
             {!inAffaireGroup && affaireNum ? (
               <AffaireBadge
                 numero={affaireNum}
@@ -289,6 +319,22 @@ export const PlanningTaskRow = React.memo(
                     : undefined
                 }
               />
+            ) : null}
+            {canQuickAssociate ? (
+              <Tooltip content="Associer une affaire" position="bottom">
+                <Button
+                  variant="ghost"
+                  className="task-associate-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAssociateAffaire(task);
+                  }}
+                  title="Associer une affaire"
+                  aria-label="Associer une affaire"
+                >
+                  <Briefcase size={13} />
+                </Button>
+              </Tooltip>
             ) : null}
           </span>
           <span className="ev-col ev-col-type">

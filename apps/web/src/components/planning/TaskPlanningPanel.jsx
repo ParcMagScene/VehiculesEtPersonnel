@@ -1,6 +1,7 @@
 import './TaskPlanningPanel.css';
 
 import {
+  Briefcase,
   CalendarDays,
   CheckCheck,
   ChevronLeft,
@@ -35,8 +36,10 @@ import {
   loadModuleResource,
   subscribeModuleCache,
 } from '../../utils/moduleCache';
+import { userIsReadOnly } from '../../utils/permissions';
 import { refreshBus } from '../../utils/refresh-bus';
 import AddTaskModal from './AddTaskModal';
+import AssociateAffaireModal from './AssociateAffaireModal';
 import EventTaskModal from './EventTaskModal';
 import { PLANNING_CACHE_TTL, planningCacheKey, planningRangeKey } from './planningCacheKeys';
 import { usePlanningModal } from './PlanningModalContext';
@@ -88,6 +91,8 @@ const WORKFLOW_RANK = {
   enlevement: 41,
   retour: 42,
   recuperation: 43,
+  retrait_client: 44,
+  retour_client: 45,
   installation: 50,
   montage: 60,
   demontage: 61,
@@ -103,7 +108,7 @@ const WORKFLOW_RANK = {
 // TaskPlanningPanel — lean container (data + state + routing)
 // ==============================================================
 function TaskPlanningPanel({
-  _currentUser,
+  currentUser,
   refreshKey,
   googleEvents = [],
   onNavigateToEntity,
@@ -119,7 +124,11 @@ function TaskPlanningPanel({
   const { modal, openModal, closeModal } = usePlanningModal();
   const toast = useToast();
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
+  const readOnly = userIsReadOnly(currentUser);
   const [_editingTask, setEditingTask] = useState(null);
+  const [associateTasks, setAssociateTasks] = useState(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedTaskIds, setSelectedTaskIds] = useState(() => new Set());
   const [tasks, setTasks] = useState([]),
     [affaires, setAffaires] = useState([]);
   const [loading, setLoading] = useState(true),
@@ -199,6 +208,19 @@ function TaskPlanningPanel({
   const [linkingEvent, setLinkingEvent] = useState(null),
     [linkSearchQuery, setLinkSearchQuery] = useState('');
   const weekDays = useMemo(() => getWeekDays(selectedDate), [selectedDate]);
+  const unlinkedTasks = useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          !(
+            t.affaireNum ||
+            t.affaire_num ||
+            extractAffaireNum(t.title || '') ||
+            extractAffaireNum(t.googleEventTitle || t.google_event_title || '')
+          ),
+      ),
+    [tasks],
+  );
 
   // Personnes actives des types permanents, filtrées comme avant localement.
   const persons = useMemo(
@@ -286,6 +308,52 @@ function TaskPlanningPanel({
     },
     [selectedDate, viewMode, weekDays, isPersonalMode, personId],
   );
+
+  useEffect(() => {
+    setSelectedTaskIds((prev) => {
+      if (prev.size === 0) return prev;
+      const valid = new Set(unlinkedTasks.map((t) => String(t.id)));
+      const next = new Set([...prev].filter((id) => valid.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [unlinkedTasks]);
+
+  const openAssociateForTask = useCallback((task) => {
+    if (!task) return;
+    setAssociateTasks([task]);
+  }, []);
+
+  const toggleSelectTask = useCallback((taskId) => {
+    const id = String(taskId);
+    setSelectedTaskIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const selectAllUnlinked = useCallback(() => {
+    setSelectedTaskIds(new Set(unlinkedTasks.map((t) => String(t.id))));
+  }, [unlinkedTasks]);
+
+  const openAssociateForSelection = useCallback(() => {
+    const selected = unlinkedTasks.filter((t) => selectedTaskIds.has(String(t.id)));
+    if (selected.length === 0) {
+      toast.warning('Sélectionnez au moins une tâche sans affaire.');
+      return;
+    }
+    setAssociateTasks(selected);
+  }, [unlinkedTasks, selectedTaskIds, toast]);
+
+  const handleAssociateDone = useCallback(() => {
+    setAssociateTasks(null);
+    setSelectionMode(false);
+    setSelectedTaskIds(new Set());
+    invalidateModuleCache('planning:');
+    refreshBus.publish('planning');
+    loadTasks(true);
+  }, [loadTasks]);
 
   useEffect(() => {
     loadTasks();
@@ -1189,6 +1257,11 @@ function TaskPlanningPanel({
         onEdit={openTaskEditModal}
         onOpenTrip={handleOpenTaskTrip}
         renderMultiAssign={renderMultiAssign}
+        canAssociate={!readOnly}
+        selectable={selectionMode}
+        selected={selectedTaskIds.has(String(task.id))}
+        onToggleSelect={toggleSelectTask}
+        onAssociateAffaire={openAssociateForTask}
       />
     ),
     [
@@ -1198,6 +1271,11 @@ function TaskPlanningPanel({
       openTaskEditModal,
       handleOpenTaskTrip,
       renderMultiAssign,
+      readOnly,
+      selectionMode,
+      selectedTaskIds,
+      toggleSelectTask,
+      openAssociateForTask,
     ],
   );
 
@@ -1384,6 +1462,20 @@ function TaskPlanningPanel({
               <Settings size={16} /> Récurrentes
             </Button>
           </Tooltip>
+          {!readOnly && (
+            <Tooltip content="Associer une affaire aux tâches sans affaire" position="bottom">
+              <Button
+                variant={selectionMode ? 'primary' : 'secondary'}
+                className={`btn-toolbar-action ${selectionMode ? 'active' : ''}`}
+                onClick={() => {
+                  setSelectionMode((v) => !v);
+                  setSelectedTaskIds(new Set());
+                }}
+              >
+                <Briefcase size={16} /> Associer
+              </Button>
+            </Tooltip>
+          )}
           <Tooltip content="Exporter la fiche de tâches en PDF" position="bottom">
             <Button
               variant="secondary"
@@ -1400,6 +1492,41 @@ function TaskPlanningPanel({
           </Tooltip>
         </ToolbarGroup>
       </Toolbar>
+
+      {selectionMode && (
+        <div className="tp-associate-bar">
+          <span className="tp-associate-hint">
+            <Briefcase size={14} /> Sélectionnez les tâches sans affaire à associer.
+          </span>
+          <span className="tp-associate-count">{selectedTaskIds.size} sélectionnée(s)</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={selectAllUnlinked}
+            disabled={unlinkedTasks.length === 0}
+          >
+            Tout sélectionner
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSelectionMode(false);
+              setSelectedTaskIds(new Set());
+            }}
+          >
+            Annuler
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={openAssociateForSelection}
+            disabled={selectedTaskIds.size === 0}
+          >
+            Associer ({selectedTaskIds.size})
+          </Button>
+        </div>
+      )}
 
       {/* ── Recurring Panel ── */}
       {showRecurring && (
@@ -1442,6 +1569,8 @@ function TaskPlanningPanel({
           onOpenAffaireTaskModal={openAffaireTaskModal}
           onOpenEventTaskModal={setEventTaskModalEvent}
           onHideAffaire={handleHideAffaire}
+          onAssociateAffaire={openAssociateForTask}
+          canAssociate={!readOnly}
         />
       ) : (
         <PlanningDayView
@@ -1512,6 +1641,13 @@ function TaskPlanningPanel({
             onClose={() => setShowPdfExport(false)}
           />
         </Suspense>
+      )}
+      {associateTasks && associateTasks.length > 0 && (
+        <AssociateAffaireModal
+          tasks={associateTasks}
+          onClose={() => setAssociateTasks(null)}
+          onDone={handleAssociateDone}
+        />
       )}
       {/* Gestion centralisée des modals */}
       {modal?.type === 'event-task' && (

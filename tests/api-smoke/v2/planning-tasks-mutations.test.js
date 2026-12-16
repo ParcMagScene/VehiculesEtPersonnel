@@ -383,7 +383,7 @@ describe('services/planning/tasks mutations (T-P0-04)', () => {
     assert.equal(deleteTask({ db, id: created.id }), false);
   });
 
-  it('TASK_SECTIONS reste stable (20 valeurs)', () => {
-    assert.equal(TASK_SECTIONS.length, 20);
+  it('TASK_SECTIONS reste stable (22 valeurs)', () => {
+    assert.equal(TASK_SECTIONS.length, 22);
   });
 });

@@ -12,6 +12,8 @@ describe('EventTaskModal task type choices', () => {
         'taches_secondaires',
         'intervention',
         'manual',
+        'retrait_client',
+        'retour_client',
       ]),
     );
   });
@@ -23,6 +25,8 @@ describe('EventTaskModal task type choices', () => {
       { key: 'taches_secondaires' },
       { key: 'intervention' },
       { key: 'manual' },
+      { key: 'retrait_client' },
+      { key: 'retour_client' },
     ];
 
     expect(getDisplayEventSteps(steps).map((step) => step.key)).toEqual(['chargement']);

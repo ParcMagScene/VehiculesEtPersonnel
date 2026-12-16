@@ -4,7 +4,7 @@
  *
  * Vérifie l'application de la migration planning-v2-schema-v1 :
  *   - table `task_sections_ref` présente
- *   - seed complet (16 sections)
+ *   - seed complet (22 sections)
  *   - alignement code ↔ constante TASK_SECTIONS
  *   - index composites cursor-based présents sur task_assignments
  *   - v1 non altérée (task_assignments toujours présente et lisible)
@@ -31,7 +31,7 @@ describe('Planning v2 — DB v2 (T-P0-02)', () => {
     assert.ok(row, 'task_sections_ref manquante');
   });
 
-  it('task_sections_ref contient les 16 sections seedées', () => {
+  it('task_sections_ref contient les 22 sections seedées', () => {
     const rows = db
       .prepare('SELECT code, label, sort_order FROM task_sections_ref ORDER BY sort_order')
       .all();

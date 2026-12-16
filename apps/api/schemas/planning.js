@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 const optStr = (max = 255) => z.string().max(max).trim().optional().or(z.literal('')).or(z.null());
 const optInt = z.coerce.number().int().optional().nullable();
+const optReservationId = z
+  .union([z.string().trim().max(100), z.number()])
+  .optional()
+  .nullable()
+  .transform((value) => (value === '' ? null : value));
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format date invalide (YYYY-MM-DD)');
 const timeStr = z.string().regex(/^\d{2}:\d{2}$/, 'Format heure invalide (HH:mm)');
@@ -68,7 +73,7 @@ export const taskCreateSchema = z
     affaire_num: optStr(100),
     operation_id: optInt,
     status: optStr(20),
-    reservation_id: optInt,
+    reservation_id: optReservationId,
     location_address: optStr(500),
     location_lat: z.coerce.number().optional().nullable(),
     location_lng: z.coerce.number().optional().nullable(),
@@ -98,7 +103,7 @@ export const taskUpdateSchema = z
     affaire_num: optStr(100),
     operation_id: optInt,
     status: optStr(20),
-    reservation_id: optInt,
+    reservation_id: optReservationId,
     location_address: optStr(500),
     location_lat: z.coerce.number().optional().nullable(),
     location_lng: z.coerce.number().optional().nullable(),

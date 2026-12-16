@@ -38,8 +38,8 @@ export const TASK_PHASES = Object.freeze([
   {
     key: 'route',
     label: 'départ / livraison',
-    sections: ['depart', 'livraison', 'courses'],
-    pattern: /\b(depart|livraison)\b/,
+    sections: ['depart', 'livraison', 'courses', 'retrait_client'],
+    pattern: /\b(depart|livraison|retrait client)\b/,
   },
   {
     key: 'installation',
@@ -56,7 +56,7 @@ export const TASK_PHASES = Object.freeze([
   {
     key: 'retour',
     label: 'récupération / retour',
-    sections: ['recuperation', 'retour'],
+    sections: ['recuperation', 'retour', 'retour_client'],
     pattern: /\b(recuperation|recup|retour)\b/,
   },
   {

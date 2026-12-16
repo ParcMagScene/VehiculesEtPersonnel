@@ -24,6 +24,9 @@ vi.mock('@/design-system', () => ({
   ModalBody: ({ children }) => <div>{children}</div>,
   ModalFooter: ({ children }) => <div>{children}</div>,
   Tooltip: ({ children }) => <>{children}</>,
+  Checkbox: ({ checked, onChange, ...props }) => (
+    <input type="checkbox" checked={checked} onChange={onChange} {...props} />
+  ),
 }));
 
 // Mock AffaireBadge
@@ -45,6 +48,7 @@ vi.mock('lucide-react', () => ({
   Truck: () => <span data-testid="icon-truck" />,
   MapPin: () => <span data-testid="icon-mappin" />,
   User: () => <span data-testid="icon-user" />,
+  Briefcase: () => <span data-testid="icon-briefcase" />,
 }));
 
 import { PlanningTaskRow } from '../components/planning/PlanningTaskRow';
@@ -113,6 +117,34 @@ describe('PlanningTaskRow', () => {
   it('affiche le badge Affaire quand affaireNum present', () => {
     render(<PlanningTaskRow {...baseProps} task={makeTask({ affaireNum: 'AF12345' })} />);
     expect(screen.getByTestId('affaire-badge')).toHaveTextContent('AF12345');
+  });
+
+  it('propose une action rapide pour associer une affaire sans affaire liée', async () => {
+    const onAssociateAffaire = vi.fn();
+    render(
+      <PlanningTaskRow
+        {...baseProps}
+        task={makeTask({ affaireNum: '' })}
+        onAssociateAffaire={onAssociateAffaire}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /associer une affaire/i }));
+    expect(onAssociateAffaire).toHaveBeenCalledTimes(1);
+  });
+
+  it('affiche une case à cocher en mode sélection pour une tâche sans affaire', async () => {
+    const onToggleSelect = vi.fn();
+    render(
+      <PlanningTaskRow
+        {...baseProps}
+        task={makeTask({ affaireNum: '' })}
+        selectable
+        selected={false}
+        onToggleSelect={onToggleSelect}
+      />,
+    );
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(onToggleSelect).toHaveBeenCalledWith(1);
   });
 
   it('affiche le type de tâche dans sa propre colonne', () => {

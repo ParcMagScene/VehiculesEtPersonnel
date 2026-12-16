@@ -64,6 +64,8 @@ const SECTIONS = {
   enlevement: 'Enlèvement',
   retour: 'Retour',
   recuperation: 'Récupération',
+  retrait_client: 'Retrait Client',
+  retour_client: 'Retour Client',
   installation: 'Installation',
   montage: 'Montage',
   demontage: 'Démontage',
@@ -76,13 +78,22 @@ const SECTIONS = {
 };
 
 // Sections aliasées vers "courses"
-const COURSE_SECTIONS = new Set(['courses', 'enlevement', 'retour', 'recuperation']);
+const COURSE_SECTIONS = new Set([
+  'courses',
+  'enlevement',
+  'retour',
+  'recuperation',
+  'retrait_client',
+  'retour_client',
+]);
 
 const COURSE_PREFIXES = {
   livraison: '🚚 Livraison',
   enlevement: '📦 Enlèvement',
   retour: '↩️ Retour',
   recuperation: '📥 Récupération',
+  retrait_client: '📤 Retrait Client',
+  retour_client: '📥 Retour Client',
 };
 
 const detectCourseType = (task) => {
@@ -90,6 +101,8 @@ const detectCourseType = (task) => {
     enlevement: 'enlevement',
     retour: 'retour',
     recuperation: 'recuperation',
+    retrait_client: 'retrait_client',
+    retour_client: 'retour_client',
   };
   if (bySection[task.section]) return bySection[task.section];
 
@@ -98,7 +111,7 @@ const detectCourseType = (task) => {
 
   const raw = task.title || '';
   const match = raw.match(
-    /^(?:[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]+\s*)?(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retour)\b/iu,
+    /^(?:[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]+\s*)?(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retrait Client|Retour Client|Retour)\b/iu,
   );
   if (!match) return null;
   const normalized = match[1]
@@ -110,6 +123,8 @@ const detectCourseType = (task) => {
     recuperation: 'recuperation',
     enlevement: 'enlevement',
     retour: 'retour',
+    'retrait client': 'retrait_client',
+    'retour client': 'retour_client',
   };
   return map[normalized] || null;
 };
@@ -132,7 +147,7 @@ const initTitle = (task) => {
   // 2. Retirer le label de section opérationnel
   t = t
     .replace(
-      /^(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retour|Pr(?:e|é)paration|Preparation|Chargement|D(?:e|é)part|Installation|Montage|D(?:e|é)montage|Demontage|Intervention)\s*[—–\-:]?\s*/iu,
+      /^(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retrait Client|Retour Client|Retour|Pr(?:e|é)paration|Preparation|Chargement|D(?:e|é)part|Installation|Montage|D(?:e|é)montage|Demontage|Intervention)\s*[—–\-:]?\s*/iu,
       '',
     )
     .trim();
@@ -459,7 +474,7 @@ function TaskEditModal({
         if (prefix && finalTitle) {
           const cleanedTitle = finalTitle
             .replace(
-              /^(?:[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]+\s*)?(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retour)\s*[—–\-:]?\s*/iu,
+              /^(?:[\p{Emoji}\p{Emoji_Presentation}\p{Emoji_Modifier_Base}\p{Emoji_Component}\u200d\ufe0f]+\s*)?(Livraison|R(?:e|é)cup(?:e|é)ration|Recuperation|Enl(?:e|è)vement|Enlevement|Retrait Client|Retour Client|Retour)\s*[—–\-:]?\s*/iu,
               '',
             )
             .trim();

@@ -28,6 +28,8 @@ const SECTION_LABELS = {
   enlevement: 'Enlèvement',
   retour: 'Retour',
   recuperation: 'Récupération',
+  retrait_client: 'Retrait Client',
+  retour_client: 'Retour Client',
   installation: 'Installation',
   montage: 'Montage',
   demontage: 'Démontage',

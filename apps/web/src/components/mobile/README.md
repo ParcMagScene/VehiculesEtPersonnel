@@ -1,32 +1,28 @@
-# Mobile Navigation — TabBar
+# Mobile Navigation
 
-Navigation principale du module mobile eM@g basée sur une **barre d'onglets fixe en bas** d'écran.
+Navigation du module mobile eM@g : grille de tuiles sur l'Accueil et barre de header (retour, accueil, messagerie, avatar).
 
 ## Architecture
 
 ```
 MobileApp
 ├── MobileHeader       (titre + back/home/messagerie/avatar)
-├── <main>             (écrans, route via useMobileRouter)
-└── MobileTabBar       (fixé en bas, 6 onglets)
+└── <main>             (écrans, route via useMobileRouter)
 ```
 
 Le routing reste **basé sur le hash** (`#/mobile/<screen>`) via [`useMobileRouter`](../../hooks/useMobileRouter.js) — pas de migration vers React Router pour préserver les QR codes existants (`#/mobile/equipment/EMAG-XXX`) et éviter d'imposer un fallback SPA serveur supplémentaire.
 
 > Depuis Sprint C, la table de routes mobile (`MOBILE_ROUTES`, `MOBILE_TAB_SCREENS`, `MOBILE_BACK_TARGET`, `MOBILE_QR_PATTERN`, `MOBILE_ACTIVE_TAB_KEY`) est centralisée dans [`apps/web/src/router/routes.config.js`](../../router/routes.config.js). Toute nouvelle route mobile doit y être déclarée — `useMobileRouter` ne fait que la consommer.
 
-## Onglets
+## Accès aux écrans
 
-| Onglet     | Écran cible       | Composant                |
-| ---------- | ----------------- | ------------------------ |
-| Accueil    | `home`            | `MobileHome`             |
-| Planning   | `planning`        | `MobilePlanning`         |
-| Parc       | `parc-dashboard`  | `MobileParcDashboard`    |
-| Commandes  | `orders`          | `MobileOrders`           |
-| Suivi      | `suivi`           | `MobileSuivi`            |
-| Profil     | (sheet)           | bottom-sheet utilisateur |
-
-L'onglet **Profil** n'est pas un écran : il déclenche l'ouverture du `BottomSheet` existant (thème, palette, déconnexion, bascule desktop) géré par `showUserMenu` dans `MobileApp`.
+- L'**Accueil** (`MobileHome`) affiche la grille des tuiles : Véhicules, Affaires, Tâches,
+  Suivi, Personnel, Équipements, Plan, Sonos, Magtools, plus SAV, Commandes, Caméras,
+  Photo furtive et TetriMag selon les droits du compte.
+- Le **header** (`MobileHeader`) porte le retour, l'accueil, la messagerie et l'avatar.
+  L'avatar ouvre le `BottomSheet` utilisateur (thème, palette, notifications, déconnexion,
+  bascule desktop) géré par `showUserMenu` dans `MobileApp`.
+- Les autres écrans s'ouvrent par la grille de l'Accueil ou par un lien hash direct.
 
 ## Écrans administrateur
 
@@ -40,9 +36,6 @@ Deux tuiles de l'Accueil sont visibles seulement pour un administrateur :
 Les deux écrans sont refusés aux autres comptes par l'API. Les routes sont
 déclarées dans `MOBILE_ROUTES` (`/mobile/video`, `/mobile/sneaky`).
 
-## Surlignage
-
-Le mapping `SCREEN_TO_TAB` dans [`MobileTabBar.jsx`](./MobileTabBar.jsx) détermine quel onglet est mis en évidence selon l'écran courant. Les écrans secondaires accessibles depuis la grille de l'Accueil (réservations, maintenances, affaires, équipement…) sont rattachés à l'onglet **Parc**. Les écrans transverses (tâches, personnel, congés, messagerie, sonos) ne surlignent aucun onglet.
 
 ## Persistance
 
@@ -58,4 +51,4 @@ Le mapping `SCREEN_TO_TAB` dans [`MobileTabBar.jsx`](./MobileTabBar.jsx) déterm
 
 ## TV client
 
-Aucun impact : la TabBar n'est rendue que dans `MobileApp`, mont uniquement quand `detectMobile()` retourne true dans `App.jsx`. Le `apps/tv-client/` reste totalement indépendant.
+Aucun impact : le module mobile n'est monté que dans `MobileApp`, mont uniquement quand `detectMobile()` retourne true dans `App.jsx`. Le `apps/tv-client/` reste totalement indépendant.

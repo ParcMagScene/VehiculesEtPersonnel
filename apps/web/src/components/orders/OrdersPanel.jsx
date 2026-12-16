@@ -34,6 +34,7 @@ import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { formatCurrency } from '../../utils/formatUtils';
+import { userHasPermission, userIsAdmin } from '../../utils/permissions';
 import { refreshBus } from '../../utils/refresh-bus';
 import { ORDER_STATUS, QUOTE_STATUS, REQUEST_STATUS } from './ordersConstants';
 import {
@@ -99,9 +100,11 @@ const SupplierFormModal = lazy(() =>
 function OrdersPanel({ currentUser, isMobile: _isMobile }) {
   const toast = useToast();
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
-  // Un non-admin ne voit que ses propres demandes + le suivi des commandes qui
-  // le concernent, quel que soit le device.
-  const isSimpleUser = !currentUser?.isAdmin;
+  // Un compte sans droit catalogue ne voit que ses propres demandes + le suivi
+  // des commandes qui le concernent, quel que soit le device. Le droit catalogue
+  // ouvre le panneau complet (commandes, devis, fournisseurs, catalogue, e-shops).
+  const canManageCatalog = userHasPermission(currentUser, 'canManageCatalog');
+  const isSimpleUser = !userIsAdmin(currentUser) && !canManageCatalog;
   const [activeTab, setActiveTab] = useState(isSimpleUser ? 'requests' : 'orders');
   const [orders, setOrders] = useState([]);
   const [quotes, setQuotes] = useState([]);
@@ -228,7 +231,7 @@ function OrdersPanel({ currentUser, isMobile: _isMobile }) {
     if (suppliersLoadRef.current) return suppliersLoadRef.current;
 
     suppliersLoadRef.current = api
-      .getSuppliers({})
+      .getMaterialRequestSuppliers()
       .then((data) => {
         setSuppliers(data);
         return data;

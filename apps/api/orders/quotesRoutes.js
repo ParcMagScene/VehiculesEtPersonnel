@@ -2,7 +2,7 @@
 import { resolveBrand } from '../brandHelpers.js';
 import db, { addToHistory } from '../database.js';
 import logger from '../logger.js';
-import { requireNotReadOnly } from '../middleware/authorize.js';
+import { requireCatalogAccess, requireNotReadOnly } from '../middleware/authorize.js';
 import { generateReference, QUOTE_TRANSITIONS, validateStatusTransition } from './_helpers.js';
 
 export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
@@ -27,7 +27,7 @@ export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
   }
 
   // Liste des devis
-  app.get('/api/quotes', authenticateToken, (req, res) => {
+  app.get('/api/quotes', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const { status, affaire_id, search } = req.query;
       let query = `
@@ -62,7 +62,7 @@ export function setupQuotesRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Détail d'un devis
-  app.get('/api/quotes/:id', authenticateToken, (req, res) => {
+  app.get('/api/quotes/:id', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const quote = db
         .prepare(

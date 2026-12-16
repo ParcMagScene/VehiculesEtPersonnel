@@ -9,7 +9,7 @@ import { memo, useRef } from 'react';
 import RadioLogo from '@/components/sonos/RadioLogo';
 import { InlineAlert } from '@/design-system';
 
-function MobileSonosNowPlaying({ displayState, onNext, onPrevious }) {
+function MobileSonosNowPlaying({ displayState, onNext, onPrevious, isAdmin = false }) {
   const touchStartX = useRef(null);
 
   if (!displayState) return null;
@@ -35,7 +35,7 @@ function MobileSonosNowPlaying({ displayState, onNext, onPrevious }) {
     if (touchStartX.current == null) return;
     const dx = e.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
-    if (Math.abs(dx) > 60) {
+    if (isAdmin && Math.abs(dx) > 60) {
       dx < 0 ? onNext?.() : onPrevious?.();
     }
   };
@@ -44,8 +44,8 @@ function MobileSonosNowPlaying({ displayState, onNext, onPrevious }) {
     <div className="mobile-sonos-now">
       <div
         className="mobile-sonos-art-wrap"
-        onTouchStart={handleTouchStartArt}
-        onTouchEnd={handleTouchEndArt}
+        onTouchStart={isAdmin ? handleTouchStartArt : undefined}
+        onTouchEnd={isAdmin ? handleTouchEndArt : undefined}
       >
         <RadioLogo
           src={displayState.albumArtURI}

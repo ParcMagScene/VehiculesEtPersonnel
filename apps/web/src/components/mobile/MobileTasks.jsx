@@ -26,9 +26,11 @@ import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import useSwipeAction from '../../hooks/useSwipeAction';
+import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { getTodayLocal } from '../../utils/dateUtils';
 import { formatRolledBadgeDate } from '../../utils/formatUtils';
+import { userIsReadOnly } from '../../utils/permissions';
 import { refreshBus } from '../../utils/refresh-bus';
 import MobileLocationButton from './MobileLocationButton';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
@@ -92,6 +94,8 @@ const STATUS_INFO = {
 };
 
 function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
+  const toast = useToast();
+  const readOnly = userIsReadOnly(currentUser);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [personId, setPersonId] = useState(null);
@@ -166,6 +170,10 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
   const { getSwipeProps, swipeState, resetSwipe } = useSwipeAction();
 
   const handleValidate = async (task) => {
+    if (readOnly) {
+      toast.warning('Compte en lecture seule : action impossible.');
+      return;
+    }
     const newStatus = task.status === STATUS.DONE ? 'pending' : 'done';
     // Alerte : la tache est attribuee a quelqu'un d'autre.
     const assignedTo = task.personId ?? task.person_id ?? null;
@@ -191,6 +199,7 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
       refreshBus.publish('planning');
     } catch (e) {
       console.error('Erreur mise à jour statut:', e);
+      toast.error(e?.message || 'Erreur lors de la mise à jour du statut');
     }
     setUpdating(null);
   };
@@ -349,6 +358,12 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
         </Button>
       </div>
 
+      {readOnly && (
+        <p className="mobile-tasks-readonly" role="status">
+          Compte en lecture seule : la validation des tâches est désactivée.
+        </p>
+      )}
+
       {/* Liste */}
       <div className="mobile-tasks-list" {...ptrProps}>
         <PullToRefreshIndicator indicator={ptrIndicator} />
@@ -453,12 +468,16 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
                           swipeState={swipeState}
                           getSwipeProps={getSwipeProps}
                           onReset={resetSwipe}
-                          leftAction={{
-                            label: isDone ? 'À faire' : 'Valider',
-                            icon: isDone ? '↩️' : '✅',
-                            color: isDone ? STATUS_COLORS.warning : STATUS_COLORS.success,
-                            onClick: () => handleValidate(task),
-                          }}
+                          leftAction={
+                            readOnly
+                              ? null
+                              : {
+                                  label: isDone ? 'À faire' : 'Valider',
+                                  icon: isDone ? '↩️' : '✅',
+                                  color: isDone ? STATUS_COLORS.warning : STATUS_COLORS.success,
+                                  onClick: () => handleValidate(task),
+                                }
+                          }
                         >
                           <div
                             className={`mobile-task-card ${isDone ? 'done' : ''} ${isUpdating ? 'updating' : ''}`}
@@ -467,8 +486,14 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
                               variant="ghost"
                               className={`mobile-task-status-btn ${task.status}`}
                               onClick={() => handleValidate(task)}
-                              disabled={isUpdating}
-                              title={isDone ? 'Remettre à faire' : 'Valider'}
+                              disabled={isUpdating || readOnly}
+                              title={
+                                readOnly
+                                  ? 'Compte en lecture seule'
+                                  : isDone
+                                    ? 'Remettre à faire'
+                                    : 'Valider'
+                              }
                             >
                               <st.icon size={22} />
                             </Button>

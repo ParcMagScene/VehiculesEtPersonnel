@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 
 import db, { addToHistory } from '../database.js';
 import logger from '../logger.js';
+import { requireCatalogAccess } from '../middleware/authorize.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,7 +16,7 @@ export function setupSupplierDocumentsRoutes(app, authenticateToken, requireAdmi
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
   // Liste des documents fournisseur
-  app.get('/api/supplier-documents', authenticateToken, (req, res) => {
+  app.get('/api/supplier-documents', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const { supplier_id, order_id, doc_type } = req.query;
       let query =
@@ -109,7 +110,7 @@ export function setupSupplierDocumentsRoutes(app, authenticateToken, requireAdmi
   });
 
   // ═══ Fournisseurs avec commandes en cours ═══
-  app.get('/api/suppliers/with-orders', authenticateToken, (req, res) => {
+  app.get('/api/suppliers/with-orders', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const { include_archived } = req.query;
       let statusFilter = `AND o.status IN ('draft','sent','confirmed','partial')`;
@@ -137,7 +138,7 @@ export function setupSupplierDocumentsRoutes(app, authenticateToken, requireAdmi
   });
 
   // ═══ Commandes d'un fournisseur ═══
-  app.get('/api/suppliers/:id/orders', authenticateToken, (req, res) => {
+  app.get('/api/suppliers/:id/orders', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const { include_archived } = req.query;
       let statusFilter = `AND o.status IN ('draft','sent','confirmed','partial')`;
@@ -182,7 +183,7 @@ export function setupSupplierDocumentsRoutes(app, authenticateToken, requireAdmi
   });
 
   // ═══ Catalogues importés d'un fournisseur ═══
-  app.get('/api/suppliers/:id/catalogs', authenticateToken, (req, res) => {
+  app.get('/api/suppliers/:id/catalogs', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const catalogs = db
         .prepare('SELECT * FROM catalog_imports WHERE supplier_id = ? ORDER BY created_at DESC')
@@ -195,7 +196,7 @@ export function setupSupplierDocumentsRoutes(app, authenticateToken, requireAdmi
   });
 
   // ═══ Détail complet fournisseur (commandes + documents + BL correspondance) ═══
-  app.get('/api/suppliers/:id/full-detail', authenticateToken, (req, res) => {
+  app.get('/api/suppliers/:id/full-detail', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(req.params.id);
       if (!supplier)

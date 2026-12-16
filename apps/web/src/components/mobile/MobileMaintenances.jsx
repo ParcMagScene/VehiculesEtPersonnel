@@ -3,20 +3,32 @@ import './MobileMaintenances.css';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { AlertTriangle, ArrowLeft, Calendar, MapPin, Plus, Settings } from 'lucide-react';
-import { forwardRef, useImperativeHandle, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 
 import { Button, DateField, FormField, InlineAlert, Select, Textarea } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import api from '../../utils/api';
+import { userHasPermission } from '../../utils/permissions';
 import PullToRefreshIndicator from './PullToRefreshIndicator';
 
 const MobileMaintenances = forwardRef(
   (
-    { vehicles, maintenances, garages, currentUser, onMaintenanceCreated, onBack, onRefresh },
+    {
+      vehicles,
+      maintenances,
+      garages,
+      currentUser,
+      onMaintenanceCreated,
+      onBack,
+      onRefresh,
+      autoOpenForm = false,
+      onAutoOpenFormConsumed,
+    },
     ref,
   ) => {
+    const canScheduleMaintenance = userHasPermission(currentUser, 'canManageVehicleMaintenance');
     const [showForm, setShowForm] = useState(false);
     const [formType, setFormType] = useState(''); // 'scheduled', 'request', 'breakdown'
     const [openedDirectly, setOpenedDirectly] = useState(false);
@@ -26,7 +38,13 @@ const MobileMaintenances = forwardRef(
     // Exposer la méthode openForm au parent
     useImperativeHandle(ref, () => ({
       openForm: () => {
-        setFormType(''); // Ne pas définir de type pour afficher le menu de sélection
+        if (canScheduleMaintenance) {
+          setFormType(''); // Ne pas définir de type pour afficher le menu de sélection
+        } else {
+          // Sans droit maintenance, seul le signalement de panne est permis.
+          setFormData((prev) => ({ ...prev, type: 'breakdown', status: 'reported' }));
+          setFormType('breakdown');
+        }
         setShowForm(true);
         setOpenedDirectly(true);
       },
@@ -44,6 +62,7 @@ const MobileMaintenances = forwardRef(
     const [error, setError] = useState('');
 
     const handleTypeSelect = (type) => {
+      if (!canScheduleMaintenance && type !== 'breakdown') return;
       setFormType(type);
       setFormData({
         ...formData,
@@ -53,17 +72,60 @@ const MobileMaintenances = forwardRef(
       });
     };
 
+    const openForm = () => {
+      if (canScheduleMaintenance) {
+        setFormType('');
+      } else {
+        handleTypeSelect('breakdown');
+      }
+      setShowForm(true);
+    };
+
+    // Ouverture demandée par une action rapide avant le montage différé de l'écran.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    useEffect(() => {
+      if (!autoOpenForm) return;
+      if (canScheduleMaintenance) {
+        setFormType('');
+      } else {
+        setFormData((prev) => ({ ...prev, type: 'breakdown', status: 'reported' }));
+        setFormType('breakdown');
+      }
+      setShowForm(true);
+      setOpenedDirectly(true);
+      onAutoOpenFormConsumed?.();
+    }, [autoOpenForm, canScheduleMaintenance, onAutoOpenFormConsumed]);
+
+    const handleFormBack = () => {
+      if (!canScheduleMaintenance) {
+        setShowForm(false);
+        setFormType('');
+        if (openedDirectly) {
+          setOpenedDirectly(false);
+          onBack();
+        }
+        return;
+      }
+      setFormType('');
+    };
+
     const handleSubmit = async (e) => {
       e.preventDefault();
       setError('');
       setIsSubmitting(true);
 
       try {
-        const newMaintenance = await api.createMaintenance({
+        const id = Date.now();
+        const created = await api.createMaintenance({
+          id,
           ...formData,
           createdBy: currentUser.id,
         });
-        onMaintenanceCreated(newMaintenance);
+        onMaintenanceCreated({
+          ...formData,
+          id: created?.id ?? id,
+          createdBy: currentUser.id,
+        });
         setShowForm(false);
         setFormType('');
         setFormData({
@@ -127,29 +189,33 @@ const MobileMaintenances = forwardRef(
           </div>
 
           <div className="type-selection">
-            <Button
-              variant="ghost"
-              className="type-card"
-              onClick={() => handleTypeSelect('scheduled')}
-            >
-              <div className="type-icon scheduled">
-                <Calendar size={32} />
-              </div>
-              <div className="type-title">Intervention programmée</div>
-              <div className="type-description">Planifier une intervention future</div>
-            </Button>
+            {canScheduleMaintenance && (
+              <>
+                <Button
+                  variant="ghost"
+                  className="type-card"
+                  onClick={() => handleTypeSelect('scheduled')}
+                >
+                  <div className="type-icon scheduled">
+                    <Calendar size={32} />
+                  </div>
+                  <div className="type-title">Intervention programmée</div>
+                  <div className="type-description">Planifier une intervention future</div>
+                </Button>
 
-            <Button
-              variant="ghost"
-              className="type-card"
-              onClick={() => handleTypeSelect('request')}
-            >
-              <div className="type-icon request">
-                <Settings size={32} />
-              </div>
-              <div className="type-title">Demande d'intervention</div>
-              <div className="type-description">Soumettre une demande à valider</div>
-            </Button>
+                <Button
+                  variant="ghost"
+                  className="type-card"
+                  onClick={() => handleTypeSelect('request')}
+                >
+                  <div className="type-icon request">
+                    <Settings size={32} />
+                  </div>
+                  <div className="type-title">Demande d'intervention</div>
+                  <div className="type-description">Soumettre une demande à valider</div>
+                </Button>
+              </>
+            )}
 
             <Button
               variant="ghost"
@@ -174,7 +240,7 @@ const MobileMaintenances = forwardRef(
             <Button
               variant="ghost"
               className="back-button"
-              onClick={() => setFormType('')}
+              onClick={handleFormBack}
               aria-label="Retour"
             >
               <ArrowLeft size={24} />
@@ -283,7 +349,7 @@ const MobileMaintenances = forwardRef(
             {error && <InlineAlert>{error}</InlineAlert>}
 
             <div className="form-actions">
-              <Button variant="ghost" type="button" onClick={() => setFormType('')}>
+              <Button variant="ghost" type="button" onClick={handleFormBack}>
                 Retour
               </Button>
               <Button variant="primary" type="submit" disabled={isSubmitting}>
@@ -302,8 +368,8 @@ const MobileMaintenances = forwardRef(
           <Button
             variant="ghost"
             className="add-button"
-            onClick={() => setShowForm(true)}
-            aria-label="Nouvelle intervention"
+            onClick={openForm}
+            aria-label={canScheduleMaintenance ? 'Nouvelle intervention' : 'Signaler une panne'}
           >
             <Plus size={24} />
           </Button>
@@ -314,8 +380,8 @@ const MobileMaintenances = forwardRef(
             <div className="empty-state">
               <Settings size={48} />
               <p>Aucune intervention</p>
-              <Button variant="primary" onClick={() => setShowForm(true)}>
-                Créer une intervention
+              <Button variant="primary" onClick={openForm}>
+                {canScheduleMaintenance ? 'Créer une intervention' : 'Signaler une panne'}
               </Button>
             </div>
           ) : (

@@ -473,6 +473,9 @@ function MobilePersonnel({ currentUser }) {
               <div className="mpers-empty-list">
                 <User size={40} />
                 <p>Aucun profil personnel associé à votre compte</p>
+                <span>
+                  Demandez à un administrateur de rattacher votre compte à une fiche personnel.
+                </span>
                 {isAdmin && (
                   <Button variant="secondary" size="sm" onClick={() => setScope('team')}>
                     Voir le planning de l'équipe

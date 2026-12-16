@@ -1,7 +1,7 @@
 // [S2-1] Routes Commandes - extrait de ordersRoutes.js (L192-614)
 import db, { addToHistory } from '../database.js';
 import logger from '../logger.js';
-import { requireNotReadOnly } from '../middleware/authorize.js';
+import { requireCatalogAccess, requireNotReadOnly } from '../middleware/authorize.js';
 import { orderSchema } from '../schemas/crud.js';
 import { validate } from '../schemas/imports.js';
 import { parsePagination, sendPaginated } from '../utils/pagination.js';
@@ -14,7 +14,7 @@ export function setupOrdersRoutes(app, authenticateToken, requireAdmin) {
   // administrateurs (`requireAdmin`).
 
   // Liste des commandes avec filtres
-  app.get('/api/orders', authenticateToken, (req, res) => {
+  app.get('/api/orders', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const { status, affaire_id, supplier_id, search, type } = req.query;
       let query = `
@@ -63,7 +63,7 @@ export function setupOrdersRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Stats des commandes
-  app.get('/api/orders/stats', authenticateToken, (req, res) => {
+  app.get('/api/orders/stats', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const stats = {
         orders: db
@@ -101,7 +101,7 @@ export function setupOrdersRoutes(app, authenticateToken, requireAdmin) {
 
   // Commandes ouvertes (draft/sent) — accessibles à tous les utilisateurs authentifiés
   // pour permettre aux demandeurs de cibler une commande existante lors d'une demande de matériel.
-  app.get('/api/orders/open', authenticateToken, (req, res) => {
+  app.get('/api/orders/open', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const { supplier_id } = req.query;
       let query = `
@@ -152,7 +152,7 @@ export function setupOrdersRoutes(app, authenticateToken, requireAdmin) {
   });
 
   // Détail d'une commande avec ses lignes
-  app.get('/api/orders/:id', authenticateToken, (req, res) => {
+  app.get('/api/orders/:id', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const order = db
         .prepare(

@@ -88,6 +88,16 @@
   border-color: var(--theme-primary, var(--theme-info));
 }
 
+/* Bandeau lecture seule */
+.mobile-tasks-readonly {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--theme-warning-bg, var(--theme-bg-secondary, var(--theme-bg-card)));
+  border-bottom: 1px solid var(--theme-border, var(--theme-border));
+  color: var(--theme-text-secondary);
+  font-size: 0.82rem;
+}
+
 /* Liste */
 .mobile-tasks-list {
   flex: 1;

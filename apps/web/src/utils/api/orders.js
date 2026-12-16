@@ -7,6 +7,9 @@ export function registerOrdersMethods(ApiClient) {
       const qs = new URLSearchParams(params).toString();
       return this.request(`/suppliers${qs ? '?' + qs : ''}`, { skipCamelCase: true });
     },
+    async getMaterialRequestSuppliers() {
+      return this.request('/material-requests/suppliers', { skipCamelCase: true });
+    },
     async createSupplier(data) {
       return this.request('/suppliers', {
         method: 'POST',

@@ -61,6 +61,7 @@ function MobileSonos({ currentUser }) {
             displayState={sonos.displayState}
             onNext={sonos.next}
             onPrevious={sonos.previous}
+            isAdmin={isAdmin}
           />
 
           {/* Contrôles + Volume */}

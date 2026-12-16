@@ -83,12 +83,12 @@ export default function useSonos({ autoPolling = true, pollInterval = 15000 } = 
     }
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
       isMountedRef.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const loadZones = useCallback(async () => {
     try {

@@ -93,6 +93,17 @@ export function setupMaterialRequestsRoutes(app, authenticateToken, requireAdmin
     }
   });
 
+  // Fournisseurs (id + nom) pour le formulaire de demande — ouvert à tous
+  app.get('/api/material-requests/suppliers', authenticateToken, (req, res) => {
+    try {
+      const suppliers = db.prepare('SELECT id, name FROM suppliers ORDER BY name ASC').all();
+      res.json(suppliers);
+    } catch (error) {
+      logger.error(error);
+      res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+    }
+  });
+
   // Créer une demande (tout utilisateur authentifié) — supporte multi-références
   app.post('/api/material-requests', authenticateToken, requireNotReadOnly, (req, res) => {
     try {

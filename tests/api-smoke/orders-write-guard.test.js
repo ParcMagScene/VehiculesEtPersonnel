@@ -6,6 +6,8 @@
  * et demandes de matériel étaient modifiables par tout compte authentifié. Les 13
  * écritures sont désormais refusées aux comptes en lecture seule, sans changement
  * pour les autres profils ; les suppressions et validations restent `requireAdmin`.
+ * Les lectures commandes, devis et fournisseurs exigent le droit catalogue
+ * (`can_manage_catalog`) ou le rôle admin.
  *
  * Restent ouverts volontairement les deux marquages de lecture des alertes de
  * complétion (`PUT /api/completion-alerts/:id/read`, `mark-all-read`) : ils ne
@@ -32,6 +34,12 @@ const USERS = {
     name: 'commandes-lecture',
     isAdmin: false,
     permissions: { read_only: true },
+  },
+  catalog: {
+    id: 314,
+    name: 'commandes-catalogue',
+    isAdmin: false,
+    permissions: { can_manage_catalog: true },
   },
 };
 
@@ -155,11 +163,23 @@ describe('commandes — écritures autorisées aux autres profils', () => {
   }
 });
 
-describe('commandes — lectures et marquages personnels restent ouverts', () => {
-  it('autorise la lecture des commandes', async () => {
-    const { status } = await send('readOnly', 'GET', '/api/orders');
+describe('commandes — lectures réservées au droit catalogue, marquages personnels ouverts', () => {
+  it('refuse les lectures sans droit catalogue', async () => {
+    for (const path of ['/api/orders', '/api/quotes', '/api/suppliers']) {
+      for (const key of ['standard', 'readOnly']) {
+        const { status } = await send(key, 'GET', path);
+        assert.equal(status, 403, `${key} GET ${path}: statut inattendu ${status}`);
+      }
+    }
+  });
 
-    assert.equal(status, 200, `statut inattendu: ${status}`);
+  it('autorise les lectures au droit catalogue et aux admins', async () => {
+    for (const path of ['/api/orders', '/api/quotes', '/api/suppliers']) {
+      for (const key of ['catalog', 'admin']) {
+        const { status } = await send(key, 'GET', path);
+        assert.equal(status, 200, `${key} GET ${path}: statut inattendu ${status}`);
+      }
+    }
   });
 
   it('autorise le marquage lu d’une alerte de complétion', async () => {

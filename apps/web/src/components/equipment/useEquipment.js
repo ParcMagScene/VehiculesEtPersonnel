@@ -104,7 +104,7 @@ export const useEquipment = ({ currentUser, initialTab }) => {
       ] = await Promise.all([
         api.getEquipment(),
         api.getEquipmentCategories(),
-        api.getSavTickets(),
+        api.getSavTickets().catch(() => []),
         api.getPersons().catch(() => []),
         api.getEquipmentPhotos().catch(() => ({ photos: [], logos: [] })),
         api.getEquipmentLists().catch(() => []),

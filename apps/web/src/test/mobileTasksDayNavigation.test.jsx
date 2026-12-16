@@ -69,6 +69,22 @@ describe('MobileTasks — navigation et choix des tâches', () => {
     });
   });
 
+  it('bloque la validation pour un compte en lecture seule', async () => {
+    api.getTasks.mockResolvedValue([
+      { id: 21, title: 'Tâche figée', personId: 5, status: 'pending' },
+    ]);
+
+    render(
+      <MobileTasks
+        currentUser={{ id: 1, name: 'Jean', isAdmin: false, permissions: { read_only: true } }}
+      />,
+    );
+
+    expect(await screen.findByText('Tâche figée')).toBeInTheDocument();
+    expect(screen.getByTitle('Compte en lecture seule')).toBeDisabled();
+    expect(api.updateTask).not.toHaveBeenCalled();
+  });
+
   it('garde le choix des tâches pour un compte sans fiche personnel', async () => {
     api.getTasks.mockResolvedValue([
       { id: 11, title: 'Tâche du jour', personId: 5, status: 'pending' },

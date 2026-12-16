@@ -113,6 +113,7 @@ function MobileApp({ onSwitchToDesktop }) {
   const [taskToast, setTaskToast] = useState(null);
   const taskToastTimerRef = useRef(null);
   const [notifHint, setNotifHint] = useState('');
+  const [pendingMaintenanceOpen, setPendingMaintenanceOpen] = useState(false);
 
   // Swipe-back : retour à l'écran précédent (goBack fourni par useMobileRouter)
   const { swipeBackProps, swipeProgress } = useSwipeBack(goBack, {
@@ -515,7 +516,12 @@ function MobileApp({ onSwitchToDesktop }) {
   };
 
   const handleCreateMaintenance = () => {
-    maintenanceFormRef.current?.openForm();
+    if (maintenanceFormRef.current) {
+      maintenanceFormRef.current.openForm();
+    } else {
+      // Écran encore en cours de chargement différé : ouvrir à son montage.
+      setPendingMaintenanceOpen(true);
+    }
   };
 
   const planningDepsReady = auxLoaded.clients && auxLoaded.drivers;
@@ -804,6 +810,8 @@ function MobileApp({ onSwitchToDesktop }) {
                 onMaintenanceCreated={handleMaintenanceCreated}
                 onBack={() => setCurrentScreen('parc-dashboard')}
                 onRefresh={loadParcData}
+                autoOpenForm={pendingMaintenanceOpen}
+                onAutoOpenFormConsumed={() => setPendingMaintenanceOpen(false)}
               />
             </Suspense>
           ))}

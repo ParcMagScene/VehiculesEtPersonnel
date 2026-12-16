@@ -1,7 +1,7 @@
 // [S2-1] Routes Fournisseurs - extrait de ordersRoutes.js (L44-178)
 import db from '../database.js';
 import logger from '../logger.js';
-import { requireNotReadOnly } from '../middleware/authorize.js';
+import { requireCatalogAccess, requireNotReadOnly } from '../middleware/authorize.js';
 
 export function setupSuppliersRoutes(app, authenticateToken, requireAdmin) {
   // ═══ Garde d'écriture ═══
@@ -9,7 +9,7 @@ export function setupSuppliersRoutes(app, authenticateToken, requireAdmin) {
   // suppression reste `requireAdmin`.
 
   // Liste des fournisseurs
-  app.get('/api/suppliers', authenticateToken, (req, res) => {
+  app.get('/api/suppliers', authenticateToken, requireCatalogAccess, (req, res) => {
     try {
       const { search } = req.query;
       let query =

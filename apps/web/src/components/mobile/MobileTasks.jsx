@@ -21,7 +21,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Accordion, Button, ProgressBar } from '@/design-system';
 
-import { ROLES, STATUS } from '../../constants';
+import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
 import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
@@ -277,12 +277,8 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
   });
   const doneCount = tasks.filter((t) => t.status === STATUS.DONE).length;
   const totalCount = tasks.length;
-  // Le compte connecte porte `isAdmin` (pas `role`) : on accepte les deux.
-  const isAdmin =
-    currentUser?.isAdmin === true ||
-    currentUser?.role === ROLES.ADMIN ||
-    currentUser?.role === ROLES.MANAGER;
-  // Compte sans fiche personnel : on ne montre pas les tâches des autres.
+  // Compte sans fiche personnel : « Mes tâches » reste vide, le bouton
+  // « Toutes les tâches » reste accessible.
   const sansFiche = personChecked && !personId && !showAllTasks;
 
   return (
@@ -335,25 +331,23 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
         />
       </div>
 
-      {/* Toggle mes tâches / toutes (admin seulement) */}
-      {isAdmin && (
-        <div className="mobile-tasks-toggle">
-          <Button
-            variant="ghost"
-            className={!showAllTasks ? 'active' : ''}
-            onClick={() => setShowAllTasks(false)}
-          >
-            <User size={14} /> Mes tâches
-          </Button>
-          <Button
-            variant="ghost"
-            className={showAllTasks ? 'active' : ''}
-            onClick={() => setShowAllTasks(true)}
-          >
-            Toutes
-          </Button>
-        </div>
-      )}
+      {/* Toggle mes tâches / toutes les tâches — ouvert à tous les comptes */}
+      <div className="mobile-tasks-toggle">
+        <Button
+          variant="ghost"
+          className={!showAllTasks ? 'active' : ''}
+          onClick={() => setShowAllTasks(false)}
+        >
+          <User size={14} /> Mes tâches
+        </Button>
+        <Button
+          variant="ghost"
+          className={showAllTasks ? 'active' : ''}
+          onClick={() => setShowAllTasks(true)}
+        >
+          Toutes les tâches
+        </Button>
+      </div>
 
       {/* Liste */}
       <div className="mobile-tasks-list" {...ptrProps}>

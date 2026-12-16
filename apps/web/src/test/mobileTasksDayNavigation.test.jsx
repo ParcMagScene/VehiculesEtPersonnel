@@ -15,7 +15,7 @@ import MobileTasks from '../components/mobile/MobileTasks';
 import api from '../utils/api';
 import { getTodayLocal } from '../utils/dateUtils';
 
-describe('MobileTasks — navigation par jour', () => {
+describe('MobileTasks — navigation et choix des tâches', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.getPersons.mockResolvedValue([{ id: 5, userId: 1 }]);
@@ -44,5 +44,43 @@ describe('MobileTasks — navigation par jour', () => {
       const calls = api.getTasks.mock.calls.map((call) => call[0].date);
       expect(calls[calls.length - 1]).toBe(today);
     });
+  });
+
+  it('donne à un compte non-admin le choix entre ses tâches et toutes les tâches', async () => {
+    api.getTasks.mockResolvedValue([
+      { id: 1, title: 'La mienne', personId: 5, status: 'pending' },
+      { id: 2, title: 'Celle de l’autre', personId: 6, status: 'pending' },
+      { id: 3, title: 'Non attribuée', personId: null, status: 'pending' },
+    ]);
+
+    render(<MobileTasks currentUser={{ id: 1, name: 'Jean', isAdmin: false }} />);
+
+    expect(await screen.findByText('La mienne')).toBeInTheDocument();
+    expect(screen.getByText('Non attribuée')).toBeInTheDocument();
+    expect(screen.queryByText('Celle de l’autre')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toutes les tâches' }));
+    expect(await screen.findByText('Celle de l’autre')).toBeInTheDocument();
+    expect(screen.getByText('La mienne')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mes tâches' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Celle de l’autre')).not.toBeInTheDocument();
+    });
+  });
+
+  it('garde le choix des tâches pour un compte sans fiche personnel', async () => {
+    api.getTasks.mockResolvedValue([
+      { id: 11, title: 'Tâche du jour', personId: 5, status: 'pending' },
+    ]);
+
+    render(<MobileTasks currentUser={{ id: 99, name: 'Sans fiche', isAdmin: false }} />);
+
+    expect(
+      await screen.findByText('Aucune fiche personnel liée à votre compte'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toutes les tâches' }));
+    expect(await screen.findByText('Tâche du jour')).toBeInTheDocument();
   });
 });

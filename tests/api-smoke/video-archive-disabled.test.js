@@ -63,11 +63,14 @@ after(async () => {
 });
 
 describe('archiveRecordingEnabled — un seul environnement archive', () => {
-  it('enregistre par défaut, coupe avec false', () => {
+  it('est coupé par défaut, s’active avec true', () => {
     assert.equal(archive.archiveRecordingEnabled(), false, 'VIDEO_ARCHIVE_ENABLED=false');
 
     delete process.env.VIDEO_ARCHIVE_ENABLED;
-    assert.equal(archive.archiveRecordingEnabled(), true, 'sans réglage : enregistrement actif');
+    assert.equal(archive.archiveRecordingEnabled(), false, 'sans réglage : enregistrement coupé');
+
+    process.env.VIDEO_ARCHIVE_ENABLED = 'true';
+    assert.equal(archive.archiveRecordingEnabled(), true, 'VIDEO_ARCHIVE_ENABLED=true');
 
     process.env.VIDEO_ARCHIVE_ENABLED = 'false';
   });
@@ -86,8 +89,8 @@ describe('archiveRecordingEnabled — un seul environnement archive', () => {
     );
   });
 
-  it('enregistre quand le réglage est absent', async () => {
-    delete process.env.VIDEO_ARCHIVE_ENABLED;
+  it('enregistre quand le réglage vaut true', async () => {
+    process.env.VIDEO_ARCHIVE_ENABLED = 'true';
 
     await archive.ensureArchivePath({ id: 4 }, 'rtsp://cam/4');
 

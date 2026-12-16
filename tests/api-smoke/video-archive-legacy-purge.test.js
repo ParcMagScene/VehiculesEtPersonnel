@@ -19,6 +19,9 @@ import { after, before, describe, it } from 'node:test';
 
 process.env.NODE_ENV = 'test';
 process.env.VIDEO_STREAM_PREFIX = 'dev';
+// Enregistrement actif (coupé par défaut) : le cas « n'enregistre plus » est
+// testé explicitement plus bas.
+process.env.VIDEO_ARCHIVE_ENABLED = 'true';
 
 const root = await mkdtemp(join(tmpdir(), 'emag-legacy-purge-'));
 process.env.VIDEO_ARCHIVE_DIR = root;
@@ -106,7 +109,7 @@ describe('purgeLegacyArchiveSegments — dossier préfixé sans enregistrement',
     assert.equal(existsSync(join(root, 'dev-cam-3-sub', OLD)), false, 'segment purgé');
     assert.equal(existsSync(join(root, 'dev-cam-3-sub', RECENT)), true, 'segment récent gardé');
 
-    delete process.env.VIDEO_ARCHIVE_ENABLED;
+    process.env.VIDEO_ARCHIVE_ENABLED = 'true';
   });
 
   it('laisse le dossier préfixé quand l’environnement enregistre', async () => {

@@ -66,10 +66,12 @@ Le module Vidéo (`apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`,
   conservation (`recordDeleteAfter`). Une purge dédiée retire donc ses segments
   plus vieux que `VIDEO_ARCHIVE_RETENTION_HOURS`, au démarrage puis une fois par
   jour. Un fichier au nom inconnu est signalé (`skipped`) et gardé.
-  Un seul environnement archive. DEV porte `VIDEO_ARCHIVE_ENABLED=false` :
-  son chemin `<prefix>cam-<id>-sub` ne s’enregistre pas (`record: false`) et ne
-  tire pas la source. PROD garde l’enregistrement. Le disque ne porte donc
-  qu’une copie du flux.
+  L’enregistrement local est coupé par défaut : sans `VIDEO_ARCHIVE_ENABLED=true`,
+  le chemin `<prefix>cam-<id>-sub` reste en lecture seule (`record: false`) et ne
+  tire pas la source. Sur ce serveur, le NVR ne supporte pas 16 flux permanents
+  de plus : l’archive reste donc coupée. Pour l’activer, mettre
+  `VIDEO_ARCHIVE_ENABLED=true` sur un seul environnement (DEV et PROD partagent
+  un MediaMTX et les mêmes caméras).
   La purge couvre aussi le dossier de l’environnement qui n’enregistre plus :
   sans elle, ses segments resteraient pour toujours. Quand l’enregistrement est
   actif, MediaMTX s’en charge et la purge ne touche pas au dossier préfixé.

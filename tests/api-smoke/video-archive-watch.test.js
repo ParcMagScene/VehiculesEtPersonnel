@@ -11,14 +11,22 @@
  */
 
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 process.env.NODE_ENV = 'test';
 process.env.VIDEO_STREAM_PREFIX = 'dev';
 delete process.env.MEDIAMTX_USER;
 delete process.env.MEDIAMTX_PASSWORD;
-delete process.env.VIDEO_ARCHIVE_ENABLED;
+// Surveillance testée avec l'enregistrement actif (coupé par défaut).
+process.env.VIDEO_ARCHIVE_ENABLED = 'true';
+
+// Dossier d'archive isolé : le statut lit les fichiers réellement écrits.
+const archiveRoot = await mkdtemp(join(tmpdir(), 'emag-watch-'));
+process.env.VIDEO_ARCHIVE_DIR = archiveRoot;
 
 // Chemins présents dans le faux proxy, avec leur état d'enregistrement.
 let present = [
@@ -55,6 +63,7 @@ before(async () => {
 
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
+  await rm(archiveRoot, { recursive: true, force: true });
 });
 
 describe('missingArchivePaths — chemins d’enregistrement hors service', () => {
@@ -107,10 +116,10 @@ describe('missingArchivePaths — chemins d’enregistrement hors service', () =
 
     const result = await archive.missingArchivePaths([4, 5]);
 
-    assert.deepEqual(result, { expected: [], missing: [], notRecording: [] });
+    assert.deepEqual(result, { expected: [], missing: [], notRecording: [], stale: [] });
     assert.equal(calls, before, 'aucun appel au proxy : rien à surveiller');
 
-    delete process.env.VIDEO_ARCHIVE_ENABLED;
+    process.env.VIDEO_ARCHIVE_ENABLED = 'true';
   });
 
   it('échoue clairement quand le proxy refuse la liste', async () => {
@@ -126,6 +135,10 @@ describe('archiveStatus — état de la surveillance', () => {
       { name: 'dev-cam-4-sub', record: true },
       { name: 'dev-cam-5-sub', record: false },
     ];
+
+    // Le statut exige un fichier récent dans le dossier pour marquer « ok ».
+    await mkdir(join(archiveRoot, 'dev-cam-4-sub'), { recursive: true });
+    await writeFile(join(archiveRoot, 'dev-cam-4-sub', 'segment.mp4'), 'x');
 
     const status = await archive.archiveStatus([{ id: 4 }, { id: 5 }, { id: 6 }]);
 

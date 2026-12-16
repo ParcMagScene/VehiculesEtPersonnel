@@ -23,6 +23,8 @@ process.env.NODE_ENV = 'test';
 process.env.VIDEO_STREAM_PREFIX = 'dev';
 delete process.env.MEDIAMTX_USER;
 delete process.env.MEDIAMTX_PASSWORD;
+// Enregistrement coupé par défaut : ce test active le chemin d'enregistrement.
+process.env.VIDEO_ARCHIVE_ENABLED = 'true';
 
 const root = await mkdtemp(join(tmpdir(), 'emag-archive-'));
 process.env.VIDEO_ARCHIVE_DIR = root;

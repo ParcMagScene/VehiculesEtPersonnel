@@ -24,14 +24,16 @@ export const ARCHIVE_DIR = process.env.VIDEO_ARCHIVE_DIR
 
 // 336 h = 14 jours.
 export const ARCHIVE_RETENTION_HOURS = Number(process.env.VIDEO_ARCHIVE_RETENTION_HOURS) || 336;
-// DEV et PROD partagent un MediaMTX et les mêmes caméras : les deux
-// enregistrent le même sous-flux, et le disque porte deux copies. Un seul
-// environnement doit archiver. `VIDEO_ARCHIVE_ENABLED=false` coupe
-// l'enregistrement de l'autre, sans toucher aux fichiers déjà écrits.
+// L'archive locale est coupée par défaut : sans `VIDEO_ARCHIVE_ENABLED=true`,
+// aucun chemin d'enregistrement ne tire les flux des caméras (le NVR ne
+// supporte pas 16 flux permanents de plus). Pour archiver, mettre
+// `VIDEO_ARCHIVE_ENABLED=true` sur un seul environnement : DEV et PROD
+// partagent un MediaMTX et les mêmes caméras.
 export function archiveRecordingEnabled() {
-  const raw = process.env.VIDEO_ARCHIVE_ENABLED;
-  if (raw === undefined || String(raw).trim() === '') return true;
-  return !['false', '0', 'no', 'off'].includes(String(raw).trim().toLowerCase());
+  const raw = String(process.env.VIDEO_ARCHIVE_ENABLED ?? '')
+    .trim()
+    .toLowerCase();
+  return ['true', '1', 'yes', 'on'].includes(raw);
 }
 // En dessous de ce seuil, l'enregistrement s'arrête pour ne pas remplir le disque.
 export const ARCHIVE_MIN_FREE_GB = Number(process.env.VIDEO_ARCHIVE_MIN_FREE_GB) || 20;

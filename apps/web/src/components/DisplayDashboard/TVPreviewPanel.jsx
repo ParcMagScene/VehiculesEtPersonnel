@@ -9,6 +9,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/design-system';
 
 import api from '../../utils/api';
+import { publicUrl } from '../../utils/publicUrl';
 import { startVisibilityInterval } from '../../utils/visibilityInterval';
 function TVPreviewPanel({ previewOverrides = {}, refreshKey, style }) {
   const iframeRef = useRef(null);
@@ -106,7 +107,7 @@ function TVPreviewPanel({ previewOverrides = {}, refreshKey, style }) {
         <div className="tv-preview-frame">
           <iframe
             ref={iframeRef}
-            src="/tv-client/index.html?tvScale=1"
+            src={publicUrl('tv-client/index.html?tvScale=1')}
             className="tv-preview-iframe"
             title="Dashboard TV — Direct"
           />
@@ -122,7 +123,7 @@ function TVPreviewPanel({ previewOverrides = {}, refreshKey, style }) {
         <div className="tv-preview-frame">
           <iframe
             ref={previewIframeRef}
-            src="/tv-client/index.html?tvScale=1&preview=1"
+            src={publicUrl('tv-client/index.html?tvScale=1&preview=1')}
             className="tv-preview-iframe"
             title="Dashboard TV — Preview (brouillon)"
           />

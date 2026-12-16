@@ -55,6 +55,7 @@ import {
   mergePiece,
   penalizeEmptyCells,
   pendingGuestInvites,
+  pushY,
   QUAI_SIZE,
   quaiItemLabel,
   removeWorkers,
@@ -1825,14 +1826,15 @@ function MagtrisGame({ currentUser }) {
   const lock = useCallback(
     (override) => {
       const active = override || piece;
-      if (!active || !board || !level) return;
+      const activeBoard = boardRef.current;
+      if (!active || !activeBoard || !level) return;
       // Même élément déjà posé (poussé puis minuteur) : on ignore.
       if (active === lastLockedRef.current) return;
       lastLockedRef.current = active;
 
-      let currentBoard = board;
-      const workerHits = workerCellsAt(board, active.matrix, active.x, active.y);
-      if (workerHits.length > 0) currentBoard = crushWorkersAt(board, workerHits);
+      let currentBoard = activeBoard;
+      const workerHits = workerCellsAt(activeBoard, active.matrix, active.x, active.y);
+      if (workerHits.length > 0) currentBoard = crushWorkersAt(activeBoard, workerHits);
       const merged = mergePiece(currentBoard, active);
       // Les lignes pleines restent chargées : on compte les nouvelles.
       const lines = countFullRows(merged) - countFullRows(currentBoard);
@@ -1866,7 +1868,7 @@ function MagtrisGame({ currentUser }) {
       }
       playGameSound(lines > 0 ? 'success' : 'pop');
     },
-    [board, crushWorkersAt, endGame, level, piece, playGameSound, quai, reportProgress, score],
+    [crushWorkersAt, endGame, level, piece, playGameSound, quai, reportProgress, score],
   );
 
   lockRef.current = lock;
@@ -1939,6 +1941,37 @@ function MagtrisGame({ currentUser }) {
     [-1, 1, -2, 2].some((shift) => tryPlace(piece.x + shift));
   }, [board, crushWorkersAt, level, piece, status]);
 
+  /** Placement de l'élément de la passerelle à l'entrée du véhicule. */
+  const findStagedPlacement = useCallback(
+    (active, activeBoard) => {
+      const findPlacement = (matrix) => {
+        const bottomY = activeBoard.length - matrix.length;
+        if (bottomY < 0) return null;
+        const columns = [];
+        for (let col = 0; col < level.cols; col += 1) {
+          // Un technicien coincé aux portes sera écrasé : il ne bloque pas l'entrée.
+          if (canPlace(activeBoard, matrix, col, bottomY, true)) columns.push(col);
+        }
+        if (columns.length === 0) return null;
+        // Si la colonne choisie est bouchée, on prend la plus proche libre.
+        const x = columns.reduce(
+          (best, col) => (Math.abs(col - active.x) < Math.abs(best - active.x) ? col : best),
+          columns[0],
+        );
+        return { matrix, x, y: bottomY };
+      };
+
+      let placement = findPlacement(active.matrix);
+      let rotated = active.matrix;
+      for (let turn = 0; turn < 3 && !placement; turn += 1) {
+        rotated = rotateMatrix(rotated);
+        placement = findPlacement(rotated);
+      }
+      return placement;
+    },
+    [level],
+  );
+
   /** Fait entrer l'élément de la passerelle dans le véhicule. */
   const placeStaged = useCallback(() => {
     if (statusRef.current !== 'playing' || !level) return;
@@ -1946,29 +1979,7 @@ function MagtrisGame({ currentUser }) {
     const activeBoard = boardRef.current;
     if (!active || !active.staged || !activeBoard) return;
 
-    const findPlacement = (matrix) => {
-      const bottomY = activeBoard.length - matrix.length;
-      if (bottomY < 0) return null;
-      const columns = [];
-      for (let col = 0; col < level.cols; col += 1) {
-        // Un technicien coincé aux portes sera écrasé : il ne bloque pas l'entrée.
-        if (canPlace(activeBoard, matrix, col, bottomY, true)) columns.push(col);
-      }
-      if (columns.length === 0) return null;
-      // Si la colonne choisie est bouchée, on prend la plus proche libre.
-      const x = columns.reduce(
-        (best, col) => (Math.abs(col - active.x) < Math.abs(best - active.x) ? col : best),
-        columns[0],
-      );
-      return { matrix, x, y: bottomY };
-    };
-
-    let placement = findPlacement(active.matrix);
-    let rotated = active.matrix;
-    for (let turn = 0; turn < 3 && !placement; turn += 1) {
-      rotated = rotateMatrix(rotated);
-      placement = findPlacement(rotated);
-    }
+    const placement = findStagedPlacement(active, activeBoard);
     if (!placement) {
       pieceRef.current = null;
       const sanction = penalizeEmptyCells(scoreRef.current, activeBoard);
@@ -1990,13 +2001,51 @@ function MagtrisGame({ currentUser }) {
     // Évite un double envoi si le clic et le minuteur partent ensemble.
     pieceRef.current = entered;
     setPiece(entered);
-  }, [crushWorkersAt, level]);
+  }, [crushWorkersAt, findStagedPlacement, level]);
 
-  /** Pousse l'élément depuis la passerelle dans le véhicule. */
+  /** Pousse l'élément actif jusqu'au fond du véhicule, puis le pose. */
   const pushIn = useCallback(() => {
     if (status !== 'playing' || !piece || !board || !level) return;
-    placeStaged();
-  }, [board, level, piece, placeStaged, status]);
+    const active = pieceRef.current;
+    const activeBoard = boardRef.current;
+    if (!active || !activeBoard) return;
+
+    let entered = active;
+    if (active.staged) {
+      const placement = findStagedPlacement(active, activeBoard);
+      if (!placement) {
+        pieceRef.current = null;
+        const sanction = penalizeEmptyCells(scoreRef.current, activeBoard);
+        endGameRef.current?.(false, sanction.score, rowsRef.current, 'full', sanction);
+        return;
+      }
+      entered = {
+        ...active,
+        matrix: placement.matrix,
+        x: placement.x,
+        y: placement.y,
+        staged: false,
+      };
+    }
+    // L'élément glisse jusqu'à la case la plus avancée vers la cabine.
+    // Les techniciens coincés sur son passage sont écrasés.
+    const target = pushY(activeBoard, entered.matrix, entered.x, entered.y, true);
+    const seen = new Set();
+    const hits = [];
+    for (let step = entered.y; step >= target; step -= 1) {
+      workerCellsAt(activeBoard, entered.matrix, entered.x, step).forEach((hit) => {
+        const key = `${hit.x}:${hit.y}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        hits.push(hit);
+      });
+    }
+    if (hits.length > 0) crushWorkersAt(activeBoard, hits);
+    const pushed = { ...entered, y: target };
+    // Évite un double envoi si le clic et le minuteur partent ensemble.
+    pieceRef.current = null;
+    lockRef.current?.(pushed);
+  }, [board, crushWorkersAt, findStagedPlacement, level, piece, status]);
 
   // ─── Passerelle : entrée automatique après deux secondes ────────
   const stagedUid = piece?.staged ? piece.uid : null;

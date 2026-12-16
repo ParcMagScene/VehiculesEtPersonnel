@@ -256,6 +256,13 @@ export const canPlace = (board, matrix, x, y, ignoreWorkers = false) => {
   return true;
 };
 
+/** Position la plus avancée vers la cabine (au fond), atteignable depuis `y`. */
+export const pushY = (board, matrix, x, y, ignoreWorkers = false) => {
+  let target = y;
+  while (canPlace(board, matrix, x, target - 1, ignoreWorkers)) target -= 1;
+  return target;
+};
+
 /** Cases de techniciens coincés recouvertes par un élément à cette position. */
 export const workerCellsAt = (board, matrix, x, y) => {
   const hits = [];

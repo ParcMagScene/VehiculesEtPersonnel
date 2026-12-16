@@ -15,15 +15,14 @@ import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from '
 
 import { Toolbar, ToolbarGroup } from '@/design-system';
 
+import { publicUrl } from '../../utils/publicUrl';
+
 const TVPreviewPanel = lazy(() => import('./TVPreviewPanel'));
 const DashboardTasksSidebar = lazy(() => import('./DashboardTasksSidebar'));
 
 function getTvUrl() {
-  const { hostname, port } = window.location;
-  // Dev (Vite) → backend sur 3003 ; Preview/Prod → backend sur 3002
-  if (port === '5174' || port === '5175') return `http://${hostname}:3003/tv`;
-  if (port === '4173') return `http://${hostname}:3002/tv`;
-  return `http://${hostname}:${port}/tv`;
+  // Meme chemin que l'apercu TV : /dev/tv-client/... en DEV, /tv-client/... en PROD.
+  return publicUrl('tv-client/index.html');
 }
 
 function DisplayDashboardPanel() {

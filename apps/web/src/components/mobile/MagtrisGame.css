@@ -512,6 +512,47 @@
   }
 }
 
+/* Technicien qui entre seul dans le camion pour se coincer au fond. */
+.magtris-entrant {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 55%));
+}
+
+.magtris-entrant-move {
+  animation: magtris-entrant-walk 1.4s cubic-bezier(0.25, 0.45, 0.35, 1) both;
+}
+
+.magtris-entrant-figure {
+  animation: magtris-entrant-step 0.32s ease-in-out infinite;
+}
+
+@keyframes magtris-entrant-walk {
+  from {
+    transform: translate(var(--magtris-entrant-x), var(--magtris-entrant-from-y));
+  }
+
+  to {
+    transform: translate(var(--magtris-entrant-x), var(--magtris-entrant-to-y));
+  }
+}
+
+@keyframes magtris-entrant-step {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-0.08px);
+  }
+}
+
 /* Technicien qui pousse l'élément actif dans le véhicule. */
 .magtris-pusher {
   position: absolute;

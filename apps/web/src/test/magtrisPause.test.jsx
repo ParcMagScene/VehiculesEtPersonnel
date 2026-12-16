@@ -160,8 +160,12 @@ describe('MagtrisGame — minuteurs en pause', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pousser' }));
     await waitFor(() => container.querySelector('.magtris-pusher--return'));
     await waitFor(() => quaiReady(container));
+    // Le technicien seul entre et se pose au fond dans la colonne 0.
+    await advance(500);
 
     chooseQuai(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Gauche' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gauche' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pousser' }));
     const findBurst = () => container.querySelector('.magtris-gore-burst-figure');
     await waitFor(findBurst);

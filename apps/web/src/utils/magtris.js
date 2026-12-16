@@ -163,7 +163,7 @@ export const STUCK_WORKER = {
   matrix: [[1]],
 };
 
-/** Probabilité qu'un nouvel élément du quai soit un technicien coincé. */
+/** Probabilité qu'un technicien entre seul dans le camion après une pose. */
 export const STUCK_WORKER_CHANCE = 0.1;
 
 /** Bonus de score par technicien écrasé, en pourcentage du score final. */
@@ -233,6 +233,24 @@ export const createPiece = (definition, rand = Math.random) => {
 
 /** Abscisse de départ : élément centré dans le véhicule. */
 export const centeredX = (cols, matrix) => Math.max(0, Math.floor((cols - pieceWidth(matrix)) / 2));
+
+/** Colonne libre au fond du véhicule (ligne du haut), choisie au hasard. */
+export const pickFondColumn = (board, rand = Math.random) => {
+  if (!Array.isArray(board) || board.length === 0) return -1;
+  const top = board[0] || [];
+  const free = [];
+  for (let col = 0; col < top.length; col += 1) {
+    if (!top[col]) free.push(col);
+  }
+  if (free.length === 0) return -1;
+  return free[Math.min(free.length - 1, Math.floor(rand() * free.length))];
+};
+
+/** Case de technicien coincé, prête à poser sur la grille. */
+export const createStuckWorkerCell = () => {
+  const worker = createPiece(STUCK_WORKER);
+  return { tone: worker.tone, kind: worker.kind, uid: worker.uid };
+};
 
 /**
  * L'élément tient-il à cette position ?
@@ -399,13 +417,9 @@ export const groupPieces = (board) => {
 /** Nombre d'éléments visibles sur le quai. */
 export const QUAI_SIZE = 3;
 
-/** Élément du quai : parfois un technicien coincé dans le sas. */
-const createQuaiPiece = (rand = Math.random) =>
-  rand() < STUCK_WORKER_CHANCE ? createPiece(STUCK_WORKER, rand) : createPiece(null, rand);
-
 /** Remplit un quai vide. */
 export const createQuai = (size = QUAI_SIZE, rand = Math.random) =>
-  Array.from({ length: size }, () => createQuaiPiece(rand));
+  Array.from({ length: size }, () => createPiece(null, rand));
 
 /** Invitations reçues d'un autre joueur et encore en attente. */
 export const pendingGuestInvites = (matches, userId) =>
@@ -422,7 +436,7 @@ export const takeFromQuai = (quai, index, rand = Math.random) => {
   if (!Array.isArray(quai) || index < 0 || index >= quai.length) return { piece: null, quai };
   const piece = quai[index];
   const next = quai.slice();
-  next[index] = createQuaiPiece(rand);
+  next[index] = createPiece(null, rand);
   return { piece, quai: next };
 };
 

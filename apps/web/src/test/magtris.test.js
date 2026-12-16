@@ -11,6 +11,7 @@ import {
   createBoard,
   createPiece,
   createQuai,
+  createStuckWorkerCell,
   crushBonusPercent,
   EMPTY_CELL_PENALTY,
   findLevel,
@@ -20,12 +21,12 @@ import {
   mergePiece,
   penalizeEmptyCells,
   pendingGuestInvites,
+  pickFondColumn,
   QUAI_SIZE,
   removeWorkers,
   rotateMatrix,
   scoreForPlacement,
   secondsPerLine,
-  STUCK_WORKER,
   syncUidCounter,
   takeFromQuai,
   unlockedLevelIds,
@@ -71,23 +72,35 @@ describe('magtris — plateau', () => {
 });
 
 describe('magtris — technicien coincé', () => {
-  it('apparait de temps en temps sur le quai, sur une seule case', () => {
-    const workers = createQuai(3, () => 0.05);
-    expect(workers.every((element) => element.kind === 'worker')).toBe(true);
-    expect(
-      workers.every((element) => element.matrix.length === 1 && element.matrix[0].length === 1),
-    ).toBe(true);
-    expect(workers.every((element) => element.label === STUCK_WORKER.label)).toBe(true);
+  it('n apparait plus sur le quai ni dans les remplacements', () => {
+    const quai = createQuai(3, () => 0.05);
+    expect(quai.every((element) => element.kind !== 'worker')).toBe(true);
 
-    const cases = createQuai(3, () => 0.1);
-    expect(cases.every((element) => element.kind !== 'worker')).toBe(true);
-  });
-
-  it('remplace un element choisi par un technicien de temps en temps', () => {
-    const quai = createQuai(1, () => 0.1);
     const { piece, quai: nextQuai } = takeFromQuai(quai, 0, () => 0.05);
     expect(piece.kind).not.toBe('worker');
-    expect(nextQuai[0].kind).toBe('worker');
+    expect(nextQuai.every((element) => element.kind !== 'worker')).toBe(true);
+  });
+
+  it('choisit une colonne libre au fond pour le technicien seul', () => {
+    const board = createBoard(4, 3);
+    const cell = { tone: 'case-a', kind: 'case', uid: 1 };
+    board[0][1] = cell;
+    board[0][3] = cell;
+
+    expect(pickFondColumn(board, () => 0)).toBe(0);
+    expect(pickFondColumn(board, () => 0.99)).toBe(2);
+
+    board[0][0] = cell;
+    board[0][2] = cell;
+    expect(pickFondColumn(board)).toBe(-1);
+    expect(pickFondColumn([])).toBe(-1);
+  });
+
+  it('cree une case de technicien coincé sur une seule case', () => {
+    const cell = createStuckWorkerCell();
+    expect(cell.kind).toBe('worker');
+    expect(cell.tone).toBe('worker');
+    expect(cell.uid).toBeTruthy();
   });
 
   it('bloque un element tant qu il n est pas ecrase, puis le retire', () => {

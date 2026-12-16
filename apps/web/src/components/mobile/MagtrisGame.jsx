@@ -48,6 +48,7 @@ import {
   createBoard,
   createPausableTimers,
   createQuai,
+  createStuckWorkerCell,
   groupPieces,
   isLevelDone,
   keyboardActionFor,
@@ -55,12 +56,14 @@ import {
   mergePiece,
   penalizeEmptyCells,
   pendingGuestInvites,
+  pickFondColumn,
   pushY,
   QUAI_SIZE,
   quaiItemLabel,
   removeWorkers,
   rotateMatrix,
   scoreForPlacement,
+  STUCK_WORKER_CHANCE,
   syncUidCounter,
   takeFromQuai,
   workerCellsAt,
@@ -89,6 +92,8 @@ const CREW_REPLY_CHANCE = 0.35;
 const STAGING_MS = 2000;
 /** Durée du retour rapide du technicien vers le quai après la pose. */
 const PUSHER_RETURN_MS = 450;
+/** Durée de la marche d'un technicien seul jusqu'au fond du véhicule. */
+const ENTRANT_WALK_MS = 1400;
 /** En duel : une seule pause, limitée à 30 secondes. */
 const DUEL_PAUSE_MS = 30 * 1000;
 
@@ -795,10 +800,12 @@ const cellsOf = (matrix) => {
 };
 
 /** Technicien coincé, vu de dessus : une seule case, casque et gilet fluo. */
-function WorkerTop({ x = 0, y = 0 }) {
+function WorkerTop({ x = 0, y = 0, tile = true }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <rect x="0.08" y="0.08" width="0.84" height="0.84" rx="0.16" fill="#1e293b" opacity="0.5" />
+      {tile && (
+        <rect x="0.08" y="0.08" width="0.84" height="0.84" rx="0.16" fill="#1e293b" opacity="0.5" />
+      )}
       {/* jambes et chaussures */}
       <line
         x1="0.38"
@@ -1420,6 +1427,8 @@ function MagtrisGame({ currentUser }) {
   // État des deux équipes : away (hors du quai), waiting, pushing.
   const [techState, setTechState] = useState({ left: 'away', right: 'away' });
   const [pusherReturn, setPusherReturn] = useState(null);
+  // Technicien seul en train d'entrer dans le camion pour se coincer au fond.
+  const [entrant, setEntrant] = useState(null);
   // Techniciens coincés écrasés : compteur pour le bonus, taches de sang.
   const [crushedWorkers, setCrushedWorkers] = useState(0);
   const [bloodSplats, setBloodSplats] = useState([]);
@@ -1456,6 +1465,8 @@ function MagtrisGame({ currentUser }) {
   const quaiUids = useRef([]);
   const quaiTimersRef = useRef(null);
   const pusherReturnTimersRef = useRef(null);
+  const entrantTimersRef = useRef(null);
+  const entrantRef = useRef(null);
   const goreTimersRef = useRef(null);
   const scoreRef = useRef(0);
   const rowsRef = useRef(0);
@@ -1473,6 +1484,7 @@ function MagtrisGame({ currentUser }) {
   rowsRef.current = rowsLoaded;
   statusRef.current = status;
   crushedWorkersRef.current = crushedWorkers;
+  entrantRef.current = entrant;
   soloSnapshotRef.current = {
     levelId: level?.id || null,
     board,
@@ -1485,11 +1497,13 @@ function MagtrisGame({ currentUser }) {
     bloodSplats,
   };
 
-  // Les minuteurs du quai, du retour du poussoir et de la gerbe de sang se
-  // figent pendant la pause, puis reprennent avec le temps restant.
+  // Les minuteurs du quai, du retour du poussoir, de la marche du technicien
+  // seul et de la gerbe de sang se figent pendant la pause, puis reprennent
+  // avec le temps restant.
   const setGameTimersPaused = useCallback((isPaused) => {
     quaiTimersRef.current?.setPaused(isPaused);
     pusherReturnTimersRef.current?.setPaused(isPaused);
+    entrantTimersRef.current?.setPaused(isPaused);
     goreTimersRef.current?.setPaused(isPaused);
   }, []);
 
@@ -1651,6 +1665,8 @@ function MagtrisGame({ currentUser }) {
       setBloodSplats([]);
       setGoreBurst(null);
       setPusherReturn(null);
+      entrantRef.current = null;
+      setEntrant(null);
       setStatus('playing');
       setMode(gameMode);
       setSummary(null);
@@ -1770,6 +1786,8 @@ function MagtrisGame({ currentUser }) {
       statusRef.current = won ? 'won' : 'lost';
       setStatus(won ? 'won' : 'lost');
       setPiece(null);
+      entrantRef.current = null;
+      setEntrant(null);
       playGameSound(won ? 'chime' : 'error');
       const durationMs = Date.now() - startedAt.current;
       const payload = {
@@ -1865,6 +1883,16 @@ function MagtrisGame({ currentUser }) {
         const sanction = penalizeEmptyCells(newScore, merged);
         endGame(false, sanction.score, loaded, 'full', sanction);
         return;
+      }
+      // Parfois, un technicien entre seul par les portes arrière pour aller
+      // se coincer au fond, dans une colonne libre tirée au hasard.
+      if (!entrantRef.current && Math.random() < STUCK_WORKER_CHANCE) {
+        const col = pickFondColumn(merged);
+        if (col >= 0) {
+          const nextEntrant = { id: `${Date.now()}-${col}`, col };
+          entrantRef.current = nextEntrant;
+          setEntrant(nextEntrant);
+        }
       }
       playGameSound(lines > 0 ? 'success' : 'pop');
     },
@@ -2092,6 +2120,36 @@ function MagtrisGame({ currentUser }) {
       if (goreTimersRef.current === timers) goreTimersRef.current = null;
     };
   }, [goreBurst]);
+
+  // ─── Technicien seul : il marche jusqu'au fond et s'y pose ──────
+  useEffect(() => {
+    if (!entrant) return undefined;
+    const timers = createPausableTimers({ paused: statusRef.current === 'paused' });
+    entrantTimersRef.current = timers;
+    timers.schedule(() => {
+      const activeBoard = boardRef.current;
+      const stillEntrant = entrantRef.current;
+      entrantRef.current = null;
+      if (!activeBoard || !stillEntrant || statusRef.current !== 'playing') {
+        setEntrant(null);
+        return;
+      }
+      // La case du fond a peut-être été prise pendant la marche.
+      if (activeBoard[0]?.[stillEntrant.col]) {
+        setEntrant(null);
+        return;
+      }
+      const nextBoard = activeBoard.map((row) => row.slice());
+      nextBoard[0][stillEntrant.col] = createStuckWorkerCell();
+      boardRef.current = nextBoard;
+      setBoard(nextBoard);
+      setEntrant(null);
+    }, ENTRANT_WALK_MS);
+    return () => {
+      timers.cancelAll();
+      if (entrantTimersRef.current === timers) entrantTimersRef.current = null;
+    };
+  }, [entrant]);
 
   // ─── Le conducteur parle aux techniciens, qui répondent parfois ──
   useEffect(() => {
@@ -2552,6 +2610,8 @@ function MagtrisGame({ currentUser }) {
     setBloodSplats(Array.isArray(savedSolo.bloodSplats) ? savedSolo.bloodSplats : []);
     setGoreBurst(null);
     setPusherReturn(null);
+    entrantRef.current = null;
+    setEntrant(null);
     setStatus('playing');
     setMode('solo');
     setSummary(null);
@@ -3022,6 +3082,28 @@ function MagtrisGame({ currentUser }) {
                     <PieceDrawing key={item.uid} piece={item} />
                   ))}
                 </svg>
+                {entrant && (
+                  <svg
+                    key={entrant.id}
+                    className="magtris-entrant"
+                    viewBox={`0 0 ${cols} ${rows}`}
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <g
+                      className="magtris-entrant-move"
+                      style={{
+                        '--magtris-entrant-x': `${entrant.col}px`,
+                        '--magtris-entrant-from-y': `${rows + 0.15}px`,
+                        '--magtris-entrant-to-y': '0px',
+                      }}
+                    >
+                      <g className="magtris-entrant-figure">
+                        <WorkerTop tile={false} />
+                      </g>
+                    </g>
+                  </svg>
+                )}
                 {(bloodSplats.length > 0 || goreBurst) && (
                   <svg
                     className="magtris-gore"

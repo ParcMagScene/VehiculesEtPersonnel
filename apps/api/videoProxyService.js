@@ -425,7 +425,12 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
       const res = await fetch(`${MEDIAMTX_API}/v3/config/paths/patch/${streamName}`, {
         method: 'PATCH',
         headers: mtxHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ source: rtspUrl }),
+        body: JSON.stringify({
+          source: rtspUrl,
+          sourceOnDemand: true,
+          sourceOnDemandStartTimeout: '4s',
+          sourceOnDemandCloseAfter: '8s',
+        }),
       });
       if (!res.ok) {
         logger.warn(`MediaMTX: impossible de mettre à jour ${streamName}: ${res.status}`);
@@ -445,7 +450,8 @@ export async function registerStreamInProxy(cameraId, rtspUrl) {
         // 4 s : au-delà, MediaMTX considère la source muette et rend la main
         // (aligné sur VIDEO_WHEP_TIMEOUT_MS pour ne pas attendre 10 s).
         sourceOnDemandStartTimeout: '4s',
-        sourceOnDemandCloseAfter: '30s',
+        // 8 s : libère vite le NVR quand on change de page ou de caméra.
+        sourceOnDemandCloseAfter: '8s',
       }),
     });
     if (!res.ok) {

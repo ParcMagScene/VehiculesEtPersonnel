@@ -68,6 +68,22 @@ export function useWebRTCStream(camera) {
     connectRef.current = connect;
   }, [connect]);
 
+  // Erreur de décodage de la vidéo (paquet RTP perdu : l'image se fige alors
+  // que le peer reste connecté) : relancer la session automatiquement.
+  useEffect(() => {
+    if (status !== 'streaming') return undefined;
+    const video = videoRef.current;
+    if (!video) return undefined;
+    const handleVideoError = () => {
+      if (!video.error) return;
+      clearTimeout(reconnectTimer.current);
+      setStatus('connecting');
+      reconnectTimer.current = setTimeout(() => doReconnect(), 5000);
+    };
+    video.addEventListener('error', handleVideoError);
+    return () => video.removeEventListener('error', handleVideoError);
+  }, [status, videoRef, doReconnect]);
+
   const disconnect = useCallback(() => {
     clearTimeout(reconnectTimer.current);
     reconnectAttempts.current = 0;

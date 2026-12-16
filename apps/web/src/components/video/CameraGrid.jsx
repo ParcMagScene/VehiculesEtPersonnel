@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-// CameraGrid.jsx — Grille multi-caméras (1/4/9/16)
+// CameraGrid.jsx — Grille multi-caméras (1 ou 4, max 4 flux)
 // ═══════════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -10,8 +10,6 @@ import CameraPlayerWebRTC from './CameraPlayerWebRTC';
 const GRID_LAYOUTS = [
   { id: 1, cols: 1 },
   { id: 4, cols: 2 },
-  { id: 9, cols: 3 },
-  { id: 16, cols: 4 },
 ];
 
 const CameraGrid = ({
@@ -27,12 +25,13 @@ const CameraGrid = ({
   const [fullscreenCamera, setFullscreenCamera] = useState(null);
 
   const layout = GRID_LAYOUTS.find((l) => l.id === gridSize) || GRID_LAYOUTS[1];
-  const rows = Math.ceil(gridSize / layout.cols);
+  const size = layout.id;
+  const rows = Math.ceil(size / layout.cols);
   const { wrapRef, gridStyle } = useVideoGridFit({ cols: layout.cols, rows });
   const enabledCameras = useMemo(() => cameras.filter((c) => c.enabled), [cameras]);
   const visibleCameras = useMemo(
-    () => enabledCameras.slice(page * gridSize, (page + 1) * gridSize),
-    [enabledCameras, page, gridSize],
+    () => enabledCameras.slice(page * size, (page + 1) * size),
+    [enabledCameras, page, size],
   );
 
   useEffect(() => {
@@ -88,7 +87,7 @@ const CameraGrid = ({
             />
           ))}
           {/* Remplir les slots vides */}
-          {Array.from({ length: Math.max(0, gridSize - visibleCameras.length) }).map((_, i) => (
+          {Array.from({ length: Math.max(0, size - visibleCameras.length) }).map((_, i) => (
             <div key={`empty-${i}`} className="camera-player camera-player--empty">
               <div className="camera-player__viewport">
                 <div className="camera-player__overlay">

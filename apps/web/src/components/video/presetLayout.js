@@ -1,10 +1,10 @@
 // Taille et mise en page des presets vidéo multi-caméras.
-// La taille est le nombre d'emplacements du preset (2 à 8 caméras), indépendant
+// La taille est le nombre d'emplacements du preset (2 à 4 caméras), indépendant
 // du nombre de caméras réellement renseignées : les emplacements vides restent
 // visibles dans la mosaïque.
 
 export const PRESET_SIZE_MIN = 2;
-export const PRESET_SIZE_MAX = 8;
+export const PRESET_SIZE_MAX = 4;
 export const PRESET_SIZES = Array.from(
   { length: PRESET_SIZE_MAX - PRESET_SIZE_MIN + 1 },
   (_, i) => PRESET_SIZE_MIN + i,

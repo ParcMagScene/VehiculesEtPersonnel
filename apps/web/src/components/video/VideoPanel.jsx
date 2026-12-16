@@ -51,11 +51,10 @@ import PlatesPanel from './PlatesPanel';
 import PlaybackPanel from './PlaybackPanel';
 import PresetPanel from './PresetPanel';
 
+// Grille limitée à 4 flux simultanés : le NVR ne tient pas plus de flux.
 const GRID_LAYOUTS = [
   { id: 1, label: '1', cols: 1 },
   { id: 4, label: '4', cols: 2 },
-  { id: 9, label: '9', cols: 3 },
-  { id: 16, label: '16', cols: 4 },
 ];
 
 const VideoPanel = () => {

@@ -86,6 +86,10 @@
 .home-grid-item.sneaky {
   color: var(--theme-purple-accent);
 }
+.home-grid-item.magtools {
+  color: var(--theme-indigo);
+  text-decoration: none;
+}
 
 .module-card {
   background: var(--theme-bg-card);

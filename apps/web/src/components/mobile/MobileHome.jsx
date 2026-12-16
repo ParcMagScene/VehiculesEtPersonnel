@@ -10,6 +10,7 @@ import {
   Music,
   Package,
   ShoppingCart,
+  Sparkles,
   Truck,
   Users,
   Video,
@@ -132,6 +133,15 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInv
             <span>TetriMag</span>
           </Button>
         )}
+        <a
+          className="home-grid-item magtools"
+          href="https://srv-locmat.local/magtools/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Sparkles size={28} />
+          <span>Magtools</span>
+        </a>
       </div>
     </div>
   );

@@ -11,19 +11,15 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
-  Download,
   Edit3,
   ExternalLink,
-  File,
   FileText,
-  FolderOpen,
   Hash,
   LinkIcon,
   Loader,
   Mail,
   MapPin,
   Package,
-  Paperclip,
   Phone,
   Plus,
   RefreshCw,
@@ -55,7 +51,6 @@ import {
   PersonnelSelect,
   SectionHeader,
   Select,
-  Spinner,
   Table,
   Textarea,
   Tooltip,
@@ -72,16 +67,16 @@ import { AFFAIRE_TYPE_SECTIONS, AFFAIRE_TYPES, getTypeInfo } from '../../utils/a
 import { buildAffairePayload } from '../../utils/affairePayload';
 import { affaireTasksQuery } from '../../utils/affaireTasksQuery';
 import { AFFAIRE_STATUS_MAP, getAvailableTransitions } from '../../utils/affaireWorkflow';
-import api, { getApiUrl } from '../../utils/api';
+import api from '../../utils/api';
 import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
 import { capitalizeText } from '../../utils/dateUtils';
 import { formatDateSimple } from '../../utils/formatUtils';
 import { fetchGoogleEventsByIds } from '../../utils/googleEventsCache';
-import { openAttachmentInBrowserTab } from '../../utils/openAttachmentInBrowser';
 import { refreshBus } from '../../utils/refresh-bus';
 import AddressAutocomplete from '../AddressAutocomplete';
 import AffaireBadge from '../AffaireBadge';
 import { formatPhoneDisplay } from '../PhoneInput';
+import AffaireAttachmentsSection from './AffaireAttachmentsSection';
 import {
   detectPeriodFromTimes,
   extractLinksFromText,
@@ -97,8 +92,6 @@ const BLImportModal = lazy(() => import('./BLImportModal'));
 const DynamicDisplayDialog = lazy(() => import('../DynamicDisplayDialog'));
 const GenerateOrdersModal = lazy(() => import('./GenerateOrdersModal'));
 const BPAnnotationViewer = lazy(() => import('./BPAnnotationViewer'));
-
-const API_BASE_URL = getApiUrl();
 
 // ═══ Étapes de tâches opérationnelles ═══
 const TASK_STEPS = [
@@ -2632,165 +2625,18 @@ const AffaireDetailContent = ({
       </section>
 
       {/* ═══ Section : Pièces et liens joints ═══ */}
-      <section
-        id="affaire-section-pieces"
-        className={`detail-section${
-          attachmentFiles.length === 0 && descriptionLinks.length === 0 ? ' is-empty' : ''
-        }`}
-      >
-        <SectionHeader
-          className="detail-section-title"
-          icon={<Paperclip size={15} />}
-          title="Pièces et liens joints"
-        />
-        {/* Zone d'upload */}
-        {showUploadForm && (
-          <div
-            className={`upload-zone ${uploadDragging ? 'dragging' : ''} ${uploadProgress ? 'uploading' : ''}`}
-            role="button"
-            tabIndex={0}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setUploadDragging(true);
-            }}
-            onDragLeave={() => setUploadDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setUploadDragging(false);
-              handleFileUpload(e.dataTransfer.files);
-            }}
-            onClick={() => fileInputRef.current?.click()}
-            onKeyDown={(e) => triggerOnEnterSpace(e, () => fileInputRef.current?.click())}
-          >
-            <Input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => handleFileUpload(e.target.files)}
-            />
-            {uploadProgress ? (
-              <>
-                <Spinner size="sm" /> Import en cours...
-              </>
-            ) : (
-              <>
-                <Upload size={20} />
-                <span>Glissez des fichiers ici ou cliquez pour parcourir</span>
-              </>
-            )}
-          </div>
-        )}
-        {(() => {
-          // 1. Pièces jointes locales (dossier public/attachments/AFxxxxx)
-          const hasLocalFiles = attachmentFiles.length > 0;
-
-          // 2. Liens Drive depuis les réservations liées
-          const driveLinks = [];
-          for (const r of linkedReservations) {
-            if (r.googleDriveLinks && r.googleDriveLinks.length > 0) {
-              for (const link of r.googleDriveLinks) {
-                driveLinks.push({ ...link, fromResa: r.vehicleName || r.id });
-              }
-            } else if (r.googleDriveLink && r.googleDriveLink.trim()) {
-              driveLinks.push({
-                url: r.googleDriveLink,
-                label: 'Lien Drive',
-                fromResa: r.vehicleName || r.id,
-              });
-            }
-          }
-
-          // 3. Liens extraits de la description Google Calendar
-          const descLinks = descriptionLinks.filter((link) => {
-            // Éviter les doublons avec les liens Drive des réservations
-            return !driveLinks.some((dl) => dl.url === link.url);
-          });
-
-          const totalItems = attachmentFiles.length + driveLinks.length + descLinks.length;
-
-          if (totalItems === 0) {
-            return <p className="detail-empty">Aucune pièce jointe ou lien</p>;
-          }
-
-          return (
-            <div className="detail-list">
-              {/* Fichiers locaux */}
-              {hasLocalFiles && (
-                <>
-                  <div className="detail-list-subheader">
-                    <FolderOpen size={12} /> Fichiers ({attachmentFiles.length})
-                  </div>
-                  {attachmentFiles.map((file, i) => (
-                    <a
-                      key={`file-${i}`}
-                      href={`${API_BASE_URL.replace('/api', '')}${file.url}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="detail-list-item link-item file-item"
-                      title="Ouvrir dans un onglet du navigateur"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        openAttachmentInBrowserTab(
-                          `${API_BASE_URL.replace('/api', '')}${file.url}`,
-                        );
-                      }}
-                    >
-                      <File size={13} />
-                      <span className="link-name">{file.name}</span>
-                      {file.size && <span className="link-source">{file.size}</span>}
-                      <Download size={12} className="link-external-icon" />
-                    </a>
-                  ))}
-                </>
-              )}
-              {/* Liens Drive des réservations */}
-              {driveLinks.length > 0 && (
-                <>
-                  <div className="detail-list-subheader">
-                    <LinkIcon size={12} /> Liens Drive ({driveLinks.length})
-                  </div>
-                  {driveLinks.map((link, i) => (
-                    <a
-                      key={`drive-${i}`}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="detail-list-item link-item"
-                    >
-                      <LinkIcon size={13} />
-                      <span className="link-name">{link.label || link.url}</span>
-                      {link.fromResa && <span className="link-source">via {link.fromResa}</span>}
-                      <ExternalLink size={12} className="link-external-icon" />
-                    </a>
-                  ))}
-                </>
-              )}
-              {/* Liens extraits de la description */}
-              {descLinks.length > 0 && (
-                <>
-                  <div className="detail-list-subheader">
-                    <FileText size={12} /> Liens (description)
-                  </div>
-                  {descLinks.map((link, i) => (
-                    <a
-                      key={`desc-${i}`}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`detail-list-item link-item${link.isDrive ? ' drive-link' : ''}`}
-                    >
-                      <LinkIcon size={13} />
-                      <span className="link-name">{link.label}</span>
-                      <ExternalLink size={12} className="link-external-icon" />
-                    </a>
-                  ))}
-                </>
-              )}
-            </div>
-          );
-        })()}
-      </section>
+      <AffaireAttachmentsSection
+        attachmentFiles={attachmentFiles}
+        descriptionLinks={descriptionLinks}
+        linkedReservations={linkedReservations}
+        showUploadForm={showUploadForm}
+        uploadDragging={uploadDragging}
+        uploadProgress={uploadProgress}
+        fileInputRef={fileInputRef}
+        onDragStateChange={setUploadDragging}
+        onUploadClick={() => fileInputRef.current?.click()}
+        onUploadFiles={handleFileUpload}
+      />
 
       {/* ═══ Section 5 : Articles ═══ */}
       {showArticles && (

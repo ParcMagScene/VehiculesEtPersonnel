@@ -41,6 +41,7 @@ import '../design/tokens.css';
 /* ── Ré-export complet de components/ui ── */
 export {
   Accordion,
+  AffaireSelect,
   Avatar,
   Badge,
   BottomSheet,
@@ -70,6 +71,7 @@ export {
   Input,
   ListItem,
   LoadingOverlay,
+  LocationSelect,
   /* Organismes */
   Modal,
   ModalBody,
@@ -82,6 +84,7 @@ export {
   ModuleToolbar,
   PageHeader,
   Panel,
+  PersonnelSelect,
   ProgressBar,
   ScrollArea,
   SearchBar,

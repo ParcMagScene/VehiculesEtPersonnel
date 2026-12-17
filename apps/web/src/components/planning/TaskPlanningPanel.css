@@ -190,7 +190,7 @@
   background: var(--surface-secondary, var(--surface-page));
   border-bottom: var(--space-px) solid var(--border-default);
   margin-bottom: var(--space-2);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-muted);
@@ -212,8 +212,8 @@
   flex: 0 0 100px;
 }
 .task-planning-panel .tp-columns-header .ev-col-h-type {
-  width: 170px;
-  flex: 0 0 170px;
+  width: 204px;
+  flex: 0 0 204px;
 }
 .task-planning-panel .tp-columns-header .ev-col-h-nom {
   flex: 2 1 200px;
@@ -243,8 +243,8 @@
   padding-left: var(--space-2-5);
 }
 .task-planning-panel .tp-columns-header .ev-col-h-personnel {
-  width: 170px;
-  flex: 0 0 170px;
+  width: 214px;
+  flex: 0 0 214px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
 }
@@ -387,7 +387,7 @@
 .task-planning-panel .task-meta span {
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
 }
 
 .task-planning-panel .task-person {
@@ -876,7 +876,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-success-alt);
   margin-left: var(--space-1-5);
   font-weight: 700;
@@ -886,7 +886,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--text-inverse);
   background: var(--feedback-info);
@@ -897,7 +897,7 @@
 }
 
 .task-planning-panel .wk-google-badge {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--text-inverse);
   background: var(--feedback-info);
@@ -908,7 +908,7 @@
 }
 
 .task-planning-panel .wk-affaire-badge {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--feedback-info);
   background: var(--primary-tint);
@@ -977,7 +977,7 @@
 .task-planning-panel .ev-col {
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1051,8 +1051,8 @@
   white-space: nowrap;
 }
 .task-planning-panel .ev-col-type {
-  width: 170px;
-  flex: 0 0 170px;
+  width: 204px;
+  flex: 0 0 204px;
 }
 /* Col: Nom (flex pour absorber l'espace, mais partage avec Client) */
 .task-planning-panel .ev-col-nom {
@@ -1107,8 +1107,8 @@
 }
 /* Col: Personnels (multi-affectations alignees, hauteur stable) */
 .task-planning-panel .ev-col-personnel {
-  width: 170px;
-  flex: 0 0 170px;
+  width: 214px;
+  flex: 0 0 214px;
   border-left: var(--space-px) solid var(--border-default);
   padding-left: var(--space-2-5);
   display: flex;
@@ -1150,8 +1150,8 @@
 .task-planning-panel .vehicle-badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
-  font-size: 0.68rem;
+  gap: var(--space-0-5);
+  font-size: 0.75rem;
   font-weight: 600;
   padding: var(--space-px) 6px;
   margin-left: var(--space-1);
@@ -1193,7 +1193,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: var(--space-px) 6px;
   border-radius: var(--radius-md-lg);
@@ -1208,8 +1208,8 @@
 .task-planning-panel .task-location-badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
-  font-size: 0.68rem;
+  gap: var(--space-0-5);
+  font-size: 0.75rem;
   font-weight: 600;
   padding: var(--space-px) 6px;
   margin-left: var(--space-1);
@@ -1241,15 +1241,16 @@
   white-space: nowrap;
 }
 .task-planning-panel .task-nom-title {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .task-planning-panel .task-nom-main > .task-rolled-badge {
-  flex-shrink: 1;
-  min-width: 0;
-  overflow: hidden;
+  flex: 0 0 auto;
+  min-width: auto;
+  overflow: visible;
 }
 /* Deux lignes dans la même colonne : le titre reste sur une seule ligne,
    l'adresse passe dessous sans décaler les colonnes Heure/Personnels. */
@@ -1327,7 +1328,7 @@
   border: var(--space-px) solid color-mix(in srgb, var(--theme-warning, #f59e0b) 60%, transparent);
   background: color-mix(in srgb, var(--theme-warning, #f59e0b) 16%, transparent);
   color: color-mix(in srgb, var(--theme-warning, #f59e0b) 60%, #000 20%);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
@@ -1352,7 +1353,7 @@
   border-radius: var(--radius-xs);
   border: 1.5px solid;
   background: transparent;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
   padding: 0 3px;
@@ -1367,7 +1368,7 @@
   border-radius: var(--radius-xs);
   background: var(--feedback-info);
   color: var(--text-inverse);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -1459,13 +1460,33 @@
 .task-planning-panel .multi-assign-chips {
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   /* Une seule ligne pour preserver la hauteur de ligne. */
   flex-wrap: nowrap;
   max-width: 100%;
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
+}
+
+.task-planning-panel .multi-assign-chips > * {
+  flex-shrink: 0;
+}
+
+.task-planning-panel .multi-assign-chips > .task-person.assigned {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.task-planning-panel .multi-assign-chips .task-person-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-planning-panel .multi-assign-chips .task-person.assigned svg {
+  flex-shrink: 0;
 }
 
 /* En multi-affectation (>=3 pers), on serre les chips pour gagner de la place
@@ -1476,7 +1497,7 @@
 
 .task-planning-panel .multi-assign-chips.compact .task-person.assigned {
   padding: var(--space-px) var(--space-1);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0;
 }
 
@@ -1574,7 +1595,7 @@
   border-radius: var(--radius-xs);
   background: rgba(66, 133, 244, 0.15);
   color: var(--feedback-info);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 800;
   margin-right: var(--space-1);
   flex-shrink: 0;
@@ -1614,7 +1635,7 @@
 /* ── Compteurs séparés dans le header ── */
 .wk-header-counts {
   display: flex;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   align-items: center;
 }
 .wk-day-count.ev {
@@ -1672,14 +1693,14 @@
   box-shadow: 0 0 0 1px var(--shadow-sm);
 }
 .wk-section-label {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) 6px 2px;
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   flex-shrink: 0;
 }
 .wk-section-label.ev-label {
@@ -1783,7 +1804,7 @@
 .wk-day-count {
   background: var(--interactive-primary, var(--feedback-info));
   color: var(--text-inverse);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   border-radius: var(--radius-full);
   width: 18px;
@@ -1834,14 +1855,14 @@
   top: 0;
   z-index: var(--z-base);
   padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) var(--space-1);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   gap: var(--space-1);
   background: var(--surface-secondary, var(--surface-page));
   border-bottom: var(--space-px) solid var(--border-default);
   margin: 0 -var(--space-1);
 }
 .wk-day-expanded .tp-columns-header-mini .ev-col-h {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
 }
 .wk-expanded-section {
   display: flex;
@@ -1850,7 +1871,7 @@
   margin-bottom: var(--space-1);
 }
 .wk-expanded-section-label {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1874,18 +1895,18 @@
   font-size: var(--font-xs);
 }
 .wk-day-expanded .ev-col-time {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .wk-day-expanded .ev-col-affaire .course-badge {
-  font-size: 0.58rem;
+  font-size: 0.75rem;
   padding: var(--space-px) var(--space-1);
 }
 .wk-day-expanded .assign-multi-container {
   gap: var(--space-0-5);
 }
 .wk-day-expanded .assign-chip {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   padding: var(--space-px) 5px;
 }
 /* ── Groupes de tâches par section dans vue compacte ── */
@@ -1896,14 +1917,14 @@
   margin-bottom: 0;
 }
 .wk-task-group-label {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: var(--space-0-5) var(--space-1) 1px;
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   opacity: 0.85;
   white-space: nowrap;
   overflow: hidden;
@@ -1955,7 +1976,7 @@
   flex: none;
 }
 .wk-event-label {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: var(--text-muted, var(--text-muted));
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1995,7 +2016,7 @@
   opacity: 0.6;
 }
 .wk-person {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   background: var(--interactive-primary, var(--feedback-info));
   color: var(--text-inverse);
@@ -2008,7 +2029,7 @@
   flex-shrink: 0;
 }
 .wk-time {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--text-muted, var(--text-muted));
   flex-shrink: 0;
 }
@@ -2036,7 +2057,7 @@
   color: var(--text-inverse);
 }
 .wk-status-dot {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 .wk-status-dot.done {
@@ -2532,7 +2553,7 @@
   content: "● Aujourd'hui";
   display: block;
   padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) var(--space-3) 2px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--interactive-primary, var(--feedback-info));
   letter-spacing: 0.02em;
@@ -2594,7 +2615,7 @@
   flex: 1;
 }
 .task-planning-panel .subgroup-count {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: var(--space-px) 7px;
   border-radius: var(--radius-md-lg);
@@ -2619,7 +2640,7 @@
   color: var(--text-muted, var(--text-muted));
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   font-size: 0.78rem;
   transition:
     background-color 0.15s,
@@ -2650,7 +2671,7 @@
 .task-planning-panel .linked-task-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   font-size: var(--font-xs);
   padding: var(--space-px) 7px;
   border-radius: var(--radius-md-lg);
@@ -2989,9 +3010,10 @@
    `.event-row-cols` impose `flex-wrap: nowrap` plus bas dans ce fichier : la
    ligne mesure au moins 829 px et le panneau la coupait. Le véhicule,
    l'horaire et l'équipe restaient hors de l'écran.
-   Le seuil est à 900 px : sous cette largeur, la ligne ne tient pas dans le
-   panneau. Au-dessus, elle tient et rien ne change. */
-@media (max-width: 900px) {
+   Le seuil est à 1100 px : sous cette largeur, la ligne ne tient plus
+   confortablement dans le panneau (titre et client écrasés à 1024 px).
+   Au-dessus, elle tient et rien ne change. */
+@media (max-width: 1100px) {
   .task-planning-panel .task-row.event-row-cols {
     flex-wrap: wrap;
     row-gap: var(--space-1);
@@ -3071,6 +3093,7 @@
   }
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-client {
     flex: 1 1 30%;
+    order: 6;
   }
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-vehicle {
     order: 1;
@@ -3084,9 +3107,6 @@
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-affaire {
     order: 5;
   }
-  .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-client {
-    order: 6;
-  }
 }
 
 /* Au-dessus de 480 px, le placeholder vide sert de retour à la ligne, juste
@@ -3094,7 +3114,7 @@
    une rangée vide ; la marge négative annule l'espace qu'elle ajoute.
    À 480 px et moins, « Heure » se retrouverait seule sur une rangée : l'en-tête
    se replie alors tout seul, sans retour forcé. */
-@media (min-width: 481px) and (max-width: 900px) {
+@media (min-width: 481px) and (max-width: 1100px) {
   .task-planning-panel .tp-columns-header:not(.tp-columns-header-mini) .ev-col-h-spacer {
     flex-basis: 100%;
     height: 0;

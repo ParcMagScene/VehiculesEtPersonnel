@@ -10,18 +10,16 @@ import {
   Clock,
   Edit2,
   Info,
-  Plus,
   Save,
   Search,
-  Star,
   Trash2,
   User,
-  Users,
   X,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+  AffaireSelect,
   Button,
   DateField,
   Dialog,
@@ -32,15 +30,14 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
+  PersonnelSelect,
   Spinner,
   Textarea,
 } from '@/design-system';
 
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import usePersonalActionGuard from '../../hooks/usePersonalActionGuard';
-import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import api from '../../utils/api';
-import AffaireBadge from '../AffaireBadge';
 import PersonalActionDialog from '../auth/PersonalActionDialog';
 import AssignmentConflictBadge from './AssignmentConflictBadge.jsx';
 
@@ -354,9 +351,6 @@ const AssignmentDialog = ({
       source: 'existing',
     };
   });
-  const [affaireSearch, setAffaireSearch] = useState('');
-  const [showAffaireDropdown, setShowAffaireDropdown] = useState(false);
-
   // Dates & horaires — pré-remplir depuis mission existante
   const [startDate, setStartDate] = useState(() => {
     try {
@@ -457,16 +451,10 @@ const AssignmentDialog = ({
   // Personnel — pour réaffectation en mode édition ou multi-affectation en mode création
   const [allPersons, setAllPersons] = useState([]);
   const [selectedPersonId, setSelectedPersonId] = useState(person.id);
-  const [personSearch, setPersonSearch] = useState('');
-  const [showPersonDropdown, setShowPersonDropdown] = useState(false);
   const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
 
   // Multi-affectation : IDs des personnes supplémentaires (en plus de la personne principale)
   const [additionalPersonIds, setAdditionalPersonIds] = useState([]);
-  const [showAddPersonDropdown, setShowAddPersonDropdown] = useState(false);
-  const [addPersonSearch, setAddPersonSearch] = useState('');
-  const addPersonContainerRef = useRef(null);
-  const { isFavorite, sortPersonsByFavorites } = usePersonnelFavorites();
 
   // Capturer l'état initial pour détecter les modifications
   const initialStateRef = useRef(null);
@@ -569,60 +557,12 @@ const AssignmentDialog = ({
     });
   }, [allPersons]);
 
-  // Fermer le dropdown d'ajout de personnes au clic extérieur
-  useEffect(() => {
-    if (!showAddPersonDropdown) return;
-    const handleClickOutside = (e) => {
-      if (addPersonContainerRef.current && !addPersonContainerRef.current.contains(e.target)) {
-        setShowAddPersonDropdown(false);
-        setAddPersonSearch('');
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showAddPersonDropdown]);
-
-  const selectedPerson = useMemo(() => {
-    if (selectedPersonId === person.id) return person;
-    return eligiblePersons.find((p) => p.id === selectedPersonId) || person;
-  }, [selectedPersonId, person, eligiblePersons]);
-
-  const filteredPersons = useMemo(() => {
-    let list = eligiblePersons;
-    if (personSearch.trim()) {
-      const q = personSearch.toLowerCase();
-      list = eligiblePersons.filter(
-        (p) =>
-          `${p.firstName || ''} ${p.lastName || ''}`.toLowerCase().includes(q) ||
-          (p.type || '').toLowerCase().includes(q) ||
-          (p.contractType || p.contract_type || '').toLowerCase().includes(q),
-      );
-    }
-    return sortPersonsByFavorites(list);
-  }, [eligiblePersons, personSearch, sortPersonsByFavorites]);
-
   // Multi-affectation : personnes supplémentaires résolues
   const additionalPersons = useMemo(() => {
     return additionalPersonIds
       .map((id) => eligiblePersons.find((p) => p.id === id))
       .filter(Boolean);
   }, [additionalPersonIds, eligiblePersons]);
-
-  // Multi-affectation : liste filtrée pour ajout (exclure la personne principale et celles déjà ajoutées)
-  const filteredAddPersons = useMemo(() => {
-    const excludedIds = new Set([person.id, ...additionalPersonIds]);
-    let list = eligiblePersons.filter((p) => !excludedIds.has(p.id));
-    if (addPersonSearch.trim()) {
-      const q = addPersonSearch.toLowerCase();
-      list = list.filter(
-        (p) =>
-          `${p.firstName || ''} ${p.lastName || ''}`.toLowerCase().includes(q) ||
-          (p.type || '').toLowerCase().includes(q) ||
-          (p.contractType || p.contract_type || '').toLowerCase().includes(q),
-      );
-    }
-    return sortPersonsByFavorites(list);
-  }, [eligiblePersons, person.id, additionalPersonIds, addPersonSearch, sortPersonsByFavorites]);
 
   // Charger les affaires
   useEffect(() => {
@@ -674,24 +614,9 @@ const AssignmentDialog = ({
     });
   }, [rangeDays]);
 
-  // Filtrer et trier les affaires
-  const filteredAffaires = useMemo(() => {
-    let filtered = affaires;
-
-    // Filtrer par recherche
-    if (affaireSearch.trim()) {
-      const q = affaireSearch.toLowerCase();
-      filtered = filtered.filter(
-        (a) =>
-          (a.numeroAffaire || '').toLowerCase().includes(q) ||
-          (a.titre || '').toLowerCase().includes(q) ||
-          (a.client || '').toLowerCase().includes(q) ||
-          (a.eventName || '').toLowerCase().includes(q),
-      );
-    }
-
-    // Trier : celles qui chevauchent la période en premier
-    filtered = filtered.map((a) => {
+  // Trier les affaires : celles qui chevauchent la période en premier
+  const affairesForSelect = useMemo(() => {
+    const decorated = affaires.map((a) => {
       const aStart = a.dateDebut ? a.dateDebut.split('T')[0] : null;
       const aEnd = a.dateFin ? a.dateFin.split('T')[0] : null;
       const overlaps =
@@ -704,16 +629,13 @@ const AssignmentDialog = ({
               : aEnd >= startDate;
       return { ...a, _overlaps: overlaps };
     });
-
-    // D'abord celles qui chevauchent, puis les autres
-    filtered.sort((a, b) => {
+    decorated.sort((a, b) => {
       if (a._overlaps && !b._overlaps) return -1;
       if (!a._overlaps && b._overlaps) return 1;
       return (b.dateDebut || '').localeCompare(a.dateDebut || '');
     });
-
-    return filtered;
-  }, [affaires, startDate, endDate, affaireSearch]);
+    return decorated;
+  }, [affaires, startDate, endDate]);
 
   // Vérifier si la personne a les compétences sélectionnées
   const skillWarnings = useMemo(() => {
@@ -926,8 +848,6 @@ const AssignmentDialog = ({
   // Sélectionner une affaire
   const selectAffaire = (affaire) => {
     setSelectedAffaire(affaire);
-    setShowAffaireDropdown(false);
-    setAffaireSearch('');
 
     // Pré-remplir les dates si l'affaire en a
     if (affaire.dateDebut) {
@@ -979,76 +899,18 @@ const AssignmentDialog = ({
           <div className="asd-section asd-person-section">
             <div className="asd-section-label">
               <User size={14} />
-              <span>Personnel</span>
+              <span id="asd-personnel-label">Personnel</span>
               {isEdit && <span className="asd-optional">(cliquer pour changer)</span>}
             </div>
             {isEdit ? (
-              <div className="asd-person-selector">
-                <div
-                  className="asd-person-badge asd-person-selectable"
-                  onClick={() => setShowPersonDropdown(!showPersonDropdown)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) =>
-                    triggerOnEnterSpace(e, () => setShowPersonDropdown(!showPersonDropdown))
-                  }
-                >
-                  <span className="asd-person-name">
-                    {selectedPerson.firstName} {selectedPerson.lastName}
-                  </span>
-                  <span className={`asd-person-type type-${selectedPerson.type}`}>
-                    {getPersonTypeLabel(selectedPerson)}
-                  </span>
-                  <ChevronDown size={14} className="asd-person-chevron" />
-                </div>
-                {showPersonDropdown && (
-                  <div className="asd-person-dropdown-wrapper">
-                    <Input
-                      type="text"
-                      className="asd-person-search"
-                      placeholder="Rechercher un membre du personnel…"
-                      value={personSearch}
-                      onChange={(e) => setPersonSearch(e.target.value)}
-                      autoFocus
-                    />
-                    <div className="asd-person-dropdown">
-                      {filteredPersons.map((p) => (
-                        <div
-                          key={p.id}
-                          className={`asd-person-option${p.id === selectedPersonId ? ' selected' : ''}`}
-                          onClick={() => {
-                            setSelectedPersonId(p.id);
-                            setShowPersonDropdown(false);
-                            setPersonSearch('');
-                          }}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) =>
-                            triggerOnEnterSpace(e, () => {
-                              setSelectedPersonId(p.id);
-                              setShowPersonDropdown(false);
-                              setPersonSearch('');
-                            })
-                          }
-                        >
-                          <span
-                            className={`asd-person-fav-icon${isFavorite(p.id) ? ' active' : ''}`}
-                          >
-                            <Star size={12} fill={isFavorite(p.id) ? 'currentColor' : 'none'} />
-                          </span>
-                          <span className="asd-person-opt-name">
-                            {p.firstName} {p.lastName}
-                          </span>
-                          <span className={`asd-person-opt-type type-${p.type}`}>
-                            {getPersonTypeLabel(p)}
-                          </span>
-                          {p.id === selectedPersonId && <Check size={14} />}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <PersonnelSelect
+                aria-labelledby="asd-personnel-label"
+                value={String(selectedPersonId ?? '')}
+                onChange={(val) => setSelectedPersonId(val ? Number(val) : '')}
+                persons={eligiblePersons}
+                placeholder="— Choisir un personnel —"
+                allowClear={false}
+              />
             ) : (
               <>
                 <div className="asd-person-badge">
@@ -1113,68 +975,22 @@ const AssignmentDialog = ({
                 )}
 
                 {/* Bouton / dropdown d'ajout de personnel supplémentaire */}
-                <div className="asd-add-person-wrapper" ref={addPersonContainerRef}>
-                  <Button
-                    variant="ghost"
-                    className="asd-btn-add-person"
-                    onClick={() => {
-                      setShowAddPersonDropdown(!showAddPersonDropdown);
-                      setAddPersonSearch('');
+                <div className="asd-add-person-wrapper">
+                  <PersonnelSelect
+                    aria-label="Ajouter un personnel"
+                    value=""
+                    onChange={(val) => {
+                      if (!val) return;
+                      const addId = Number(val);
+                      setAdditionalPersonIds((prev) =>
+                        prev.some((id) => String(id) === String(addId)) ? prev : [...prev, addId],
+                      );
                     }}
-                    title="Ajouter un personnel à cette mission"
-                  >
-                    <Users size={14} />
-                    <Plus size={12} />
-                    <span>Ajouter personnel</span>
-                  </Button>
-                  {showAddPersonDropdown && (
-                    <div className="asd-add-person-dropdown">
-                      <Input
-                        type="text"
-                        className="asd-person-search"
-                        placeholder="Rechercher un membre du personnel…"
-                        value={addPersonSearch}
-                        onChange={(e) => setAddPersonSearch(e.target.value)}
-                        autoFocus
-                      />
-                      <div className="asd-person-dropdown">
-                        {filteredAddPersons.length === 0 ? (
-                          <div className="asd-affaire-empty">Aucun personnel disponible</div>
-                        ) : (
-                          filteredAddPersons.slice(0, 15).map((p) => (
-                            <div
-                              key={p.id}
-                              className="asd-person-option"
-                              onClick={() => {
-                                setAdditionalPersonIds((prev) => [...prev, p.id]);
-                                setAddPersonSearch('');
-                              }}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) =>
-                                triggerOnEnterSpace(e, () => {
-                                  setAdditionalPersonIds((prev) => [...prev, p.id]);
-                                  setAddPersonSearch('');
-                                })
-                              }
-                            >
-                              <span
-                                className={`asd-person-fav-icon${isFavorite(p.id) ? ' active' : ''}`}
-                              >
-                                <Star size={12} fill={isFavorite(p.id) ? 'currentColor' : 'none'} />
-                              </span>
-                              <span className="asd-person-opt-name">
-                                {p.firstName} {p.lastName}
-                              </span>
-                              <span className={`asd-person-opt-type type-${p.type}`}>
-                                {getPersonTypeLabel(p)}
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
+                    persons={eligiblePersons}
+                    excludeIds={[person.id, ...additionalPersonIds]}
+                    placeholder="Ajouter un personnel"
+                    allowClear={false}
+                  />
                 </div>
               </>
             )}
@@ -1197,158 +1013,19 @@ const AssignmentDialog = ({
               <span>Événement / Affaire</span>
               <span className="asd-optional">(optionnel)</span>
             </div>
-            <div className="asd-affaire-selector">
-              {selectedAffaire ? (
-                <div className="asd-affaire-selected">
-                  <div className="asd-affaire-info">
-                    {selectedAffaire.numeroAffaire ? (
-                      <AffaireBadge
-                        numero={selectedAffaire.numeroAffaire}
-                        type={selectedAffaire.type}
-                        size="sm"
-                      />
-                    ) : (
-                      <span
-                        className="asd-affaire-free-tag u-dyn-padding u-dyn-border u-dyn-color"
-                        title="Nom libre (sans affaire)"
-                        style={{
-                          fontSize: '0.7rem',
-                          '--u-padding': '2px 6px',
-                          borderRadius: '4px',
-                          '--u-border': '1px dashed var(--theme-border)',
-                          '--u-color': 'var(--theme-text-muted)',
-                          fontStyle: 'italic',
-                        }}
-                      >
-                        libre
-                      </span>
-                    )}
-                    <span className="asd-affaire-titre">
-                      {selectedAffaire.titre || selectedAffaire.eventName || ''}
-                    </span>
-                    <span className="asd-affaire-client">{selectedAffaire.client || ''}</span>
-                    {selectedAffaire.dateDebut && (
-                      <span className="asd-affaire-dates">
-                        {format(parseISO(selectedAffaire.dateDebut.split('T')[0]), 'd MMM', {
-                          locale: fr,
-                        })}
-                        {selectedAffaire.dateFin &&
-                          ` → ${format(parseISO(selectedAffaire.dateFin.split('T')[0]), 'd MMM yyyy', { locale: fr })}`}
-                      </span>
-                    )}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    className="asd-affaire-remove"
-                    onClick={() => setSelectedAffaire(null)}
-                  >
-                    <X size={14} />
-                  </Button>
-                </div>
-              ) : (
-                <div className="asd-affaire-dropdown-wrapper">
-                  <Input
-                    type="text"
-                    className="asd-affaire-search"
-                    placeholder={
-                      loading ? 'Chargement…' : `Rechercher parmi ${affaires.length} affaire(s)…`
-                    }
-                    value={affaireSearch}
-                    onChange={(e) => {
-                      setAffaireSearch(e.target.value);
-                      setShowAffaireDropdown(true);
-                    }}
-                    onFocus={() => setShowAffaireDropdown(true)}
-                  />
-                  {showAffaireDropdown && (
-                    <div className="asd-affaire-dropdown">
-                      {/* Option : utiliser le texte saisi comme nom libre */}
-                      {affaireSearch.trim() && (
-                        <div
-                          className="asd-affaire-option asd-affaire-option-free"
-                          onClick={() =>
-                            selectAffaire({
-                              numeroAffaire: '',
-                              titre: affaireSearch.trim(),
-                              source: 'free',
-                            })
-                          }
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) =>
-                            triggerOnEnterSpace(e, () =>
-                              selectAffaire({
-                                numeroAffaire: '',
-                                titre: affaireSearch.trim(),
-                                source: 'free',
-                              }),
-                            )
-                          }
-                          style={{
-                            borderBottom: '1px solid var(--theme-border)',
-                            fontStyle: 'italic',
-                          }}
-                        >
-                          <div className="asd-affaire-opt-left">
-                            <span
-                              className="u-dyn-color"
-                              style={{ '--u-color': 'var(--theme-primary)' }}
-                            >
-                              +
-                            </span>
-                            <span className="asd-affaire-opt-title">
-                              Utiliser «&nbsp;{affaireSearch.trim()}&nbsp;» comme nom libre
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                      {filteredAffaires.length === 0 ? (
-                        <div className="asd-affaire-empty">
-                          {affaires.length === 0
-                            ? 'Aucune affaire en base — saisissez un nom libre ci-dessus'
-                            : affaireSearch.trim()
-                              ? 'Aucune affaire trouvée — vous pouvez utiliser le texte comme nom libre'
-                              : 'Aucun résultat pour cette recherche'}
-                        </div>
-                      ) : (
-                        filteredAffaires.slice(0, 20).map((a) => (
-                          <div
-                            key={a.id || a.numeroAffaire}
-                            className={`asd-affaire-option ${a._overlaps ? 'overlaps' : 'no-overlap'}`}
-                            onClick={() => selectAffaire(a)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => triggerOnEnterSpace(e, () => selectAffaire(a))}
-                          >
-                            <div className="asd-affaire-opt-left">
-                              <AffaireBadge numero={a.numeroAffaire} type={a.type} size="sm" />
-                              <span className="asd-affaire-opt-title">
-                                {a.titre || a.eventName || ''}
-                              </span>
-                            </div>
-                            <div className="asd-affaire-opt-right">
-                              <span className="asd-affaire-opt-client">{a.client || ''}</span>
-                              {a.dateDebut && (
-                                <span className="asd-affaire-opt-dates">
-                                  {format(parseISO(a.dateDebut.split('T')[0]), 'dd/MM', {
-                                    locale: fr,
-                                  })}
-                                  {a.dateFin &&
-                                    ` → ${format(parseISO(a.dateFin.split('T')[0]), 'dd/MM', { locale: fr })}`}
-                                </span>
-                              )}
-                              {!a._overlaps && (
-                                <span className="asd-affaire-opt-warn">hors période</span>
-                              )}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            <AffaireSelect
+              aria-label="Événement / Affaire"
+              value={selectedAffaire}
+              onChange={(val, affaire) => {
+                if (affaire) selectAffaire(affaire);
+                else setSelectedAffaire(null);
+              }}
+              affaires={affairesForSelect}
+              loading={loading}
+              placeholder="Rechercher une affaire…"
+              allowFreeText
+              showDates
+            />
           </div>
 
           {/* Dates & Horaires */}

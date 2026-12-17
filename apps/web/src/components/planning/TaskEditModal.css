@@ -27,6 +27,7 @@
   width: 100%;
   max-width: 620px;
   max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
   box-shadow: var(--shadow-modal);
   display: flex;
@@ -93,7 +94,7 @@
   background: color-mix(in srgb, var(--plan-google-red, #ea4335) 13%, transparent);
   color: var(--plan-google-red, #ea4335);
   font-weight: 700;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .tem-badge.section {
   background: var(--surface-secondary);
@@ -258,14 +259,14 @@
   border-radius: var(--radius-xs, 3px);
   background: var(--theme-bg-secondary);
   border: 1px solid var(--theme-border);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.3px;
   color: var(--theme-text-secondary);
 }
 
 .tem-vh-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--theme-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -273,7 +274,7 @@
 }
 
 .tem-vh-warn {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--theme-warning-text, var(--theme-danger));
 }
 
@@ -376,152 +377,15 @@
   min-height: 60px;
 }
 
-/* ─── Affaire picker ─── */
-.tem-affaire-selected {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--surface-secondary);
-}
-
-.tem-affaire-client {
-  flex: 1;
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tem-affaire-clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: none;
-  border-radius: var(--radius-full);
-  background: var(--surface-tertiary);
-  color: var(--text-subtle);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-.tem-affaire-clear:hover {
-  background: var(--theme-danger, var(--theme-danger));
-  color: var(--text-inverse);
-}
-
-.tem-affaire-picker {
-  position: relative;
-  z-index: var(--z-dropdown);
-}
-
-.tem-affaire-search-wrap {
-  position: relative;
-}
-.tem-affaire-search-icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-subtle);
-  pointer-events: none;
-}
-.tem-affaire-search {
-  width: 100%;
-  padding: 0.5rem 0.6rem 0.5rem 2rem;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--surface-secondary);
-  color: var(--text-body);
-  font-size: var(--font-base);
-  font-family: inherit;
-}
-.tem-affaire-search:focus {
-  outline: none;
-  border-color: var(--interactive-primary);
-  box-shadow: var(--focus-ring);
-}
-
-.tem-affaire-dropdown {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  max-height: 180px;
-  overflow-y: auto;
-  background: var(--surface-primary);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px var(--shadow-modal);
-  z-index: var(--z-tooltip);
-  padding: var(--space-1);
-}
-
-.tem-affaire-empty {
-  padding: 0.75rem;
-  text-align: center;
-  font-size: var(--font-sm);
-  color: var(--text-subtle);
-}
-
-.tem-affaire-option {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 0.4rem 0.5rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--surface-primary);
-  color: var(--text-body);
-  font-size: 0.82rem;
-  font-family: inherit;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.1s;
-}
-.tem-affaire-option:hover {
-  background: var(--surface-hover);
-}
-
-.tem-affaire-opt-num {
-  font-weight: 700;
-  font-size: 0.78rem;
-  color: var(--interactive-primary);
-  white-space: nowrap;
-}
-
-.tem-affaire-opt-client {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tem-affaire-opt-titre {
-  font-size: var(--font-xs);
-  color: var(--text-subtle);
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Location row (input + Maps link) */
 .tem-location-row {
   display: flex;
   gap: 0.5rem;
   align-items: center;
 }
-.tem-location-row input {
+.tem-location-row > .location-select {
   flex: 1;
+  min-width: 0;
 }
 .tem-maps-link {
   display: flex;
@@ -546,61 +410,6 @@
 /* ═══ Lieux enregistrés (dropdown surligné) ═══ */
 .tem-field-location {
   position: relative;
-}
-.tem-location-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: none;
-  border: none;
-  color: var(--interactive-primary);
-  font-size: 0.78rem;
-  cursor: pointer;
-  padding: var(--space-1) 0;
-  font-weight: 500;
-  align-self: flex-start;
-}
-.tem-location-toggle:hover {
-  text-decoration: underline;
-}
-.tem-location-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  background: var(--surface-primary);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  max-height: 220px;
-  overflow-y: auto;
-  z-index: var(--z-tooltip);
-  margin-top: 2px;
-  padding: var(--space-1);
-}
-.tem-location-option {
-  display: block;
-  width: 100%;
-  padding: var(--space-2) 10px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  text-align: left;
-  font-size: 0.82rem;
-  color: var(--text-body);
-  line-height: 1.4;
-  border-radius: var(--radius-sm);
-}
-.tem-location-option:hover {
-  background: var(--surface-hover);
-}
-.tem-location-option strong {
-  font-weight: 700;
-  color: var(--interactive-primary);
-}
-.tem-location-addr {
-  color: var(--text-muted);
-  font-size: 0.78rem;
 }
 
 /* Footer */
@@ -649,6 +458,7 @@
   .tem-modal {
     max-width: 100%;
     max-height: 95vh;
+    max-height: 95dvh;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .tem-row {
@@ -729,7 +539,7 @@
 }
 .tem-merge-item-meta {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -737,7 +547,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px var(--space-2);
   flex-shrink: 0;
   color: var(--color-warning);

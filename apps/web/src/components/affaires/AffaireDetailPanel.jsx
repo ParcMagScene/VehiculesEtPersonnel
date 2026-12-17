@@ -52,6 +52,7 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
+  PersonnelSelect,
   SectionHeader,
   Select,
   Spinner,
@@ -303,7 +304,7 @@ const AffaireDetailContent = ({
   const [savingLieu, setSavingLieu] = useState(false);
   const [lieuOverride, setLieuOverride] = useState(null);
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
-  const { getFavoriteDisplayName, sortPersonsByFavorites } = usePersonnelFavorites();
+  const { sortPersonsByFavorites } = usePersonnelFavorites();
   const fileInputRef = useRef(null);
   const feedbackTimerRef = useRef(null);
 
@@ -2494,19 +2495,15 @@ const AffaireDetailContent = ({
         {showPersonnelForm && (
           <div className="inline-action-form">
             <div className="inline-form-row">
-              <Select
+              <PersonnelSelect
+                aria-label="Personnel affecté"
                 value={selectedPersonId}
-                onChange={(e) => setSelectedPersonId(e.target.value)}
-                className="inline-select"
-              >
-                <option value="">— Choisir une personne —</option>
-                {sortedActionPersons.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {getFavoriteDisplayName(p)}
-                    {p.type ? ` (${p.type})` : ''}
-                  </option>
-                ))}
-              </Select>
+                onChange={(val) => setSelectedPersonId(val || '')}
+                persons={sortedActionPersons}
+                placeholder="— Choisir une personne —"
+                allowNone
+                noneLabel="— Choisir une personne —"
+              />
             </div>
             <div className="inline-form-row">
               <Input

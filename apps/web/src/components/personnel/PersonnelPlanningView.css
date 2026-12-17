@@ -192,6 +192,29 @@
   flex-shrink: 0;
 }
 
+@media (max-width: 1200px) {
+  /* Sous 1200 px, la barre passe sur deux rangées : vue + navigation, puis filtres. */
+  .planning-full .ui-toolbar.ui-toolbar--three-zone {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .planning-full .ui-toolbar.ui-toolbar--three-zone > .ui-toolbar-group--center {
+    flex: 1 1 auto;
+  }
+
+  .planning-full .ui-toolbar.ui-toolbar--three-zone > .ui-toolbar-group--end {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+
+  .planning-full .ui-toolbar.ui-toolbar--three-zone > .ui-toolbar-group.pp-planning-filters {
+    flex-wrap: wrap;
+    row-gap: var(--space-1-5);
+  }
+}
+
 @media (max-width: 768px) {
   .pp-filter-select {
     min-width: 100%;

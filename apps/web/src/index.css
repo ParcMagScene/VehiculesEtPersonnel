@@ -1,7 +1,10 @@
+/* Reset global + scrollbars transparentes (piste/fond transparents, pouce fin). */
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 /* Curseur pointer sur tous les éléments cliquables */
@@ -82,16 +85,6 @@ code {
 #root {
   height: 100%;
   overflow: hidden;
-}
-
-/* ═══ Scrollbars transparentes ═══
-   Piste et fond transparents, pouce fin translucide. Le pouce est posé
-dans la gouttière (pas de piste opaque) pour ne plus créer de bande grise.
-   La gouttière stable des conteneurs principaux (voir plus bas) supprime le
-décalage horizontal quand la barre apparaît/disparaît. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -296,7 +289,7 @@ décalage horizontal quand la barre apparaît/disparaît. */
     inset: 0;
     width: 430px;
     margin: 0 auto;
-    z-index: 9000;
+    z-index: var(--z-modal-root);
     transform: translateZ(0);
     /* La racine vide couvre le cadre : sans cela elle avale tous les clics. */
     pointer-events: none;

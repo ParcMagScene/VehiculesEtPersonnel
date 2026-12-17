@@ -350,3 +350,10 @@
    └── --icon-{xs,sm,md,lg,xl,2xl}
    
    ═══════════════════════════════════════════════════════════════ */
+
+/* Hauteur maximale des modales : dvh quand le navigateur le gère (barre mobile). */
+@supports (height: 100dvh) {
+  :root {
+    --modal-max-height: calc(100dvh - var(--space-16));
+  }
+}

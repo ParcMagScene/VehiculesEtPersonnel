@@ -19,6 +19,7 @@
   z-index: var(--z-base);
   width: 90%;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: auto;
   animation: slide-up 0.3s ease-out;
 }
@@ -133,7 +134,7 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   background: var(--theme-primary);
   color: var(--theme-text-on-accent);
   padding: 0.1rem 0.3rem;

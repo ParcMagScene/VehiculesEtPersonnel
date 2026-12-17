@@ -28,8 +28,10 @@ import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
+import AffaireSelect from '../ui/AffaireSelect';
 import EntityCombobox from '../ui/EntityCombobox';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../ui/Modal';
+import PersonnelSelect from '../ui/PersonnelSelect';
 
 const INCIDENT_TYPE_OPTIONS = [
   { value: 'vehicle_problem', label: 'Problème sur véhicule' },
@@ -177,44 +179,6 @@ function IncidentsSuiviPanel({ currentUser: _currentUser }) {
     for (const v of vehicles) map.set(String(v.id), v);
     return map;
   }, [vehicles]);
-
-  const affaireOptions = useMemo(() => {
-    const seen = new Set();
-    const options = [];
-
-    for (const a of affaires) {
-      const numero = String(a.numeroAffaire || a.numero_affaire || '').trim();
-      if (!numero || seen.has(numero)) continue;
-
-      const nom = String(a.nom || a.titre || a.eventName || a.client || '').trim();
-      options.push({
-        id: numero,
-        label: `${numero}${nom ? ` — ${nom}` : ''}`,
-      });
-      seen.add(numero);
-    }
-
-    return options;
-  }, [affaires]);
-
-  const personnelOptions = useMemo(() => {
-    const seen = new Set();
-    const options = [];
-
-    for (const p of personnel) {
-      const id = String(p.id ?? '').trim();
-      if (!id || seen.has(id)) continue;
-
-      const firstName = String(p.first_name || '').trim();
-      const lastName = String(p.last_name || '').trim();
-      const fullName = [firstName, lastName].filter(Boolean).join(' ').trim() || `Personnel #${id}`;
-
-      options.push({ id, label: fullName });
-      seen.add(id);
-    }
-
-    return options;
-  }, [personnel]);
 
   const vehicleOptions = useMemo(() => {
     const seen = new Set();
@@ -833,14 +797,15 @@ function IncidentsSuiviPanel({ currentUser: _currentUser }) {
 
           {ticketMode === 'affaire' ? (
             <div className="si-field-row">
-              <label>Affaire</label>
-              <EntityCombobox
+              <label id="si-affaire-label">Affaire</label>
+              <AffaireSelect
+                id="si-affaire"
+                aria-labelledby="si-affaire-label"
                 value={selectedAffaireNum}
-                onChange={setSelectedAffaireNum}
-                options={affaireOptions}
+                onChange={(val) => setSelectedAffaireNum(val || '')}
+                affaires={affaires}
+                loading={loadingLists}
                 placeholder="— Rechercher une affaire —"
-                className="si-affaire-combobox"
-                disabled={loadingLists}
               />
             </div>
           ) : (
@@ -952,12 +917,14 @@ function IncidentsSuiviPanel({ currentUser: _currentUser }) {
                       </option>
                     ))}
                   </Select>
-                  <EntityCombobox
+                  <PersonnelSelect
+                    aria-label="Signaleur"
                     value={String(inc.reporter_person_id || '')}
-                    onChange={(value) => handleIncidentChange(idx, { reporter_person_id: value })}
-                    options={personnelOptions}
+                    onChange={(val) => handleIncidentChange(idx, { reporter_person_id: val })}
+                    persons={personnel}
                     placeholder="— Rechercher le signaleur —"
-                    className="si-reporter-combobox"
+                    allowNone
+                    noneLabel="Aucun signaleur"
                   />
                   <Button
                     variant="ghost"

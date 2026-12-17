@@ -474,6 +474,7 @@
   .catalog-modal {
     width: 95%;
     max-height: 90vh;
+    max-height: 90dvh;
   }
 
   .parser-metrics-grid {

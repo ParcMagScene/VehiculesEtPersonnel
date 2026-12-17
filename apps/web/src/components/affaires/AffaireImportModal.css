@@ -25,6 +25,7 @@
   width: 90%;
   max-width: 600px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   position: relative;
   z-index: var(--z-base);
@@ -403,6 +404,7 @@
   .affaire-modal-content {
     width: 95%;
     max-height: 95vh;
+    max-height: 95dvh;
   }
 
   .affaire-modal-header {

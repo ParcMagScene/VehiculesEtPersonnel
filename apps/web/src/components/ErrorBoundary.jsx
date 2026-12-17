@@ -116,7 +116,7 @@ class ErrorBoundary extends React.Component {
                   '--u-padding': '10px',
                   overflow: 'auto',
                   maxWidth: '90%',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   borderRadius: '6px',
                 }}
               >

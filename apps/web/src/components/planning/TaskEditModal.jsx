@@ -15,7 +15,6 @@ import {
   Loader,
   MapPin,
   Save,
-  Search,
   Trash2,
   Truck,
   Unlink,
@@ -24,12 +23,14 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+  AffaireSelect,
   Button,
   DateField,
-  EntityCombobox,
   FormField,
   Input,
+  LocationSelect,
   ModalLayout,
+  PersonnelSelect,
   Select,
   Textarea,
 } from '@/design-system';
@@ -37,7 +38,6 @@ import {
 import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
-import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
@@ -48,8 +48,6 @@ import {
   taskRange as computeTaskRange,
 } from '../../utils/reservationConflict';
 import { getVehicleAvatar } from '../../utils/vehicleAvatars';
-import AddressAutocomplete from '../AddressAutocomplete';
-import AffaireBadge from '../AffaireBadge';
 
 const SECTIONS = {
   rdv: 'Rendez-vous',
@@ -230,7 +228,6 @@ function TaskEditModal({
   onOpenTrip,
 }) {
   const toast = useToast();
-  const { isFavorite, sortPersonsByFavorites } = usePersonnelFavorites();
   const sourceType = task.sourceType || task.source_type || '';
   const titleInputRef = useRef(null);
   const titleAutoSelectDoneRef = useRef(false);
@@ -243,16 +240,9 @@ function TaskEditModal({
   const [selectedGoogleEventId, setSelectedGoogleEventId] = useState(
     String(sourceType === 'google_event' ? task.sourceId || task.source_id || '' : ''),
   );
-  const sortedPersons = useMemo(
-    () => sortPersonsByFavorites(persons || []),
-    [persons, sortPersonsByFavorites],
-  );
   const [saving, setSaving] = useState(false);
   const [affaires, setAffaires] = useState([]);
   const [emagLocations, setEmagLocations] = useState([]);
-  const [affaireSearch, setAffaireSearch] = useState('');
-  const [affaireDropdownOpen, setAffaireDropdownOpen] = useState(false);
-  const affaireRef = useRef(null);
 
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeSearch, setMergeSearch] = useState('');
@@ -295,35 +285,6 @@ function TaskEditModal({
       .catch(() => {
         setEmagLocations([]);
       });
-  }, []);
-
-  // Liste plate pour la priorisation dans le datalist Google (AddressAutocomplete).
-  const locationSuggestions = useMemo(() => {
-    const values = [];
-    const seen = new Set();
-    const push = (raw) => {
-      const v = String(raw || '').trim();
-      const key = v.toLowerCase();
-      if (!v || seen.has(key)) return;
-      seen.add(key);
-      values.push(v);
-    };
-    emagLocations.forEach((loc) => {
-      push(loc?.name);
-      push(loc?.address);
-    });
-    return values;
-  }, [emagLocations]);
-
-  // Fermer le dropdown si clic extérieur
-  useEffect(() => {
-    const handleClick = (e) => {
-      if (affaireRef.current && !affaireRef.current.contains(e.target)) {
-        setAffaireDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
   // Sync if task changes
@@ -373,23 +334,9 @@ function TaskEditModal({
   const { isDirty: _isDirty, guardClose } = useDirtyForm(form, { confirmer: confirm });
   const safeClose = guardClose(onClose);
 
-  // Filtrer les affaires selon la recherche
-  const filteredAffaires = useMemo(() => {
-    if (!affaireSearch.trim()) return affaires.slice(0, 30);
-    const q = affaireSearch.toLowerCase();
-    return affaires
-      .filter(
-        (a) =>
-          (a.numeroAffaire || '').toLowerCase().includes(q) ||
-          (a.client || '').toLowerCase().includes(q) ||
-          (a.titre || a.nom || '').toLowerCase().includes(q),
-      )
-      .slice(0, 30);
-  }, [affaires, affaireSearch]);
-
   const selectedAffaire = useMemo(() => {
     if (!form.affaireNum) return null;
-    return affaires.find((a) => a.numeroAffaire === form.affaireNum) || null;
+    return affaires.find((a) => (a.numeroAffaire || a.numero_affaire) === form.affaireNum) || null;
   }, [affaires, form.affaireNum]);
   const {
     operations: affaireOperations,
@@ -817,14 +764,13 @@ function TaskEditModal({
                 </>
               }
             >
-              <EntityCombobox
+              <PersonnelSelect
                 value={form.personId}
                 onChange={(val) => update('personId', val)}
-                options={sortedPersons.map((p) => ({
-                  id: p.id,
-                  name: `${isFavorite(p.id) ? '★ ' : ''}${p.firstName} ${p.lastName}`,
-                }))}
+                persons={persons || []}
                 placeholder="— Aucun —"
+                allowNone
+                noneLabel="— Aucun —"
               />
             </FormField>
 
@@ -843,80 +789,31 @@ function TaskEditModal({
             </FormField>
 
             {/* Affaire liée */}
-            <div className="tem-field full" ref={affaireRef}>
-              <label>
+            <div className="tem-field full">
+              <label id="tem-affaire-label">
                 <Link2 size={13} /> Affaire
               </label>
-              {form.affaireNum ? (
-                <div className="tem-affaire-selected">
-                  <AffaireBadge numero={form.affaireNum} type={selectedAffaire?.type} />
-                  <span className="tem-affaire-client">{selectedAffaire?.client || ''}</span>
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    className="tem-affaire-clear"
-                    onClick={() => {
-                      update('affaireNum', '');
-                      update('operationId', '');
-                    }}
-                    title="Retirer l'affaire"
-                  >
-                    <Unlink size={12} />
-                  </Button>
-                </div>
-              ) : (
-                <div className="tem-affaire-picker">
-                  <div className="tem-affaire-search-wrap">
-                    <Search size={13} className="tem-affaire-search-icon" />
-                    <Input
-                      type="text"
-                      value={affaireSearch}
-                      onChange={(e) => {
-                        setAffaireSearch(e.target.value);
-                        setAffaireDropdownOpen(true);
-                      }}
-                      onFocus={() => setAffaireDropdownOpen(true)}
-                      placeholder="Rechercher une affaire…"
-                      className="tem-affaire-search"
-                    />
-                  </div>
-                  {affaireDropdownOpen && (
-                    <div className="tem-affaire-dropdown">
-                      {filteredAffaires.length === 0 ? (
-                        <div className="tem-affaire-empty">Aucune affaire trouvée</div>
-                      ) : (
-                        filteredAffaires.map((a) => (
-                          <Button
-                            variant="ghost"
-                            key={a.numeroAffaire}
-                            type="button"
-                            className="tem-affaire-option"
-                            onClick={() => {
-                              setForm((prev) => ({
-                                ...prev,
-                                affaireNum: a.numeroAffaire,
-                                operationId: '',
-                                // Pre-remplir le client si vide ou si c'etait celui d'une autre affaire
-                                clientName: prev.clientName?.trim()
-                                  ? prev.clientName
-                                  : a.client || prev.clientName || '',
-                              }));
-                              setAffaireSearch('');
-                              setAffaireDropdownOpen(false);
-                            }}
-                          >
-                            <span className="tem-affaire-opt-num">{a.numeroAffaire}</span>
-                            <span className="tem-affaire-opt-client">
-                              {a.client || a.nom || ''}
-                            </span>
-                            {a.titre && <span className="tem-affaire-opt-titre">{a.titre}</span>}
-                          </Button>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+              <AffaireSelect
+                id="tem-affaire"
+                aria-labelledby="tem-affaire-label"
+                value={form.affaireNum}
+                onChange={(val, affaire) => {
+                  if (!affaire) {
+                    setForm((prev) => ({ ...prev, affaireNum: '', operationId: '' }));
+                    return;
+                  }
+                  setForm((prev) => ({
+                    ...prev,
+                    affaireNum: affaire.numeroAffaire || affaire.numero_affaire || val || '',
+                    operationId: '',
+                    clientName: prev.clientName?.trim()
+                      ? prev.clientName
+                      : affaire.client || prev.clientName || '',
+                  }));
+                }}
+                affaires={affaires}
+                placeholder="Rechercher une affaire…"
+              />
             </div>
 
             {selectedAffaire && (
@@ -957,17 +854,22 @@ function TaskEditModal({
             </FormField>
 
             {/* Lieu / Adresse : lieu de l'affaire par défaut, modifiable. */}
-            <div className="tem-field full tem-field-location">
-              <label>
-                <MapPin size={13} /> Lieu
-              </label>
+            <FormField
+              className="tem-field full tem-field-location"
+              label={
+                <>
+                  <MapPin size={13} /> Lieu
+                </>
+              }
+            >
               <div className="tem-location-row">
-                <AddressAutocomplete
+                <LocationSelect
+                  aria-label="Lieu"
                   value={form.locationAddress}
                   onChange={handleLocationChange}
+                  locations={emagLocations}
                   placeholder="Adresse ou lieu de la tâche…"
-                  className="tem-location-input"
-                  prioritySuggestions={locationSuggestions}
+                  valueKey="address"
                 />
                 {form.locationAddress.trim() && (
                   <a
@@ -981,7 +883,7 @@ function TaskEditModal({
                   </a>
                 )}
               </div>
-            </div>
+            </FormField>
 
             {/* Statut */}
             <FormField className="tem-field full" label="Statut">

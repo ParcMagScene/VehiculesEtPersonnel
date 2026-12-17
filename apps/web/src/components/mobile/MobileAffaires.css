@@ -632,7 +632,7 @@
 
 .maff-resa-status {
   margin-left: auto;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-md-lg);

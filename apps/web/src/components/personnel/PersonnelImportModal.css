@@ -6,11 +6,13 @@
   max-width: 900px;
   width: 95vw;
   max-height: 85vh;
+  max-height: 85dvh;
 }
 
 .pi-import-body {
   overflow-y: auto;
   max-height: calc(85vh - 120px);
+  max-height: calc(85dvh - 120px);
   padding: var(--space-4) !important;
 }
 

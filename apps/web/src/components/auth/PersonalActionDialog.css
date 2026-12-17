@@ -18,9 +18,9 @@
 }
 
 .pad-label {
-  font-size: var(--font-size-sm, 13px);
+  font-size: var(--font-sm);
   font-weight: 500;
-  color: var(--color-text-muted, var(--color-text));
+  color: var(--theme-text-secondary);
 }
 
 .pad-selected-person {
@@ -29,10 +29,10 @@
   gap: 6px;
   margin-top: 4px;
   padding: 4px 8px;
-  font-size: var(--font-size-sm, 13px);
-  color: var(--color-text);
-  background: var(--color-bg-subtle, rgba(0, 0, 0, 0.04));
-  border-radius: var(--radius-sm, 4px);
+  font-size: var(--font-sm);
+  color: var(--theme-text-primary);
+  background: var(--theme-bg-secondary);
+  border-radius: var(--radius-sm);
 }
 
 /* ── Onglets PIN / Mot de passe ─────────────────────────────── */
@@ -40,8 +40,8 @@
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: var(--color-bg-subtle, rgba(0, 0, 0, 0.04));
-  border-radius: var(--radius-md, 6px);
+  background: var(--theme-bg-secondary);
+  border-radius: var(--radius-md);
 }
 
 .pad-tab {
@@ -50,8 +50,8 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-sm, 4px);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm, 13px);
+  color: var(--theme-text-secondary);
+  font-size: var(--font-sm);
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -60,13 +60,13 @@
 }
 
 .pad-tab:hover:not(:disabled) {
-  background: var(--color-bg, #fff);
+  background: var(--theme-bg-hover);
+  color: var(--theme-text-primary);
 }
 
 .pad-tab--active {
-  background: var(--color-bg, #fff);
-  color: var(--color-text);
-  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.06));
+  background: var(--theme-info-bg);
+  color: var(--theme-primary);
 }
 
 .pad-tab:disabled {
@@ -91,7 +91,7 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  color: var(--color-text-muted);
+  color: var(--theme-text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -99,7 +99,7 @@
 }
 
 .pad-password-toggle:hover {
-  color: var(--color-text);
+  color: var(--theme-text-primary);
 }
 
 .pad-password-toggle:disabled {
@@ -110,11 +110,11 @@
 /* ── Erreur ─────────────────────────────────────────────────── */
 .pad-error {
   padding: 8px 12px;
-  font-size: var(--font-size-sm, 13px);
-  color: var(--color-danger, #b00020);
-  background: var(--color-danger-soft, rgba(176, 0, 32, 0.08));
-  border: 1px solid var(--color-danger, #b00020);
-  border-radius: var(--radius-sm, 4px);
+  font-size: var(--font-sm);
+  color: var(--theme-danger);
+  background: var(--theme-danger-bg, rgba(176, 0, 32, 0.08));
+  border: 1px solid var(--theme-danger);
+  border-radius: var(--radius-sm);
 }
 
 /* ── Actions ────────────────────────────────────────────────── */
@@ -132,10 +132,10 @@
   gap: 6px;
   margin-top: var(--space-2, 8px);
   padding: 6px 8px;
-  font-size: var(--font-size-xs, 12px);
-  color: var(--color-text-muted);
-  background: var(--color-bg-subtle, rgba(0, 0, 0, 0.04));
-  border-radius: var(--radius-sm, 4px);
+  font-size: var(--font-xs);
+  color: var(--theme-text-secondary);
+  background: var(--theme-bg-secondary);
+  border-radius: var(--radius-sm);
 }
 
 .pad-description {

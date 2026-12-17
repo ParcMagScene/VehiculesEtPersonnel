@@ -23,7 +23,15 @@ import './PersonalActionDialog.css';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Select } from '@/design-system';
+import {
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  PersonnelSelect,
+} from '@/design-system';
 
 function PersonalActionDialog({
   isOpen,
@@ -55,15 +63,6 @@ function PersonalActionDialog({
       setError(null);
     }
   }, [isOpen, defaultPersonId]);
-
-  const sortedPersonnel = useMemo(() => {
-    const list = Array.isArray(personnel) ? personnel.filter((p) => p && p.id) : [];
-    return [...list].sort((a, b) => {
-      const an = `${a.last_name || ''} ${a.first_name || ''}`.toLowerCase();
-      const bn = `${b.last_name || ''} ${b.first_name || ''}`.toLowerCase();
-      return an.localeCompare(bn, 'fr');
-    });
-  }, [personnel]);
 
   const selectedPersonName = useMemo(() => {
     const p = personnel.find((x) => x?.id === Number(selectedPersonId));
@@ -109,25 +108,22 @@ function PersonalActionDialog({
           {description && <p className="pad-description">{description}</p>}
           {/* Sélection du personnel */}
           <div className="pad-field">
-            <label htmlFor="pad-person" className="pad-label">
+            <label id="pad-person-label" className="pad-label">
               Personnel
             </label>
-            <Select
+            <PersonnelSelect
               id="pad-person"
+              aria-labelledby="pad-person-label"
               value={selectedPersonId}
-              onChange={(e) => {
-                setSelectedPersonId(e.target.value);
+              onChange={(val) => {
+                setSelectedPersonId(val || '');
                 setError(null);
               }}
+              persons={personnel}
+              placeholder="— Sélectionnez un personnel —"
               disabled={loading || Boolean(defaultPersonId)}
-            >
-              <option value="">— Sélectionnez un personnel —</option>
-              {sortedPersonnel.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {`${p.first_name || ''} ${p.last_name || ''}`.trim() || `#${p.id}`}
-                </option>
-              ))}
-            </Select>
+              allowClear={false}
+            />
             {selectedPersonName && (
               <div className="pad-selected-person">
                 <ShieldCheck size={14} />
@@ -164,6 +160,7 @@ function PersonalActionDialog({
               </label>
               <Input
                 id="pad-pin"
+                size="md"
                 type="text"
                 inputMode="numeric"
                 autoComplete="off"
@@ -188,6 +185,7 @@ function PersonalActionDialog({
               <div className="pad-password-wrap">
                 <Input
                   id="pad-password"
+                  size="md"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="off"
                   placeholder="Entrez votre mot de passe"

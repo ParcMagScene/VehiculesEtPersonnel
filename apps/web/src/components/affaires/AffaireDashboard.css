@@ -43,7 +43,7 @@
 }
 
 .ad-card-label {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -68,7 +68,7 @@
 }
 
 .ad-transitions-title {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary);
   margin: 0 0 var(--space-1);
   text-transform: uppercase;
@@ -98,12 +98,12 @@
   align-items: center;
   padding: 1px 5px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .ad-t-user {
   color: var(--theme-text-secondary);
   font-style: italic;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }

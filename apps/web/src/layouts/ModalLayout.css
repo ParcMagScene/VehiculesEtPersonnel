@@ -13,6 +13,12 @@
   max-height: var(--modal-max-height, calc(100vh - var(--space-16)));
 }
 
+@supports (height: 100dvh) {
+  .ui-modal-layout .ui-modal-body {
+    max-height: var(--modal-max-height, calc(100dvh - var(--space-16)));
+  }
+}
+
 /* Footer sticky en bas */
 .ui-modal-layout .ui-modal-footer {
   flex-shrink: 0;

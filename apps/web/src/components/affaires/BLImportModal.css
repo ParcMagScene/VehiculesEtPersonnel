@@ -17,6 +17,7 @@
   width: 96%;
   max-width: 800px;
   max-height: 92vh;
+  max-height: 92dvh;
   display: flex;
   flex-direction: column;
   box-shadow: var(--shadow-modal);
@@ -50,7 +51,7 @@
 }
 
 .bl-loc-header-badge {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 3px 10px;
   border-radius: var(--radius-md-lg);
@@ -412,7 +413,7 @@
 }
 
 .bl-loc-conf-dot {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 
@@ -553,7 +554,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--theme-text-muted);
   text-transform: uppercase;
@@ -807,6 +808,7 @@
   .bl-loc-modal {
     width: 98%;
     max-height: 95vh;
+    max-height: 95dvh;
   }
 
   .bl-loc-col-poids,

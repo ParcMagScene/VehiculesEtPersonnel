@@ -1,17 +1,20 @@
 import './AddTaskModal.css';
 
-import { Briefcase, Clock, MapPin, Plus, Search, Truck, Unlink, User } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Briefcase, Clock, MapPin, Plus, Truck, User } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
+  AffaireSelect,
   Button,
   DateField,
   FormField,
   Input,
+  LocationSelect,
   Modal,
   ModalBody,
   ModalFooter,
   ModalHeader,
+  PersonnelSelect,
   Select,
 } from '@/design-system';
 
@@ -20,14 +23,11 @@ import { PLANNING_SECTIONS } from '../../constants/colors';
 import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
-import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { safeParseDate } from '../../utils/dateUtils';
 import { refreshBus } from '../../utils/refresh-bus';
-import AddressAutocomplete from '../AddressAutocomplete';
-import AffaireBadge from '../AffaireBadge';
 
 // ═══ Constantes (depuis colorConstants) ═══
 const {
@@ -78,12 +78,6 @@ export default function AddTaskModal({
   loadVehiclesAndReservations,
 }) {
   const toast = useToast();
-  const { getFavoriteDisplayName, sortPersonsByFavorites } = usePersonnelFavorites();
-  const sortedPersons = useMemo(
-    () => sortPersonsByFavorites(persons || []),
-    [persons, sortPersonsByFavorites],
-  );
-
   // Form state
   const [section, setSection] = useState('manual');
   const [title, setTitle] = useState('');
@@ -129,11 +123,8 @@ export default function AddTaskModal({
   );
   const handleSafeClose = guardClose(onClose);
 
-  // Affaire autocomplete
-  const [affaireSearch, setAffaireSearch] = useState('');
-  const [affaireOpen, setAffaireOpen] = useState(false);
+  // Affaires chargées pour le sélecteur partagé
   const [loadedAllAffaires, setLoadedAllAffaires] = useState([]);
-  const affaireRef = useRef(null);
 
   // Locations eMag (enregistrées)
   const [emagLocations, setEmagLocations] = useState([]);
@@ -169,8 +160,6 @@ export default function AddTaskModal({
       setReservationId('');
       setVehicleId('');
       setLocationAddress('');
-      setAffaireSearch('');
-      setAffaireOpen(false);
       resetDirty();
     }
     // selectedDate volontairement omis : on initialise la date uniquement
@@ -178,37 +167,15 @@ export default function AddTaskModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Close affaire dropdown on outside click
-  useEffect(() => {
-    if (!affaireOpen) return;
-    const handle = (e) => {
-      if (affaireRef.current && !affaireRef.current.contains(e.target)) setAffaireOpen(false);
-    };
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, [affaireOpen]);
-
-  // Filtered affaires
+  // Affaires disponibles
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const allAffairesList =
     loadedAllAffaires.length > 0 ? loadedAllAffaires : allAffaires || affaires || [];
-  const filteredAffaires = useMemo(() => {
-    if (!affaireSearch.trim()) return allAffairesList.slice(0, 30);
-    const q = affaireSearch.toLowerCase();
-    return allAffairesList
-      .filter(
-        (a) =>
-          (a.numeroAffaire || '').toLowerCase().includes(q) ||
-          (a.client || '').toLowerCase().includes(q) ||
-          (a.nom || '').toLowerCase().includes(q) ||
-          (a.titre || '').toLowerCase().includes(q),
-      )
-      .slice(0, 30);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allAffairesList, affaireSearch]);
 
   const selectedAffaire = useMemo(() => {
-    return affaireNum ? allAffairesList.find((a) => a.numeroAffaire === affaireNum) : null;
+    return affaireNum
+      ? allAffairesList.find((a) => (a.numeroAffaire || a.numero_affaire) === affaireNum) || null
+      : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allAffairesList, affaireNum]);
   const {
@@ -256,28 +223,6 @@ export default function AddTaskModal({
       (r) => r.startDate <= selectedDate && r.endDate >= selectedDate,
     );
   }, [reservations, selectedDate]);
-
-  // Liste plate (chaînes) pour alimenter l'autocomplete d'adresse via
-  // `prioritySuggestions` (les lieux enregistrés apparaissent en haut du
-  // dropdown Google Places).
-  const locationSuggestionStrings = useMemo(() => {
-    const values = [];
-    const seen = new Set();
-    const push = (raw) => {
-      const v = String(raw || '').trim();
-      const key = v.toLowerCase();
-      if (!v || seen.has(key)) return;
-      seen.add(key);
-      values.push(v);
-    };
-    emagLocations.forEach((loc) => {
-      push(loc?.name);
-      push(loc?.address);
-    });
-    return values;
-  }, [emagLocations]);
-
-  const locationRef = useRef(null);
 
   // ═══ Submit ═══
   const handleSubmit = async () => {
@@ -479,14 +424,14 @@ export default function AddTaskModal({
               </>
             }
           >
-            <Select value={personId} onChange={(e) => setPersonId(e.target.value)}>
-              <option value="">— Aucun —</option>
-              {sortedPersons.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {getFavoriteDisplayName(p)}
-                </option>
-              ))}
-            </Select>
+            <PersonnelSelect
+              value={personId}
+              onChange={(val) => setPersonId(val || '')}
+              persons={persons || []}
+              placeholder="— Aucun —"
+              allowNone
+              noneLabel="— Aucun —"
+            />
           </FormField>
 
           {/* Client */}
@@ -512,72 +457,30 @@ export default function AddTaskModal({
           </FormField>
 
           {/* Affaire liée */}
-          <div className="atm-field" ref={affaireRef}>
-            <label>
+          <div className="atm-field">
+            <label id="atm-affaire-label">
               <Briefcase size={13} /> Affaire
             </label>
-            {affaireNum ? (
-              <div className="atm-affaire-selected">
-                <AffaireBadge numero={affaireNum} type={selectedAffaire?.type} />
-                <span className="atm-affaire-client">{selectedAffaire?.client || ''}</span>
-                <Button
-                  variant="ghost"
-                  type="button"
-                  className="atm-affaire-clear"
-                  onClick={() => {
-                    setAffaireNum('');
-                    setOperationId('');
-                    setClient('');
-                    setAffaireSearch('');
-                  }}
-                >
-                  <Unlink size={12} />
-                </Button>
-              </div>
-            ) : (
-              <div className="atm-affaire-wrap">
-                <Search size={13} className="atm-affaire-icon" />
-                <Input
-                  type="text"
-                  value={affaireSearch}
-                  onChange={(e) => {
-                    setAffaireSearch(e.target.value);
-                    setAffaireOpen(true);
-                  }}
-                  onFocus={() => setAffaireOpen(true)}
-                  placeholder="N° affaire, client…"
-                  className="atm-affaire-input"
-                />
-                {affaireOpen && (
-                  <div className="atm-affaire-dropdown">
-                    {filteredAffaires.length === 0 ? (
-                      <div className="atm-affaire-empty">Aucune affaire trouvée</div>
-                    ) : (
-                      filteredAffaires.map((a) => (
-                        <Button
-                          variant="ghost"
-                          key={a.numeroAffaire}
-                          type="button"
-                          className="atm-affaire-option"
-                          onClick={() => {
-                            setAffaireNum(a.numeroAffaire);
-                            setOperationId('');
-                            setGoogleEventId('');
-                            setClient((prev) => (prev?.trim() ? prev : a.client || ''));
-                            if (!title) setTitle(a.nom || a.event_name || '');
-                            setAffaireSearch('');
-                            setAffaireOpen(false);
-                          }}
-                        >
-                          <span className="atm-affaire-opt-num">{a.numeroAffaire}</span>
-                          <span className="atm-affaire-opt-client">{a.client || a.nom || ''}</span>
-                        </Button>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+            <AffaireSelect
+              id="atm-affaire"
+              aria-labelledby="atm-affaire-label"
+              value={affaireNum}
+              onChange={(val, affaire) => {
+                if (!affaire) {
+                  setAffaireNum('');
+                  setOperationId('');
+                  setClient('');
+                  return;
+                }
+                setAffaireNum(affaire.numeroAffaire || affaire.numero_affaire || val || '');
+                setOperationId('');
+                setGoogleEventId('');
+                setClient((prev) => (prev?.trim() ? prev : affaire.client || ''));
+                if (!title) setTitle(affaire.nom || affaire.event_name || affaire.titre || '');
+              }}
+              affaires={allAffairesList}
+              placeholder="N° affaire, client…"
+            />
           </div>
 
           {selectedAffaire && (
@@ -702,18 +605,22 @@ export default function AddTaskModal({
 
           {/* Lieu (courses / véhicule) */}
           {showLocation && (
-            <div className="atm-field atm-field-location" ref={locationRef}>
-              <label>
-                <MapPin size={13} /> Lieu
-              </label>
-              <AddressAutocomplete
+            <FormField
+              className="atm-field atm-field-location"
+              label={
+                <>
+                  <MapPin size={13} /> Lieu
+                </>
+              }
+            >
+              <LocationSelect
                 value={locationAddress}
                 onChange={handleLocationChange}
+                locations={emagLocations}
                 placeholder="Adresse ou lieu de la course…"
-                className="atm-location-input"
-                prioritySuggestions={locationSuggestionStrings}
+                valueKey="address"
               />
-            </div>
+            </FormField>
           )}
 
           {/* Réservation véhicule (si section compatible) */}

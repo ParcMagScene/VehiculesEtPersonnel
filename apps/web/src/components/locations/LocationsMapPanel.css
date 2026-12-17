@@ -346,7 +346,7 @@
   display: inline-block;
   padding: 2px var(--space-2);
   border-radius: 10px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #fff;
   letter-spacing: 0.02em;
@@ -356,7 +356,7 @@
   display: inline-block;
   padding: 2px var(--space-2);
   border-radius: 10px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   background: var(--theme-gradient, linear-gradient(135deg, #667eea, #764ba2));
   color: #fff;
@@ -377,7 +377,7 @@
 }
 
 .map-popup-coords {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   margin: 0 0 var(--space-2);
   font-family: monospace;
@@ -475,7 +475,7 @@
 
 .map-print-menu-title {
   padding: 6px var(--space-3) 2px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -510,7 +510,7 @@
   }
 
   .locations-map-legend {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     padding: 6px 10px;
     gap: var(--space-2);
   }
@@ -575,7 +575,7 @@
   border: 1px solid var(--theme-border);
   border-radius: 12px;
   background: transparent;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary);
   cursor: pointer;
   transition:
@@ -716,7 +716,7 @@
 }
 
 .map-search-result-badge {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 8px;
@@ -824,7 +824,7 @@
 
 .map-route-field label {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -977,7 +977,7 @@
   border: 1.5px solid var(--map-tooltip-connector-color, var(--theme-border));
   border-radius: 6px;
   padding: 2px 7px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--theme-text-primary);
   white-space: nowrap;
@@ -1098,6 +1098,7 @@
   width: 100%;
   max-width: 1400px;
   max-height: 95vh;
+  max-height: 95dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1281,7 +1282,7 @@
   border-radius: 12px;
   background: var(--theme-bg-card);
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--theme-text-primary);
   white-space: nowrap;

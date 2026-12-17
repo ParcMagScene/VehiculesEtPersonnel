@@ -74,7 +74,11 @@ export function computeGridColumnsCss({ view, days, module, windowWidth = 1920 }
     // En mode splitté, on divise la largeur par deux.
     let minWidth = factor === 2 ? Math.round(minWidthPerDay / 2) : minWidthPerDay;
     // Personnel : garder assez de place pour lire « Entreprise » / « Disponible ».
-    if (module === 'personnel') minWidth = Math.max(minWidth, 56);
+    if (module === 'personnel') {
+      // À 1024 px, 14 colonnes de 54 px tiennent dans la largeur restante
+      // (1024 - colonne personnel 250 px - bordures) sans couper le dernier jour.
+      minWidth = Math.max(minWidth, windowWidth <= 1024 ? 54 : 56);
+    }
     return `repeat(${7 * factor}, minmax(${minWidth}px, 1fr))`;
   }
 

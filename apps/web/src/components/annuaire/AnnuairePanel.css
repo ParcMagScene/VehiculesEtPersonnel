@@ -220,6 +220,7 @@
   flex-direction: column;
   gap: var(--space-3);
   max-height: 70vh;
+  max-height: 70dvh;
   overflow-y: auto;
 }
 
@@ -317,7 +318,7 @@
 }
 
 .entity-tag {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 1px 6px;
   border-radius: var(--radius-xs);
   white-space: nowrap;
@@ -363,7 +364,7 @@
 }
 
 .inactive-badge {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   background: var(--theme-danger-bg);
   color: var(--theme-danger-dark);
   padding: 1px 6px;
@@ -698,7 +699,7 @@
 }
 
 .status-badge {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   padding: 2px 6px;
   border-radius: var(--radius-md);
   font-weight: 500;
@@ -1189,7 +1190,7 @@
   background: var(--theme-gradient);
   color: var(--theme-text-on-accent);
   border-radius: var(--radius-xs);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   vertical-align: 1px;
 }

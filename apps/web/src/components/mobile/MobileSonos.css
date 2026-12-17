@@ -116,7 +116,7 @@
   padding: 0 8px;
 }
 .mobile-sonos-progress-time {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   min-width: 36px;
   font-variant-numeric: tabular-nums;

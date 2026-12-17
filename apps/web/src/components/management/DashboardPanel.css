@@ -124,7 +124,7 @@
 }
 
 .kpi-detail {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 2px 6px;
   border-radius: var(--radius-md-lg);
   background: var(--theme-bg-hover);
@@ -303,7 +303,7 @@
 }
 
 .maint-status {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 2px var(--space-2);
   border-radius: var(--radius-md-lg);
   font-weight: 600;

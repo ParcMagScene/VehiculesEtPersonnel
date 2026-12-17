@@ -13,6 +13,7 @@ import {
   Modal,
   ModalBody,
   ModalHeader,
+  PersonnelSelect,
   Select,
   Textarea,
 } from '@/design-system';
@@ -360,17 +361,12 @@ const MobileReservations = forwardRef(
                 </>
               }
             >
-              <Select
+              <PersonnelSelect
                 value={formData.driverId}
-                onChange={(e) => setFormData({ ...formData, driverId: e.target.value })}
-              >
-                <option value="">Sélectionner un conducteur (optionnel)</option>
-                {drivers.map((driver) => (
-                  <option key={driver.id} value={driver.id}>
-                    {driver.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(val) => setFormData({ ...formData, driverId: val || '' })}
+                persons={drivers}
+                placeholder="Sélectionner un conducteur (optionnel)"
+              />
             </FormField>
 
             <FormField className="form-group" label="Notes (optionnel)">

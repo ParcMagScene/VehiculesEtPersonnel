@@ -17,14 +17,18 @@ import PropTypes from 'prop-types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import useAffaireOperations from '../../hooks/useAffaireOperations';
+import useLocations from '../../hooks/useLocations';
 import useTaskLocationDefault from '../../hooks/useTaskLocationDefault';
 import api from '../../utils/api';
+import AffaireSelect from '../ui/AffaireSelect';
 import Button from '../ui/Button';
 import DateField from '../ui/DateField';
 import FormField from '../ui/FormField';
 import InlineAlert from '../ui/InlineAlert';
 import Input from '../ui/Input';
+import LocationSelect from '../ui/LocationSelect';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../ui/Modal';
+import PersonnelSelect from '../ui/PersonnelSelect';
 import Select from '../ui/Select';
 import Textarea from '../ui/Textarea';
 import {
@@ -128,6 +132,12 @@ export default function TaskFormDialog({
   const [localError, setLocalError] = useState(null);
   const [affaires, setAffaires] = useState([]);
   const [affairesError, setAffairesError] = useState('');
+  const [persons, setPersons] = useState([]);
+  const {
+    locations,
+    loading: locationsLoading,
+    error: locationsError,
+  } = useLocations({ enabled: open });
 
   // Re-hydrate le form quand la dialog s'ouvre / change de tâche
   useEffect(() => {
@@ -172,6 +182,23 @@ export default function TaskFormDialog({
       .catch((error) => {
         if (active) setAffairesError(error?.message || 'Impossible de charger les affaires.');
       });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let active = true;
+    const loadPersons = async () => {
+      try {
+        const data = await api.getPersons?.();
+        if (active) setPersons(Array.isArray(data) ? data : []);
+      } catch {
+        if (active) setPersons([]);
+      }
+    };
+    loadPersons();
     return () => {
       active = false;
     };
@@ -328,12 +355,17 @@ export default function TaskFormDialog({
           </FormField>
 
           <FormField label="Numéro d'affaire">
-            <Input
-              type="text"
-              size="md"
+            <AffaireSelect
               value={form.affaire_num}
-              onChange={setField('affaire_num')}
-              maxLength={64}
+              onChange={(val) =>
+                setForm((prev) => ({
+                  ...prev,
+                  affaire_num: val || '',
+                  ...(val !== prev.affaire_num ? { operation_id: '' } : {}),
+                }))
+              }
+              affaires={affaires}
+              placeholder="— Aucune —"
               disabled={submitting}
             />
           </FormField>
@@ -362,12 +394,14 @@ export default function TaskFormDialog({
             </FormField>
           )}
           <FormField label="Lieu">
-            <Input
-              type="text"
-              size="md"
+            <LocationSelect
               value={form.location_address}
-              onChange={(event) => handleLocationChange(event.target.value)}
-              maxLength={500}
+              onChange={handleLocationChange}
+              locations={locations}
+              loading={locationsLoading}
+              error={locationsError}
+              placeholder="Adresse ou lieu de la tâche…"
+              valueKey="address"
               disabled={submitting}
             />
           </FormField>
@@ -377,14 +411,14 @@ export default function TaskFormDialog({
             </InlineAlert>
           )}
 
-          <FormField label="ID Personnel (optionnel)">
-            <Input
-              type="number"
-              size="md"
-              min="1"
-              step="1"
+          <FormField label="Personnel (optionnel)">
+            <PersonnelSelect
               value={form.person_id}
-              onChange={setField('person_id')}
+              onChange={(val) => setForm((prev) => ({ ...prev, person_id: val || '' }))}
+              persons={persons}
+              placeholder="— Aucun —"
+              allowNone
+              noneLabel="— Aucun —"
               disabled={submitting}
             />
           </FormField>

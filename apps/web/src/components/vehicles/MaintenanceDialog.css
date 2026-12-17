@@ -17,6 +17,7 @@
   width: 100%;
   max-width: 900px;
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 20px 60px var(--shadow-xl);

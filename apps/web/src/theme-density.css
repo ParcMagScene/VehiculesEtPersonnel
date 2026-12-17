@@ -32,8 +32,9 @@
   --space-24: 80px;
 
   /* Typographie un cran en-dessous */
-  --font-2xs: 0.6rem;
-  --font-xs: 0.65rem;
+  /* Plancher lisible conserve en mode compact : 12px (0.75rem). */
+  --font-2xs: 0.75rem;
+  --font-xs: 0.75rem;
   --font-sm: 0.75rem;
   --font-base: 0.8rem;
   --font-md: 0.875rem;
@@ -72,8 +73,8 @@
   --btn-padding-md: 6px 14px;
   --btn-padding-lg: 8px 18px;
   --btn-font-size: var(--font-sm);
-  --btn-font-size-xs: 10px;
-  --btn-font-size-sm: 11px;
+  --btn-font-size-xs: 12px;
+  --btn-font-size-sm: 12px;
   --btn-font-size-md: 13px;
   --btn-font-size-lg: 14px;
   --btn-icon-size: 28px;

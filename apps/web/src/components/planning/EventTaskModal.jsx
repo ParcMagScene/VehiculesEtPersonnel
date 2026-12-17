@@ -20,6 +20,7 @@ import {
   DateField,
   FormField,
   Input,
+  LocationSelect,
   Modal,
   ModalBody,
   ModalFooter,
@@ -32,6 +33,7 @@ import { ACCENT_COLORS, PLANNING_SECTIONS, STATUS_COLORS } from '../../constants
 import useAffaireOperations from '../../hooks/useAffaireOperations';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useDirtyForm } from '../../hooks/useDirtyForm';
+import useLocations from '../../hooks/useLocations';
 import { useToast } from '../../hooks/useToast';
 import { AFFAIRE_TYPE_SECTIONS, guessAffaireType } from '../../utils/affaireConstants';
 import api from '../../utils/api';
@@ -218,6 +220,7 @@ function EventTaskModal({
   const sourceType = event?._ical ? 'ical_event' : affaireId ? 'affaire' : 'google_event';
   const [affaires, setAffaires] = useState([]);
   const [affairesError, setAffairesError] = useState('');
+  const { locations, loading: locationsLoading, error: locationsError } = useLocations();
   const [operationId, setOperationId] = useState(() => {
     const existing = existingTasks.find((task) => task.sourceId === event?.id);
     const existingOperationId = existing?.operationId ?? existing?.operation_id;
@@ -733,13 +736,18 @@ function EventTaskModal({
                             <MapPin size={12} /> Lieu
                           </label>
                           <div className="etm-location-row">
-                            <Input
-                              type="text"
-                              placeholder="Adresse ou lieu…"
+                            <LocationSelect
+                              aria-label="Lieu"
                               value={s.locationAddress}
-                              onChange={(e) =>
-                                updateStep(step.key, 'locationAddress', e.target.value)
+                              onChange={(value) =>
+                                updateStep(step.key, 'locationAddress', value || '')
                               }
+                              locations={locations}
+                              loading={locationsLoading}
+                              error={locationsError}
+                              placeholder="Adresse ou lieu…"
+                              valueKey="address"
+                              size="sm"
                             />
                             {s.locationAddress?.trim() && (
                               <a

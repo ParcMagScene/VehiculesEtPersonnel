@@ -86,7 +86,7 @@ describe('CalendarHeaders', () => {
     const user = userEvent.setup();
     const handleDayClick = vi.fn();
     render(<CalendarHeaders {...defaultProps} view="month" handleDayClick={handleDayClick} />);
-    await user.click(screen.getByText('lundi'));
+    await user.click(screen.getByText('lun.'));
     expect(handleDayClick).toHaveBeenCalled();
   });
 });

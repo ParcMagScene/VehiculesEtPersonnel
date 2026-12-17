@@ -17,6 +17,7 @@
   max-width: 900px;
   width: 90%;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: auto;
   animation: slide-up 0.3s ease-out;
   position: relative;

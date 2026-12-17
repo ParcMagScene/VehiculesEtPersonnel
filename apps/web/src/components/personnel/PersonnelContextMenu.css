@@ -99,7 +99,7 @@
 }
 
 .pp-context-menu-badge {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--theme-warning);
   background: var(--theme-warning-bg);

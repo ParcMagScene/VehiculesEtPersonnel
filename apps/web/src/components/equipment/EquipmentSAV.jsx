@@ -25,6 +25,7 @@ import {
   ModalFooter,
   ModalHeader,
   ModalLayout,
+  PersonnelSelect,
   Select,
   Table,
   Textarea,
@@ -688,21 +689,19 @@ const SavTicketFormModal = ({
                 </Select>
               </div>
             )}
-            <div className="eq-form-field">
-              <label>Technicien assigné</label>
-              <Select
+            <div className="eq-form-field eq-form-full">
+              <label id="eq-sav-technician-label">Technicien assigné</label>
+              <PersonnelSelect
+                aria-labelledby="eq-sav-technician-label"
                 value={form.assigned_to}
-                onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
-              >
-                <option value="">— Non assigné —</option>
-                {persons
-                  .filter((p) => ['permanent', 'apprenti', 'stagiaire'].includes(p.type))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.firstName} {p.lastName}
-                    </option>
-                  ))}
-              </Select>
+                onChange={(val) => setForm({ ...form, assigned_to: val || '' })}
+                persons={persons.filter((p) =>
+                  ['permanent', 'apprenti', 'stagiaire'].includes(p.type),
+                )}
+                placeholder="— Non assigné —"
+                allowNone
+                noneLabel="— Non assigné —"
+              />
             </div>
             <div className="eq-form-field eq-form-full">
               <label>Description</label>

@@ -527,8 +527,9 @@
   font-family: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
   font-size: var(--font-sm);
 
-  --font-2xs: 10px;
-  --font-xs: 11px;
+  /* Plancher lisible : 12px minimum. */
+  --font-2xs: 12px;
+  --font-xs: 12px;
   --font-sm: 12px;
   --font-base: 13px;
   --font-md: 14px;

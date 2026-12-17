@@ -384,7 +384,7 @@ export default function LocmatImportModal({ onDone, onClose }) {
         ) : null
       }
     >
-      <div className="stock-modal-body u-overflow-auto" style={{ maxHeight: '70vh' }}>
+      <div className="stock-modal-body u-overflow-auto" style={{ maxHeight: '70dvh' }}>
         {error && <InlineAlert>{error}</InlineAlert>}
 
         {/* ─── STEP: SELECT ─── */}

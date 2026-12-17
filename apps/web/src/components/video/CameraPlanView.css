@@ -350,41 +350,6 @@
   white-space: nowrap;
 }
 
-.camera-plan__nudge {
-  display: flex;
-  gap: var(--space-1);
-}
-
-/* Aperçu dans la fiche de configuration */
-.camera-settings__preview {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  margin-bottom: var(--space-3);
-  padding: var(--space-2);
-  border: 1px solid var(--glass-light);
-  border-radius: var(--radius-md, 6px);
-  background: var(--theme-bg-darker);
-}
-
-.camera-settings__preview-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: flex-start;
-}
-
-.camera-settings__preview-hint {
-  color: var(--theme-text-muted);
-  font-size: var(--font-xs);
-}
-
-/* Colonne Aperçu du tableau d administration */
-.cam-admin__thumb-cell {
-  width: 1%;
-  white-space: nowrap;
-}
-
 /* Vue Plan en lecture seule : plan à gauche, caméra sélectionnée à droite */
 .camera-plan--viewer .camera-plan__side--viewer {
   width: 380px;

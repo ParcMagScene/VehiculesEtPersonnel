@@ -19,7 +19,7 @@ import {
   ChevronRight,
   Wrench,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, Tooltip } from '@/design-system';
 
@@ -39,6 +39,22 @@ function MobilePlanning({
 }) {
   const [selectedMonth, setSelectedMonth] = useState(currentDate);
   const scrollWrapperRef = useRef(null);
+  const [viewportWidth, setViewportWidth] = useState(null);
+
+  // Largeur visible du conteneur de défilement pour caler les libellés véhicules
+  // dans la partie visible, même quand la grille des jours défile horizontalement.
+  useLayoutEffect(() => {
+    const wrapper = scrollWrapperRef.current;
+    if (!wrapper) return undefined;
+    const updateViewportWidth = () => {
+      setViewportWidth((prev) => (prev === wrapper.clientWidth ? prev : wrapper.clientWidth));
+    };
+    updateViewportWidth();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(updateViewportWidth);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, []);
 
   const { containerProps: ptrProps, indicatorNode: ptrIndicator } = usePullToRefresh(onRefresh, {
     disabled: !onRefresh,
@@ -144,16 +160,28 @@ function MobilePlanning({
   // Calculer les rows pour un ensemble d'éléments (réservations + interventions)
   const calculateRows = (vehicleId, days) => {
     const allElements = [];
+    const seenReservations = new Set();
+    const monthStart = startOfDay(days[0]);
+    const monthEnd = startOfDay(days[days.length - 1]);
 
-    // Collecter toutes les réservations
+    // Collecter chaque réservation une seule fois, à son premier jour visible du mois
     days.forEach((day, dayIndex) => {
       const dayReservations = getReservationsForDay(vehicleId, day);
       dayReservations.forEach((res) => {
+        const key = res.id ?? `${res.startDate}-${res.endDate}-${res.vehicleId}-${res.title ?? ''}`;
+        if (seenReservations.has(key)) return;
+        seenReservations.add(key);
+
+        const resStart = startOfDay(new Date(res.startDate));
+        const resEnd = startOfDay(new Date(res.endDate || res.startDate));
+        const visibleStart = resStart < monthStart ? monthStart : resStart;
+        const visibleEnd = resEnd > monthEnd ? monthEnd : resEnd;
+
         allElements.push({
           ...res,
           type: 'reservation',
           dayIndex,
-          duration: calculateDuration(res.startDate, res.endDate),
+          duration: calculateDuration(visibleStart, visibleEnd),
         });
       });
 
@@ -335,7 +363,10 @@ function MobilePlanning({
 
                 return (
                   <div key={vehicle.id} className="mobile-vehicle-row">
-                    <div className="mobile-vehicle-label-wrapper">
+                    <div
+                      className="mobile-vehicle-label-wrapper"
+                      style={viewportWidth ? { width: `${viewportWidth}px` } : undefined}
+                    >
                       <div className="mobile-vehicle-label">
                         <div className="mobile-vehicle-name">{vehicle.name}</div>
                         <div className="mobile-vehicle-registration">{vehicle.registration}</div>

@@ -216,7 +216,7 @@
 }
 
 .sonos-ptime {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   min-width: 34px;
   font-variant-numeric: tabular-nums;
@@ -447,7 +447,7 @@
 }
 
 .sonos-zones-count {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--theme-text-muted);
   background: var(--theme-bg-hover);
@@ -492,7 +492,7 @@
 }
 
 .sonos-zones-members {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   margin-left: auto;
 }
@@ -517,7 +517,7 @@
   flex: 1;
 }
 .sonos-queue-count {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--theme-text-muted);
   background: var(--theme-bg-hover);
@@ -549,7 +549,7 @@
   font-weight: 600;
 }
 .sonos-queue-num {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   width: 18px;
   text-align: right;
@@ -585,7 +585,7 @@
   text-overflow: ellipsis;
 }
 .sonos-queue-artist {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -638,7 +638,7 @@
   font-weight: 600;
 }
 .sonos-sources-badge {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   background: var(--theme-bg-hover);
   padding: 1px 6px;
   border-radius: 99px;
@@ -777,14 +777,14 @@
   overflow: hidden;
 }
 .sonos-sources-item-artist {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .sonos-sources-count {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary);
   background: var(--theme-bg-hover);
   padding: 1px 6px;

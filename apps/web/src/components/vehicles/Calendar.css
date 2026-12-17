@@ -11,6 +11,15 @@
   border-radius: 0;
 }
 
+/* La bannière Google est déjà dans la zone de contenu du calendrier.
+   Le sticky global (top: 72px), relatif au conteneur `overflow: hidden`,
+   la décale vers le bas et la fait chevaucher les en-têtes de jours. */
+.calendar-container > .google-calendar-banner-grid {
+  position: relative;
+  top: 0;
+  z-index: auto;
+}
+
 /* ═══ SÉLECTION D'AFFAIRE DANS LA TOOLBAR (vue Affaire) ═══ */
 .cal-affaire-inline {
   display: flex;
@@ -450,7 +459,7 @@
 }
 
 .calendar-header-cell .week-number-small {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 0.1rem 0.3rem;
   background: var(--glass-light);
   border-radius: 0;
@@ -515,12 +524,41 @@
 }
 
 .calendar-header-cell.day-header .day-number {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   opacity: 0.9;
 }
 
+/* Vue Mois : en-têtes compacts pour éviter le chevauchement horizontal. */
+.calendar-grid-headers.month-view .calendar-header-cell.day-header {
+  padding: 0.5rem 0.25rem;
+  min-width: 0;
+}
+
+.calendar-grid-headers.month-view .calendar-header-cell.day-header > div {
+  width: 100%;
+  min-width: 0;
+}
+
+.calendar-grid-headers.month-view .calendar-header-cell.day-header .day-name,
+.calendar-grid-headers.month-view .calendar-header-cell.day-header .day-number {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-grid-headers.month-view .calendar-header-cell.day-header .day-name {
+  font-size: var(--font-sm);
+  line-height: 1.15;
+}
+
+.calendar-grid-headers.month-view .calendar-header-cell.day-header .day-number {
+  font-size: var(--font-xs);
+  line-height: 1.15;
+}
+
 .calendar-header-cell.period-cell {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 0.5rem 0.25rem;
   font-weight: 600;
   background: linear-gradient(
@@ -1008,7 +1046,7 @@
 
 .reservation-affaire {
   font-weight: 600;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-primary-dark);
   background: var(--surface-primary);
   border: 1px solid var(--theme-primary-light);
@@ -1037,7 +1075,7 @@
 }
 
 .affaire-plus {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   background: rgba(124, 58, 237, 0.2);
   padding: 0.125rem 0.25rem;
   border-radius: var(--radius-xs);
@@ -1108,7 +1146,7 @@
   background: rgba(255, 255, 255, 0.75);
   border-radius: var(--radius-xs);
   padding: 0 2px;
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--theme-text-body);
   white-space: nowrap;
@@ -1321,7 +1359,7 @@
   }
 
   .vehicle-registration {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
 
   .week-view {

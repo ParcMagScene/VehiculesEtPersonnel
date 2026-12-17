@@ -1,12 +1,11 @@
 import './AssociateAffaireModal.css';
 
-import { Briefcase, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Briefcase } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
   Button,
   FormField,
-  Input,
   Modal,
   ModalBody,
   ModalFooter,
@@ -15,10 +14,12 @@ import {
 } from '@/design-system';
 
 import useAffaireOperations from '../../hooks/useAffaireOperations';
+import useLocations from '../../hooks/useLocations';
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
 import { getDefaultTaskLocation } from '../../utils/taskLocation';
-import AffaireBadge from '../AffaireBadge';
+import AffaireSelect from '../ui/AffaireSelect';
+import LocationSelect from '../ui/LocationSelect';
 
 const SKIP_REASON_LABELS = {
   already_linked: 'Déjà liée à une affaire',
@@ -106,8 +107,7 @@ export default function AssociateAffaireModal({ tasks = [], onClose, onDone }) {
   const [affaires, setAffaires] = useState([]);
   const [loadingAffaires, setLoadingAffaires] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [search, setSearch] = useState('');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const { locations, loading: loadingLocations, error: locationsError } = useLocations();
   const [selectedAffaire, setSelectedAffaire] = useState(null);
   const [operationId, setOperationId] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -120,7 +120,6 @@ export default function AssociateAffaireModal({ tasks = [], onClose, onDone }) {
   const [duplicatesError, setDuplicatesError] = useState('');
   const [duplicateAction, setDuplicateAction] = useState('');
   const [duplicateCheckNonce, setDuplicateCheckNonce] = useState(0);
-  const pickerRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -141,30 +140,6 @@ export default function AssociateAffaireModal({ tasks = [], onClose, onDone }) {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    const handleClick = (e) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
-  const filteredAffaires = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return affaires.slice(0, 30);
-    return affaires
-      .filter(
-        (a) =>
-          (a.numeroAffaire || '').toLowerCase().includes(q) ||
-          (a.client || '').toLowerCase().includes(q) ||
-          (a.nom || '').toLowerCase().includes(q) ||
-          (a.titre || '').toLowerCase().includes(q),
-      )
-      .slice(0, 30);
-  }, [affaires, search]);
 
   const {
     operations: affaireOperations,
@@ -247,8 +222,6 @@ export default function AssociateAffaireModal({ tasks = [], onClose, onDone }) {
   const handleSelectAffaire = (affaire) => {
     setSelectedAffaire(affaire);
     setOperationId('');
-    setSearch('');
-    setDropdownOpen(false);
     setSubmitError('');
     setLocationMode('keep');
     setCustomLocation('');
@@ -414,74 +387,23 @@ export default function AssociateAffaireModal({ tasks = [], onClose, onDone }) {
             )}
 
             <FormField className="aam-field" label="Affaire" required>
-              {selectedAffaire ? (
-                <div className="aam-selected">
-                  <AffaireBadge
-                    numero={selectedAffaire.numeroAffaire}
-                    type={selectedAffaire.type}
-                  />
-                  <span className="aam-selected-client">
-                    {selectedAffaire.client || selectedAffaire.nom || ''}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    className="aam-clear"
-                    onClick={() => {
-                      setSelectedAffaire(null);
-                      setOperationId('');
-                      setLocationMode('keep');
-                      setCustomLocation('');
-                    }}
-                    aria-label="Changer d'affaire"
-                  >
-                    <X size={13} />
-                  </Button>
-                </div>
-              ) : (
-                <div className="aam-picker" ref={pickerRef}>
-                  <div className="aam-search-wrap">
-                    <Search size={14} className="aam-search-icon" />
-                    <Input
-                      type="text"
-                      value={search}
-                      onChange={(e) => {
-                        setSearch(e.target.value);
-                        setDropdownOpen(true);
-                      }}
-                      onFocus={() => setDropdownOpen(true)}
-                      placeholder="Rechercher une affaire…"
-                      className="aam-search"
-                      autoFocus
-                    />
-                  </div>
-                  {dropdownOpen && (
-                    <div className="aam-dropdown">
-                      {loadingAffaires ? (
-                        <div className="aam-empty">Chargement…</div>
-                      ) : loadError ? (
-                        <div className="aam-empty">{loadError}</div>
-                      ) : filteredAffaires.length === 0 ? (
-                        <div className="aam-empty">Aucune affaire trouvée</div>
-                      ) : (
-                        filteredAffaires.map((a) => (
-                          <Button
-                            variant="ghost"
-                            type="button"
-                            key={a.numeroAffaire}
-                            className="aam-option"
-                            onClick={() => handleSelectAffaire(a)}
-                          >
-                            <span className="aam-opt-num">{a.numeroAffaire}</span>
-                            <span className="aam-opt-client">{a.client || a.nom || ''}</span>
-                            {a.titre && <span className="aam-opt-titre">{a.titre}</span>}
-                          </Button>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+              <AffaireSelect
+                value={selectedAffaire}
+                onChange={(val, affaire) => {
+                  if (affaire) {
+                    handleSelectAffaire(affaire);
+                  } else {
+                    setSelectedAffaire(null);
+                    setOperationId('');
+                    setLocationMode('keep');
+                    setCustomLocation('');
+                  }
+                }}
+                affaires={affaires}
+                loading={loadingAffaires}
+                error={loadError}
+                placeholder="Rechercher une affaire…"
+              />
             </FormField>
 
             {selectedAffaire && (
@@ -547,13 +469,15 @@ export default function AssociateAffaireModal({ tasks = [], onClose, onDone }) {
                     <span>Choisir un autre lieu</span>
                   </label>
                   {locationMode === 'custom' && (
-                    <Input
-                      type="text"
-                      size="sm"
-                      className="aam-location-input"
+                    <LocationSelect
                       value={customLocation}
-                      onChange={(e) => setCustomLocation(e.target.value)}
+                      onChange={(val) => setCustomLocation(val || '')}
+                      locations={locations}
+                      loading={loadingLocations}
+                      error={locationsError}
                       placeholder={defaultLocation || 'Adresse du lieu…'}
+                      valueKey="address"
+                      size="sm"
                       aria-label="Autre lieu"
                     />
                   )}

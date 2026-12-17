@@ -121,6 +121,10 @@ function smartCacheHeaders() {
 }
 
 export default defineConfig(({ mode }) => ({
+    // Cache de préoptimisation dans le node_modules racine du monorepo :
+    // apps/web/node_modules/.vite peut appartenir à un autre utilisateur,
+    // ce qui provoquait des 504 sur les dépendances découvertes à chaud.
+    cacheDir: join(import.meta.dirname, '../../node_modules/.vite'),
     // DEV servi sous /dev/ : l'apercu mobile passe par le port 443 du nom
     // du serveur, sans numero de port. Le build PROD reste a la racine.
     base: mode === 'development' ? '/dev/' : '/',

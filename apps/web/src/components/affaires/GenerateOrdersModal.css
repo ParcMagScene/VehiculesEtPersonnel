@@ -10,6 +10,7 @@
   border-radius: var(--radius-xl);
   width: min(92vw, 680px);
   max-height: 85vh;
+  max-height: 85dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -274,6 +275,7 @@
   .gen-orders-modal {
     width: 98vw;
     max-height: 92vh;
+    max-height: 92dvh;
     border-radius: var(--radius-lg);
   }
   .supplier-header {

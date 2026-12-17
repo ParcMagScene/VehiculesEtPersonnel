@@ -181,7 +181,6 @@
 .mobile-vehicle-label-wrapper {
   position: sticky;
   left: 0;
-  right: 0;
   width: 100%;
   z-index: var(--z-base);
   pointer-events: none;
@@ -218,13 +217,11 @@
 .mobile-days-grid {
   display: grid;
   grid-auto-flow: dense;
-  grid-template-rows: 60px;
-  grid-auto-rows: 0;
+  grid-auto-rows: 60px;
   min-width: fit-content;
   gap: 0;
   padding: 0;
   position: relative;
-  overflow: hidden;
 }
 
 .mobile-day-cell {

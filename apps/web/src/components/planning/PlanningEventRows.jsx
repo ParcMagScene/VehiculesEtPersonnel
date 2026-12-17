@@ -55,7 +55,7 @@ export const MultiAssignWidget = React.memo(function MultiAssignWidget({
               }}
             >
               <User size={11} />
-              {label}
+              <span className="task-person-label">{label}</span>
             </span>
           );
         })}

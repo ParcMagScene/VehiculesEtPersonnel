@@ -17,7 +17,8 @@ import { Children, cloneElement, isValidElement, useId } from 'react';
  * - hint et erreur reçoivent un id stable, et le premier enfant input/select/textarea
  *   reçoit automatiquement `aria-describedby` les pointant + `aria-invalid` si erreur.
  * - Le premier enfant éligible reçoit aussi un `id` (s'il n'en a pas) et le `<label>`
- *   est lié via `htmlFor` — adoption sans avoir à gérer les ids manuellement.
+ *   est lié via `htmlFor`. Si le contrôle expose `requiresAriaLabelledBy` (contrôle
+ *   non natif comme PersonnelSelect), le label est lié via `aria-labelledby`.
  * - Sans casser les overrides : si l'enfant a déjà ses propres aria-* ou id, ils gagnent.
  */
 function FormField({
@@ -37,11 +38,15 @@ function FormField({
 
   const reactId = useId();
   const baseId = htmlFor || reactId;
+  const labelId = label ? `${baseId}-label` : null;
   const errorId = error ? `${baseId}-error` : null;
   const hintId = hint && !error ? `${baseId}-hint` : null;
   const describedBy = [errorId, hintId].filter(Boolean).join(' ') || null;
+  const firstElement = Children.toArray(children).find(isValidElement);
+  const usesAriaLabelledBy = Boolean(firstElement?.type?.requiresAriaLabelledBy);
 
-  // Clone le premier enfant éligible pour lui injecter id, aria-describedby, aria-invalid.
+  // Clone le premier enfant éligible pour lui injecter id, aria-describedby, aria-invalid,
+  // et aria-labelledby si le contrôle n'est pas un élément natif labelable.
   let injected = false;
   const enhancedChildren = Children.map(children, (child) => {
     if (injected || !isValidElement(child)) return child;
@@ -49,6 +54,9 @@ function FormField({
     const next = {};
     if (!child.props.id) {
       next.id = baseId;
+    }
+    if (usesAriaLabelledBy && labelId && !child.props['aria-labelledby']) {
+      next['aria-labelledby'] = labelId;
     }
     if (describedBy && !child.props['aria-describedby']) {
       next['aria-describedby'] = describedBy;
@@ -63,8 +71,9 @@ function FormField({
     <div className={cls} {...rest}>
       {label && (
         <label
+          id={labelId}
           className={`ui-form-label${required ? ' ui-form-label--required' : ''}`}
-          htmlFor={baseId}
+          htmlFor={usesAriaLabelledBy ? undefined : baseId}
         >
           {label}
         </label>

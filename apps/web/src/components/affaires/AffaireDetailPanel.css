@@ -151,7 +151,7 @@
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-xs);
   background: var(--theme-border-light);
-  font-size: 11px !important;
+  font-size: 12px !important;
   color: var(--theme-text-secondary) !important;
   font-weight: 600;
 }
@@ -205,7 +205,7 @@
   transition: color 0.15s;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
 }
 .entity-link:hover {
   color: var(--theme-info-text-alt);
@@ -544,7 +544,7 @@
 
 .affaire-header-status {
   padding: var(--space-0-5) var(--space-2);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -680,6 +680,7 @@
   width: 90vw;
   max-width: 700px;
   max-height: calc(85vh - 70px);
+  max-height: calc(85dvh - 70px);
   background: var(--theme-bg-page);
   border-radius: var(--radius-xl);
   box-shadow: 0 20px 60px var(--shadow-xl);
@@ -760,6 +761,7 @@
   .affaire-dialog {
     width: 95vw;
     max-height: 90vh;
+    max-height: 90dvh;
   }
 
   .detail-grid {
@@ -952,7 +954,7 @@
   margin-left: auto;
   padding: var(--space-px) var(--space-2);
   border-radius: var(--radius-md-lg);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1015,7 +1017,7 @@
 }
 
 .tsf-today-btn {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: var(--space-0-5) var(--space-2);
   border: var(--space-px) solid var(--theme-primary);
   border-radius: var(--radius-sm);
@@ -1498,7 +1500,7 @@
 .bl-import-meta span {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
 }
 
 .bl-import-type-badge {
@@ -1507,7 +1509,7 @@
   background: var(--theme-bg-indigo-light);
   color: var(--theme-primary);
   font-weight: 600;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .bl-import-status {
@@ -1911,7 +1913,7 @@ select.edit-input {
   gap: var(--space-0-5);
   padding: var(--space-px) var(--space-2);
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -1927,7 +1929,7 @@ select.edit-input {
 
 .wh-notes {
   color: var(--theme-text-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .wh-empty {

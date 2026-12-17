@@ -92,7 +92,7 @@
 }
 
 .location-depot-badge {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background: var(--theme-text-primary);
   color: var(--theme-warning);
@@ -101,7 +101,7 @@
 }
 
 .location-floor-badge {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   background: var(--theme-text-primary);
   color: var(--theme-secondary);
@@ -110,7 +110,7 @@
 }
 
 .location-code-badge {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background: var(--theme-text-primary);
   color: var(--theme-info);

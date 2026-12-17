@@ -11,16 +11,25 @@ import {
   Save,
   User,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Button, DateField, FormField, Input, ModalLayout, Textarea } from '@/design-system';
+import {
+  AffaireSelect,
+  Button,
+  DateField,
+  FormField,
+  Input,
+  LocationSelect,
+  ModalLayout,
+  Textarea,
+} from '@/design-system';
 
 import { ACCENT_COLORS, STATUS_COLORS } from '../constants/colors';
 import { useConfirmDialog } from '../hooks/useConfirmDialog';
 import { useDirtyForm } from '../hooks/useDirtyForm';
+import useLocations from '../hooks/useLocations';
 import { useToast } from '../hooks/useToast';
 import api from '../utils/api';
-import AddressAutocomplete from './AddressAutocomplete';
 
 // ═══ Constantes ═══
 const EVENT_TYPES = {
@@ -44,10 +53,10 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
   const toast = useToast();
   const { confirm, ConfirmDialogRenderer } = useConfirmDialog();
   const [saving, setSaving] = useState(false);
-  const [affaireSearch, setAffaireSearch] = useState(defaultAffaireId || '');
-  const [affaireSuggestions, setAffaireSuggestions] = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const suggRef = useRef(null);
+  const [affaires, setAffaires] = useState([]);
+  const [affairesLoading, setAffairesLoading] = useState(true);
+  const [affairesError, setAffairesError] = useState('');
+  const { locations, loading: locationsLoading, error: locationsError } = useLocations();
 
   const isEdit = !!event;
 
@@ -82,52 +91,53 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
         client: event.client || '',
         location: event.location || '',
       });
-      setAffaireSearch(event.affaireId || '');
     }
   }, [event, defaultDate]);
 
-  // Click outside suggestions
+  // Charger les affaires pour le sélecteur partagé
   useEffect(() => {
-    const handler = (e) => {
-      if (suggRef.current && !suggRef.current.contains(e.target)) {
-        setShowSuggestions(false);
-      }
+    let active = true;
+    setAffairesLoading(true);
+    api
+      .getAffaires()
+      .then((data) => {
+        if (!active) return;
+        setAffaires(Array.isArray(data) ? data : data?.affaires || []);
+        setAffairesError('');
+      })
+      .catch(() => {
+        if (active) setAffairesError('Impossible de charger les affaires.');
+      })
+      .finally(() => {
+        if (active) setAffairesLoading(false);
+      });
+    return () => {
+      active = false;
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  // Load affaires for autocomplete
-  const searchAffaires = useCallback(async (q) => {
-    if (q.length < 2) {
-      setAffaireSuggestions([]);
-      return;
+  const handleSelectLocation = (value, location) => {
+    setForm((f) => ({ ...f, location: value || '' }));
+    if (location?.lat && location?.lng) {
+      setLocationCoords({ lat: location.lat, lng: location.lng });
+    } else {
+      setLocationCoords(null);
     }
-    try {
-      const data = await api.getAffaires({ search: q, limit: 8 });
-      setAffaireSuggestions(Array.isArray(data) ? data : data.affaires || []);
-      setShowSuggestions(true);
-    } catch {
-      setAffaireSuggestions([]);
-    }
-  }, []);
-
-  const handleAffaireInput = (value) => {
-    setAffaireSearch(value);
-    setForm((f) => ({ ...f, affaireId: value }));
-    searchAffaires(value);
   };
 
-  const handleSelectAffaire = (aff) => {
-    const id = aff.affaireNumber || aff.id || '';
-    setAffaireSearch(id);
+  const handleSelectAffaire = (value, aff) => {
+    if (!aff) {
+      setForm((f) => ({ ...f, affaireId: '' }));
+      return;
+    }
+    const id =
+      aff.affaireNumber || aff.numeroAffaire || aff.numero_affaire || aff.id || value || '';
     setForm((f) => ({
       ...f,
       affaireId: id,
-      client: aff.client || aff.clientName || f.client,
+      client: aff.client || aff.clientName || aff.nom || f.client,
       location: aff.location || aff.lieu || f.location,
     }));
-    setShowSuggestions(false);
   };
 
   const updateField = (field, value) => {
@@ -259,40 +269,23 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
 
           {/* Affaire + Client */}
           <div className="form-row">
-            <div ref={suggRef} className="form-group affaire-autocomplete">
-              <FormField
-                label={
-                  <>
-                    <Briefcase size={12} /> Affaire
-                  </>
-                }
-              >
-                <Input
-                  type="text"
-                  value={affaireSearch}
-                  onChange={(e) => handleAffaireInput(e.target.value)}
-                  placeholder="AF32844..."
-                  onFocus={() => affaireSuggestions.length > 0 && setShowSuggestions(true)}
-                />
-                {showSuggestions && affaireSuggestions.length > 0 && (
-                  <div className="affaire-suggestions">
-                    {affaireSuggestions.map((aff) => (
-                      <div
-                        key={aff.id || aff.affaireNumber}
-                        className="affaire-suggestion"
-                        onClick={() => handleSelectAffaire(aff)}
-                      >
-                        <span className="affaire-id">{aff.affaireNumber || aff.id}</span>
-                        <span className="affaire-name">
-                          {aff.client || aff.clientName || ''}{' '}
-                          {aff.lieu || aff.location ? `— ${aff.lieu || aff.location}` : ''}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </FormField>
-            </div>
+            <FormField
+              className="form-group"
+              label={
+                <>
+                  <Briefcase size={12} /> Affaire
+                </>
+              }
+            >
+              <AffaireSelect
+                value={form.affaireId}
+                onChange={handleSelectAffaire}
+                affaires={affaires}
+                loading={affairesLoading}
+                error={affairesError}
+                placeholder="Sélectionner une affaire…"
+              />
+            </FormField>
             <FormField
               className="form-group"
               label={
@@ -375,18 +368,15 @@ function DynamicDisplayDialog({ event, defaultDate, defaultAffaireId, onSave, on
               className="u-dyn-gap"
               style={{ display: 'flex', '--u-gap': '6px', alignItems: 'center' }}
             >
-              <AddressAutocomplete
+              <LocationSelect
+                aria-label="Lieu"
                 value={form.location}
-                onChange={(v) => updateField('location', v)}
+                onChange={handleSelectLocation}
+                locations={locations}
+                loading={locationsLoading}
+                error={locationsError}
                 placeholder="Dépôt Locmat, salle des fêtes..."
-                onPlaceSelect={(place) => {
-                  if (place?.geometry?.location) {
-                    setLocationCoords({
-                      lat: place.geometry.location.lat(),
-                      lng: place.geometry.location.lng(),
-                    });
-                  }
-                }}
+                valueKey="address"
               />
               {(locationCoords || form.location) && (
                 <a

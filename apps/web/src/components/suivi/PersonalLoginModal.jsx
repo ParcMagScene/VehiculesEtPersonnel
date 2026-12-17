@@ -9,14 +9,22 @@ import './PersonalLoginModal.css';
 import { Eye, EyeOff, Lock, LogIn } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button, Dialog, Input, Select } from '@/design-system';
+import {
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  PersonnelSelect,
+} from '@/design-system';
 
 import { usePersonalAuth } from '../../contexts/PersonalAuthContext.jsx';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
 
 function PersonalLoginModal({ personnel = [], isOpen, onClose }) {
   const { authenticatePersonal, authError, authLoading, clearError } = usePersonalAuth();
-  const { getFavoriteDisplayName, getPersonName, sortPersonsByFavorites } = usePersonnelFavorites();
+  const { getPersonName } = usePersonnelFavorites();
 
   const [selectedPersonId, setSelectedPersonId] = useState('');
   const [pin, setPin] = useState('');
@@ -61,158 +69,151 @@ function PersonalLoginModal({ personnel = [], isOpen, onClose }) {
     selectedPersonId &&
     ((authMode === 'pin' && pin.length === 4) || (authMode === 'password' && password.length > 0));
 
-  const sortedPersonnel = useMemo(
-    () => sortPersonsByFavorites(personnel || []),
-    [personnel, sortPersonsByFavorites],
-  );
-
   const selectedPersonName = useMemo(() => {
     const person = personnel.find((p) => p.id === Number(selectedPersonId));
     return person ? getPersonName(person) : '';
   }, [personnel, selectedPersonId, getPersonName]);
 
   return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      size="sm"
-      title="Accès Personnel — Planning et Suivi"
-      description="Entrez votre PIN (4 chiffres) ou mot de passe pour accéder à vos données."
-      showClose={true}
-    >
-      <div className="personal-login-modal">
-        {/* Sélection du personnel */}
-        <div className="form-field">
-          <label htmlFor="personnel-select" className="form-label">
-            Personnel
-          </label>
-          <Select
-            id="personnel-select"
-            value={selectedPersonId}
-            onChange={(e) => {
-              setSelectedPersonId(e.target.value);
-              clearError();
-            }}
-            disabled={authLoading}
-            className="personnel-select"
-          >
-            <option value="">— Sélectionnez un personnel —</option>
-            {sortedPersonnel.map((p) => (
-              <option key={p.id} value={p.id}>
-                {getFavoriteDisplayName(p)}
-              </option>
-            ))}
-          </Select>
-        </div>
+    <Modal open={isOpen} onClose={onClose} size="sm">
+      <ModalHeader icon={<Lock size={18} />} onClose={onClose}>
+        Accès Personnel — Planning et Suivi
+      </ModalHeader>
+      <ModalBody>
+        <div className="personal-login-modal">
+          <p className="personal-login-description">
+            Entrez votre PIN (4 chiffres) ou mot de passe pour accéder à vos données.
+          </p>
 
-        {selectedPersonName && (
-          <div className="selected-person-info">
-            <strong>{selectedPersonName}</strong>
-          </div>
-        )}
-
-        {/* Onglets PIN/Mot de passe */}
-        <div className="auth-mode-tabs">
-          <Button
-            type="button"
-            className={`auth-tab ${authMode === 'pin' ? 'active' : ''}`}
-            onClick={() => handleAuthModeChange('pin')}
-            disabled={authLoading}
-          >
-            Code PIN
-          </Button>
-          <Button
-            type="button"
-            className={`auth-tab ${authMode === 'password' ? 'active' : ''}`}
-            onClick={() => handleAuthModeChange('password')}
-            disabled={authLoading}
-          >
-            Mot de passe
-          </Button>
-        </div>
-
-        {/* Champ PIN */}
-        {authMode === 'pin' && (
+          {/* Sélection du personnel */}
           <div className="form-field">
-            <label htmlFor="pin-input" className="form-label">
-              Code PIN (4 chiffres)
+            <label id="personal-login-personnel-label" className="form-label">
+              Personnel
             </label>
-            <Input
-              id="pin-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="0000"
-              maxLength="4"
-              value={pin}
-              onChange={(e) => {
-                const val = e.target.value.replace(/[^\d]/g, '');
-                setPin(val);
-                if (authError) clearError();
+            <PersonnelSelect
+              id="personnel-select"
+              aria-labelledby="personal-login-personnel-label"
+              value={selectedPersonId}
+              onChange={(val) => {
+                setSelectedPersonId(val || '');
+                clearError();
               }}
+              persons={personnel}
+              placeholder="— Sélectionnez un personnel —"
               disabled={authLoading}
-              className="pin-input"
+              allowClear={false}
             />
           </div>
-        )}
 
-        {/* Champ Mot de passe */}
-        {authMode === 'password' && (
-          <div className="form-field">
-            <label htmlFor="password-input" className="form-label">
+          {selectedPersonName && (
+            <div className="selected-person-info">
+              <strong>{selectedPersonName}</strong>
+            </div>
+          )}
+
+          {/* Onglets PIN/Mot de passe */}
+          <div className="auth-mode-tabs">
+            <Button
+              type="button"
+              className={`auth-tab ${authMode === 'pin' ? 'active' : ''}`}
+              onClick={() => handleAuthModeChange('pin')}
+              disabled={authLoading}
+            >
+              Code PIN
+            </Button>
+            <Button
+              type="button"
+              className={`auth-tab ${authMode === 'password' ? 'active' : ''}`}
+              onClick={() => handleAuthModeChange('password')}
+              disabled={authLoading}
+            >
               Mot de passe
-            </label>
-            <div className="password-input-wrapper">
+            </Button>
+          </div>
+
+          {/* Champ PIN */}
+          {authMode === 'pin' && (
+            <div className="form-field">
+              <label htmlFor="pin-input" className="form-label">
+                Code PIN (4 chiffres)
+              </label>
               <Input
-                id="password-input"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Entrez votre mot de passe"
-                value={password}
+                id="pin-input"
+                size="md"
+                type="text"
+                inputMode="numeric"
+                placeholder="0000"
+                maxLength="4"
+                value={pin}
                 onChange={(e) => {
-                  setPassword(e.target.value);
+                  const val = e.target.value.replace(/[^\d]/g, '');
+                  setPin(val);
                   if (authError) clearError();
                 }}
                 disabled={authLoading}
-                className="password-input"
+                className="pin-input"
               />
-              <Button
-                type="button"
-                className="toggle-password-btn"
-                onClick={() => setShowPassword(!showPassword)}
-                disabled={authLoading}
-                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </Button>
             </div>
+          )}
+
+          {/* Champ Mot de passe */}
+          {authMode === 'password' && (
+            <div className="form-field">
+              <label htmlFor="password-input" className="form-label">
+                Mot de passe
+              </label>
+              <div className="password-input-wrapper">
+                <Input
+                  id="password-input"
+                  size="md"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Entrez votre mot de passe"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (authError) clearError();
+                  }}
+                  disabled={authLoading}
+                  className="password-input"
+                />
+                <Button
+                  type="button"
+                  className="toggle-password-btn"
+                  onClick={() => setShowPassword(!showPassword)}
+                  disabled={authLoading}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Message d'erreur */}
+          {authError && <div className="error-message">{authError}</div>}
+
+          {/* Info d'aide */}
+          <div className="modal-info">
+            <Lock size={14} />
+            <span>Vos données personnelles sont protégées et filtrées.</span>
           </div>
-        )}
-
-        {/* Message d'erreur */}
-        {authError && <div className="error-message">{authError}</div>}
-
-        {/* Boutons d'action */}
-        <div className="modal-actions">
-          <Button variant="ghost" onClick={onClose} disabled={authLoading}>
-            Annuler
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleLogin}
-            disabled={!isFormValid || authLoading}
-            isLoading={authLoading}
-          >
-            <LogIn size={16} />
-            Accéder
-          </Button>
         </div>
-
-        {/* Info d'aide */}
-        <div className="modal-info">
-          <Lock size={14} />
-          <span>Vos données personnelles sont protégées et filtrées.</span>
-        </div>
-      </div>
-    </Dialog>
+      </ModalBody>
+      <ModalFooter align="end">
+        <Button variant="ghost" onClick={onClose} disabled={authLoading}>
+          Annuler
+        </Button>
+        <Button
+          variant="primary"
+          onClick={handleLogin}
+          disabled={!isFormValid || authLoading}
+          loading={authLoading}
+        >
+          <LogIn size={16} />
+          Accéder
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }
 

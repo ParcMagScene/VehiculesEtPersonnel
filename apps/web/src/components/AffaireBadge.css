@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   font-family: var(--font-mono);
   letter-spacing: 0.02em;
@@ -23,7 +23,7 @@
 }
 
 .affaire-badge-unified.sm {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   padding: 0 var(--space-1);
   border-radius: var(--radius-xs);
   gap: 2px;

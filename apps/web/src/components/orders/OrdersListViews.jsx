@@ -543,7 +543,7 @@ export const MyLinkedOrdersList = React.memo(({ orders, loading }) => {
                 }}
               />
             </div>
-            <div className="u-text-muted u-text-right u-mt-1" style={{ fontSize: '0.7rem' }}>
+            <div className="u-text-muted u-text-right u-mt-1" style={{ fontSize: '0.75rem' }}>
               {completion}% réceptionné
             </div>
           </div>
@@ -671,7 +671,7 @@ export const MaterialRequestsList = React.memo(
                           className="u-dyn-color"
                           style={{
                             marginLeft: 6,
-                            fontSize: '0.7rem',
+                            fontSize: '0.75rem',
                             '--u-color': 'var(--theme-text-muted)',
                           }}
                         >
@@ -680,7 +680,7 @@ export const MaterialRequestsList = React.memo(
                       )}
                     </div>
                     {req.ref_code && (
-                      <div className="u-text-muted" style={{ fontSize: '0.7rem' }}>
+                      <div className="u-text-muted" style={{ fontSize: '0.75rem' }}>
                         Réf: {req.ref_code}
                       </div>
                     )}
@@ -726,7 +726,7 @@ export const MaterialRequestsList = React.memo(
                     className="u-dyn-color"
                     style={{
                       marginTop: '0.4rem',
-                      fontSize: '0.72rem',
+                      fontSize: '0.75rem',
                       '--u-color': 'var(--theme-text-muted)',
                       fontStyle: 'italic',
                     }}
@@ -738,7 +738,7 @@ export const MaterialRequestsList = React.memo(
                 {req.notes && (
                   <div
                     className="u-text-muted"
-                    style={{ marginTop: '0.3rem', fontSize: '0.7rem', fontStyle: 'italic' }}
+                    style={{ marginTop: '0.3rem', fontSize: '0.75rem', fontStyle: 'italic' }}
                   >
                     {req.notes}
                   </div>

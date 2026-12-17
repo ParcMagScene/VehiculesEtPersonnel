@@ -4,7 +4,7 @@
   flex-direction: column;
   height: 100%;
   background: var(--theme-bg-page);
-  animation: moduleTransition 0.25s ease both;
+  animation: module-transition 0.25s ease both;
   overflow: hidden;
 }
 
@@ -52,7 +52,7 @@
 
 .eq-stats-row {
   display: flex;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   flex-wrap: wrap;
   align-items: center;
   margin-left: auto;
@@ -165,7 +165,7 @@
   transform: translate(30%, -30%);
   background: var(--theme-danger);
   color: var(--theme-text-on-accent);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   width: var(--space-4);
   height: var(--space-4);
@@ -715,14 +715,14 @@
   gap: var(--space-1);
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-md-lg);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
 .eq-zone-code {
   opacity: 0.8;
   font-weight: 400;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
 }
 .eq-zone-filter {
   max-width: 160px;
@@ -1233,7 +1233,7 @@
 .eq-btn-sm {
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   padding: var(--space-1) var(--space-2);
   border: var(--space-px) solid var(--theme-border);
   border-radius: var(--radius-xs);
@@ -1474,6 +1474,7 @@
   width: 95%;
   max-width: 600px;
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: var(--shadow-modal);
@@ -1684,7 +1685,7 @@
   padding: var(--space-px) 5px;
   border-radius: var(--space-0-5) var(--space-0-5) var(--space-0-5);
   font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .sav-search-separator {
   display: flex;
@@ -2239,7 +2240,7 @@
 
 .eq-cat-badge-sub,
 .eq-cat-badge-leaf {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 500;
   padding: var(--space-0-5) 7px;
   border-radius: var(--radius-md);
@@ -2732,6 +2733,7 @@
   width: 90vw;
   max-width: 900px;
   max-height: calc(85vh - 70px);
+  max-height: calc(85dvh - 70px);
   background: var(--theme-bg-page);
   border-radius: var(--radius-xl);
   box-shadow: 0 20px 60px var(--shadow-xl);
@@ -2880,6 +2882,7 @@
   .eq-dialog {
     width: 95vw;
     max-height: calc(90vh - 70px);
+    max-height: calc(90dvh - 70px);
   }
 }
 
@@ -2961,7 +2964,7 @@
 
 .eq-table-list-icons {
   display: flex;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   flex-shrink: 0;
 }
 
@@ -3417,7 +3420,7 @@
 .eq-media-card-link {
   display: flex;
   align-items: center;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   font-size: var(--font-2xs);
   color: var(--theme-success-alt);
   font-weight: 500;
@@ -3464,7 +3467,7 @@
   top: var(--space-1);
   right: var(--space-1);
   display: flex;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -3621,7 +3624,9 @@
   width: 95vw;
   max-width: 95vw;
   height: 90vh;
+  height: 90dvh;
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 25px 80px var(--theme-overlay-dark);
@@ -3763,13 +3768,13 @@
 /* Media: rename row */
 .eq-media-rename-row {
   display: flex;
-  gap: var(--space-0-5) var(--space-0-5) var(--space-0-5);
+  gap: var(--space-0-5);
   width: 100%;
 }
 
 .eq-media-rename-input {
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
   padding: var(--space-0-5) var(--space-1);
   border-radius: var(--space-1);
   border: var(--space-px) solid var(--theme-border-medium);
@@ -3821,7 +3826,7 @@
 }
 
 .eq-media-link-cancel {
-  font-size: 9px;
+  font-size: 12px;
   padding: var(--space-px) 6px;
   margin-top: var(--space-0-5);
   border-radius: var(--space-0-5) var(--space-0-5) var(--space-0-5);
@@ -3894,7 +3899,7 @@ tr.eq-sav-row-clickable {
 }
 
 .eq-sav-selected-serial {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-accent);
   font-weight: 500;
 }
@@ -3985,7 +3990,7 @@ tr.eq-sav-row-clickable {
 }
 
 .eq-sav-dropdown-ref {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -3993,7 +3998,7 @@ tr.eq-sav-row-clickable {
 }
 
 .eq-sav-dropdown-serial {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-accent);
   font-weight: 500;
   white-space: nowrap;
@@ -4036,7 +4041,7 @@ tr.eq-sav-row-clickable {
 }
 
 .eq-detail-empty-more {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* Mobile SAV bottom-sheet (override ModalLayout panel) */
@@ -4048,6 +4053,7 @@ tr.eq-sav-row-clickable {
   position: fixed;
   inset: auto 0 0;
   max-height: 92vh;
+  max-height: 92dvh;
   display: flex;
   flex-direction: column;
   transform: none;

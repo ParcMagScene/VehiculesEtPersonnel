@@ -250,7 +250,7 @@ const HeaderActions = ({
                   '--u-color': 'white',
                   width: '20px',
                   height: '20px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   '--u-border': '2px solid white',
                   boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
                 }}

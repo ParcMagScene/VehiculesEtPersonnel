@@ -5,7 +5,7 @@ import React from 'react';
 import { Button, Checkbox, Tooltip } from '@/design-system';
 
 import { STATUS } from '../../constants';
-import { formatRolledBadgeDate } from '../../utils/formatUtils';
+import { formatDateSimple, formatRolledBadgeDate } from '../../utils/formatUtils';
 import { normalizeTaskTitle } from '../../utils/normalizeTaskTitle';
 import AffaireBadge from '../AffaireBadge';
 import { EVENT_TYPES, extractAffaireNum, normalizeSection, SECTIONS } from './planningConstants';
@@ -60,6 +60,11 @@ export const PlanningTaskRow = React.memo(
     );
     const rolledFrom = task.rolledFromDate || task.rolled_from_date || rolledFromMatch?.[1] || '';
     const rolledFromDisplay = formatRolledBadgeDate(rolledFrom);
+    const rolledFromShort = rolledFrom
+      ? rolledFrom instanceof Date
+        ? rolledFrom.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })
+        : formatDateSimple(rolledFrom, '').slice(0, 5)
+      : '';
     const affaireNum =
       task.affaireNum ||
       task.affaire_num ||
@@ -368,7 +373,7 @@ export const PlanningTaskRow = React.memo(
                     rolledFromDisplay ? `Tâche reportée du ${rolledFromDisplay}` : 'Tâche reportée'
                   }
                 >
-                  Reportée{rolledFromDisplay ? ` du ${rolledFromDisplay}` : ''}
+                  Reportée{rolledFromShort ? ` du ${rolledFromShort}` : ''}
                 </span>
               )}
               {isGoogle && (

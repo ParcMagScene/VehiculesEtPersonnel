@@ -264,8 +264,9 @@
   --radius-full: 9999px;
 
   /* ─── [AUDIT] Typography Scale ─── */
-  --font-2xs: 0.65rem;
-  --font-xs: 0.72rem;
+  /* Plancher lisible : aucune taille de texte sous 12px (0.75rem). */
+  --font-2xs: 0.75rem;
+  --font-xs: 0.75rem;
   --font-sm: 0.8rem;
   --font-base: 0.875rem;
   --font-md: 1rem;
@@ -292,6 +293,7 @@
   --z-popover: 3000;
   --z-toast: 5000;
   --z-header-menu: 8000;
+  --z-modal-root: 9000;
   --z-tooltip: 9999;
   --z-critical-alert: 10000;
 
@@ -709,6 +711,7 @@
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-modal);
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   animation: theme-modal-slide-up 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -1147,7 +1150,7 @@
 }
 
 /* Entrée des modules (référencée par Orders/EquipmentPanel). */
-@keyframes moduleTransition {
+@keyframes module-transition {
   from {
     opacity: 0;
     transform: translate3d(0, 4px, 0);

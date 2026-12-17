@@ -113,6 +113,7 @@
 .imports-hub-folder-list {
   list-style: none;
   max-height: min(60vh, 32rem);
+  max-height: min(60dvh, 32rem);
   overflow: auto;
   margin: 0;
   padding: 0;

@@ -21,6 +21,7 @@
   width: 90%;
   max-width: 720px;
   max-height: 85vh;
+  max-height: 85dvh;
   display: flex;
   flex-direction: column;
   box-shadow: var(--shadow-modal);
@@ -239,7 +240,7 @@
 .help-kbd {
   display: inline-block;
   padding: 2px 7px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-family: var(--font-mono);
   background: var(--theme-border);
   color: var(--theme-text-subtle);
@@ -250,7 +251,7 @@
 }
 
 .help-kbd-sep {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   margin: 0 1px;
 }
@@ -377,6 +378,7 @@
   .help-modal {
     width: 95%;
     max-height: 90vh;
+    max-height: 90dvh;
     border-radius: var(--radius-lg);
   }
   .help-body {

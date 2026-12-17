@@ -253,6 +253,7 @@
   width: 90%;
   max-width: 700px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -764,7 +765,7 @@
 }
 
 .person-type-badge.mini {
-  font-size: 9px;
+  font-size: 12px;
   padding: 1px 6px;
 }
 
@@ -1313,7 +1314,7 @@
 
 /* Cellule AM/PM — sous-ligne dense, fond subtil */
 .pp-header-cell.period-cell {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   padding: 0.15rem 0.25rem;
   font-weight: 600;
   background: var(--theme-purple-bg);
@@ -1366,7 +1367,7 @@
 }
 
 .pp-day-number {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   opacity: 0.9;
 }
 
@@ -1505,7 +1506,7 @@
   max-width: 100%;
   padding: 0;
   border-radius: var(--radius-xs);
-  font-size: 0.5rem;
+  font-size: 0.75rem;
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: 0;
@@ -1572,7 +1573,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.3px;
   text-transform: uppercase;
@@ -1611,7 +1612,7 @@
 }
 
 .pp-task-chip-title {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--theme-text);
   white-space: nowrap;
@@ -1712,7 +1713,7 @@
 }
 
 .pp-assignment-position {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--theme-text-secondary);
   white-space: nowrap;

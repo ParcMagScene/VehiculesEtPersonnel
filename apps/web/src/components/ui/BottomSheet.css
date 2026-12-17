@@ -23,6 +23,7 @@
   right: 0;
   bottom: 0;
   max-height: 90vh;
+  max-height: 90dvh;
   background: var(--theme-bg-card);
   border-radius: var(--radius-xl, 16px) var(--radius-xl, 16px) 0 0;
   box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.15);

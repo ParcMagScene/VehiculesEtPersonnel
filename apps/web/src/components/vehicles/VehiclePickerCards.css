@@ -89,7 +89,7 @@
 }
 
 .vehicle-picker-type {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   background: var(--theme-bg-tertiary);
   padding: 0.1rem 0.4rem;

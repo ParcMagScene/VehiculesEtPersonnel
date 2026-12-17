@@ -23,6 +23,7 @@
   display: flex;
   flex-direction: column;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: hidden;
   animation: ui-modal-slide-up var(--panel-duration, 220ms)
     var(--panel-ease, cubic-bezier(0.22, 1, 0.36, 1));
@@ -43,6 +44,7 @@
 .ui-modal--full {
   width: 96vw;
   height: 90vh;
+  height: 90dvh;
 }
 
 /* ── Header ── */

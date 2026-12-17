@@ -8,6 +8,7 @@
   max-width: 600px;
   width: 90%;
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -386,6 +387,7 @@
   .vehicle-maintenance-modal {
     width: 95%;
     max-height: 95vh;
+    max-height: 95dvh;
     border-radius: var(--radius-lg);
   }
 

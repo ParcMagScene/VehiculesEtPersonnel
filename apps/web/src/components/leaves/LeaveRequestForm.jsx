@@ -30,6 +30,7 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
+  PersonnelSelect,
   Select,
   Textarea,
 } from '@/design-system';
@@ -162,7 +163,7 @@ const LeaveRequestForm = ({
   onClose,
   onCreated,
 }) => {
-  const { getFavoriteDisplayName, sortPersonsByFavorites } = usePersonnelFavorites();
+  const { sortPersonsByFavorites } = usePersonnelFavorites();
   const resolvedPerson =
     person ||
     persons.find((p) => String(p.id) === String(currentUser?.personId || currentUser?.person_id)) ||
@@ -505,24 +506,19 @@ const LeaveRequestForm = ({
 
             {/* Sélection du salarié */}
             <div className="lrf-field">
-              <label className="lrf-label">
+              <label id="lrf-employee-label" className="lrf-label">
                 <User size={14} />
                 Salarié
               </label>
               {isAdmin ? (
-                <Select
+                <PersonnelSelect
+                  aria-labelledby="lrf-employee-label"
                   value={selectedPersonId}
-                  onChange={(e) => setSelectedPersonId(e.target.value)}
-                  className="lrf-select"
-                  required
-                >
-                  <option value="">— Sélectionner —</option>
-                  {sortedPersons.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {getFavoriteDisplayName(p)}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(val) => setSelectedPersonId(val || '')}
+                  persons={sortedPersons}
+                  placeholder="— Sélectionner —"
+                  allowClear={false}
+                />
               ) : (
                 <div className="lrf-person-display">
                   {resolvedPerson

@@ -237,7 +237,7 @@
   flex: 1;
 }
 .mailing-contact-type {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 1px 6px;
   border-radius: var(--radius-md-lg);
   text-transform: uppercase;
@@ -402,6 +402,7 @@
   width: 90%;
   max-width: 640px;
   max-height: 80vh;
+  max-height: 80dvh;
   overflow: hidden;
   box-shadow: 0 16px 40px var(--shadow-xl);
 }
@@ -471,7 +472,7 @@
 .mailing-tpl-cat {
   display: inline-block;
   margin-top: var(--space-1);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 2px var(--space-2);
   border-radius: var(--radius-md-lg);
   font-weight: 600;

@@ -8,6 +8,7 @@ import api from '../utils/api';
 vi.mock('../utils/api', () => ({
   default: {
     getAffaires: vi.fn(),
+    getLocations: vi.fn(),
     createTasksBatch: vi.fn(),
     createDisplayEventsBatch: vi.fn(),
     deleteTasksBySource: vi.fn(),

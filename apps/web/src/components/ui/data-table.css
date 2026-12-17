@@ -57,7 +57,7 @@ table.app-data-table thead th.app-sortable:hover {
 }
 table.app-data-table thead th .sort-arrow,
 table.app-data-table thead th .app-sort-indicator {
-  font-size: 9px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.75);
   margin-left: 3px;
   line-height: 1;
@@ -187,7 +187,7 @@ table.app-data-table tbody td .ui-status-badge {
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px; /* pill */
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
@@ -201,7 +201,7 @@ table.app-data-table tbody td .ref-small,
 table.app-data-table tbody td .affaire-small,
 table.app-data-table tbody td .order-link-small {
   display: inline-block;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--theme-text-muted);
   margin-left: 6px;

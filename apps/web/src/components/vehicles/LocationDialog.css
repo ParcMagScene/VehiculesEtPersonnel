@@ -19,6 +19,7 @@
   position: relative;
   z-index: var(--z-base);
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 20px 60px var(--shadow-xl);
@@ -590,6 +591,7 @@
 
   .location-dialog {
     max-height: 95vh;
+    max-height: 95dvh;
     border-radius: var(--radius-lg);
   }
 

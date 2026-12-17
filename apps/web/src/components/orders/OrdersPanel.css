@@ -5,7 +5,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  animation: moduleTransition 0.25s ease both;
+  animation: module-transition 0.25s ease both;
   background: var(--theme-bg-page);
 }
 
@@ -122,6 +122,7 @@
   width: 90vw;
   max-width: 900px;
   max-height: 90vh;
+  max-height: 90dvh;
   background: var(--theme-bg-card);
   border-radius: var(--radius-lg);
   overflow-y: auto;
@@ -643,6 +644,7 @@
   border-radius: var(--radius-xl);
   width: 100%;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1052,6 +1054,7 @@
   .quote-form-modal .modal-content {
     margin: 0.5rem;
     max-height: 95vh;
+    max-height: 95dvh;
   }
   .items-totals {
     flex-direction: column;
@@ -1073,7 +1076,7 @@
   color: var(--theme-text-on-accent);
   border-radius: var(--radius-md-lg);
   padding: 0 6px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   min-width: 18px;
   text-align: center;
@@ -1094,7 +1097,7 @@
 }
 .requests-table .order-link-small {
   display: inline-block;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   margin-left: 6px;
   color: var(--theme-info);
 }
@@ -1208,7 +1211,7 @@
   gap: var(--space-2);
 }
 .approve-request-option__status {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   padding: 2px 6px;
   border-radius: 4px;
@@ -1338,6 +1341,7 @@
   width: 92vw;
   max-width: 1100px;
   height: 82vh;
+  height: 82dvh;
   max-height: 820px;
   display: flex;
   flex-direction: column;
@@ -1577,6 +1581,7 @@
   .catalog-picker-modal {
     width: 98vw;
     height: 92vh;
+    height: 92dvh;
     border-radius: var(--radius-md-lg);
   }
   .catalog-picker-filter-row {
@@ -1646,7 +1651,7 @@
   justify-content: space-between;
 }
 .click-hint {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   font-style: italic;
 }
@@ -1883,6 +1888,7 @@
   width: 90vw;
   max-width: 950px;
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   background: var(--theme-bg-card);
@@ -2210,6 +2216,7 @@
   .supplier-detail-modal {
     width: 98vw;
     max-height: 95vh;
+    max-height: 95dvh;
   }
   .workflow-steps {
     gap: 2px;
@@ -2219,10 +2226,10 @@
     padding: var(--space-1) 6px;
   }
   .workflow-step span {
-    font-size: 0.65rem;
+    font-size: 0.75rem;
   }
   .workflow-arrow {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
 }
 

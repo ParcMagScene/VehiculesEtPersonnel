@@ -92,8 +92,12 @@ const CalendarHeaders = ({
                 title={view === 'month' ? 'Cliquer pour voir la semaine' : undefined}
               >
                 <div>
-                  <div className="day-name">{format(day, 'EEEE', { locale: fr })}</div>
-                  <div className="day-number">{format(day, 'd MMM', { locale: fr })}</div>
+                  <div className="day-name">
+                    {format(day, view === 'month' ? 'EEE' : 'EEEE', { locale: fr })}
+                  </div>
+                  <div className="day-number">
+                    {format(day, view === 'month' ? 'd' : 'd MMM', { locale: fr })}
+                  </div>
                 </div>
               </div>
             ))}

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { apiMock, toastMock } = vi.hoisted(() => ({
   apiMock: {
     getAffaires: vi.fn(),
+    getLocations: vi.fn(),
     getAssociationDuplicates: vi.fn(),
     associateTasksAffaire: vi.fn(),
   },
@@ -33,6 +34,10 @@ vi.mock('@/design-system', () => ({
 
 vi.mock('lucide-react', () => ({
   Briefcase: () => <span />,
+  Check: () => <span />,
+  ChevronDown: () => <span />,
+  MapPin: () => <span />,
+  Plus: () => <span />,
   Search: () => <span />,
   X: () => <span />,
 }));
@@ -94,8 +99,8 @@ describe('AssociateAffaireModal — tâches ignorées', () => {
       />,
     );
 
-    await user.click(screen.getByPlaceholderText('Rechercher une affaire…'));
-    await user.click(await screen.findByRole('button', { name: /AF90001/ }));
+    await user.click(screen.getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: /AF90001/ }));
     await waitFor(() => expect(apiMock.getAssociationDuplicates).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Associer (3)' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Associer (3)' }));
@@ -151,8 +156,8 @@ describe('AssociateAffaireModal — tâches ignorées', () => {
       />,
     );
 
-    await user.click(screen.getByPlaceholderText('Rechercher une affaire…'));
-    await user.click(await screen.findByRole('button', { name: /AF90001/ }));
+    await user.click(screen.getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: /AF90001/ }));
 
     expect(screen.getByText('Aperçu avant validation')).toBeInTheDocument();
     expect(screen.getByText('12 rue du Test, 75000 Paris')).toBeInTheDocument();
@@ -165,10 +170,18 @@ describe('AssociateAffaireModal — tâches ignorées', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Associer (2)' })).toBeEnabled());
 
     await user.click(screen.getByRole('radio', { name: 'Choisir un autre lieu' }));
-    const locationInput = screen.getByLabelText('Autre lieu');
-    expect(locationInput).toHaveValue('12 rue du Test, 75000 Paris');
-    await user.clear(locationInput);
-    await user.type(locationInput, 'Nouveau lieu');
+    const locationSelect = screen.getByRole('combobox', { name: 'Autre lieu' });
+    expect(locationSelect).toHaveTextContent('12 rue du Test, 75000 Paris');
+    await user.click(locationSelect);
+    const locationSearch = await screen.findByRole('searchbox', {
+      name: /Rechercher un lieu/i,
+    });
+    await user.type(locationSearch, 'Nouveau lieu');
+    await user.click(
+      await screen.findByRole('option', {
+        name: /Utiliser « Nouveau lieu » comme adresse libre/,
+      }),
+    );
     expect(screen.getAllByText(/Lieu : Nouveau lieu/)).toHaveLength(2);
 
     await user.click(screen.getByRole('button', { name: 'Associer (2)' }));
@@ -233,8 +246,8 @@ describe('AssociateAffaireModal — tâches ignorées', () => {
       />,
     );
 
-    await user.click(screen.getByPlaceholderText('Rechercher une affaire…'));
-    await user.click(await screen.findByRole('button', { name: /AF90001/ }));
+    await user.click(screen.getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: /AF90001/ }));
 
     expect(await screen.findByText('Doublons détectés (1)')).toBeInTheDocument();
     expect(screen.getByText(/Existe déjà : Tâche existante/)).toBeInTheDocument();
@@ -312,8 +325,8 @@ describe('AssociateAffaireModal — tâches ignorées', () => {
       />,
     );
 
-    await user.click(screen.getByPlaceholderText('Rechercher une affaire…'));
-    await user.click(await screen.findByRole('button', { name: /AF90001/ }));
+    await user.click(screen.getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: /AF90001/ }));
 
     expect(await screen.findByText('Doublons détectés (1)')).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Fusionner les doublons' }));

@@ -58,11 +58,14 @@ import './ListItem.css';
 import './data-table.css';
 
 export { default as Accordion } from './Accordion';
+export { default as AffaireSelect } from './AffaireSelect';
 export { default as Divider } from './Divider';
 export { DropdownDivider, DropdownItem, DropdownMenu } from './DropdownMenu';
 export { default as EntityCombobox } from './EntityCombobox';
 export { default as FilterBar } from './FilterBar';
 export { default as ListItem } from './ListItem';
+export { default as LocationSelect } from './LocationSelect';
+export { default as PersonnelSelect } from './PersonnelSelect';
 export { default as SearchBar } from './SearchBar';
 export { default as SegmentedControl } from './SegmentedControl';
 export { Tab, TabList, TabPanel, Tabs } from './Tabs';

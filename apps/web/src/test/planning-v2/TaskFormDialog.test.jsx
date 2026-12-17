@@ -14,10 +14,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../utils/api', () => ({
+  getApiUrl: vi.fn(() => 'http://localhost/api'),
   default: {
     getAffaires: vi
       .fn()
       .mockResolvedValue([{ id: 12, numeroAffaire: 'AF-2026-001', client: 'Client' }]),
+    getLocations: vi.fn().mockResolvedValue([]),
     syncAffaireOperationsFromBLs: vi.fn().mockResolvedValue([
       { id: 21, name: 'Feu d’artifice', blFilename: 'BL-feu.pdf' },
       { id: 22, name: 'DJ Set', blFilename: 'BL-dj.pdf' },
@@ -70,7 +72,7 @@ describe('TaskFormDialog', () => {
     expect(screen.getByRole('button', { name: /enregistrer/i })).toBeInTheDocument();
     // Un champ pré-rempli est visible
     expect(screen.getByDisplayValue('Charger camion')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('AF-2026-001')).toBeInTheDocument();
+    expect(screen.getByText('AF-2026-001')).toBeInTheDocument();
   });
 
   it('validation locale : refuse submit sans date (HTML5 required + fallback)', async () => {
@@ -108,7 +110,8 @@ describe('TaskFormDialog', () => {
     const user = userEvent.setup();
     const { props } = renderDialog();
 
-    await user.type(screen.getByLabelText(/numéro d'affaire/i), 'AF-2026-001');
+    await user.click(screen.getByRole('combobox', { name: /numéro d'affaire/i }));
+    await user.click(await screen.findByRole('option', { name: /AF-2026-001/ }));
     await waitFor(() => expect(screen.getByLabelText(/opération/i)).toBeInTheDocument());
     await user.selectOptions(screen.getByLabelText(/opération/i), '22');
     changeDateField(/^date/i, '2026-08-01');

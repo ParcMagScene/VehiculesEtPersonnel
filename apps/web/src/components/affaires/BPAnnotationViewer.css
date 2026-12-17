@@ -242,7 +242,7 @@
 }
 
 .bp-legend-title {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -281,7 +281,7 @@
 
 .bp-legend-count {
   margin-left: auto;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary, var(--theme-text-muted));
   background: var(--theme-bg-hover, var(--theme-text-dark));
   padding: 0.1rem 0.4rem;
@@ -346,7 +346,7 @@
   right: 0.5rem;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-sm);
@@ -427,7 +427,7 @@
   .bp-zoom-label,
   .bp-page-label {
     min-width: 2.5rem;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
 
   .bp-filename {

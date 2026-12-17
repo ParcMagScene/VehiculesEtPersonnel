@@ -2,15 +2,17 @@ import './ReservationModal.css';
 
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { Link2, MapPin, Paperclip, Search, Trash2, Unlink } from 'lucide-react';
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Link2, MapPin, Paperclip, Trash2, Unlink } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import {
+  AffaireSelect,
   Button,
   Checkbox,
   DateField,
   FormField,
   Input,
+  LocationSelect,
   Modal,
   ModalBody,
   ModalFooter,
@@ -44,7 +46,7 @@ const ReservationModal = ({
   clients,
   drivers,
   persons = [],
-  locations,
+  locations = [],
   onSave,
   onDelete,
   onClose,
@@ -159,9 +161,6 @@ const ReservationModal = ({
     onClose();
   };
 
-  // Ref pour le champ lieu (autocomplétion custom sur les lieux enregistrés)
-  const locationInputRef = React.useRef(null);
-
   // Hooks pour l'autocomplétion
   const { suggestions: clientSuggestions, addToHistory: addClient } = useAutocomplete('clients');
   const { suggestions: driverSuggestions, addToHistory: addDriver } = useAutocomplete('drivers');
@@ -181,19 +180,16 @@ const ReservationModal = ({
   // État pour la liaison de trajets
   const [linkEventComboboxOpen, setLinkEventComboboxOpen] = useState(null); // eventId source ou null
 
-  // Recherche d'affaire
+  // Affaires pour le sélecteur partagé
   const [allAffaires, setAllAffaires] = useState([]);
-  const [affaireSearch, setAffaireSearch] = useState('');
-  const [affaireOpen, setAffaireOpen] = useState(false);
-  const affaireRef = useRef(null);
-
-  // Index des affaires ayant des pièces jointes
-  const [affairesWithAttachments, setAffairesWithAttachments] = useState([]);
-  const [attachmentCounts, setAttachmentCounts] = useState({});
 
   // État pour LocationDialog
   const [isLocationDialogOpen, setIsLocationDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState(null);
+
+  // Index des affaires ayant des pièces jointes
+  const [affairesWithAttachments, setAffairesWithAttachments] = useState([]);
+  const [attachmentCounts, setAttachmentCounts] = useState({});
 
   // État pour le calcul de prix de location
   const [rentalPrice, setRentalPrice] = useState(null);
@@ -211,30 +207,19 @@ const ReservationModal = ({
       .catch(() => {});
   }, []);
 
-  // Filtre de recherche affaires
-  const filteredAffaires = useMemo(() => {
-    if (!affaireSearch.trim()) return allAffaires.slice(0, 30);
-    const q = affaireSearch.toLowerCase();
-    return allAffaires
-      .filter(
-        (a) =>
-          (a.numeroAffaire || '').toLowerCase().includes(q) ||
-          (a.client || '').toLowerCase().includes(q) ||
-          (a.nom || '').toLowerCase().includes(q) ||
-          (a.titre || '').toLowerCase().includes(q),
-      )
-      .slice(0, 30);
-  }, [allAffaires, affaireSearch]);
-
   // L'affaire actuellement sélectionnée (première du tableau)
   const selectedAffaireObj = useMemo(() => {
     const num = formData.affaires[0];
-    return num ? allAffaires.find((a) => a.numeroAffaire === num) : null;
+    return num
+      ? allAffaires.find((a) => (a.numeroAffaire || a.numero_affaire) === num) || null
+      : null;
   }, [allAffaires, formData.affaires]);
 
   const fillFromAffaireIfMissing = (baseData, affaireNum) => {
     if (!affaireNum) return baseData;
-    const affaireObj = allAffaires.find((a) => a.numeroAffaire === affaireNum);
+    const affaireObj = allAffaires.find(
+      (a) => (a.numeroAffaire || a.numero_affaire) === affaireNum,
+    );
     if (!affaireObj) return baseData;
 
     const defaultClient = affaireObj.client || affaireObj.nom || '';
@@ -247,34 +232,13 @@ const ReservationModal = ({
     };
   };
 
-  // Fermer dropdown affaire au clic extérieur
-  useEffect(() => {
-    if (!affaireOpen) return;
-    const handle = (e) => {
-      if (affaireRef.current && !affaireRef.current.contains(e.target)) setAffaireOpen(false);
-    };
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, [affaireOpen]);
-
   // État pour l'adresse du siège
   const [companyAddress, setCompanyAddress] = useState('');
   const [allLocations, setAllLocations] = useState(locations);
-
-  // État pour l'autocomplétion lieu custom (sans accents)
-  const [locationSearch, setLocationSearch] = useState('');
-  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
   const [locationTypeFilter, setLocationTypeFilter] = useState('');
-  const locationDropdownRef = React.useRef(null);
-
-  const normalize = (str) =>
-    str
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
 
   // Types uniques extraits des lieux
-  const locationTypes = React.useMemo(() => {
+  const locationTypes = useMemo(() => {
     const types = new Set();
     allLocations.forEach((l) => {
       if (l.type) types.add(l.type);
@@ -298,22 +262,6 @@ const ReservationModal = ({
         skills: p.skills?.filter((s) => s.category === 'conduite').map((s) => s.name) || [],
       }));
   }, [persons]);
-
-  const filteredLocations = React.useMemo(() => {
-    let result = allLocations;
-    if (locationTypeFilter) {
-      result = result.filter((l) => l.type === locationTypeFilter);
-    }
-    if (locationSearch) {
-      const search = normalize(locationSearch);
-      result = result.filter(
-        (l) =>
-          normalize(l.name).includes(search) ||
-          (l.address && normalize(l.address).includes(search)),
-      );
-    }
-    return result;
-  }, [locationSearch, locationTypeFilter, allLocations]);
 
   // Calcul du prix de location en temps réel
   useEffect(() => {
@@ -348,22 +296,6 @@ const ReservationModal = ({
     formData.endPeriod,
     vehicles,
   ]);
-
-  // Fermer le dropdown lieu quand on clique en dehors
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (
-        locationDropdownRef.current &&
-        !locationDropdownRef.current.contains(e.target) &&
-        locationInputRef.current &&
-        !locationInputRef.current.contains(e.target)
-      ) {
-        setShowLocationDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Charger l'adresse du siège et créer la liste complète des lieux
   useEffect(() => {
@@ -862,36 +794,19 @@ const ReservationModal = ({
 
   // Handlers pour LocationDialog
   const handleOpenLocationDialog = () => {
-    // Si un lieu est déjà sélectionné, le charger pour édition
     const existingLocation = allLocations.find((l) => l.name === formData.locationName);
     setEditingLocation(existingLocation || null);
     setIsLocationDialogOpen(true);
   };
 
-  const handleLocationSave = async (locationData) => {
-    try {
-      // LocationDialog gère maintenant la sauvegarde en interne
-      // On reçoit juste l'objet sauvegarder pour mettre à jour la liste locale
-      const savedLocation = locationData;
-
-      // Mettre à jour la liste des lieux localement
-      if (editingLocation) {
-        setAllLocations((prev) => prev.map((l) => (l.id === savedLocation.id ? savedLocation : l)));
-      } else {
-        setAllLocations((prev) => [...prev, savedLocation]);
-      }
-
-      // Mettre à jour le formulaire avec le nom du lieu
-      setFormData((prev) => ({
-        ...prev,
-        locationName: savedLocation.name,
-      }));
-
-      // Ne PAS fermer le dialog - LocationDialog le gère lui-même
-    } catch (error) {
-      console.error('Erreur lors de la mise à jour locale:', error);
-      toast.error('Erreur lors de la mise à jour du lieu.');
-    }
+  const handleLocationSave = (savedLocation) => {
+    if (!savedLocation) return;
+    setAllLocations((prev) =>
+      editingLocation
+        ? prev.map((l) => (l.id === savedLocation.id ? savedLocation : l))
+        : [...prev, savedLocation],
+    );
+    setFormData((prev) => ({ ...prev, locationName: savedLocation.name }));
   };
 
   const handleLocationDialogClose = () => {
@@ -1101,104 +1016,32 @@ const ReservationModal = ({
               {!formData.isTournee && (
                 <>
                   {/* Champ Affaires : plusieurs affaires par réservation */}
-                  <FormField className="form-group" label="Affaires" htmlFor="affaireSearch">
-                    <div className="rm-affaire-field" ref={affaireRef}>
-                      {formData.affaires.length > 0 && (
-                        <div className="rm-affaires-list">
-                          {formData.affaires.map((numero, index) => {
-                            const affaireObj = allAffaires.find((a) => a.numeroAffaire === numero);
-                            return (
-                              <div className="rm-affaire-selected" key={numero}>
-                                <span className="rm-affaire-rank">{index + 1}</span>
-                                <AffaireBadge numero={numero} type={affaireObj?.type} size="sm" />
-                                <span className="rm-affaire-client">
-                                  {affaireObj?.client || ''}
-                                </span>
-                                {!isReadOnly && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    title="Retirer cette affaire"
-                                    onClick={() => {
-                                      setFormData((prev) => ({
-                                        ...prev,
-                                        affaires: prev.affaires.filter((a) => a !== numero),
-                                        operationId:
-                                          prev.affaires[0] === numero ? '' : prev.operationId,
-                                      }));
-                                    }}
-                                  >
-                                    <Unlink size={12} />
-                                  </Button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {!isReadOnly && (
-                        <div className="rm-affaire-wrap">
-                          <Search size={13} className="rm-affaire-icon" />
-                          <Input
-                            id="affaireSearch"
-                            value={affaireSearch}
-                            onChange={(e) => {
-                              setAffaireSearch(e.target.value);
-                              setAffaireOpen(true);
-                            }}
-                            onFocus={() => setAffaireOpen(true)}
-                            placeholder={
-                              formData.affaires.length > 0
-                                ? 'Ajouter une autre affaire…'
-                                : 'N° affaire, client, nom…'
-                            }
-                          />
-                          {affaireOpen && (
-                            <div className="rm-affaire-dropdown">
-                              {filteredAffaires.length === 0 ? (
-                                <div className="rm-affaire-empty">Aucune affaire trouvée</div>
-                              ) : (
-                                filteredAffaires.map((a) => (
-                                  <Button
-                                    type="button"
-                                    className="rm-affaire-option"
-                                    key={a.numeroAffaire}
-                                    disabled={formData.affaires.includes(a.numeroAffaire)}
-                                    onClick={() => {
-                                      setFormData((prev) => {
-                                        if (prev.affaires.includes(a.numeroAffaire)) return prev;
-                                        const wasEmpty = prev.affaires.length === 0;
-                                        return fillFromAffaireIfMissing(
-                                          {
-                                            ...prev,
-                                            affaires: [...prev.affaires, a.numeroAffaire],
-                                            operationId: wasEmpty ? '' : prev.operationId,
-                                          },
-                                          a.numeroAffaire,
-                                        );
-                                      });
-                                      setAffaireSearch('');
-                                      setAffaireOpen(false);
-                                    }}
-                                  >
-                                    <span className="rm-affaire-opt-num">{a.numeroAffaire}</span>
-                                    <span className="rm-affaire-opt-client">
-                                      {a.client || a.nom || ''}
-                                    </span>
-                                    {a.titre && (
-                                      <span className="rm-affaire-opt-titre">{a.titre}</span>
-                                    )}
-                                    {formData.affaires.includes(a.numeroAffaire) && (
-                                      <span className="rm-affaire-opt-linked">liée</span>
-                                    )}
-                                  </Button>
-                                ))
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                  <FormField className="form-group" label="Affaires">
+                    <AffaireSelect
+                      multiple
+                      value={formData.affaires}
+                      onChange={(nextAffaires) => {
+                        const next = Array.isArray(nextAffaires) ? nextAffaires : [];
+                        setFormData((prev) => {
+                          const added = next.find((num) => !prev.affaires.includes(num));
+                          const primaryChanged = prev.affaires[0] !== next[0];
+                          let updated = {
+                            ...prev,
+                            affaires: next,
+                            operationId: primaryChanged ? '' : prev.operationId,
+                          };
+                          if (added) updated = fillFromAffaireIfMissing(updated, added);
+                          return updated;
+                        });
+                      }}
+                      affaires={allAffaires}
+                      disabled={isReadOnly}
+                      placeholder={
+                        formData.affaires.length > 0
+                          ? 'Ajouter une autre affaire…'
+                          : 'N° affaire, client, nom…'
+                      }
+                    />
                     <small className="help-text">
                       Ajoutez plusieurs affaires pour les livrer avec le même véhicule.
                     </small>
@@ -1282,109 +1125,52 @@ const ReservationModal = ({
                     <FormField
                       className="form-group"
                       label="Lieu"
-                      htmlFor="locationName"
                       style={{ flex: 'initial', width: 'auto' }}
                     >
-                      {/* Filtre par type de lieu */}
                       {locationTypes.length > 1 && (
                         <div className="reservation-location-filter-wrap">
                           <Select
                             value={locationTypeFilter}
                             onChange={(e) => setLocationTypeFilter(e.target.value)}
-                            className="reservation-location-filter-select"
+                            aria-label="Filtrer les lieux par type"
                           >
                             <option value="">Tous les types</option>
-                            {locationTypes.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
+                            {locationTypes.map((type) => (
+                              <option key={type} value={type}>
+                                {type}
                               </option>
                             ))}
                           </Select>
                         </div>
                       )}
                       <div className="reservation-location-row">
-                        <div className="reservation-location-search-wrap">
-                          <Input
-                            ref={locationInputRef}
-                            id="locationName"
-                            type="text"
-                            name="locationName"
-                            value={showLocationDropdown ? locationSearch : formData.locationName}
-                            onChange={(e) => {
-                              setLocationSearch(e.target.value);
-                              setShowLocationDropdown(true);
-                              setFormData((prev) => ({ ...prev, locationName: e.target.value }));
-                            }}
-                            onFocus={() => {
-                              setLocationSearch(formData.locationName || '');
-                              setShowLocationDropdown(true);
-                            }}
-                            placeholder="Rechercher un lieu..."
-                            autoComplete="off"
-                            className="reservation-location-input-full"
-                          />
-                          {showLocationDropdown && filteredLocations.length > 0 && (
-                            <div
-                              ref={locationDropdownRef}
-                              className="reservation-location-dropdown"
-                            >
-                              {filteredLocations.map((location) => (
-                                <div
-                                  key={location.id}
-                                  onClick={() => {
-                                    setFormData((prev) => ({
-                                      ...prev,
-                                      locationName: location.name,
-                                    }));
-                                    setLocationSearch('');
-                                    setShowLocationDropdown(false);
-                                  }}
-                                  className="reservation-location-item"
-                                  role="button"
-                                  tabIndex={0}
-                                  onKeyDown={(event) =>
-                                    activateOnEnterOrSpace(event, () => {
-                                      setFormData((prev) => ({
-                                        ...prev,
-                                        locationName: location.name,
-                                      }));
-                                      setLocationSearch('');
-                                      setShowLocationDropdown(false);
-                                    })
-                                  }
-                                >
-                                  <div className="reservation-location-item-name">
-                                    {location.name}
-                                  </div>
-                                  {location.address && (
-                                    <div className="reservation-location-item-address">
-                                      {location.address}
-                                    </div>
-                                  )}
-                                  {location.type && (
-                                    <div className="reservation-location-item-type">
-                                      {location.type}
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          onClick={handleOpenLocationDialog}
-                          className="add-location-button reservation-add-location-btn"
-                          title="Créer ou rechercher un lieu avec Google Maps"
-                        >
-                          <MapPin size={16} />
-                          Nouveau lieu
-                        </Button>
+                        <LocationSelect
+                          value={formData.locationName}
+                          onChange={(val) =>
+                            setFormData((prev) => ({ ...prev, locationName: val || '' }))
+                          }
+                          locations={allLocations}
+                          typeFilter={locationTypeFilter}
+                          placeholder="Rechercher un lieu..."
+                          disabled={isReadOnly}
+                        />
+                        {!isReadOnly && (
+                          <Button
+                            variant="ghost"
+                            type="button"
+                            onClick={handleOpenLocationDialog}
+                            title="Créer ou rechercher un lieu avec Google Maps"
+                          >
+                            <MapPin size={16} />
+                            Nouveau lieu
+                          </Button>
+                        )}
                       </div>
                       {formData.locationName &&
                         (() => {
-                          const location = locations.find((l) => l.name === formData.locationName);
+                          const location = allLocations.find(
+                            (l) => l.name === formData.locationName,
+                          );
                           if (location && location.lat && location.lng) {
                             return (
                               <div className="location-map-preview">
@@ -1859,7 +1645,7 @@ const ReservationModal = ({
                                 )}
                                 {affairesWithAttachments.includes(event.affaire) &&
                                   attachmentCounts[event.affaire] && (
-                                    <span className="u-opacity-70" style={{ fontSize: '0.6rem' }}>
+                                    <span className="u-opacity-70" style={{ fontSize: '0.75rem' }}>
                                       {attachmentCounts[event.affaire]}
                                     </span>
                                   )}

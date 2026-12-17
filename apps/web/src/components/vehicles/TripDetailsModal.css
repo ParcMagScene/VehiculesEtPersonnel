@@ -13,6 +13,7 @@
   max-width: 1200px;
   width: 100%;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -139,7 +140,7 @@
   border-radius: 999px;
   background: var(--theme-primary);
   color: var(--theme-text-on-accent);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -508,7 +509,7 @@
   height: 1.25rem;
   border-radius: var(--radius-full);
   background: var(--glass-light);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -524,7 +525,7 @@
 }
 
 .combined-tab .tab-affaire {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 0.1rem 0.35rem;
   border-radius: var(--radius-xs);
   background: var(--accent-tint-medium);
@@ -699,7 +700,7 @@
 }
 
 .timeline-step-affaire {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 0.1rem 0.4rem;
   border-radius: var(--radius-xs);
   background: var(--theme-bg-hover);
@@ -725,13 +726,13 @@
 }
 
 .timeline-datetime {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   font-weight: 500;
 }
 
 .timeline-duration {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--btn-success-color);
   font-weight: 600;
   padding: 0.1rem 0.35rem;
@@ -761,7 +762,7 @@
 
 .timeline-hint {
   margin: 0.5rem 0 0;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   font-style: italic;
   text-align: center;
@@ -825,7 +826,7 @@
   height: 1.25rem;
   border-radius: var(--radius-full);
   background: var(--theme-border-medium);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--theme-text-gray);
 }
@@ -842,7 +843,7 @@
 }
 
 .combined-edit-tab .tab-affaire {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   padding: 0.1rem 0.35rem;
   border-radius: var(--radius-xs);
   background: var(--theme-bg-tertiary);
@@ -855,7 +856,7 @@
 }
 
 .combined-edit-tab .tab-role {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   color: var(--theme-text-muted);
   font-style: italic;
 }
@@ -887,13 +888,13 @@
   background: var(--theme-indigo);
   color: var(--theme-text-on-accent);
   border-radius: var(--radius-xs);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .editing-affaire {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 0.1rem 0.35rem;
   background: var(--theme-bg-hover);
   color: var(--theme-indigo);
@@ -902,7 +903,7 @@
 }
 
 .editing-role-tag {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   padding: 0.15rem 0.4rem;
   border-radius: var(--radius-xs);
   font-weight: 600;

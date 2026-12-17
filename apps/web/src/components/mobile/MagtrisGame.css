@@ -206,7 +206,7 @@
 
 .magtris-clock span {
   color: var(--theme-text-muted);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
@@ -281,7 +281,7 @@
   border-radius: 10px 10px 10px 3px;
   background: #fef9c3;
   color: #22303f;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   box-shadow: 0 6px 14px rgb(0 0 0 / 40%);
@@ -473,7 +473,7 @@
   border-radius: 8px;
   background: #fee2e2;
   color: #991b1b;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -711,7 +711,7 @@
   border-radius: var(--radius-sm);
   background: var(--theme-bg);
   color: var(--theme-text);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   line-height: 1.1;
   cursor: pointer;
 }
@@ -1103,7 +1103,7 @@
 
 .magtris-bilan-stat dt {
   color: var(--theme-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }

@@ -132,7 +132,7 @@
 }
 
 .depot-search-count {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--theme-warning);
   white-space: nowrap;
@@ -285,7 +285,7 @@
 }
 
 .depot-tooltip-code {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-family: var(--font-mono);
   background: var(--theme-bg-tertiary);
   color: var(--theme-text-primary);
@@ -323,7 +323,7 @@
   color: var(--theme-info);
   font-weight: 500;
   flex-shrink: 0;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .tooltip-item-name {
@@ -335,7 +335,7 @@
 
 .depot-tooltip-more {
   padding: var(--space-1) var(--space-3) 6px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--theme-text-secondary);
   font-style: italic;
 }
@@ -432,7 +432,7 @@
 .legend-count {
   font-weight: 700;
   color: var(--theme-warning);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 /* ─── Responsive ─── */
@@ -461,7 +461,7 @@
   }
 
   .legend-chip {
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     padding: 0.15rem 0.4rem;
   }
 }

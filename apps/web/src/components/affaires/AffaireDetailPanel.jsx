@@ -8,7 +8,6 @@ import {
   Calendar,
   Check,
   ChevronDown,
-  ChevronRight,
   ClipboardList,
   Clock,
   Edit3,
@@ -29,7 +28,6 @@ import {
   Trash2,
   Truck,
   Upload,
-  User,
   UserPlus,
   Users,
   Wrench,
@@ -84,6 +82,7 @@ import {
   triggerOnEnterSpace,
 } from './affaireDetailUtils';
 import AffaireGoogleEventsSection from './AffaireGoogleEventsSection';
+import AffaireReservationsSection from './AffaireReservationsSection';
 import AffaireTasksList from './AffaireTasksList';
 import TaskStepsSummary from './TaskStepsSummary';
 
@@ -1988,90 +1987,11 @@ const AffaireDetailContent = ({
       )}
 
       {/* ═══ Section 2 : Réservations liées ═══ */}
-      <section className={`detail-section${linkedReservations.length === 0 ? ' is-empty' : ''}`}>
-        <SectionHeader
-          className="detail-section-title"
-          icon={<Truck size={15} />}
-          title="Réservations liées"
-          count={linkedReservations.length}
-        />
-        {linkedReservations.length === 0 ? (
-          <p className="detail-empty">Aucune réservation liée à cette affaire</p>
-        ) : (
-          <div className="detail-list">
-            {linkedReservations.map((r) => (
-              <div
-                role="button"
-                tabIndex={0}
-                key={r.id}
-                className="detail-list-item resa-item clickable"
-                onClick={() => handleViewReservation(r)}
-                onKeyDown={(e) => triggerOnEnterSpace(e, () => handleViewReservation(r))}
-                title="Cliquer pour ouvrir la réservation"
-              >
-                <div className="resa-vehicle">
-                  <Truck size={13} />
-                  <strong
-                    className={onNavigateToEntity ? 'entity-link' : ''}
-                    onClick={(e) => {
-                      if (onNavigateToEntity && r.vehicleId) {
-                        e.stopPropagation();
-                        onNavigateToEntity('vehicle', { id: r.vehicleId });
-                      }
-                    }}
-                    title={onNavigateToEntity ? 'Voir le véhicule dans le module Parc' : undefined}
-                  >
-                    {r.vehicleName || 'Véhicule'}
-                    {onNavigateToEntity && r.vehicleId && (
-                      <ExternalLink size={10} className="entity-link-icon" />
-                    )}
-                  </strong>
-                  {r.immatriculation && <span className="resa-immat">{r.immatriculation}</span>}
-                </div>
-                <div className="resa-dates">
-                  <Clock size={12} />
-                  {fmtDate(r.startDate)}{' '}
-                  {r.startPeriod === 'morning'
-                    ? 'matin'
-                    : r.startPeriod === 'afternoon'
-                      ? 'après-midi'
-                      : r.startPeriod || ''}
-                  {r.endDate && r.endDate !== r.startDate && (
-                    <>
-                      {' '}
-                      → {fmtDate(r.endDate)}{' '}
-                      {r.endPeriod === 'morning'
-                        ? 'matin'
-                        : r.endPeriod === 'afternoon'
-                          ? 'après-midi'
-                          : r.endPeriod || ''}
-                    </>
-                  )}
-                </div>
-                {r.driverName && (
-                  <div className="resa-driver">
-                    <User size={12} /> {r.driverName}
-                  </div>
-                )}
-                {r.locationName && (
-                  <div className="resa-location">
-                    <MapPin size={12} /> {r.locationName}
-                  </div>
-                )}
-                {r.comment && <div className="resa-comment">{r.comment}</div>}
-                <span className={`resa-status status-${r.status || 'confirmed'}`}>
-                  {r.status === STATUS.CONFIRMED
-                    ? 'Confirmée'
-                    : r.status === STATUS.PENDING
-                      ? 'En attente'
-                      : r.status || 'Confirmée'}
-                </span>
-                <ChevronRight size={14} className="resa-chevron" />
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <AffaireReservationsSection
+        reservations={linkedReservations}
+        onViewReservation={handleViewReservation}
+        onNavigateToEntity={onNavigateToEntity}
+      />
 
       {/* ═══ Section 2a : Affaires liées (Tournée) ═══ */}
       {(affaire.type === 'Tournée' || allLinkedAffaires.length > 0) && (

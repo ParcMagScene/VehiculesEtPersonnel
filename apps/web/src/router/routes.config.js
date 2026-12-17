@@ -18,6 +18,7 @@ import {
   Radio,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   Truck,
   Video,
 } from 'lucide-react';
@@ -45,6 +46,19 @@ export const DESKTOP_MODULES = [
     icon: Gamepad2,
     adminOnly: true,
     publicFlag: 'magtrisPublic',
+  },
+];
+
+/**
+ * Liens externes du menu desktop, affichés après les onglets modules.
+ * Hors préférences : ils ne se réordonnent pas et ne se masquent pas.
+ */
+export const DESKTOP_EXTERNAL_LINKS = [
+  {
+    id: 'magtools',
+    label: 'Magtools',
+    icon: Sparkles,
+    href: 'https://srv-locmat.local/magtools/',
   },
 ];
 

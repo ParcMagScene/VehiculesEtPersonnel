@@ -207,6 +207,7 @@
     border-color 0.2s,
     box-shadow 0.2s;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .header-title-container .module-tab:hover {

@@ -10,7 +10,7 @@ const ImportsHubModal = lazy(() => import('./imports/ImportsHubModal'));
 import { STATUS } from '../constants';
 import { useToast } from '../hooks/useToast';
 import { preloadModule } from '../router/moduleLoaders';
-import { DESKTOP_MODULES, isModuleAllowed } from '../router/routes.config';
+import { DESKTOP_EXTERNAL_LINKS, DESKTOP_MODULES, isModuleAllowed } from '../router/routes.config';
 import api from '../utils/api';
 import { isApiCoolingDown } from '../utils/api/base';
 import { getPeriodTimestamp } from '../utils/dateUtils';
@@ -346,6 +346,21 @@ const Header = ({
                   );
                 });
               })()}
+              {DESKTOP_EXTERNAL_LINKS.map((link) => {
+                const Icon = link.icon;
+                return (
+                  <a
+                    key={link.id}
+                    className="ui-btn ui-btn--ghost ui-btn--md module-tab"
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Icon size={18} />
+                    <span>{link.label}</span>
+                  </a>
+                );
+              })}
             </div>
           </div>
 

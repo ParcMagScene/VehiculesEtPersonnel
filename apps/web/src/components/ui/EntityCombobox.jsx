@@ -8,6 +8,8 @@ import './EntityCombobox.css';
 import { ChevronDown, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useSelectDropdown } from '../../hooks/useSelectDropdown';
+
 /**
  * @param {Object}   props
  * @param {string}   props.value         - ID sélectionné (string)
@@ -27,10 +29,7 @@ export default function EntityCombobox({
   className = '',
   disabled = false,
 }) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [highlightIdx, setHighlightIdx] = useState(0);
-  const containerRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
@@ -67,11 +66,23 @@ export default function EntityCombobox({
     return items.filter((o) => normalize(o.label).includes(q));
   }, [items, query, normalize]);
 
-  // Reset highlight quand la liste filtrée change
-  // eslint-disable-next-line react-hooks/set-state-in-effect
+  const {
+    open,
+    highlightIdx,
+    setHighlightIdx,
+    containerRef,
+    close,
+    toggleDropdown,
+    handleKeyDown: handleDropdownKeyDown,
+  } = useSelectDropdown({
+    disabled,
+    itemCount: filtered.length,
+    resetKey: filtered,
+  });
+
   useEffect(() => {
-    setHighlightIdx(0);
-  }, [filtered]);
+    if (!open) setQuery('');
+  }, [open]);
 
   // Scroll l'élément surligné dans la vue
   useEffect(() => {
@@ -80,26 +91,12 @@ export default function EntityCombobox({
     if (el) el.scrollIntoView({ block: 'nearest' });
   }, [highlightIdx, open]);
 
-  // Fermer au clic extérieur
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setOpen(false);
-        setQuery('');
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
   const selectItem = useCallback(
     (item) => {
       onChange(item.id);
-      setOpen(false);
-      setQuery('');
+      close();
     },
-    [onChange],
+    [onChange, close],
   );
 
   const handleClear = useCallback(
@@ -112,61 +109,21 @@ export default function EntityCombobox({
   );
 
   const handleKeyDown = useCallback(
-    (e) => {
-      if (!open) {
-        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          setOpen(true);
-          return;
-        }
-        return;
-      }
-
-      switch (e.key) {
-        case 'ArrowDown':
-          e.preventDefault();
-          setHighlightIdx((i) => Math.min(i + 1, filtered.length - 1));
-          break;
-        case 'ArrowUp':
-          e.preventDefault();
-          setHighlightIdx((i) => Math.max(i - 1, 0));
-          break;
-        case 'Enter':
-          e.preventDefault();
-          if (filtered[highlightIdx]) selectItem(filtered[highlightIdx]);
-          break;
-        case 'Escape':
-          e.preventDefault();
-          setOpen(false);
-          setQuery('');
-          break;
-        case 'Tab':
-          setOpen(false);
-          setQuery('');
-          break;
-        default:
-          break;
-      }
+    (event) => {
+      handleDropdownKeyDown(event, (index) => selectItem(filtered[index]));
     },
-    [open, filtered, highlightIdx, selectItem],
+    [handleDropdownKeyDown, selectItem, filtered],
   );
 
-  const handleInputChange = useCallback(
-    (e) => {
-      setQuery(e.target.value);
-      if (!open) setOpen(true);
-    },
-    [open],
-  );
+  const handleInputChange = useCallback((e) => {
+    setQuery(e.target.value);
+  }, []);
 
   const handleToggle = useCallback(() => {
     if (disabled) return;
-    setOpen((prev) => {
-      if (!prev) setTimeout(() => inputRef.current?.focus(), 0);
-      else setQuery('');
-      return !prev;
-    });
-  }, [disabled]);
+    if (!open) setTimeout(() => inputRef.current?.focus(), 0);
+    toggleDropdown();
+  }, [disabled, open, toggleDropdown]);
 
   return (
     <div

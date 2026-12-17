@@ -194,6 +194,64 @@ describe('useSelectDropdown', () => {
     expect(result.current.open).toBe(false);
   });
 
+  it('laisse ouvert un mousedown dans une ref supplementaire', () => {
+    const container = document.createElement('div');
+    const portal = document.createElement('div');
+    const portalItem = document.createElement('button');
+    const outside = document.createElement('div');
+    portal.appendChild(portalItem);
+    document.body.append(container, portal, outside);
+    const portalRef = { current: portal };
+
+    const { result } = renderHook(() => useSelectDropdown({ insideRefs: [portalRef] }));
+    result.current.containerRef.current = container;
+
+    act(() => result.current.toggleDropdown());
+    act(() => {
+      portalItem.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(result.current.open).toBe(true);
+
+    act(() => {
+      outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(result.current.open).toBe(false);
+  });
+
+  it('garde le listener stable quand insideRefs change d identite', () => {
+    const container = document.createElement('div');
+    const portal = document.createElement('div');
+    const portalItem = document.createElement('button');
+    const outside = document.createElement('div');
+    portal.appendChild(portalItem);
+    document.body.append(container, portal, outside);
+    const portalRef = { current: portal };
+    const addSpy = vi.spyOn(document, 'addEventListener');
+
+    const { result, rerender } = renderHook(({ refs }) => useSelectDropdown({ insideRefs: refs }), {
+      initialProps: { refs: [portalRef] },
+    });
+    result.current.containerRef.current = container;
+
+    act(() => result.current.toggleDropdown());
+    const mousedownAdds = () => addSpy.mock.calls.filter(([type]) => type === 'mousedown').length;
+    const initialAdds = mousedownAdds();
+
+    rerender({ refs: [portalRef] });
+    expect(mousedownAdds()).toBe(initialAdds);
+
+    act(() => {
+      portalItem.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(result.current.open).toBe(true);
+
+    act(() => {
+      outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(result.current.open).toBe(false);
+    addSpy.mockRestore();
+  });
+
   it('reste ouvert quand le mousedown detache la cible avant le listener document', () => {
     const container = document.createElement('div');
     const target = document.createElement('button');

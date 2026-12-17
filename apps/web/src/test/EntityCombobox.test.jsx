@@ -102,6 +102,54 @@ describe('EntityCombobox', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
+  it('sélectionne au clavier quand la liste est ouverte', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(<EntityCombobox value="" onChange={onChange} options={options} />);
+
+    await user.click(container.querySelector('.ecb-control'));
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledWith('2');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('ArrowUp fermé n ouvre pas la liste', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<EntityCombobox value="" onChange={() => {}} options={options} />);
+    container.querySelector('.ecb-control').focus();
+
+    await user.keyboard('{ArrowUp}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('ferme au clic extérieur et vide la recherche', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<EntityCombobox value="" onChange={() => {}} options={options} />);
+
+    await user.click(container.querySelector('.ecb-control'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Alp' } });
+    await user.click(document.body);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.click(container.querySelector('.ecb-control'));
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+
+  it('ferme avec Échap et vide la recherche', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<EntityCombobox value="" onChange={() => {}} options={options} />);
+
+    await user.click(container.querySelector('.ecb-control'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Alp' } });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.click(container.querySelector('.ecb-control'));
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+
   it('accepte des options avec name au lieu de label', () => {
     const opts = [{ id: '1', name: 'Fournisseur A' }];
     render(<EntityCombobox value="1" onChange={() => {}} options={opts} />);

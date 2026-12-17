@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+const EMPTY_REFS = [];
+
 /**
  * Etat partage d'une liste deroulante : ouverture, fermeture au clic exterieur,
  * clavier et index surligne.
  *
  * `containerRef` doit etre pose sur le conteneur du select.
+ * `insideRefs` accepte des refs supplementaires (liste dans un portail).
  * `handleKeyDown(event, onSelect)` appelle `onSelect(index)` sur Entree.
  */
-export function useSelectDropdown({ disabled = false, itemCount = 0, resetKey } = {}) {
+export function useSelectDropdown({
+  disabled = false,
+  itemCount = 0,
+  resetKey,
+  insideRefs = EMPTY_REFS,
+} = {}) {
   const [open, setOpen] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState(0);
   const containerRef = useRef(null);
+  const insideRefsRef = useRef(insideRefs);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -29,15 +38,22 @@ export function useSelectDropdown({ disabled = false, itemCount = 0, resetKey } 
   }, [open, resetKey]);
 
   useEffect(() => {
+    insideRefsRef.current = insideRefs;
+  }, [insideRefs]);
+
+  useEffect(() => {
     if (!open) return undefined;
     const handleClickOutside = (event) => {
-      const container = containerRef.current;
-      if (!container) return;
+      const containers = [
+        containerRef.current,
+        ...insideRefsRef.current.map((ref) => ref?.current),
+      ].filter(Boolean);
+      if (!containers.length) return;
       const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
       // Le mousedown d'une option peut remplacer la liste par un sous-panneau :
       // la cible est alors detachee et contains() renvoie faux. composedPath()
       // conserve le chemin calcule au debut de l'evenement.
-      const inside = path.includes(container) || container.contains(event.target);
+      const inside = containers.some((node) => path.includes(node) || node.contains(event.target));
       if (!inside) close();
     };
     document.addEventListener('mousedown', handleClickOutside);

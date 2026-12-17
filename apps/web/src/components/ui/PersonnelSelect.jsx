@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
+import { useSelectDropdown } from '../../hooks/useSelectDropdown';
 import {
   getModalRoot,
   size as modalStackSize,
@@ -80,12 +81,9 @@ export default function PersonnelSelect({
   'aria-invalid': ariaInvalid,
   'aria-required': ariaRequired,
 }) {
-  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
-  const [highlightIdx, setHighlightIdx] = useState(0);
   const [dropdownStyle, setDropdownStyle] = useState(null);
-  const containerRef = useRef(null);
   const dropdownRef = useRef(null);
   const listRef = useRef(null);
   const listboxId = useId();
@@ -196,28 +194,26 @@ export default function PersonnelSelect({
     return [...items, ...visiblePersons];
   }, [allowNone, noneLabel, search, visiblePersons]);
 
-  useEffect(() => {
-    setHighlightIdx(0);
-  }, [search, category, open]);
+  const {
+    open,
+    highlightIdx,
+    setHighlightIdx,
+    containerRef,
+    close,
+    toggleDropdown,
+    handleKeyDown: handleDropdownKeyDown,
+  } = useSelectDropdown({
+    disabled,
+    itemCount: selectableItems.length,
+    resetKey: `${search}|${category}`,
+    insideRefs: [dropdownRef],
+  });
 
   useEffect(() => {
     if (!open) {
       setSearch('');
       setCategory('all');
     }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const handleClickOutside = (event) => {
-      const inTrigger = containerRef.current?.contains(event.target);
-      const inDropdown = dropdownRef.current?.contains(event.target);
-      if (!inTrigger && !inDropdown) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [open]);
 
   // Le menu est portalisé et positionné en fixed : il échappe aux corps de
@@ -264,7 +260,7 @@ export default function PersonnelSelect({
         zIndex,
       });
     }
-  }, []);
+  }, [containerRef]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -286,20 +282,6 @@ export default function PersonnelSelect({
     highlighted?.scrollIntoView?.({ block: 'nearest' });
   }, [highlightIdx, open]);
 
-  const close = useCallback(() => {
-    setOpen(false);
-  }, []);
-
-  const openDropdown = useCallback(() => {
-    if (!disabled) setOpen(true);
-  }, [disabled]);
-
-  const toggleDropdown = useCallback(() => {
-    if (disabled) return;
-    if (open) close();
-    else openDropdown();
-  }, [disabled, open, close, openDropdown]);
-
   const selectItem = useCallback(
     (item) => {
       if (!item || item.isDisabled) return;
@@ -315,39 +297,9 @@ export default function PersonnelSelect({
 
   const handleKeyDown = useCallback(
     (event) => {
-      if (disabled) return;
-      if (!open) {
-        if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
-          event.preventDefault();
-          openDropdown();
-        }
-        return;
-      }
-      switch (event.key) {
-        case 'ArrowDown':
-          event.preventDefault();
-          setHighlightIdx((idx) => Math.min(idx + 1, Math.max(selectableItems.length - 1, 0)));
-          break;
-        case 'ArrowUp':
-          event.preventDefault();
-          setHighlightIdx((idx) => Math.max(idx - 1, 0));
-          break;
-        case 'Enter':
-          event.preventDefault();
-          if (selectableItems[highlightIdx]) selectItem(selectableItems[highlightIdx]);
-          break;
-        case 'Escape':
-          event.preventDefault();
-          close();
-          break;
-        case 'Tab':
-          close();
-          break;
-        default:
-          break;
-      }
+      handleDropdownKeyDown(event, (index) => selectItem(selectableItems[index]));
     },
-    [disabled, open, openDropdown, selectableItems, highlightIdx, selectItem, close],
+    [handleDropdownKeyDown, selectItem, selectableItems],
   );
 
   const handleClear = useCallback(

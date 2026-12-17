@@ -3,6 +3,7 @@ import './LocationSelect.css';
 import { Check, ChevronDown, MapPin, Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { useSelectDropdown } from '../../hooks/useSelectDropdown';
 import api from '../../utils/api';
 import { refreshBus } from '../../utils/refresh-bus';
 import Input from './Input';
@@ -71,9 +72,7 @@ export default function LocationSelect({
   'aria-invalid': ariaInvalid,
   'aria-required': ariaRequired,
 }) {
-  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [highlightIdx, setHighlightIdx] = useState(0);
   const [dropUp, setDropUp] = useState(false);
   const [createdLocations, setCreatedLocations] = useState([]);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -82,7 +81,6 @@ export default function LocationSelect({
   const [quickType, setQuickType] = useState(defaultType || typeFilter || 'Autre');
   const [quickError, setQuickError] = useState('');
   const [creating, setCreating] = useState(false);
-  const containerRef = useRef(null);
   const listRef = useRef(null);
   const listboxId = useId();
   const quickNameId = useId();
@@ -183,21 +181,24 @@ export default function LocationSelect({
     return items;
   }, [search, visibleLocations, disabled]);
 
-  const close = useCallback(() => {
-    setOpen(false);
+  const resetQuickState = useCallback(() => {
     setQuickOpen(false);
     setQuickError('');
   }, []);
 
-  const openDropdown = useCallback(() => {
-    if (!disabled) setOpen(true);
-  }, [disabled]);
-
-  const toggleDropdown = useCallback(() => {
-    if (disabled) return;
-    if (open) close();
-    else openDropdown();
-  }, [disabled, open, close, openDropdown]);
+  const {
+    open,
+    highlightIdx,
+    setHighlightIdx,
+    containerRef,
+    close,
+    toggleDropdown,
+    handleKeyDown: handleDropdownKeyDown,
+  } = useSelectDropdown({
+    disabled,
+    itemCount: selectableItems.length,
+    resetKey: search,
+  });
 
   const openQuickCreate = useCallback(() => {
     const query = search.trim();
@@ -272,28 +273,12 @@ export default function LocationSelect({
   ]);
 
   useEffect(() => {
-    setHighlightIdx(0);
-  }, [search, open]);
-
-  useEffect(() => {
     if (!open) {
       setSearch('');
       setDropUp(false);
       setQuickOpen(false);
       setQuickError('');
     }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false);
-        setQuickOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [open]);
 
   useLayoutEffect(() => {
@@ -303,7 +288,7 @@ export default function LocationSelect({
     const spaceBelow = viewportHeight - rect.bottom;
     const spaceAbove = rect.top;
     setDropUp(spaceBelow < 320 && spaceAbove > spaceBelow);
-  }, [open, selectableItems.length, quickOpen]);
+  }, [open, selectableItems.length, quickOpen, containerRef]);
 
   useEffect(() => {
     if (!open || !listRef.current) return;
@@ -313,47 +298,16 @@ export default function LocationSelect({
 
   const handleKeyDown = useCallback(
     (event) => {
-      if (disabled) return;
-      if (!open) {
-        if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
-          event.preventDefault();
-          openDropdown();
-        }
-        return;
-      }
       if (quickOpen) {
         if (event.key === 'Escape') {
           event.preventDefault();
-          setQuickOpen(false);
-          setQuickError('');
+          resetQuickState();
         }
         return;
       }
-      switch (event.key) {
-        case 'ArrowDown':
-          event.preventDefault();
-          setHighlightIdx((idx) => Math.min(idx + 1, Math.max(selectableItems.length - 1, 0)));
-          break;
-        case 'ArrowUp':
-          event.preventDefault();
-          setHighlightIdx((idx) => Math.max(idx - 1, 0));
-          break;
-        case 'Enter':
-          event.preventDefault();
-          if (selectableItems[highlightIdx]) selectItem(selectableItems[highlightIdx]);
-          break;
-        case 'Escape':
-          event.preventDefault();
-          close();
-          break;
-        case 'Tab':
-          close();
-          break;
-        default:
-          break;
-      }
+      handleDropdownKeyDown(event, (index) => selectItem(selectableItems[index]));
     },
-    [disabled, open, quickOpen, openDropdown, selectableItems, highlightIdx, selectItem, close],
+    [quickOpen, resetQuickState, handleDropdownKeyDown, selectItem, selectableItems],
   );
 
   const handleQuickKeyDown = (event) => {
@@ -362,8 +316,7 @@ export default function LocationSelect({
       handleQuickCreate();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      setQuickOpen(false);
-      setQuickError('');
+      resetQuickState();
     }
   };
 
@@ -498,10 +451,7 @@ export default function LocationSelect({
                 <button
                   type="button"
                   className="location-select__quick-cancel"
-                  onClick={() => {
-                    setQuickOpen(false);
-                    setQuickError('');
-                  }}
+                  onClick={resetQuickState}
                   disabled={creating}
                 >
                   Annuler

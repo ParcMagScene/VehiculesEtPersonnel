@@ -83,6 +83,7 @@ import {
   fmtDate,
   triggerOnEnterSpace,
 } from './affaireDetailUtils';
+import AffaireGoogleEventsSection from './AffaireGoogleEventsSection';
 import AffaireTasksList from './AffaireTasksList';
 import TaskStepsSummary from './TaskStepsSummary';
 
@@ -1869,69 +1870,12 @@ const AffaireDetailContent = ({
       </section>
 
       {/* ═══ Section 1b : Événements Google Calendar liés ═══ */}
-      {googleEventIds && googleEventIds.length > 0 && (
-        <section className="detail-section">
-          <SectionHeader
-            className="detail-section-title"
-            icon={<Calendar size={15} />}
-            title="Événements Google"
-            count={googleEvents.length || googleEventIds.length}
-          />
-          {isLoadingEvents ? (
-            <p className="detail-empty">Chargement des événements...</p>
-          ) : googleEvents.length === 0 ? (
-            <p className="detail-empty">Aucun événement chargé (vérifiez la connexion Google)</p>
-          ) : (
-            <div className="detail-list">
-              {googleEvents.map((ev) => (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  key={ev.id}
-                  className="detail-list-item event-item clickable"
-                  onClick={() => setViewedEvent(ev)}
-                  onKeyDown={(e) => triggerOnEnterSpace(e, () => setViewedEvent(ev))}
-                  title="Cliquer pour voir les détails de l'événement"
-                >
-                  <div className="event-summary">
-                    <Calendar size={13} />
-                    <strong>{ev.summary || 'Événement'}</strong>
-                  </div>
-                  <div className="event-dates">
-                    <Clock size={12} />
-                    {ev.start?.date
-                      ? fmtDate(ev.start.date)
-                      : ev.start?.dateTime
-                        ? fmtDate(ev.start.dateTime.split('T')[0])
-                        : '—'}
-                    {(ev.end?.date || ev.end?.dateTime) && (
-                      <>
-                        {' '}
-                        →{' '}
-                        {ev.end?.date
-                          ? fmtDate(ev.end.date)
-                          : fmtDate(ev.end.dateTime.split('T')[0])}
-                      </>
-                    )}
-                  </div>
-                  {ev.location && (
-                    <div className="event-location">
-                      <MapPin size={12} /> {ev.location}
-                    </div>
-                  )}
-                  {ev.description && (
-                    <div className="event-description">
-                      {ev.description.slice(0, 100)}
-                      {ev.description.length > 100 ? '…' : ''}
-                    </div>
-                  )}
-                  <ChevronRight size={14} className="resa-chevron" />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      <AffaireGoogleEventsSection
+        googleEventIds={googleEventIds}
+        googleEvents={googleEvents}
+        isLoading={isLoadingEvents}
+        onSelectEvent={setViewedEvent}
+      />
 
       {/* ═══ Section : BL / BP importés ═══ */}
       {linkedBLImports.length > 0 && (

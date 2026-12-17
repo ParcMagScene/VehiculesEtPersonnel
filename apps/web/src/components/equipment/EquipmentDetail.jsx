@@ -276,6 +276,7 @@ const EquipmentDetailContent = ({
   eq,
   _isAdmin,
   compact = false,
+  hideName = false,
   _onEdit,
   _onCreateTicket,
   _onDelete,
@@ -313,9 +314,11 @@ const EquipmentDetailContent = ({
           </div>
         )}
         <div className="eq-detail-identity">
-          <h2 className="eq-detail-name">
-            {eq.categoryIcon || eq.category_icon || '📦'} {cleanName(eq.name)}
-          </h2>
+          {!hideName && (
+            <h2 className="eq-detail-name">
+              {eq.categoryIcon || eq.category_icon || '📦'} {cleanName(eq.name)}
+            </h2>
+          )}
           <div className="eq-detail-meta-row">
             <span
               className={['eq-detail-status', st.color ? 'u-dyn-background' : '']
@@ -679,10 +682,6 @@ const EquipmentSlidePanel = ({
       title={
         <span className="eq-slide-title-row">
           <span className="eq-slide-name">{currentEq.reference || cleanName(currentEq.name)}</span>
-          <span className="eq-slide-type">
-            {currentEq.categoryIcon || currentEq.category_icon || '📦'}{' '}
-            {currentEq.categoryName || currentEq.category_name || ''}
-          </span>
         </span>
       }
       footer={
@@ -729,6 +728,7 @@ const EquipmentSlidePanel = ({
         eq={currentEq}
         isAdmin={isAdmin}
         compact={true}
+        hideName={!(currentEq.reference || '').trim()}
         photosList={photosList}
         logosList={logosList}
         favoriteIds={favoriteIds}
@@ -767,28 +767,7 @@ const EquipmentDetailDialog = ({
 
   return (
     <Modal open={!!eq} onClose={onClose} size="lg" className="eq-dialog">
-      <ModalHeader
-        onClose={onClose}
-        className="eq-dialog-header"
-        rightContent={
-          <span
-            className={[
-              'eq-dialog-cat',
-              eq.categoryColor || eq.category_color || ACCENT_COLORS.indigo
-                ? 'u-dyn-background'
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            style={{
-              '--u-background': eq.categoryColor || eq.category_color || ACCENT_COLORS.indigo,
-            }}
-          >
-            {eq.categoryIcon || eq.category_icon || '📦'}{' '}
-            {eq.categoryName || eq.category_name || ''}
-          </span>
-        }
-      >
+      <ModalHeader onClose={onClose} className="eq-dialog-header">
         <span className="eq-dialog-name">{eq.reference || cleanName(eq.name)}</span>
       </ModalHeader>
       <ModalBody className="eq-dialog-body">
@@ -796,6 +775,7 @@ const EquipmentDetailDialog = ({
           eq={eq}
           isAdmin={isAdmin}
           compact={false}
+          hideName={!(eq.reference || '').trim()}
           photosList={photosList}
           logosList={logosList}
           favoriteIds={favoriteIds}

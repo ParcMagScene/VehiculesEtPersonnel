@@ -44,7 +44,9 @@ import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import usePersonalActionGuard from '../../hooks/usePersonalActionGuard';
 import usePullToRefresh from '../../hooks/usePullToRefresh';
+import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import api from '../../utils/api';
+import { refreshBus } from '../../utils/refresh-bus';
 import PersonalActionDialog from '../auth/PersonalActionDialog';
 import { formatPhoneDisplay } from '../PhoneInput';
 import MobileLocationButton from './MobileLocationButton';
@@ -183,6 +185,8 @@ function MobilePersonnel({ currentUser }) {
     loadData();
   }, [loadData]);
 
+  useRefreshSubscription('planning', loadData);
+
   const { containerProps: ptrProps, indicatorNode: ptrIndicator } = usePullToRefresh(loadData);
 
   // Missions d'une personne pour un jour
@@ -228,7 +232,9 @@ function MobilePersonnel({ currentUser }) {
     (personId, day) => {
       const dayStr = format(day, 'yyyy-MM-dd');
       return (planning.taskAssignments || []).filter((ta) => {
-        if ((ta.person_id || ta.personId) !== personId) return false;
+        const assignedId =
+          ta.assignedPersonId || ta.assigned_person_id || ta.person_id || ta.personId;
+        if (String(assignedId) !== String(personId)) return false;
         return ta.date === dayStr;
       });
     },
@@ -288,7 +294,7 @@ function MobilePersonnel({ currentUser }) {
         onSuccess: () => {
           setUnavailOpen(false);
           setUnavailForm((prev) => ({ ...prev, reason: '' }));
-          loadData();
+          refreshBus.publish('planning');
         },
       });
     } catch (err) {
@@ -586,11 +592,12 @@ function MobilePersonnel({ currentUser }) {
                         className="mpers-my-task-card"
                         style={{
                           borderLeftColor:
-                            TASK_SOURCE_COLORS[ta.source_type] || STATUS_COLORS.warning,
+                            TASK_SOURCE_COLORS[ta.sourceType || ta.source_type] ||
+                            STATUS_COLORS.warning,
                         }}
                       >
                         <div className="mpers-my-task-title">
-                          {ta.title || ta.affaire_num || 'Tâche'}
+                          {ta.title || ta.affaireNum || ta.affaire_num || 'Tâche'}
                         </div>
                         {ta.section && <div className="mpers-my-task-section">{ta.section}</div>}
                         {ta.period && <div className="mpers-my-task-period">{ta.period}</div>}
@@ -685,10 +692,11 @@ function MobilePersonnel({ currentUser }) {
                                 className="mpers-my-week-task"
                                 style={{
                                   borderLeftColor:
-                                    TASK_SOURCE_COLORS[ta.source_type] || STATUS_COLORS.warning,
+                                    TASK_SOURCE_COLORS[ta.sourceType || ta.source_type] ||
+                                    STATUS_COLORS.warning,
                                 }}
                               >
-                                {ta.title || ta.affaire_num || 'Tâche'}
+                                {ta.title || ta.affaireNum || ta.affaire_num || 'Tâche'}
                               </div>
                             ))}
                           </>
@@ -775,12 +783,13 @@ function MobilePersonnel({ currentUser }) {
                             className="mpers-task-chip"
                             style={{
                               '--task-color':
-                                TASK_SOURCE_COLORS[ta.source_type] || STATUS_COLORS.warning,
+                                TASK_SOURCE_COLORS[ta.sourceType || ta.source_type] ||
+                                STATUS_COLORS.warning,
                             }}
                           >
                             <span className="mpers-task-dot" />
                             <span className="mpers-mission-title">
-                              {ta.title || ta.affaire_num || 'Tâche'}
+                              {ta.title || ta.affaireNum || ta.affaire_num || 'Tâche'}
                             </span>
                             {ta.period && <span className="mpers-mission-time">{ta.period}</span>}
                           </div>
@@ -900,11 +909,12 @@ function MobilePersonnel({ currentUser }) {
                                   className="mpers-cell-mission"
                                   style={{
                                     borderLeftColor:
-                                      TASK_SOURCE_COLORS[ta.source_type] || STATUS_COLORS.warning,
+                                      TASK_SOURCE_COLORS[ta.sourceType || ta.source_type] ||
+                                      STATUS_COLORS.warning,
                                   }}
                                 >
                                   <span className="mpers-cell-mission-title">
-                                    {ta.title || ta.affaire_num || 'Tâche'}
+                                    {ta.title || ta.affaireNum || ta.affaire_num || 'Tâche'}
                                   </span>
                                 </div>
                               ))}

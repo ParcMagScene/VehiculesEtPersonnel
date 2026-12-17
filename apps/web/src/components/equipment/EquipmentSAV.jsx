@@ -1156,13 +1156,6 @@ const SavDetailDialog = ({
               <span>Type</span>
               <strong>{SAV_TYPES[t.type] || t.type}</strong>
             </div>
-            {displayRef && (
-              <div className="eq-detail-field">
-                <span>🏷️</span>
-                <span>Référence</span>
-                <strong>{displayRef}</strong>
-              </div>
-            )}
             {displaySerial && (
               <div className="eq-detail-field">
                 <span>🔢</span>

@@ -222,18 +222,23 @@ function TaskPlanningPanel({
     [tasks],
   );
 
-  // Personnes actives des types permanents, filtrées comme avant localement.
-  const persons = useMemo(
+  // Personnes actives, tous types confondus (permanents et non-permanents).
+  const activePersons = useMemo(
     () =>
       (personsProp || []).filter(
         (p) =>
-          isPermanentPersonType(p.type) &&
           ![STATUS.INACTIVE, 'inactif'].includes(String(p.status || '').toLowerCase()) &&
           p.isActive !== false &&
           p.is_active !== false &&
           p.is_active !== 0,
       ),
     [personsProp],
+  );
+
+  // Personnes actives des types permanents, filtrées comme avant localement.
+  const persons = useMemo(
+    () => activePersons.filter((p) => isPermanentPersonType(p.type)),
+    [activePersons],
   );
 
   // ═══ Data loading ═══
@@ -350,10 +355,8 @@ function TaskPlanningPanel({
     setAssociateTasks(null);
     setSelectionMode(false);
     setSelectedTaskIds(new Set());
-    invalidateModuleCache('planning:');
     refreshBus.publish('planning');
-    loadTasks(true);
-  }, [loadTasks]);
+  }, []);
 
   useEffect(() => {
     loadTasks();
@@ -582,7 +585,6 @@ function TaskPlanningPanel({
           const r = await api.rolloverTasks(selectedDate);
           toast.success(`${r.rolled || 0} tâche(s) reportée(s)`);
           refreshBus.publish('planning');
-          loadTasks(true);
         } catch {
           toast.error('Impossible de reporter les tâches.');
         }
@@ -599,7 +601,6 @@ function TaskPlanningPanel({
           const r = await api.clearCompletedTasks(selectedDate);
           toast.success(`${r.cleared || 0} tâche(s) terminée(s) effacée(s)`);
           refreshBus.publish('planning');
-          loadTasks(true);
         } catch {
           toast.error('Impossible de supprimer les tâches terminées.');
         }
@@ -812,12 +813,11 @@ function TaskPlanningPanel({
         await api.syncGoogleEventsToAffaires(toSync);
         refreshBus.publish('planning');
         refreshBus.publish('affaires');
-        await loadTasks(true);
       } catch (err) {
         console.error('[TaskPlanning] Auto-sync affaires failed:', err);
       }
     })();
-  }, [unlinkedAffaireEvents, loadTasks]);
+  }, [unlinkedAffaireEvents]);
 
   // ── Google events post-filter ──
   const allGoogleEvents = useMemo(
@@ -921,8 +921,9 @@ function TaskPlanningPanel({
         );
         if (found) await api.removePlanningAssignment(found.id);
         else await api.addPlanningAssignment(entityType, entityId, personId);
-        const updated = await api.getPlanningAssignments();
-        setPlanningAssignments(Array.isArray(updated) ? updated : []);
+        // L'abonnement local recharge tâches et affectations ; les autres
+        // vues (planning personnel, mobile, dashboard) sont notifiées.
+        refreshBus.publish('planning');
       } catch {
         toast.error("Impossible de mettre à jour l'affectation.");
       }
@@ -940,12 +941,11 @@ function TaskPlanningPanel({
       try {
         await api.updateTask(task.id, { status: next[task.status] || 'pending' });
         refreshBus.publish('planning');
-        loadTasks(true);
       } catch {
         toast.error('Impossible de mettre à jour la tâche.');
       }
     },
-    [loadTasks, toast],
+    [toast],
   );
   const handleDelete = useCallback(
     (id) =>
@@ -957,13 +957,12 @@ function TaskPlanningPanel({
             await api.deleteTask(id);
             toast.success('Tâche supprimée');
             refreshBus.publish('planning');
-            loadTasks(true);
           } catch {
             toast.error('Impossible de supprimer la tâche.');
           }
         },
       }),
-    [confirm, toast, loadTasks],
+    [confirm, toast],
   );
   const handleDeleteDisplayEvent = useCallback(
     (id) =>
@@ -975,49 +974,45 @@ function TaskPlanningPanel({
             await api.deleteDisplayEvent(id);
             toast.success('Événement retiré');
             refreshBus.publish('planning');
-            loadTasks(true);
           } catch {
             toast.error("Impossible de retirer l'événement de la planification.");
           }
         },
       }),
-    [confirm, toast, loadTasks],
+    [confirm, toast],
   );
   const handleToggleTaskVisible = useCallback(
     async (t) => {
       try {
         await api.toggleTaskVisibility(t.id);
         refreshBus.publish('planning');
-        loadTasks(true);
       } catch {
         toast.error('Impossible de modifier la visibilité de la tâche.');
       }
     },
-    [loadTasks, toast],
+    [toast],
   );
   const handleToggleDisplayEventVisible = useCallback(
     async (ev) => {
       try {
         await api.toggleDisplayEventVisibility(ev.id);
         refreshBus.publish('planning');
-        loadTasks(true);
       } catch {
         toast.error("Impossible de modifier la visibilité de l'événement.");
       }
     },
-    [loadTasks, toast],
+    [toast],
   );
   const _handleCycleDisplayEventStatus = useCallback(
     async (ev) => {
       try {
         await api.cycleDisplayEventStatus(ev.id);
         refreshBus.publish('planning');
-        loadTasks(true);
       } catch {
         toast.error("Impossible de mettre à jour le statut de l'événement.");
       }
     },
-    [loadTasks, toast],
+    [toast],
   );
   const _handleCycleAffaireStatus = useCallback(
     async (num) => {
@@ -1025,12 +1020,11 @@ function TaskPlanningPanel({
         await api.cycleAffaireStatus(num);
         refreshBus.publish('planning');
         refreshBus.publish('affaires');
-        loadTasks(true);
       } catch {
         toast.error("Impossible de mettre à jour le statut de l'affaire.");
       }
     },
-    [loadTasks, toast],
+    [toast],
   );
   const handleHideAffaire = useCallback(
     (a) =>
@@ -1043,13 +1037,12 @@ function TaskPlanningPanel({
             toast.success(`${a.numeroAffaire} retirée`);
             refreshBus.publish('planning');
             refreshBus.publish('affaires');
-            loadTasks(true);
           } catch {
             toast.error('Impossible de masquer cette affaire de la planification.');
           }
         },
       }),
-    [confirm, toast, loadTasks],
+    [confirm, toast],
   );
 
   const handleManualLink = useCallback(
@@ -1064,13 +1057,12 @@ function TaskPlanningPanel({
         setLinkSearchQuery('');
         refreshBus.publish('planning');
         refreshBus.publish('affaires');
-        await loadTasks(true);
         toast.success(`Événement lié à ${num}`);
       } catch {
         toast.error("Impossible de lier l'événement à l'affaire.");
       }
     },
-    [loadTasks, toast],
+    [toast],
   );
   const openAffaireTaskModal = useCallback(
     (af, affaireTasks) => {
@@ -1140,10 +1132,10 @@ function TaskPlanningPanel({
         assigningEntity={assigningEntity}
         setAssigningEntity={setAssigningEntity}
         onToggleAssignment={handleToggleAssignment}
-        persons={persons}
+        persons={activePersons}
       />
     ),
-    [assignmentsByEntity, assigningEntity, handleToggleAssignment, persons],
+    [activePersons, assignmentsByEntity, assigningEntity, handleToggleAssignment],
   );
 
   // Retrouve la réservation de véhicule d'une tâche : lien direct, sinon par
@@ -1215,7 +1207,7 @@ function TaskPlanningPanel({
           }
           setReservations((prev) => [...prev, created]);
           toast.success('Réservation créée et liée à la tâche.');
-          loadTasks(true);
+          refreshBus.publish('planning');
         } catch (error) {
           console.error('Création réservation depuis la tâche impossible:', error);
           toast.error('Impossible de créer la réservation du véhicule.');
@@ -1235,14 +1227,7 @@ function TaskPlanningPanel({
           : `reservation:${reservation.id}`;
       await handleOpenTripFromCalendar(reservation, [eventId], 'simple');
     },
-    [
-      findTaskReservation,
-      handleOpenTripFromCalendar,
-      loadTasks,
-      selectedDate,
-      setReservations,
-      toast,
-    ],
+    [findTaskReservation, handleOpenTripFromCalendar, selectedDate, setReservations, toast],
   );
 
   const renderTaskRow = useCallback(
@@ -1662,12 +1647,8 @@ function TaskPlanningPanel({
           onSave={(taskDate) => {
             closeModal();
             if (taskDate && taskDate !== selectedDate) setSelectedDate(taskDate);
-            else loadTasks(true);
           }}
-          onDelete={() => {
-            closeModal();
-            loadTasks(true);
-          }}
+          onDelete={closeModal}
           onClose={closeModal}
         />
       )}
@@ -1681,10 +1662,7 @@ function TaskPlanningPanel({
           onDelete={handleDelete}
           onToggleVisible={handleToggleTaskVisible}
           onOpenTrip={handleOpenTaskTrip}
-          onSave={() => {
-            closeModal();
-            loadTasks(true);
-          }}
+          onSave={closeModal}
           onClose={closeModal}
         />
       )}
@@ -1699,10 +1677,7 @@ function TaskPlanningPanel({
           icalEvents={icalEvents}
           vehicles={vehicles}
           reservations={reservations}
-          onTaskCreated={() => {
-            closeModal();
-            loadTasks(true);
-          }}
+          onTaskCreated={closeModal}
           loadVehiclesAndReservations={loadVehiclesAndReservations}
         />
       )}

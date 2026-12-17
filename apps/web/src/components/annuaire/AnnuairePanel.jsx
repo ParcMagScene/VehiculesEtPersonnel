@@ -572,7 +572,10 @@ function AnnuairePanel({ currentUser }) {
     : activeTab === 'contacts'
       ? [panelItem.first_name, panelItem.last_name].filter(Boolean).join(' ') || 'Contact'
       : panelItem.name || 'Détail';
-  const selectedSubtitle = panelItem?.code_libre || (panelItem?.is_active === 0 ? 'Inactif' : '');
+  const selectedSubtitle =
+    panelItem?.code_libre ||
+    (panelItem?.is_active === 0 ? 'Inactif' : '') ||
+    (panelItem?.isCompanyLocation ? 'Siège' : '');
 
   // ═══ RENDU ═══
   return (

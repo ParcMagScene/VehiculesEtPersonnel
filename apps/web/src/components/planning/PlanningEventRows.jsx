@@ -1,6 +1,6 @@
 /* eslint-disable no-misleading-character-class */
 import { Check, Clock, Eye, Link, Plus, User, UserPlus, X } from 'lucide-react';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React from 'react';
 
 import { Button, DetailRow, Input, Tooltip } from '@/design-system';
 
@@ -9,9 +9,10 @@ import { STATUS_COLORS } from '../../constants/colors';
 import { AFFAIRE_TYPE_INFO } from '../../utils/affaireConstants';
 import { safeParseDate } from '../../utils/dateUtils';
 import AffaireBadge from '../AffaireBadge';
+import MultiAssignModal from './MultiAssignModal';
 
 // ═══ MultiAssignWidget ═══
-// Shared multi-assignment dropdown used by event rows
+// Shared multi-assignment modal trigger used by event rows
 export const MultiAssignWidget = React.memo(function MultiAssignWidget({
   entityType,
   entityId,
@@ -30,23 +31,6 @@ export const MultiAssignWidget = React.memo(function MultiAssignWidget({
   // initiales seulement (J.D.) au lieu du prenom complet.
   const compactChips = assignments.length >= 3;
 
-  // Drop-up auto : si la dropdown deborde sous la viewport, on la bascule au-dessus.
-  const dropdownRef = useRef(null);
-  const [dropUp, setDropUp] = useState(false);
-  useLayoutEffect(() => {
-    if (!isOpen) {
-      setDropUp(false);
-      return;
-    }
-    const el = dropdownRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const vh = window.innerHeight || document.documentElement.clientHeight;
-    if (rect.bottom > vh - 12 && rect.top > rect.height + 24) {
-      setDropUp(true);
-    }
-  }, [isOpen, persons.length]);
-
   return (
     <div className="event-assign-container">
       <div className={`multi-assign-chips${compactChips ? ' compact' : ''}`}>
@@ -62,7 +46,13 @@ export const MultiAssignWidget = React.memo(function MultiAssignWidget({
               role="button"
               tabIndex={0}
               title={fullLabel}
-              onClick={() => setAssigningEntity(isOpen ? null : key)}
+              onClick={() => setAssigningEntity(key)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setAssigningEntity(key);
+                }
+              }}
             >
               <User size={11} />
               {label}
@@ -75,56 +65,24 @@ export const MultiAssignWidget = React.memo(function MultiAssignWidget({
             size="sm"
             iconOnly
             className={`btn-assign ${isTask && hasAssignments ? 'has-assignment' : ''}`}
-            onClick={() => setAssigningEntity(isOpen ? null : key)}
-            aria-label="Affecter"
+            onClick={() => setAssigningEntity(key)}
+            aria-label="Affecter du personnel"
+            aria-haspopup="dialog"
+            aria-expanded={isOpen}
           >
             <UserPlus size={13} />
           </Button>
         </Tooltip>
       </div>
       {isOpen && (
-        <div ref={dropdownRef} className={`assign-dropdown${dropUp ? ' drop-up' : ''}`}>
-          <div className="assign-dropdown-header">
-            <div className="assign-dropdown-title">Multi-affectation :</div>
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              className="assign-dropdown-close"
-              onClick={() => setAssigningEntity(null)}
-              aria-label="Fermer la multi-affectation"
-            >
-              <X size={14} />
-            </Button>
-          </div>
-          {persons.map((p) => {
-            const isAssigned = assignments.some(
-              (assignment) => String(assignment.personId) === String(p.id),
-            );
-            return (
-              <div
-                key={p.id}
-                className={`assign-option ${isAssigned ? 'selected' : ''}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => onToggleAssignment(entityType, entityId, p.id)}
-              >
-                <span className={`assign-check ${isAssigned ? 'on' : ''}`}>
-                  {isAssigned ? <Check size={12} /> : null}
-                </span>
-                {p.firstName || p.prenom} {p.lastName || p.nom}
-              </div>
-            );
-          })}
-          <Button
-            variant="primary"
-            size="sm"
-            className="assign-dropdown-validate"
-            onClick={() => setAssigningEntity(null)}
-          >
-            <Check size={14} /> Valider
-          </Button>
-        </div>
+        <MultiAssignModal
+          entityType={entityType}
+          entityId={entityId}
+          assignments={assignments}
+          persons={persons}
+          onToggleAssignment={onToggleAssignment}
+          onClose={() => setAssigningEntity(null)}
+        />
       )}
     </div>
   );

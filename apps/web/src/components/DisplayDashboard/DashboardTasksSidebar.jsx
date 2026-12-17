@@ -262,13 +262,12 @@ function DashboardTasksSidebar({ refreshKey, style }) {
     async (task) => {
       try {
         await api.toggleTaskVisibility(task.id);
-        loadTasks();
         refreshBus.publish('planning');
       } catch {
         toast.error('Impossible de modifier la visibilité de la tâche.');
       }
     },
-    [loadTasks, toast],
+    [toast],
   );
 
   // ─── Acquittement d'une alerte active depuis la ligne de tâche ───

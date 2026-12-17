@@ -65,12 +65,6 @@ export const OrderSlidePanel = React.memo(
           {status.icon} {status.label}
         </StatusBadge>
         <div className="slide-fields">
-          {order.name && (
-            <div className="slide-field">
-              <span>Libellé</span>
-              <strong>{order.name}</strong>
-            </div>
-          )}
           <div className="slide-field">
             <span>Fournisseur</span>
             <strong>{order.supplier_name || '—'}</strong>

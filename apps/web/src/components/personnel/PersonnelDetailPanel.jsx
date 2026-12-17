@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { Avatar, Button, Drawer, SectionHeader, Tag, Tooltip } from '@/design-system';
+import { Avatar, Button, Drawer, SectionHeader, Tag } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
@@ -85,7 +85,7 @@ const LEAVE_APPROVAL_COLORS = {
   rejected: STATUS_COLORS.danger,
 };
 
-const PersonnelDetailContent = ({ person, positions = [], _skills = [], onRequestLeave }) => {
+const PersonnelDetailContent = ({ person, positions = [], _skills = [] }) => {
   if (!person || !person.id) {
     return (
       <div
@@ -112,41 +112,6 @@ const PersonnelDetailContent = ({ person, positions = [], _skills = [], onReques
 
   return (
     <>
-      {/* Identité */}
-      <section className="pdp-section">
-        <div className="pdp-identity">
-          <div className="pdp-avatar-large">
-            <Avatar
-              name={`${person.firstName || person.first_name || 'P'} ${person.lastName || person.last_name || 'N'}`}
-              size="xl"
-            />
-          </div>
-          <div className="pdp-identity-info">
-            <div className="pdp-fullname">
-              {(person.firstName || person.first_name || 'Prénom') +
-                ' ' +
-                (person.lastName || person.last_name || 'Nom')}
-            </div>
-            <div className="pdp-type-row">
-              <Tag color={person.type === 'permanent' ? 'primary' : 'amber'} size="sm">
-                {person.type === 'permanent' ? 'Permanent' : 'Contractuel'}
-              </Tag>
-              {person.type === 'contractuel' && person.contractType && (
-                <Tag color="info" size="sm">
-                  {CONTRACT_TYPES.find((c) => c.value === person.contractType)?.label ||
-                    person.contractType}
-                </Tag>
-              )}
-              {person.status === STATUS.INACTIVE && (
-                <Tag color="neutral" size="sm">
-                  Inactif
-                </Tag>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Coordonnées */}
       {(person.phone || person.email) && (
         <section className="pdp-section">
@@ -246,7 +211,7 @@ const PersonnelDetailContent = ({ person, positions = [], _skills = [], onReques
       )}
 
       {/* Absences / Congés */}
-      <PersonnelAbsences personId={person.id} onRequestLeave={onRequestLeave} />
+      <PersonnelAbsences personId={person.id} />
     </>
   );
 };
@@ -254,7 +219,7 @@ const PersonnelDetailContent = ({ person, positions = [], _skills = [], onReques
 /* ═══════════════════════════════════════════════
    Absences récentes d'une personne
    ═══════════════════════════════════════════════ */
-const PersonnelAbsences = ({ personId, onRequestLeave }) => {
+const PersonnelAbsences = ({ personId }) => {
   const [absences, setAbsences] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -281,19 +246,6 @@ const PersonnelAbsences = ({ personId, onRequestLeave }) => {
         as="h4"
         icon={<Clock size={14} />}
         title="Absences"
-        actions={
-          onRequestLeave && (
-            <Tooltip content="Ajouter une absence" position="bottom">
-              <Button
-                variant="ghost"
-                className="pdp-absence-add-btn"
-                onClick={() => onRequestLeave(personId)}
-              >
-                <Plus size={12} />
-              </Button>
-            </Tooltip>
-          )
-        }
       />
       {loading ? (
         <div className="pdp-absence-loading">Chargement...</div>
@@ -387,27 +339,40 @@ const PersonnelSlidePanel = ({
                   currentPerson.contractType}
               </Tag>
             )}
+            {currentPerson.status === STATUS.INACTIVE && (
+              <Tag color="neutral" size="sm">
+                Inactif
+              </Tag>
+            )}
           </span>
         </span>
       }
       footer={
-        onEdit ? (
-          <Button
-            variant="ghost"
-            className="pdp-slide-edit-btn"
-            onClick={() => onEdit?.(currentPerson)}
-          >
-            <ExternalLink size={14} /> Modifier la fiche
-          </Button>
+        onEdit || onRequestLeave ? (
+          <div className="pdp-slide-actions">
+            {onRequestLeave ? (
+              <Button
+                variant="secondary"
+                className="pdp-slide-absence-btn"
+                onClick={() => onRequestLeave(currentPerson.id)}
+              >
+                <Plus size={14} /> Absence
+              </Button>
+            ) : null}
+            {onEdit ? (
+              <Button
+                variant="ghost"
+                className="pdp-slide-edit-btn"
+                onClick={() => onEdit?.(currentPerson)}
+              >
+                <ExternalLink size={14} /> Modifier la fiche
+              </Button>
+            ) : null}
+          </div>
         ) : null
       }
     >
-      <PersonnelDetailContent
-        person={currentPerson}
-        positions={positions}
-        skills={skills}
-        onRequestLeave={onRequestLeave}
-      />
+      <PersonnelDetailContent person={currentPerson} positions={positions} skills={skills} />
     </Drawer>
   );
 };

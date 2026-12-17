@@ -13,8 +13,14 @@ import { requireNotReadOnly } from '../middleware/authorize.js';
 import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncAffaireTasks } from '../services/planning/affaireTaskSync.js';
-import { syncTaskAssignment } from '../services/planning/taskAssignments.js';
+import { moveTaskAssignments, syncTaskAssignment } from '../services/planning/taskAssignments.js';
 import { getTaskLocation, resolveDefaultTaskLocation } from '../services/planning/taskLocations.js';
+import {
+  buildDailyPdfGroups,
+  getPdfWorkflowRank,
+  pdfTimeSortKey,
+  sortWeeklyAffaireRows,
+} from '../services/planning/taskPdfLayout.js';
 import { checkTaskPhaseOrder } from '../services/planning/taskPhaseOrder.js';
 import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
 import { normalizeTaskPeriodPatch } from '../services/planning/tasks.js';
@@ -57,6 +63,69 @@ async function generateTasksDayQrBuffer(date) {
     logger.warn(`[tasks-pdf] QR generation failed: ${e?.message || e}`);
     return null;
   }
+}
+
+const ASSOCIATION_DUPLICATE_ACTIONS = new Set(['ignore', 'merge']);
+
+function findAssociationDuplicates(taskIds, affaireNum, operationId) {
+  if (!Array.isArray(taskIds) || taskIds.length === 0) return [];
+  const placeholders = taskIds.map(() => '?').join(',');
+  const selected = db
+    .prepare(
+      `SELECT id, date, section, title, affaire_num
+       FROM task_assignments
+       WHERE deleted_at IS NULL AND id IN (${placeholders})
+       ORDER BY date ASC, time ASC, id ASC`,
+    )
+    .all(...taskIds);
+  if (selected.length === 0) return [];
+  const findExisting = operationId
+    ? db.prepare(
+        `SELECT id, date, section, title, affaire_num, operation_id
+         FROM task_assignments
+         WHERE deleted_at IS NULL
+           AND id <> ?
+           AND date = ?
+           AND section = ?
+           AND UPPER(TRIM(COALESCE(affaire_num, ''))) = UPPER(TRIM(?))
+           AND operation_id = ?
+         ORDER BY time ASC, id ASC
+         LIMIT 1`,
+      )
+    : db.prepare(
+        `SELECT id, date, section, title, affaire_num, operation_id
+         FROM task_assignments
+         WHERE deleted_at IS NULL
+           AND id <> ?
+           AND date = ?
+           AND section = ?
+           AND UPPER(TRIM(COALESCE(affaire_num, ''))) = UPPER(TRIM(?))
+         ORDER BY time ASC, id ASC
+         LIMIT 1`,
+      );
+  const duplicates = [];
+  for (const task of selected) {
+    if (String(task.affaire_num || '').trim()) continue;
+    const existing = operationId
+      ? findExisting.get(task.id, task.date, task.section, affaireNum, operationId)
+      : findExisting.get(task.id, task.date, task.section, affaireNum);
+    if (!existing) continue;
+    duplicates.push({
+      task_id: task.id,
+      task_title: task.title || '',
+      date: task.date,
+      section: task.section,
+      existing_task: {
+        id: existing.id,
+        title: existing.title || '',
+        date: existing.date,
+        section: existing.section,
+        affaire_num: existing.affaire_num || null,
+        operation_id: existing.operation_id ?? null,
+      },
+    });
+  }
+  return duplicates;
 }
 
 export function setupTaskRoutes(app, authenticateToken) {
@@ -476,13 +545,8 @@ export function setupTaskRoutes(app, authenticateToken) {
         );
       };
 
-      // ── Sections & couleurs ──
+      // ── Sections & couleurs (ordre du workflow) ──
       const SECTIONS = {
-        rdv: { label: 'RDV du jour' },
-        taches_prioritaires: { label: 'Tâches Prioritaires' },
-        courses: { label: 'Courses' },
-        retrait_client: { label: 'Retrait Client' },
-        retour_client: { label: 'Retour Client' },
         prep_locations: { label: 'Préparations Locations' },
         prep_prestations: { label: 'Préparations Prestations' },
         prep_ventes: { label: 'Préparations Ventes' },
@@ -490,13 +554,31 @@ export function setupTaskRoutes(app, authenticateToken) {
         prep_tournees: { label: 'Préparations Tournées' },
         chargement: { label: 'Chargement' },
         depart: { label: 'Départ' },
+        courses: { label: 'Courses' },
+        retrait_client: { label: 'Retrait Client' },
+        retour_client: { label: 'Retour Client' },
         installation: { label: 'Installation' },
         montage: { label: 'Montage' },
         demontage: { label: 'Démontage' },
         depot: { label: 'Dépôt' },
         evenements: { label: 'Autres Événements' },
+        taches_prioritaires: { label: 'Tâches Prioritaires' },
         taches_secondaires: { label: 'Tâches Secondaires' },
+        rdv: { label: 'RDV du jour' },
         manual: { label: 'Autres' },
+      };
+
+      // Libellés courts pour les badges de type dans les blocs d'affaire.
+      const SECTION_BADGE_LABELS = {
+        prep_locations: 'Prép. Locations',
+        prep_prestations: 'Prép. Prestations',
+        prep_ventes: 'Prép. Ventes',
+        prep_installations: 'Prép. Installations',
+        prep_tournees: 'Prép. Tournées',
+        taches_prioritaires: 'Prioritaire',
+        taches_secondaires: 'Secondaire',
+        evenements: 'Événement',
+        manual: 'Autre',
       };
 
       // Aliases de section (identiques au frontend)
@@ -760,58 +842,18 @@ export function setupTaskRoutes(app, authenticateToken) {
         });
       });
 
-      // ── Regrouper les tâches d'une même affaire ──
-      // Une affaire qui a plusieurs tâches le jour même est présentée d'un seul
-      // bloc, même quand ses tâches changent de section (préparation,
-      // chargement, courses...). Le bloc prend la place de sa première tâche.
-      const affaireKeyOf = (item) => {
-        if (!item || item.type !== 'task') return '';
-        return String(item.data.affaire_num || '')
-          .trim()
-          .toUpperCase();
-      };
-      // Ordre des sections, puis celles que SECTIONS ne connaît pas encore.
+      // ── Ordre des sections, puis celles que SECTIONS ne connaît pas encore ──
       const sectionOrder = [
         ...Object.keys(SECTIONS),
         ...Object.keys(grouped).filter((sec) => !(sec in SECTIONS)),
       ];
-      const affaireEntries = new Map();
-      sectionOrder.forEach((sec) => {
-        (grouped[sec] || []).forEach((item) => {
-          const num = affaireKeyOf(item);
-          if (!num) return;
-          if (!affaireEntries.has(num)) affaireEntries.set(num, []);
-          affaireEntries.get(num).push(item);
-        });
-      });
 
-      const blockByAffaire = new Map();
-      affaireEntries.forEach((items, num) => {
-        if (items.length >= 2) blockByAffaire.set(num, items);
-      });
-
-      // Le bloc remplace la première de ses tâches ; ses autres tâches, où
-      // qu'elles soient, sont retirées de leur section.
-      sectionOrder.forEach((sec) => {
-        const out = [];
-        (grouped[sec] || []).forEach((item) => {
-          const num = affaireKeyOf(item);
-          const block = num ? blockByAffaire.get(num) : null;
-          if (!block) {
-            out.push(item);
-            return;
-          }
-          if (block[0] !== item) return;
-          block.forEach((blockItem, index) => {
-            out.push({
-              ...blockItem,
-              groupAffaire: num,
-              groupFirst: index === 0,
-              groupLast: index === block.length - 1,
-            });
-          });
-        });
-        grouped[sec] = out;
+      // ── Groupes du PDF journalier : blocs par affaire, sinon par section ──
+      const dailyGroups = buildDailyPdfGroups({
+        grouped,
+        sectionOrder,
+        sections: SECTIONS,
+        sectionColors: SECTION_COLORS,
       });
 
       // Compter le total
@@ -871,7 +913,8 @@ export function setupTaskRoutes(app, authenticateToken) {
         const columns = weeklyDates.map((day) => ({ day, rows: [] }));
         const columnByDate = new Map(columns.map((column) => [column.day, column]));
 
-        Object.entries(grouped).forEach(([sectionKey, items]) => {
+        sectionOrder.forEach((sectionKey) => {
+          const items = grouped[sectionKey] || [];
           items.forEach((item) => {
             const data = item.data;
             const itemDate =
@@ -935,6 +978,8 @@ export function setupTaskRoutes(app, authenticateToken) {
                     .trim()
                     .toUpperCase()
                 : '',
+              workflowRank: isTask ? getPdfWorkflowRank(data.section, data.title) : 999,
+              sortTime: isTask ? pdfTimeSortKey(data) : String(time || '99:99'),
             });
           });
         });
@@ -962,7 +1007,9 @@ export function setupTaskRoutes(app, authenticateToken) {
             }
             if (done.has(num)) return;
             done.add(num);
-            const block = column.rows.filter((it) => it.affaireNumber === num);
+            const block = sortWeeklyAffaireRows(
+              column.rows.filter((it) => it.affaireNumber === num),
+            );
             block.forEach((it, index) => {
               out.push({
                 ...it,
@@ -1151,10 +1198,7 @@ export function setupTaskRoutes(app, authenticateToken) {
       }
 
       // ── Calcul dynamique pour tenir en 1 page ──
-      const nonEmptySections = Object.entries(SECTIONS).filter(
-        ([key]) => (grouped[key] || []).length > 0,
-      );
-      const totalSections = nonEmptySections.length;
+      const totalSections = dailyGroups.length;
       const FREE_LINES = Math.max(2, Math.min(5, 6 - Math.floor(totalItems / 12)));
       // HEADER_H inclut titre + date + total + QR code (60x60) + caption + marges.
       const HEADER_H = 78;
@@ -1267,10 +1311,13 @@ export function setupTaskRoutes(app, authenticateToken) {
         .stroke();
       doc.moveDown(0.3);
 
-      // ── SECTIONS ──
-      nonEmptySections.forEach(([key, info]) => {
-        const items = grouped[key] || [];
-        const color = SECTION_COLORS[key] || [100, 100, 100];
+      // ── GROUPES (affaires puis sections) ──
+      dailyGroups.forEach((group) => {
+        const key = group.key;
+        const info = { label: group.label };
+        const items = group.items;
+        const isAffaireGroup = group.kind === 'affaire';
+        const color = group.color || SECTION_COLORS[key] || [100, 100, 100];
         const hexColor = `#${color.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
         const badgeColor = getBadgeColor(key);
 
@@ -1289,7 +1336,7 @@ export function setupTaskRoutes(app, authenticateToken) {
           if (item.type === 'task') {
             const t = item.data;
             const taskSection = normalizeSection(t.section || 'manual');
-            let titleStr = cleanTaskTitle(t, key);
+            let titleStr = cleanTaskTitle(t, taskSection);
             // Extraire le N° d'affaire depuis le champ OU depuis le titre/google_event_title
             const affNum =
               t.affaire_num ||
@@ -1301,6 +1348,7 @@ export function setupTaskRoutes(app, authenticateToken) {
                 .replace(/\s+/g, '') ||
               '';
             const linkedAffaire = affNum ? affaireByNum.get(affNum.toUpperCase()) : null;
+            const taskBadgeColor = getBadgeColor(taskSection);
 
             // Extraction du type de course (3 sources: section -> eventType -> regex titre)
             let courseType = null;
@@ -1421,7 +1469,7 @@ export function setupTaskRoutes(app, authenticateToken) {
                 .moveTo(barX, barTop)
                 .lineTo(barX, barBottom)
                 .lineWidth(1.2)
-                .strokeColor(badgeColor)
+                .strokeColor(taskBadgeColor)
                 .stroke();
               doc.strokeColor('#000000');
             }
@@ -1443,8 +1491,14 @@ export function setupTaskRoutes(app, authenticateToken) {
               titleX += dayBadgeW;
             }
             if (affNum) {
-              const badgeW = drawBadge(affNum, titleX, rowY, badgeColor);
+              const badgeW = drawBadge(affNum, titleX, rowY, taskBadgeColor);
               titleX += badgeW;
+            }
+            if (isAffaireGroup) {
+              const typeLabel =
+                SECTION_BADGE_LABELS[taskSection] || SECTIONS[taskSection]?.label || taskSection;
+              const typeBadgeW = drawBadge(typeLabel, titleX, rowY, taskBadgeColor);
+              titleX += typeBadgeW;
             }
             // Badge type de course
             if (courseType && COURSE_TYPE_INFO[courseType]) {
@@ -2094,6 +2148,65 @@ export function setupTaskRoutes(app, authenticateToken) {
     },
   );
 
+  // ─── POST /api/planning/tasks/associate-affaire/duplicates ───
+  // Détecte, avant l’association, les tâches qui ont déjà le même jour,
+  // le même type et la même affaire ou opération qu’une tâche planifiée.
+  app.post(
+    '/api/planning/tasks/associate-affaire/duplicates',
+    authenticateToken,
+    requireNotReadOnly,
+    (req, res) => {
+      try {
+        const rawTaskIds = req.body?.taskIds;
+        const affaireNumRaw = req.body?.affaire_num;
+        const operationIdRaw = req.body?.operation_id;
+
+        if (!Array.isArray(rawTaskIds) || rawTaskIds.length === 0) {
+          return res.status(400).json({ success: false, error: 'taskIds requis' });
+        }
+        const taskIds = [
+          ...new Set(rawTaskIds.map((id) => String(id || '').trim()).filter(Boolean)),
+        ];
+        if (taskIds.length === 0 || taskIds.length > 200) {
+          return res.status(400).json({ success: false, error: 'taskIds invalides' });
+        }
+        const affaireNum = String(affaireNumRaw || '').trim();
+        if (!affaireNum) {
+          return res.status(400).json({ success: false, error: "Numéro d'affaire requis" });
+        }
+        const affaire = db
+          .prepare(
+            `SELECT id, numero_affaire FROM affaires
+             WHERE UPPER(TRIM(numero_affaire)) = UPPER(TRIM(?))`,
+          )
+          .get(affaireNum);
+        if (!affaire) {
+          return res.status(404).json({ success: false, error: 'Affaire introuvable' });
+        }
+        let operationId = null;
+        if (operationIdRaw !== undefined && operationIdRaw !== null && operationIdRaw !== '') {
+          operationId = Number(operationIdRaw);
+          if (!Number.isInteger(operationId) || operationId <= 0) {
+            return res.status(400).json({ success: false, error: 'Opération invalide' });
+          }
+          const operation = db
+            .prepare('SELECT id FROM affaire_operations WHERE id = ? AND affaire_id = ?')
+            .get(operationId, affaire.id);
+          if (!operation) {
+            return res
+              .status(400)
+              .json({ success: false, error: "L'opération ne correspond pas à l'affaire" });
+          }
+        }
+        const duplicates = findAssociationDuplicates(taskIds, affaire.numero_affaire, operationId);
+        res.json({ success: true, duplicates });
+      } catch (error) {
+        logger.error('POST /api/planning/tasks/associate-affaire/duplicates error:', error);
+        res.status(500).json({ success: false, error: 'Erreur serveur interne' });
+      }
+    },
+  );
+
   // ─── POST /api/planning/tasks/associate-affaire ───
   // Associe une affaire (et éventuellement une opération/BL) à une ou
   // plusieurs tâches sans affaire. Ne contrôle pas l'ordre des phases :
@@ -2107,6 +2220,7 @@ export function setupTaskRoutes(app, authenticateToken) {
         const rawTaskIds = req.body?.taskIds;
         const affaireNumRaw = req.body?.affaire_num;
         const operationIdRaw = req.body?.operation_id;
+        const locationAddressRaw = req.body?.location_address;
 
         if (!Array.isArray(rawTaskIds) || rawTaskIds.length === 0) {
           return res.status(400).json({ success: false, error: 'taskIds requis' });
@@ -2147,10 +2261,63 @@ export function setupTaskRoutes(app, authenticateToken) {
           }
         }
 
+        let locationOverride = null;
+        if (locationAddressRaw !== undefined && locationAddressRaw !== null) {
+          if (typeof locationAddressRaw !== 'string') {
+            return res.status(400).json({ success: false, error: 'Lieu invalide' });
+          }
+          const trimmedLocation = locationAddressRaw.trim();
+          if (trimmedLocation) locationOverride = trimmedLocation;
+        }
+
+        const duplicateActionRaw = req.body?.duplicate_action;
+        let duplicateAction = null;
+        if (
+          duplicateActionRaw !== undefined &&
+          duplicateActionRaw !== null &&
+          duplicateActionRaw !== ''
+        ) {
+          if (
+            typeof duplicateActionRaw !== 'string' ||
+            !ASSOCIATION_DUPLICATE_ACTIONS.has(duplicateActionRaw)
+          ) {
+            return res.status(400).json({ success: false, error: 'Action de doublon invalide' });
+          }
+          duplicateAction = duplicateActionRaw;
+        }
+        const duplicates = findAssociationDuplicates(taskIds, affaire.numero_affaire, operationId);
+        if (duplicates.length > 0 && !duplicateAction) {
+          return res.status(409).json({
+            success: false,
+            error: 'Doublons détectés. Choisissez de les ignorer ou de les fusionner.',
+            duplicates,
+          });
+        }
+        const duplicateByTaskId = new Map(
+          duplicates.map((duplicate) => [String(duplicate.task_id), duplicate]),
+        );
+
         const selectTask = db.prepare(
-          `SELECT id, location_address, client_name FROM task_assignments
-           WHERE id = ? AND deleted_at IS NULL
-             AND (affaire_num IS NULL OR TRIM(affaire_num) = '')`,
+          `SELECT id, affaire_num, location_address, location_lat, location_lng,
+                  client_name, notes, person_id, title
+           FROM task_assignments
+           WHERE id = ? AND deleted_at IS NULL`,
+        );
+        const mergeSelectedIntoExisting = db.prepare(
+          `UPDATE task_assignments
+              SET notes = CASE WHEN COALESCE(TRIM(notes), '') = '' THEN ? ELSE notes END,
+                  person_id = COALESCE(person_id, ?),
+                  location_address = ?,
+                  location_lat = ?,
+                  location_lng = ?,
+                  modified_by = ?,
+                  modified_at = datetime('now')
+            WHERE id = ? AND deleted_at IS NULL`,
+        );
+        const softDeleteTask = db.prepare(
+          `UPDATE task_assignments
+              SET deleted_at = datetime('now'), modified_by = ?, modified_at = datetime('now')
+            WHERE id = ? AND deleted_at IS NULL`,
         );
         const defaultLocation =
           resolveDefaultTaskLocation({
@@ -2163,6 +2330,8 @@ export function setupTaskRoutes(app, authenticateToken) {
               SET affaire_num = ?,
                   operation_id = ?,
                   location_address = ?,
+                  location_lat = ?,
+                  location_lng = ?,
                   client_name = ?,
                   modified_by = ?,
                   modified_at = datetime('now')
@@ -2170,17 +2339,74 @@ export function setupTaskRoutes(app, authenticateToken) {
         );
 
         const updatedIds = [];
-        const skippedIds = [];
+        const skipped = [];
+        const merged = [];
         const updateMany = db.transaction((ids) => {
           for (const id of ids) {
             const task = selectTask.get(id);
             if (!task) {
-              skippedIds.push(id);
+              skipped.push({ id, reason: 'not_found' });
               continue;
             }
-            const locationAddress =
-              (typeof task.location_address === 'string' && task.location_address.trim()) ||
-              defaultLocation;
+            const existingAffaire = String(task.affaire_num || '').trim();
+            if (existingAffaire) {
+              skipped.push({
+                id,
+                reason: 'already_linked',
+                affaire_num: existingAffaire,
+              });
+              continue;
+            }
+            const duplicate = duplicateByTaskId.get(String(id));
+            if (duplicate) {
+              if (duplicateAction === 'ignore') {
+                skipped.push({
+                  id,
+                  reason: 'duplicate_ignored',
+                  duplicate_of: duplicate.existing_task.id,
+                  duplicate_title: duplicate.existing_task.title || '',
+                });
+                continue;
+              }
+              const existingTask = selectTask.get(duplicate.existing_task.id);
+              if (existingTask) {
+                const selectedLocation =
+                  typeof task.location_address === 'string' ? task.location_address.trim() : '';
+                const existingLocation =
+                  typeof existingTask.location_address === 'string'
+                    ? existingTask.location_address.trim()
+                    : '';
+                const fillLocation = !existingLocation && selectedLocation;
+                mergeSelectedIntoExisting.run(
+                  typeof task.notes === 'string' && task.notes.trim() ? task.notes : null,
+                  task.person_id || null,
+                  fillLocation ? selectedLocation : existingTask.location_address || null,
+                  fillLocation ? (task.location_lat ?? null) : (existingTask.location_lat ?? null),
+                  fillLocation ? (task.location_lng ?? null) : (existingTask.location_lng ?? null),
+                  req.user.id,
+                  existingTask.id,
+                );
+                moveTaskAssignments(db, id, existingTask.id, [
+                  existingTask.person_id,
+                  task.person_id,
+                ]);
+                softDeleteTask.run(req.user.id, id);
+                merged.push({
+                  id,
+                  title: task.title || '',
+                  target_id: existingTask.id,
+                  target_title: existingTask.title || '',
+                });
+                continue;
+              }
+            }
+            const existingLocation =
+              typeof task.location_address === 'string' ? task.location_address.trim() : '';
+            const locationAddress = locationOverride || existingLocation || defaultLocation;
+            const nextLocation = typeof locationAddress === 'string' ? locationAddress.trim() : '';
+            const locationChanged = nextLocation !== existingLocation;
+            const nextLocationLat = locationChanged ? null : (task.location_lat ?? null);
+            const nextLocationLng = locationChanged ? null : (task.location_lng ?? null);
             const clientName =
               (typeof task.client_name === 'string' && task.client_name.trim()) ||
               affaire.client ||
@@ -2189,6 +2415,8 @@ export function setupTaskRoutes(app, authenticateToken) {
               affaire.numero_affaire,
               operationId,
               locationAddress,
+              nextLocationLat,
+              nextLocationLng,
               clientName,
               req.user.id,
               id,
@@ -2202,7 +2430,8 @@ export function setupTaskRoutes(app, authenticateToken) {
         res.json({
           success: true,
           updated: updatedIds.length,
-          skipped: skippedIds,
+          skipped,
+          merged,
           affaire_num: affaire.numero_affaire,
         });
       } catch (error) {
@@ -2555,6 +2784,12 @@ export function setupTaskRoutes(app, authenticateToken) {
             `UPDATE task_assignments SET ${sets}, modified_by = @modifiedBy, modified_at = datetime('now') WHERE id = @id`,
           ).run({ ...updates, modifiedBy: req.user.id, id: source.id });
         }
+        // Transférer les affectations multi-personnel de la tâche supprimée vers la tâche conservée.
+        moveTaskAssignments(db, target.id, source.id, [
+          source.person_id,
+          target.person_id,
+          updates.person_id,
+        ]);
         // Soft-delete la cible
         db.prepare(
           "UPDATE task_assignments SET deleted_at = datetime('now'), modified_by = ?, modified_at = datetime('now') WHERE id = ?",

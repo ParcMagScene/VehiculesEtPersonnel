@@ -1,7 +1,7 @@
 import './AnnuaireDetailPanel.css';
 import 'leaflet/dist/leaflet.css';
 
-import { ExternalLink, Mail, MapPin, Maximize2, Phone, Star } from 'lucide-react';
+import { ExternalLink, Mail, Maximize2, Phone } from 'lucide-react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 
 import { Drawer } from '@/design-system';
@@ -62,7 +62,6 @@ function Field({ label, icon, children }) {
 
 /** Fiche complète d'un contact (données de la liste + entités de rattachement). */
 export function ContactDetailContent({ item }) {
-  const fullName = [item.first_name, item.last_name].filter(Boolean).join(' ');
   const entities = [
     item.client_name && { label: 'Client', name: item.client_name },
     item.supplier_name && { label: 'Fournisseur', name: item.supplier_name },
@@ -71,11 +70,6 @@ export function ContactDetailContent({ item }) {
 
   return (
     <div className="annuaire-detail-sheet">
-      <div className="annuaire-detail-name">
-        {item.is_primary ? <Star size={14} className="primary-star" /> : null}
-        {fullName || 'Contact sans nom'}
-      </div>
-
       <div className="annuaire-detail-fields">
         <Field label="Fonction">{item.job_title || '—'}</Field>
         {item.phone ? (
@@ -187,11 +181,6 @@ export function LocationDetailContent({ item, onOpenMap }) {
 
   return (
     <div className="annuaire-detail-sheet">
-      <div className="annuaire-detail-name">
-        <MapPin size={14} /> {item.name || 'Lieu sans nom'}
-        {item.isCompanyLocation ? <span className="company-badge">Siège</span> : null}
-      </div>
-
       <div className="annuaire-detail-fields">
         <Field label="Type">{item.type || '—'}</Field>
         <Field label="Adresse">{item.address || '—'}</Field>

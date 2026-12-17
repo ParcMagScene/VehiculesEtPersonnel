@@ -43,6 +43,7 @@ import { STATUS } from '../../constants';
 import usePersonalActionGuard from '../../hooks/usePersonalActionGuard';
 import api from '../../utils/api';
 import { invalidateGoogleEventsCache } from '../../utils/googleEventsCache';
+import { refreshBus } from '../../utils/refresh-bus';
 import PersonalActionDialog from '../auth/PersonalActionDialog';
 import { PERIOD_MENU_ITEMS } from '../personnel/PersonnelContextMenu';
 
@@ -56,7 +57,6 @@ const PeriodCalendarModal = ({
   person,
   periodType,
   onClose,
-  onCreated,
   isAdmin = false,
   initialDate,
   initialPeriod = 'AM',
@@ -273,7 +273,7 @@ const PeriodCalendarModal = ({
         description: `Confirmez avec votre PIN ou mot de passe pour déclarer cette période.`,
         direct: () => api.createAvailability(availabilityPayload),
         onSuccess: () => {
-          if (onCreated) onCreated();
+          refreshBus.publish('planning');
           setSuccessCount((c) => c + 1);
           setSavedRanges((prev) => [...prev, { start: new Date(startDate), end: new Date(end) }]);
           setStartDate(null);

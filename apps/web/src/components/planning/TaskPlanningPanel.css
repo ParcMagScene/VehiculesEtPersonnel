@@ -1113,9 +1113,7 @@
   padding-left: var(--space-2-5);
   display: flex;
   align-items: center;
-  /* overflow visible : la dropdown .assign-dropdown (position absolute) doit
-     pouvoir deborder de la cellule. Le clipping des chips est gere localement
-     par .multi-assign-chips { overflow: hidden }. */
+  /* Le clipping des chips est géré localement par .multi-assign-chips. */
   overflow: visible;
   position: relative;
 }
@@ -1533,129 +1531,6 @@
 
 .task-planning-panel .task-person.assigned:hover {
   background: var(--accent-tint-medium);
-}
-
-.task-planning-panel .assign-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: var(--z-dropdown);
-  width: 200px;
-  max-height: 260px;
-  overflow-y: auto;
-  background: var(--surface-primary);
-  border: var(--space-px) solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 12px var(--shadow-dropdown);
-  padding: var(--space-1-5) 0;
-  margin-top: var(--space-1);
-}
-
-/* Bascule au-dessus du widget quand la dropdown deborderait sous la viewport
-   (typiquement la derniere tache de la liste). */
-.task-planning-panel .assign-dropdown.drop-up {
-  top: auto;
-  bottom: 100%;
-  margin-top: 0;
-  margin-bottom: var(--space-1);
-}
-
-.task-planning-panel .assign-dropdown-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-0-5) var(--space-2) 6px;
-}
-
-.task-planning-panel .assign-dropdown-title {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.task-planning-panel .assign-dropdown-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: var(--radius-sm);
-  color: var(--text-tertiary);
-}
-
-.task-planning-panel .assign-dropdown-close:hover {
-  background: var(--surface-hover);
-  color: var(--text-body);
-}
-
-.task-planning-panel .assign-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1-5) var(--space-3);
-  font-size: 0.82rem;
-  color: var(--text-body);
-  cursor: pointer;
-  transition: background 0.1s;
-}
-
-.task-planning-panel .assign-option:hover {
-  background: var(--accent-tint-light);
-}
-
-.task-planning-panel .assign-option.unassign {
-  color: var(--theme-danger);
-  border-bottom: var(--space-px) solid var(--border-default);
-  margin-bottom: var(--space-0-5);
-}
-
-.task-planning-panel .assign-option.unassign:hover {
-  background: rgba(239, 68, 68, 0.06);
-}
-
-/* Selected person in multi-assign dropdown */
-.task-planning-panel .assign-option.selected {
-  background: rgba(99, 102, 241, 0.1);
-  font-weight: 600;
-  color: var(--interactive-primary);
-}
-
-.task-planning-panel .assign-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-4);
-  height: var(--space-4);
-  border-radius: var(--radius-xs);
-  border: 1.5px solid var(--border-default);
-  flex-shrink: 0;
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-}
-
-.task-planning-panel .assign-check.on {
-  background: var(--interactive-primary);
-  border-color: var(--interactive-primary);
-  color: var(--text-inverse);
-}
-
-/* Bouton Valider du dropdown d'affectation */
-.task-planning-panel .assign-dropdown-validate {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  width: calc(100% - 12px);
-  margin: var(--space-1-5) 6px var(--space-1);
-  padding: 5px 0;
-  font-size: var(--font-xs);
-  font-weight: 600;
-  border-radius: var(--radius-sm);
 }
 
 /* Smaller chips for multi-assign */

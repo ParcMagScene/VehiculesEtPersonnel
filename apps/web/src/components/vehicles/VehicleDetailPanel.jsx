@@ -174,14 +174,6 @@ const VehicleDetailContent = ({
           )}
         </div>
         <div className="vdp-info-grid">
-          {(vehicle.immatriculation || vehicle.registration) && (
-            <div className="vdp-info-item">
-              <span className="vdp-info-label">Immatriculation</span>
-              <span className="vdp-info-value">
-                {vehicle.immatriculation || vehicle.registration}
-              </span>
-            </div>
-          )}
           {(vehicle.marque || vehicle.brand) && (
             <div className="vdp-info-item">
               <span className="vdp-info-label">Marque</span>

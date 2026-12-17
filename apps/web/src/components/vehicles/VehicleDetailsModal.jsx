@@ -288,14 +288,6 @@ const VehicleDetailsModal = ({
               </div>
             )}
             <div className="info-grid">
-              {(vehicle.immatriculation || vehicle.registration) && (
-                <div className="info-item">
-                  <span className="info-label">Immatriculation :</span>
-                  <span className="info-value">
-                    {vehicle.immatriculation || vehicle.registration}
-                  </span>
-                </div>
-              )}
               {(vehicle.marque || vehicle.brand) && (
                 <div className="info-item">
                   <span className="info-label">Marque :</span>

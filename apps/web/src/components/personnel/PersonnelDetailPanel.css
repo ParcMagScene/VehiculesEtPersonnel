@@ -319,6 +319,21 @@
   transform: translateY(-1px);
 }
 
+.pdp-slide-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pdp-slide-actions .pdp-slide-edit-btn {
+  flex: 1;
+  width: auto;
+}
+
+.pdp-slide-absence-btn {
+  flex: 1;
+  justify-content: center;
+}
+
 /* ═══ Absences ═══ */
 .pdp-absence-add-btn {
   margin-left: auto;

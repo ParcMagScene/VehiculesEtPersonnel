@@ -33,9 +33,33 @@
 
 const target = new EventTarget();
 
+// Synchronisation entre onglets/fenêtres du même navigateur (planning, mobile,
+// planning personnel…). BroadcastChannel ne renvoie pas l'événement à l'onglet
+// émetteur : la publication locale reste faite via `target`.
+const CHANNEL_NAME = 'emag-refresh-bus';
+let channel = null;
+if (typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function') {
+  try {
+    channel = new window.BroadcastChannel(CHANNEL_NAME);
+    channel.onmessage = (event) => {
+      const key = event?.data?.key;
+      if (typeof key === 'string' && key.length > 0) {
+        target.dispatchEvent(new Event(key));
+      }
+    };
+  } catch {
+    channel = null;
+  }
+}
+
 function publish(key) {
   if (typeof key !== 'string' || key.length === 0) return;
   target.dispatchEvent(new Event(key));
+  try {
+    channel?.postMessage({ key });
+  } catch {
+    /* BroadcastChannel indisponible ou fermé */
+  }
 }
 
 function subscribe(key, handler) {

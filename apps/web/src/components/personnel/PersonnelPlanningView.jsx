@@ -28,10 +28,12 @@ import { ACCENT_COLORS, STATUS_COLORS } from '../../constants/colors';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { useOverlayScrollbar } from '../../hooks/useOverlayScrollbar';
 import usePersonnelFavorites from '../../hooks/usePersonnelFavorites';
+import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useToast } from '../../hooks/useToast';
 import useWindowWidth from '../../hooks/useWindowWidth';
 import api from '../../utils/api';
 import { computeGridColumnsCss } from '../../utils/planningGridColumns';
+import { refreshBus } from '../../utils/refresh-bus';
 import LeaveRequestForm from '../leaves/LeaveRequestForm';
 import LeaveRequestsPanel from '../leaves/LeaveRequestsPanel';
 import LeaveValidationPanel from '../leaves/LeaveValidationPanel';
@@ -244,6 +246,14 @@ export const PlanningTab = ({
     loadPlanning();
   }, [loadPlanning]);
 
+  useRefreshSubscription('planning', loadPlanning);
+
+  // Signale une mutation du planning : l'abonnement local recharge les
+  // données et les autres vues/onglets sont notifiés.
+  const notifyPlanningChange = useCallback(() => {
+    refreshBus.publish('planning');
+  }, []);
+
   useEffect(() => {
     api
       .getPendingLeavesCount()
@@ -424,7 +434,8 @@ export const PlanningTab = ({
 
     (planningData.taskAssignments || []).forEach((ta) => {
       try {
-        const personId = ta.assigned_person_id || ta.person_id || ta.personId;
+        const personId =
+          ta.assignedPersonId || ta.assigned_person_id || ta.person_id || ta.personId;
         const taskDate = parseISO(ta.date);
         const dayIdx = days.findIndex((d) => isSameDay(d, taskDate));
         if (dayIdx === -1) return;
@@ -445,8 +456,8 @@ export const PlanningTab = ({
             title: ta.title,
             period: ta.period,
             section: ta.section,
-            affaireNum: ta.affaire_num,
-            sourceType: ta.source_type,
+            affaireNum: ta.affaireNum || ta.affaire_num,
+            sourceType: ta.sourceType || ta.source_type,
             status: ta.status,
           });
         });
@@ -508,7 +519,7 @@ export const PlanningTab = ({
       }
     });
     (planningData.taskAssignments || []).forEach((ta) => {
-      const personId = ta.assigned_person_id || ta.person_id || ta.personId;
+      const personId = ta.assignedPersonId || ta.assigned_person_id || ta.person_id || ta.personId;
       if (!personId) return;
       const idx = monthIndexOf(ta.date);
       if (idx === -1) return;
@@ -542,7 +553,7 @@ export const PlanningTab = ({
     isHalfDay,
     totalSlots: timeSlots.length,
     coveredSlotsForPerson,
-    loadPlanning,
+    loadPlanning: notifyPlanningChange,
     toast,
     onAssignmentDialogOpen: (dialogState) => setAssignmentDialog(dialogState),
   });
@@ -658,7 +669,7 @@ export const PlanningTab = ({
   );
 
   const handleAssignmentCreated = () => {
-    loadPlanning();
+    notifyPlanningChange();
   };
 
   // Suppression depuis la liste de résultats de recherche.
@@ -693,7 +704,7 @@ export const PlanningTab = ({
     try {
       await api.deleteMission(mission.id);
       setDeleteMission(null);
-      loadPlanning();
+      notifyPlanningChange();
     } catch (err) {
       console.error('Erreur suppression mission:', err);
       toast.error('Erreur suppression de la mission');
@@ -1700,16 +1711,14 @@ export const PlanningTab = ({
           isAdmin={!!currentUser?.isAdmin}
           currentUser={currentUser}
           onClose={() => setShowLeaveModal(null)}
-          onCreated={() => {
-            loadPlanning();
-          }}
+          onCreated={notifyPlanningChange}
         />
       )}
 
       {showLeaveApproval && (
         <LeaveValidationPanel
           onClose={() => setShowLeaveApproval(false)}
-          onRefresh={() => loadPlanning()}
+          onRefresh={notifyPlanningChange}
         />
       )}
 
@@ -1723,7 +1732,7 @@ export const PlanningTab = ({
             setShowLeaveHistory(null);
             setShowLeaveModal({ person: p || null });
           }}
-          onRefresh={() => loadPlanning()}
+          onRefresh={notifyPlanningChange}
         />
       )}
 
@@ -1758,7 +1767,6 @@ export const PlanningTab = ({
           initialPeriod={periodCalendar.period}
           isAdmin={false}
           onClose={() => setPeriodCalendar(null)}
-          onCreated={() => loadPlanning()}
         />
       )}
     </div>

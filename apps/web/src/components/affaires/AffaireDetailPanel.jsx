@@ -212,6 +212,40 @@ const TASK_STATUS_MAP = {
 };
 
 // ═══════════════════════════════════════
+// En-tête partagé volet / fiche : identité et statut affichés une seule fois.
+function AffaireHeaderIdentity({ numero, type, status }) {
+  const typeInfo = getTypeInfo(type);
+  const statusInfo = AFFAIRE_STATUS_MAP[status || 'brouillon'];
+
+  return (
+    <>
+      <span className="affaire-header-numero">{numero || '—'}</span>
+      <span
+        className={['affaire-header-type', typeInfo.color ? 'u-dyn-background' : '']
+          .filter(Boolean)
+          .join(' ')}
+        style={{ '--u-background': typeInfo.color }}
+      >
+        {typeInfo.label}
+      </span>
+      {statusInfo ? (
+        <span
+          className={[
+            'workflow-status-badge',
+            'affaire-header-status',
+            statusInfo.color ? 'u-dyn-background' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={{ '--u-background': statusInfo.color, '--u-color': '#fff' }}
+        >
+          {statusInfo.emoji} {statusInfo.label}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 // Contenu partagé (sections de détail)
 // ═══════════════════════════════════════
 
@@ -228,9 +262,9 @@ const AffaireDetailContent = ({
   editForm = null,
   setEditForm = null,
   currentUser,
+  hasBLImports = false,
+  onOpenBLImport,
 }) => {
-  const typeInfo = getTypeInfo(isEditing && editForm ? editForm.type : affaire.type);
-
   // ═══ États pour les actions (mode éditable) ═══
   const [showReservationModal, setShowReservationModal] = useState(false);
   const [showUploadForm, setShowUploadForm] = useState(false);
@@ -396,8 +430,6 @@ const AffaireDetailContent = ({
   }, []);
 
   // ═══ Phase 9 — Handlers workflow ═══
-  const currentStatus =
-    AFFAIRE_STATUS_MAP[affaire.status || 'brouillon'] || AFFAIRE_STATUS_MAP.brouillon;
   const availableTransitions = useMemo(
     () => getAvailableTransitions(affaire.status || 'brouillon'),
     [affaire.status],
@@ -1316,101 +1348,184 @@ const AffaireDetailContent = ({
     return days;
   }, [affaire.dateDebut, affaire.dateFin]);
 
+  const scrollToSection = useCallback((sectionId) => {
+    if (typeof document === 'undefined') return;
+    setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 50);
+  }, []);
+
   return (
     <div className="affaire-detail-content">
-      {/* ═══ Phase 9 : Workflow — Statut & Transitions ═══ */}
-      <section className="detail-section workflow-section">
-        <div className="workflow-status-row">
-          <span
-            className={[
-              'workflow-status-badge',
-              'u-dyn-color',
-              currentStatus.color ? 'u-dyn-background' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            style={{ '--u-background': currentStatus.color, '--u-color': '#fff' }}
-          >
-            {currentStatus.emoji} {currentStatus.label}
-          </span>
-          {editable && availableTransitions.length > 0 && (
-            <div className="workflow-transition-btns">
-              {availableTransitions.map((t) => (
-                <Button
-                  key={t.value}
-                  variant="ghost"
-                  className={[
-                    'workflow-transition-btn',
-                    t.color ? 'u-dyn-border-color' : '',
-                    t.color ? 'u-dyn-color' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  style={{ '--u-border-color': t.color, '--u-color': t.color }}
-                  onClick={() => handleChangeStatus(t.value)}
-                  disabled={statusLoading}
-                >
-                  {t.emoji} {t.label}
-                </Button>
-              ))}
+      {/* ═══ Actions ═══ */}
+      {editable && (
+        <section className="detail-section affaire-actions-section">
+          <SectionHeader
+            className="detail-section-title"
+            icon={<ClipboardList size={15} />}
+            title="Actions"
+          />
+          {availableTransitions.length > 0 && (
+            <div className="affaire-actions-group">
+              <span className="affaire-actions-label">Statut</span>
+              <div className="workflow-transition-btns">
+                {availableTransitions.map((t) => (
+                  <Button
+                    key={t.value}
+                    variant="ghost"
+                    className={[
+                      'workflow-transition-btn',
+                      t.color ? 'u-dyn-border-color' : '',
+                      t.color ? 'u-dyn-color' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--u-border-color': t.color, '--u-color': t.color }}
+                    onClick={() => handleChangeStatus(t.value)}
+                    disabled={statusLoading}
+                  >
+                    {t.emoji} {t.label}
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
-        </div>
-        {editable && affaire.id && (
-          <div className="workflow-actions-row">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => handleApplyTemplate()}
-              title="Générer les étapes depuis le template du type"
-            >
-              <ClipboardList size={14} /> Appliquer template
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowHistory((v) => !v)}>
-              <Clock size={14} /> {showHistory ? 'Masquer' : 'Historique'}
-            </Button>
-          </div>
-        )}
-        {showHistory && statusHistory.length > 0 && (
-          <div className="workflow-history">
-            {statusHistory.map((h) => {
-              const from = AFFAIRE_STATUS_MAP[h.from_status];
-              const to = AFFAIRE_STATUS_MAP[h.to_status];
-              return (
-                <div key={h.id} className="workflow-history-item">
-                  <span className="wh-date">{fmtDate(h.changed_at)}</span>
-                  {from && (
-                    <span
-                      className={['wh-badge', 'u-dyn-color', from.color ? 'u-dyn-background' : '']
-                        .filter(Boolean)
-                        .join(' ')}
-                      style={{ '--u-background': from.color, '--u-color': '#fff' }}
-                    >
-                      {from.emoji} {from.label}
-                    </span>
+          <div className="affaire-actions-group">
+            <span className="affaire-actions-label">Gérer l&apos;affaire</span>
+            <div className="affaire-actions-buttons">
+              {onOpenBLImport && (
+                <Button
+                  variant="ghost"
+                  className="section-action-btn"
+                  onClick={onOpenBLImport}
+                  title={hasBLImports ? 'Mettre à jour le BL/BP' : 'Importer un BL/BP'}
+                >
+                  {hasBLImports ? (
+                    <>
+                      <RefreshCw size={13} /> MAJ BL
+                    </>
+                  ) : (
+                    <>
+                      <FileText size={13} /> Import BL
+                    </>
                   )}
-                  <ArrowRight size={12} className="wh-arrow" />
-                  {to && (
-                    <span
-                      className={['wh-badge', 'u-dyn-color', to.color ? 'u-dyn-background' : '']
-                        .filter(Boolean)
-                        .join(' ')}
-                      style={{ '--u-background': to.color, '--u-color': '#fff' }}
-                    >
-                      {to.emoji} {to.label}
-                    </span>
-                  )}
-                  {h.changed_by_name && <span className="wh-user">{h.changed_by_name}</span>}
-                  {h.notes && <span className="wh-notes">{h.notes}</span>}
-                </div>
-              );
-            })}
+                </Button>
+              )}
+              {affaire.id && (
+                <Button
+                  variant="ghost"
+                  className="section-action-btn"
+                  onClick={() => handleApplyTemplate()}
+                  title="Générer les étapes depuis le template du type"
+                >
+                  <ClipboardList size={13} /> Appliquer template
+                </Button>
+              )}
+              {affaire.id && (
+                <Button
+                  variant="ghost"
+                  className="section-action-btn"
+                  onClick={() => setShowHistory((v) => !v)}
+                >
+                  <Clock size={13} /> {showHistory ? 'Masquer l’historique' : 'Historique'}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                className="section-action-btn"
+                onClick={handleOpenReservation}
+                disabled={isLoadingAction}
+              >
+                <Plus size={13} /> Réservation
+              </Button>
+              {(affaire.type === 'Tournée' || allLinkedAffaires.length > 0) && (
+                <Button
+                  variant="ghost"
+                  className="section-action-btn"
+                  onClick={() => {
+                    const next = !showLinkSearch;
+                    setShowLinkSearch(next);
+                    if (next) scrollToSection('affaire-section-liees');
+                  }}
+                >
+                  <LinkIcon size={13} /> {showLinkSearch ? 'Annuler le lien' : 'Lier une affaire'}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                className="section-action-btn personnel-btn"
+                onClick={async () => {
+                  await loadActionData('personnel');
+                  setShowPersonnelForm(true);
+                  scrollToSection('affaire-section-personnel');
+                }}
+                disabled={isLoadingAction}
+              >
+                <UserPlus size={13} /> Affecter du personnel
+              </Button>
+              <Button
+                variant="ghost"
+                className="section-action-btn upload-btn"
+                onClick={() => {
+                  const next = !showUploadForm;
+                  setShowUploadForm(next);
+                  if (next) scrollToSection('affaire-section-pieces');
+                }}
+              >
+                <Upload size={13} /> {showUploadForm ? 'Masquer l’import' : 'Importer un fichier'}
+              </Button>
+              {linkedBLImports.length > 0 && (
+                <Button
+                  variant="ghost"
+                  className="section-action-btn"
+                  onClick={() => setShowOrdersModal(true)}
+                >
+                  <ShoppingCart size={13} /> Créer / Mettre à jour les commandes
+                </Button>
+              )}
+            </div>
           </div>
-        )}
-        {showHistory && statusHistory.length === 0 && (
-          <p className="wh-empty">Aucune transition enregistrée</p>
-        )}
-      </section>
+          {showHistory && statusHistory.length > 0 && (
+            <div className="workflow-history">
+              {statusHistory.map((h) => {
+                const from = AFFAIRE_STATUS_MAP[h.from_status];
+                const to = AFFAIRE_STATUS_MAP[h.to_status];
+                return (
+                  <div key={h.id} className="workflow-history-item">
+                    <span className="wh-date">{fmtDate(h.changed_at)}</span>
+                    {from && (
+                      <span
+                        className={['wh-badge', 'u-dyn-color', from.color ? 'u-dyn-background' : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{ '--u-background': from.color, '--u-color': '#fff' }}
+                      >
+                        {from.emoji} {from.label}
+                      </span>
+                    )}
+                    <ArrowRight size={12} className="wh-arrow" />
+                    {to && (
+                      <span
+                        className={['wh-badge', 'u-dyn-color', to.color ? 'u-dyn-background' : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                        style={{ '--u-background': to.color, '--u-color': '#fff' }}
+                      >
+                        {to.emoji} {to.label}
+                      </span>
+                    )}
+                    {h.changed_by_name && <span className="wh-user">{h.changed_by_name}</span>}
+                    {h.notes && <span className="wh-notes">{h.notes}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {showHistory && statusHistory.length === 0 && (
+            <p className="wh-empty">Aucune transition enregistrée</p>
+          )}
+        </section>
+      )}
 
       {/* ═══ Section 1 : Détails basiques ═══ */}
       <section className="detail-section">
@@ -1639,21 +1754,6 @@ const AffaireDetailContent = ({
                 <span className="detail-nom">{affaire.nom}</span>
               </div>
             )}
-            <div className="detail-field">
-              <div className="detail-label">N° Affaire</div>
-              <span className="detail-numero">{affaire.numeroAffaire || '—'}</span>
-            </div>
-            <div className="detail-field">
-              <div className="detail-label">Type</div>
-              <span
-                className={['affaire-type-badge', typeInfo.color ? 'u-dyn-background' : '']
-                  .filter(Boolean)
-                  .join(' ')}
-                style={{ '--u-background': typeInfo.color }}
-              >
-                {typeInfo.label}
-              </span>
-            </div>
             <div className="detail-field">
               <div className="detail-label">Client</div>
               <span>{capitalizeText(affaire.client) || '—'}</span>
@@ -1956,20 +2056,6 @@ const AffaireDetailContent = ({
           icon={<Truck size={15} />}
           title="Réservations liées"
           count={linkedReservations.length}
-          actions={
-            editable && (
-              <Tooltip content="Nouvelle réservation" position="bottom">
-                <Button
-                  variant="ghost"
-                  className="section-action-btn"
-                  onClick={handleOpenReservation}
-                  disabled={isLoadingAction}
-                >
-                  <Plus size={13} /> Réservation
-                </Button>
-              </Tooltip>
-            )
-          }
         />
         {linkedReservations.length === 0 ? (
           <p className="detail-empty">Aucune réservation liée à cette affaire</p>
@@ -2051,25 +2137,15 @@ const AffaireDetailContent = ({
 
       {/* ═══ Section 2a : Affaires liées (Tournée) ═══ */}
       {(affaire.type === 'Tournée' || allLinkedAffaires.length > 0) && (
-        <section className={`detail-section${allLinkedAffaires.length === 0 ? ' is-empty' : ''}`}>
+        <section
+          id="affaire-section-liees"
+          className={`detail-section${allLinkedAffaires.length === 0 ? ' is-empty' : ''}`}
+        >
           <SectionHeader
             className="detail-section-title"
             icon={<LinkIcon size={15} />}
             title="Affaires liées"
             count={allLinkedAffaires.length}
-            actions={
-              editable && (
-                <Tooltip content="Lier une affaire" position="bottom">
-                  <Button
-                    variant="ghost"
-                    className="section-action-btn"
-                    onClick={() => setShowLinkSearch(!showLinkSearch)}
-                  >
-                    <Plus size={13} /> Lier
-                  </Button>
-                </Tooltip>
-              )
-            }
           />
           {showLinkSearch && (
             <div className="link-search-wrapper">
@@ -2404,29 +2480,15 @@ const AffaireDetailContent = ({
       </section>
 
       {/* ═══ Section 3 : Personnel affecté ═══ */}
-      <section className={`detail-section${assignedPersonnel.length === 0 ? ' is-empty' : ''}`}>
+      <section
+        id="affaire-section-personnel"
+        className={`detail-section${assignedPersonnel.length === 0 ? ' is-empty' : ''}`}
+      >
         <SectionHeader
           className="detail-section-title"
           icon={<Users size={15} />}
           title="Personnel affecté"
           count={assignedPersonnel.length}
-          actions={
-            editable && (
-              <Tooltip content="Affecter du personnel" position="bottom">
-                <Button
-                  variant="ghost"
-                  className="section-action-btn personnel-btn"
-                  onClick={async () => {
-                    await loadActionData('personnel');
-                    setShowPersonnelForm(true);
-                  }}
-                  disabled={isLoadingAction}
-                >
-                  <UserPlus size={13} /> Affecter
-                </Button>
-              </Tooltip>
-            )
-          }
         />
         {/* Mini-formulaire d'affectation */}
         {showPersonnelForm && (
@@ -2574,6 +2636,7 @@ const AffaireDetailContent = ({
 
       {/* ═══ Section : Pièces et liens joints ═══ */}
       <section
+        id="affaire-section-pieces"
         className={`detail-section${
           attachmentFiles.length === 0 && descriptionLinks.length === 0 ? ' is-empty' : ''
         }`}
@@ -2582,19 +2645,6 @@ const AffaireDetailContent = ({
           className="detail-section-title"
           icon={<Paperclip size={15} />}
           title="Pièces et liens joints"
-          actions={
-            editable && (
-              <Tooltip content="Importer un fichier" position="bottom">
-                <Button
-                  variant="ghost"
-                  className="section-action-btn upload-btn"
-                  onClick={() => setShowUploadForm((v) => !v)}
-                >
-                  <Upload size={13} /> Importer
-                </Button>
-              </Tooltip>
-            )
-          }
         />
         {/* Zone d'upload */}
         {showUploadForm && (
@@ -2759,16 +2809,6 @@ const AffaireDetailContent = ({
               <p className="detail-empty">
                 Aucun article — importez un BL pour alimenter cette liste
               </p>
-              {editable && linkedBLImports.length > 0 && (
-                <Button
-                  variant="ghost"
-                  className="generate-orders-btn"
-                  onClick={() => setShowOrdersModal(true)}
-                >
-                  <ShoppingCart size={14} />
-                  Créer / Mettre à jour les commandes
-                </Button>
-              )}
             </>
           ) : (
             <div className="articles-table-wrapper">
@@ -2819,17 +2859,6 @@ const AffaireDetailContent = ({
                   );
                 })()}
               </div>
-              {/* Bouton générer/mettre à jour commandes */}
-              {editable && linkedBLImports.length > 0 && (
-                <Button
-                  variant="ghost"
-                  className="generate-orders-btn"
-                  onClick={() => setShowOrdersModal(true)}
-                >
-                  <ShoppingCart size={14} />
-                  Créer / Mettre à jour les commandes
-                </Button>
-              )}
             </div>
           )}
         </section>
@@ -3125,17 +3154,6 @@ const AffaireDetailContent = ({
                   : ''}
               </span>
             </div>
-            {/* Bouton commandes — seulement pour articles vente */}
-            {editable && linkedBLImports.length > 0 && (
-              <Button
-                variant="ghost"
-                className="generate-orders-btn"
-                onClick={() => setShowOrdersModal(true)}
-              >
-                <ShoppingCart size={14} />
-                Créer / Mettre à jour les commandes
-              </Button>
-            )}
           </div>
         </section>
       )}
@@ -3308,9 +3326,6 @@ const AffaireSlidePanel = ({
 
   if (!currentAffaire) return null;
 
-  const typeInfo = getTypeInfo(currentAffaire.type);
-  const statusInfo = AFFAIRE_STATUS_MAP[currentAffaire.status || 'brouillon'];
-
   return (
     <Drawer
       open={!!affaire}
@@ -3321,55 +3336,16 @@ const AffaireSlidePanel = ({
       overlay={false}
       className="affaire-slide-panel"
       title={
-        <span className="slide-panel-title-row">
-          <span className="slide-panel-numero">{currentAffaire.numeroAffaire}</span>
-          <span
-            className={['slide-panel-type', typeInfo.color ? 'u-dyn-background' : '']
-              .filter(Boolean)
-              .join(' ')}
-            style={{ '--u-background': typeInfo.color }}
-          >
-            {typeInfo.label}
-          </span>
-          {statusInfo ? (
-            <span
-              className={[
-                'workflow-status-badge',
-                'u-dyn-color u-dyn-padding',
-                statusInfo.color ? 'u-dyn-background' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              style={{
-                '--u-background': statusInfo.color,
-                '--u-color': '#fff',
-                fontSize: '0.72rem',
-                '--u-padding': '2px 8px',
-              }}
-            >
-              {statusInfo.emoji} {statusInfo.label}
-            </span>
-          ) : null}
+        <span className="slide-panel-title-row affaire-header-title-row">
+          <AffaireHeaderIdentity
+            numero={currentAffaire.numeroAffaire}
+            type={currentAffaire.type}
+            status={currentAffaire.status}
+          />
         </span>
       }
       footer={
         <>
-          <Button
-            variant="ghost"
-            className="slide-panel-bl-btn"
-            onClick={() => setShowBLImport(true)}
-            title={hasBLImports ? 'Mettre à jour le BL/BP' : 'Importer un BL/BP'}
-          >
-            {hasBLImports ? (
-              <>
-                <RefreshCw size={14} /> MAJ BL
-              </>
-            ) : (
-              <>
-                <FileText size={14} /> Import BL
-              </>
-            )}
-          </Button>
           <Button
             variant="ghost"
             className="slide-panel-open-btn"
@@ -3391,6 +3367,8 @@ const AffaireSlidePanel = ({
         onDataChanged={onDataChanged || onRefresh}
         onNavigateToEntity={onNavigateToEntity}
         currentUser={currentUser}
+        hasBLImports={hasBLImports}
+        onOpenBLImport={() => setShowBLImport(true)}
       />
       {showBLImport && (
         <Suspense fallback={null}>
@@ -3596,32 +3574,16 @@ const AffaireDetailModal = ({
 
   if (!affaire) return null;
 
-  const typeInfo = getTypeInfo(isEditing && editForm ? editForm.type : affaire.type);
-
   return (
     <>
       <Modal open={!!affaire} onClose={handleClose} size="xl" className="affaire-dialog">
         <ModalHeader onClose={handleClose} className="dialog-header">
-          <span className="dialog-title-row">
-            <span className="dialog-numero">
-              {isEditing && editForm ? editForm.numeroAffaire : affaire.numeroAffaire}
-            </span>
-            <span
-              className={['dialog-type', typeInfo.color ? 'u-dyn-background' : '']
-                .filter(Boolean)
-                .join(' ')}
-              style={{ '--u-background': typeInfo.color }}
-            >
-              {typeInfo.label}
-            </span>
-            {!isEditing && (affaire.nom || affaire.client) && (
-              <span className="dialog-client">{capitalizeText(affaire.nom || affaire.client)}</span>
-            )}
-            {isEditing && (editForm?.nom || editForm?.client) && (
-              <span className="dialog-client">
-                {capitalizeText(editForm.nom || editForm.client)}
-              </span>
-            )}
+          <span className="dialog-title-row affaire-header-title-row">
+            <AffaireHeaderIdentity
+              numero={isEditing && editForm ? editForm.numeroAffaire : affaire.numeroAffaire}
+              type={isEditing && editForm ? editForm.type : affaire.type}
+              status={affaire.status}
+            />
           </span>
         </ModalHeader>
         <ModalBody className="dialog-body">
@@ -3637,6 +3599,8 @@ const AffaireDetailModal = ({
             editForm={editForm}
             setEditForm={setEditForm}
             currentUser={currentUser}
+            hasBLImports={hasBLImports}
+            onOpenBLImport={() => setShowBLImport(true)}
           />
         </ModalBody>
         <ModalFooter align="end" className="dialog-footer">
@@ -3660,21 +3624,6 @@ const AffaireDetailModal = ({
                   <Edit3 size={15} /> Modifier
                 </Button>
               </Tooltip>
-              <Button
-                variant="secondary"
-                onClick={() => setShowBLImport(true)}
-                title={hasBLImports ? 'Mettre à jour le BL/BP' : 'Importer un BL/BP'}
-              >
-                {hasBLImports ? (
-                  <>
-                    <RefreshCw size={15} /> MAJ BL
-                  </>
-                ) : (
-                  <>
-                    <FileText size={15} /> Import BL
-                  </>
-                )}
-              </Button>
             </>
           )}
         </ModalFooter>

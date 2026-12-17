@@ -19,6 +19,7 @@ import { EmptyState } from '@/design-system';
 
 import { STATUS } from '../../constants';
 import { STATUS_COLORS } from '../../constants/colors';
+import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import api from '../../utils/api';
 import PersonnelAgendaDayView from './PersonnelAgendaDayView';
 import PersonnelAgendaMonthView from './PersonnelAgendaMonthView';
@@ -163,8 +164,9 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
       });
       const personTasks = (planningData?.taskAssignments || []).filter(
         (task) =>
-          String(task.assigned_person_id || task.person_id || task.personId) ===
-          String(selectedPersonId),
+          String(
+            task.assignedPersonId || task.assigned_person_id || task.person_id || task.personId,
+          ) === String(selectedPersonId),
       );
 
       setEvents({
@@ -183,6 +185,8 @@ function PersonnelAgenda({ persons = [], currentUser, googleEvents = [] }) {
   useEffect(() => {
     loadAgendaData();
   }, [loadAgendaData]);
+
+  useRefreshSubscription('planning', loadAgendaData);
 
   // Événements Google Calendar pour la personne
   const personGoogleEvents = useMemo(() => {

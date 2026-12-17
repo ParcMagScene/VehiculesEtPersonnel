@@ -1,0 +1,243 @@
+.mam-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.mam-intro {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+.mam-search-wrap {
+  position: relative;
+}
+
+.mam-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+.mam-search-input {
+  width: 100%;
+  padding: 0.5rem 0.6rem 0.5rem 2rem;
+  border: var(--space-px) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
+  color: var(--text-body);
+  font-size: var(--font-base);
+  font-family: inherit;
+}
+
+.mam-search-input:focus {
+  outline: none;
+  border-color: var(--interactive-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.mam-tabs {
+  gap: var(--space-3);
+}
+
+.mam-tabs .mam-list-pane {
+  padding: 0;
+}
+
+.mam-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.mam-list-pane,
+.mam-selected-pane {
+  border: var(--space-px) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
+  overflow: hidden;
+}
+
+.mam-selected-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.mam-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--space-px) solid var(--border-default);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.mam-pane-count {
+  font-size: var(--font-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.mam-person-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+
+.mam-person-list .mam-person {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: var(--space-1-5) var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-body);
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: 1.2;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.mam-person-list .mam-person:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-body);
+}
+
+.mam-person-list .mam-person.is-assigned {
+  background: var(--accent-tint-light);
+  color: var(--interactive-primary);
+}
+
+.mam-person-list .mam-person.is-assigned:hover:not(:disabled) {
+  background: var(--accent-tint-light);
+  color: var(--interactive-primary);
+}
+
+.mam-person-list .mam-person:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.mam-person-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mam-person-name {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mam-person-type {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.mam-person-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--border-default);
+  color: var(--text-inverse);
+  flex-shrink: 0;
+}
+
+.mam-person-check.is-on {
+  background: var(--interactive-primary);
+  border-color: var(--interactive-primary);
+}
+
+.mam-selected-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.mam-selected-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.mam-selected-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mam-selected-name {
+  font-size: var(--font-sm);
+  color: var(--text-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mam-selected-remove {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.mam-selected-remove:hover:not(:disabled) {
+  color: var(--theme-danger);
+}
+
+.mam-empty {
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+  font-size: var(--font-sm);
+  color: var(--text-subtle);
+}
+
+.mam-footer-count {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .mam-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mam-person-list,
+  .mam-selected-list {
+    max-height: 220px;
+  }
+}

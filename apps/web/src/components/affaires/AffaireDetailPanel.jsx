@@ -1143,9 +1143,8 @@ const AffaireDetailContent = ({
 
   // ═══ Articles BL (Vente uniquement : tous items des BL Vente + section VENTE/VTE des BP Location/Prestation) ═══
   const [blArticles, setBlArticles] = useState([]);
-  const showArticles = true;
   useEffect(() => {
-    if (!affaire.numeroAffaire || !showArticles) {
+    if (!affaire.numeroAffaire) {
       setBlArticles([]);
       return;
     }
@@ -1202,7 +1201,7 @@ const AffaireDetailContent = ({
       }
     };
     loadArticles();
-  }, [affaire.numeroAffaire, showArticles, linkedBLImports]);
+  }, [affaire.numeroAffaire, linkedBLImports]);
 
   // ═══ Générer commandes depuis articles BL ═══
   const _handleGenerateOrders = () => {

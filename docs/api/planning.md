@@ -1,7 +1,7 @@
 # 📅 API Planning & Tâches
 
 > **Version** : 1.0.0  
-> **Sources** : `planningRoutes.js`, `planning/displayEventRoutes.js`, `planning/planningBoardRoutes.js`, `planning/recurringTaskRoutes.js`, `planning/icalRoutes.js`, `planning/assignmentRoutes.js`, `planning/taskRoutes.js`, `planning/taskAffaireRoutes.js`, `planning/taskPdfRoutes.js`, `planning/blImportRoutes.js`  
+> **Sources** : `planningRoutes.js`, `planning/displayEventRoutes.js`, `planning/planningBoardRoutes.js`, `planning/recurringTaskRoutes.js`, `planning/icalRoutes.js`, `planning/assignmentRoutes.js`, `planning/taskRoutes.js`, `planning/taskAffaireRoutes.js`, `planning/taskPdfRoutes.js`, `planning/blImportRoutes.js`, `planning/blImportUploadRoutes.js`, `planning/blImportBatchRoutes.js`, `planning/blImportBpRoutes.js`, `planning/blImportHelpers.js`  
 > **Dernière MÀJ** : 7 avril 2026
 
 ---
@@ -19,7 +19,11 @@
 | `planning/taskRoutes.js` | Tâches : CRUD, batch, fusion et suppression |
 | `planning/taskAffaireRoutes.js` | Association d'affaires aux tâches (doublons et association) |
 | `planning/taskPdfRoutes.js` | Export PDF des tâches (`GET`/`POST /api/planning/tasks/export-pdf`) |
-| `planning/blImportRoutes.js` | Imports BL/BP |
+| `planning/blImportRoutes.js` | Liste, détail et suppression des imports BL |
+| `planning/blImportUploadRoutes.js` | Upload d'un BL/BP |
+| `planning/blImportBatchRoutes.js` | Import groupé de BL/BP |
+| `planning/blImportBpRoutes.js` | Articles BP et matching matériel |
+| `planning/blImportHelpers.js` | Helpers d'import BL/BP |
 
 ---
 

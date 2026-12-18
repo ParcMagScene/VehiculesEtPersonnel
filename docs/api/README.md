@@ -28,7 +28,7 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 | Commandes & Fournisseurs | `orders/` | [orders.md](orders.md) |
 | Stock | `stockRoutes.js` | [stock.md](stock.md) |
 | Planning & Tâches | `planning/` | [planning.md](planning.md) |
-| Suivi personnel | `suiviRoutes.js` | [suivi.md](suivi.md) |
+| Suivi personnel | `suiviRoutes.js`, `suiviRecurringRoutes.js`, `suiviIncidentsRoutes.js`, `suiviSyntheseRoutes.js`, `suiviFicheRoutes.js` | [suivi.md](suivi.md) |
 | Messagerie | `messagingRoutes.js` | [messaging.md](messaging.md) |
 | Congés | `leaveRoutes.js`, `leaveRouteHelpers.js`, `leaveCatalogRoutes.js`, `leaveRequestRoutes.js`, `leaveWorkflowRoutes.js`, `leaveBalanceRoutes.js` | [leaves.md](leaves.md) |
 | Annuaire | `annuaireRoutes.js`, `annuaireClientsRoutes.js`, `annuaireSuppliersRoutes.js`, `annuairePrestatairesRoutes.js`, `annuaireContactsRoutes.js`, `annuaireLookupsRoutes.js`, `annuaireSearchRoutes.js`, `annuaireGlobalSearchRoutes.js`, `annuaireImportRoutes.js`, `annuaireMatchingRoutes.js`, `annuaireHelpers.js` | [annuaire.md](annuaire.md) |

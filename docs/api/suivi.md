@@ -33,4 +33,8 @@ Gestion des fiches quotidiennes de suivi du personnel, syntheses (jour/semaine/m
 
 ## Source
 
-- apps/api/suiviRoutes.js
+- apps/api/suiviRoutes.js (montage)
+- apps/api/suiviRecurringRoutes.js (personnel, récurrences, entrées)
+- apps/api/suiviIncidentsRoutes.js (tickets et synthèses d'incidents)
+- apps/api/suiviSyntheseRoutes.js (synthèses et exports PDF)
+- apps/api/suiviFicheRoutes.js (fiches quotidiennes, report et validation)

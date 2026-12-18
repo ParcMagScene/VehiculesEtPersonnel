@@ -1,6 +1,7 @@
 # 🖥️ Installation de SRV-LOCMAT
 
-> Serveur de production : Mac mini, `srv-locmat.local` / `192.168.30.250`.
+> Serveur de production : Mac mini SRV-LOCMAT (LAN `srv-locmat.local` / `192.168.30.250`).
+> Noms publics HTTPS : eM@g `https://emag.duckdns.org` et MagTools `https://magtools.duckdns.org`.
 > Deux comptes : `ladmin` (propriétaire du dossier projet) et `emag` (services pm2).
 > Cette page décrit les quatre réglages à refaire sur un nouveau poste.
 
@@ -170,7 +171,8 @@ ssh emag@srv-locmat.local 'echo $PATH; command -v npm'
 
 ## 4. Origines CORS autorisées : `ALLOWED_ORIGINS`
 
-L'API refuse toute origine absente de `ALLOWED_ORIGINS` (`apps/api/.env`). Une
+L'API refuse toute origine absente de `ALLOWED_ORIGINS` (`apps/api/ecosystem.config.cjs`
+pour pm2, et `apps/api/.env`). Une
 origine oubliée casse la connexion et l'écran de demande d'accès :
 
 ```
@@ -179,51 +181,61 @@ POST /api/auth/login 500 (Internal Server Error)
 [UNHANDLED] POST /api/auth/login: Error: CORS non autorisé
 ```
 
-La liste attendue sur SRV-LOCMAT, une ligne, sans espace :
+La valeur active sur SRV-LOCMAT, une ligne, sans espace :
 
 ```bash
-ALLOWED_ORIGINS=https://srv-locmat.local,https://srv-locmat.local:4173,https://srv-locmat.local:4273,https://192.168.30.250,https://192.168.30.250:4173,https://192.168.30.250:4273,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5174,http://localhost:5175,http://localhost:5178
+ALLOWED_ORIGINS=http://localhost:4173,http://127.0.0.1:4173,http://localhost:4273,http://127.0.0.1:4273,http://srv-locmat.local,http://srv-locmat.local:4273,http://192.168.30.250,http://192.168.30.250:4273,https://srv-locmat.local,https://srv-locmat.local:4173,https://192.168.30.250,https://192.168.30.250:4173,https://emag.duckdns.org,http://localhost:5174,http://localhost:5175,http://localhost:5178
 ```
 
-- `https://srv-locmat.local` et `https://192.168.30.250` : Caddy, port 443.
-- `https://…:4173` : les QR codes déjà imprimés.
-- `localhost:4173/5174/5175/5178` : les ports de développement, en HTTP.
+- `https://emag.duckdns.org` : nom public eM@g (Caddy, Let's Encrypt).
+- `https://srv-locmat.local` et `https://192.168.30.250` : accès LAN.
+- `https://…:4173` : QR codes déjà imprimés.
+- `localhost` et `127.0.0.1` : développement (4173, 4273, 5174, 5175, 5178).
+- Les entrées `http://` vers le serveur restent pour les pages en cache.
 
-`vite preview` n'écoute plus que sur `127.0.0.1:4273`. Aucune origine `:4273`
-n'est donc possible depuis le réseau, et `ALLOWED_ORIGINS` n'en contient plus.
-Tout accès passe par Caddy, en HTTPS ; le port 4273 n'est plus joignable
-depuis un autre poste (`curl http://192.168.30.250:4273` échoue).
-- Les anciennes entrées en `http://` vers le serveur restent tolérées, au cas où
-  un poste aurait une page en cache.
-
-Un port compte comme une origine différente : `https://srv-locmat.local` et
-`https://srv-locmat.local:4173` sont deux entrées, pas une.
-
-`apps/api/.env` n'est pas versionné. Le modèle versionné est
-`apps/api/.env.example` : il porte la valeur SRV-LOCMAT en commentaire, à
-recopier sur un poste neuf avant le premier démarrage de l'API. Après une
-modification, redémarrer le service pour relire le fichier :
+La même valeur doit être dans `apps/api/ecosystem.config.cjs` et
+`apps/api/.env`. Après modification, relancer :
 
 ```bash
 pm2 restart vehicules-backend --update-env
 pm2 logs vehicules-backend --lines 30 --nostream | grep "Origines CORS"
 ```
 
+Un port compte comme une origine différente : `https://srv-locmat.local` et
+`https://srv-locmat.local:4173` sont deux entrées, pas une. Chaque origine
+publique ou LAN utilisée doit être présente.
+
+`apps/api/.env` n'est pas versionné. Le modèle versionné est
+`apps/api/.env.example` : il porte un exemple en commentaire, à recopier sur un
+poste neuf avant le premier démarrage de l'API.
+
 ---
 
-## 5. HTTPS sur le réseau local
+## 5. HTTPS : noms publics et réseau local
 
-Le bloc DuckDNS servait de certificat public. Sans lui, Caddy ne servait plus
-que du HTTP : mots de passe et cookie de session passaient en clair.
+Deux noms publics DuckDNS pointent sur SRV-LOCMAT :
 
-La solution est l'autorité locale de Caddy (`tls internal`). Caddy signe
-lui-même les certificats de `srv-locmat.local` et de `192.168.30.250`, les
-renouvelle seul, et n'a besoin d'aucun domaine public.
+- eM@g : `https://emag.duckdns.org`
+- MagTools : `https://magtools.duckdns.org`
 
-| Fichier                     | Usage                          | Adresse                                  |
-| --------------------------- | ------------------------------ | ---------------------------------------- |
-| `scripts/caddy/Caddyfile.dev`  | instance DEV, port 8443     | `https://srv-locmat.local:8443`          |
-| `scripts/caddy/Caddyfile.prod` | PROD, ports 80 et 443       | `https://srv-locmat.local`               |
+Caddy les sert avec des certificats **Let's Encrypt** renouvelés
+automatiquement. Le fichier actif est
+`/Users/emag/.config/caddy/Caddyfile` :
+
+- `emag.duckdns.org` → `reverse_proxy 127.0.0.1:4273` (front PROD), `/ca` et
+  `/emag-ca.crt` limités au LAN (`remote_ip private_ranges`) ;
+- `magtools.duckdns.org` → `reverse_proxy 127.0.0.1:8081` (Laravel MagTools) ;
+- les blocs LAN `srv-locmat.local` / `192.168.30.250` restent servis avec
+  l'autorité interne de Caddy (`tls internal`).
+
+| Fichier | Usage | Adresse |
+| --- | --- | --- |
+| `/Users/emag/.config/caddy/Caddyfile` (SRV) | PROD publique | `https://emag.duckdns.org`, `https://magtools.duckdns.org` |
+| `scripts/caddy/Caddyfile.dev` | instance DEV, port 8443 (LAN) | `https://srv-locmat.local:8443` |
+| `scripts/caddy/Caddyfile.prod` | modèle LAN (non public) | `https://srv-locmat.local` |
+
+`scripts/caddy/Caddyfile.prod` est conservé comme modèle pour le réseau local.
+Ne pas l'utiliser pour les noms publics.
 
 Démarrage en DEV (l'API DEV doit accepter l'origine https dans
 `apps/api/.env.development`) :
@@ -233,29 +245,37 @@ npm run dev:start
 caddy run --config scripts/caddy/Caddyfile.dev   # autre terminal
 ```
 
-L'autorité racine se télécharge sur `https://srv-locmat.local:8443/emag-ca.crt`.
-Tant qu'elle n'est pas installée sur un appareil, le navigateur affiche un
-avertissement, mais la connexion est déjà chiffrée. Procédure par appareil,
-basculée PROD et points à ne pas oublier : voir `scripts/caddy/README.md`.
+L'autorité racine LAN se télécharge sur `https://srv-locmat.local:8443/emag-ca.crt`.
+Les noms publics n'ont pas besoin de cette autorité. Procédure par appareil et
+points à ne pas oublier : voir `scripts/caddy/README.md`.
 
 ---
 
 ## 6. Certificat sur les téléphones et raccourcis d'écran d'accueil
 
-En PROD, le port 80 ne redirige plus tout vers HTTPS. Deux adresses y restent
-en HTTP, exprès :
+Pour les noms publics `https://emag.duckdns.org` et
+`https://magtools.duckdns.org`, le certificat Let's Encrypt est reconnu par
+tous les téléphones : rien à installer, et l'application PWA s'ajoute
+normalement à l'écran d'accueil.
+
+L'autorité interne de Caddy ne reste utile que pour les noms LAN
+(`https://srv-locmat.local`). En PROD LAN, le port 80 ne redirige pas tout vers
+HTTPS : deux adresses y restent en HTTP, exprès :
 
 | Adresse | Contenu |
 | --- | --- |
 | `http://srv-locmat.local/ca` | page d'installation (`scripts/caddy/ca-install.html`) |
 | `http://srv-locmat.local/emag-ca.crt` | le certificat à télécharger |
 
-Raison : un téléphone qui ne connaît pas encore l'autorité ne peut pas ouvrir
-la page HTTPS, et l'avertissement accepté à la main ne suit pas dans un
-raccourci d'écran d'accueil (nouveau processus). Sans autorité de confiance, le
-raccourci redemande le certificat à chaque ouverture.
+Sur le nom public `emag.duckdns.org`, ces deux chemins sont limités au réseau
+local (`remote_ip private_ranges`).
 
-Points à respecter :
+Raison : un téléphone qui ne connaît pas encore l'autorité ne peut pas ouvrir
+la page HTTPS LAN, et l'avertissement accepté à la main ne suit pas dans un
+raccourci d'écran d'accueil (nouveau processus). Sans autorité de confiance, le
+raccourci LAN redemande le certificat à chaque ouverture.
+
+Points à respecter pour le LAN :
 
 - **iPhone et iPad** : télécharger dans Safari, Réglages › Profil téléchargé ›
   Installer, puis Réglages › Général › Informations › Réglages de confiance et
@@ -269,11 +289,12 @@ Points à respecter :
   celle du navigateur.
 - **Android, erreur pendant l'installation de l'application** : Chrome délègue
   la création de l'application à des serveurs Google, qui ne savent pas
-  résoudre un nom `.local`. Utiliser le menu › « Ajouter à l'écran d'accueil » :
-  le raccourci est simple et fonctionne.
+  résoudre un nom `.local`. Utiliser le nom public
+  `https://emag.duckdns.org/#/mobile` ou le menu › « Ajouter à l'écran
+  d'accueil ».
 
-Le certificat du site est renouvelé par Caddy toutes les 12 heures. Avec
-l'autorité installée, ce renouvellement ne demande rien à l'utilisateur.
+Le certificat LAN est renouvelé par Caddy toutes les 12 heures. Les certificats
+Let's Encrypt des noms publics sont renouvelés automatiquement par Caddy.
 
 ---
 
@@ -298,9 +319,13 @@ git fetch origin && git push --dry-run origin dev
 ssh -o BatchMode=yes emag@srv-locmat.local id -un
 ssh -o BatchMode=yes ladmin@srv-locmat.local id -un
 
-# CORS : l'origine LAN doit être acceptée (en-tête présent)
-curl -sk -D - -o /dev/null -H 'Origin: http://srv-locmat.local:4273' \
-  https://127.0.0.1:3443/api/health | grep -i access-control-allow-origin
+# CORS : l'origine publique doit être acceptée (en-tête présent)
+curl -s -D - -o /dev/null -H 'Origin: https://emag.duckdns.org' \
+  https://emag.duckdns.org/api/health | grep -i access-control-allow-origin
+
+# HTTPS public (PROD) : certificats Let's Encrypt
+curl -Is https://emag.duckdns.org/ | head -1
+curl -Is https://magtools.duckdns.org/ | head -1
 
 # HTTPS local (instance DEV) : certificat signé par l'autorité de Caddy
 curl -kIs https://srv-locmat.local:8443/api/health | head -1

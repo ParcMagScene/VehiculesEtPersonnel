@@ -14,7 +14,7 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         ALLOWED_ORIGINS:
-          "http://localhost:4173,http://127.0.0.1:4173,http://localhost:4273,http://127.0.0.1:4273,http://magsav.duckdns.org:4173,https://magsav.duckdns.org:4173,https://magsav.duckdns.org:3443,http://magsav.duckdns.org:3002,https://magsav.duckdns.org",
+          "http://localhost:4173,http://127.0.0.1:4173,http://localhost:4273,http://127.0.0.1:4273,http://srv-locmat.local,http://srv-locmat.local:4273,http://192.168.30.250,http://192.168.30.250:4273,https://srv-locmat.local,https://srv-locmat.local:4173,https://192.168.30.250,https://192.168.30.250:4173,https://emag.duckdns.org,http://localhost:5174,http://localhost:5175,http://localhost:5178",
         COOKIE_SECURE: "true",
         HSTS_ENABLED: "false",
       },

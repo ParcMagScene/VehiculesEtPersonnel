@@ -58,7 +58,7 @@ export const DESKTOP_EXTERNAL_LINKS = [
     id: 'magtools',
     label: 'Magtools',
     icon: Sparkles,
-    href: 'https://srv-locmat.local/magtools/',
+    href: 'https://magtools.duckdns.org/',
   },
 ];
 

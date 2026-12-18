@@ -9,9 +9,9 @@ import { Button, ModalLayout } from '@/design-system';
 import { usePrintPreview } from './ui/PrintPreviewProvider';
 
 // URL de l'application : par défaut l'hôte qui sert cette page, pour que les QR
-// codes pointent sur un hôte joignable. VITE_PUBLIC_URL force un domaine fixe
-// (par exemple le domaine public, utile hors du LAN).
-const PUBLIC_BASE = import.meta.env.VITE_PUBLIC_URL || window.location.origin;
+// codes pointent toujours vers le domaine public, accessible hors du LAN.
+// VITE_PUBLIC_URL peut surcharger cette valeur.
+const PUBLIC_BASE = import.meta.env.VITE_PUBLIC_URL || 'https://emag.duckdns.org';
 
 function QRCodeModal({ onClose }) {
   const canvasRef = useRef(null);

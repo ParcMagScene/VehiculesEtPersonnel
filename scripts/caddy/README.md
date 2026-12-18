@@ -1,17 +1,19 @@
-# HTTPS sur le réseau local (Caddy, autorité interne)
+# HTTPS : noms publics et réseau local (Caddy)
 
-Le serveur n'a pas de domaine public : Let's Encrypt ne peut pas délivrer de
-certificat. Caddy sait signer lui-même les certificats avec une **autorité
-locale** (`tls internal`). Les navigateurs affichent un avertissement tant que
-cette autorité n'est pas installée sur l'appareil.
+La PROD est publiée sur deux noms publics DuckDNS, servis par Caddy sur
+SRV-LOCMAT avec des certificats Let's Encrypt automatiques :
 
-Ce dossier contient la configuration, à raison d'une instance par
-environnement :
+- eM@g : `https://emag.duckdns.org`
+- MagTools : `https://magtools.duckdns.org`
 
-| Fichier          | Environnement | Adresse                              | Cible          |
-| ---------------- | ------------- | ------------------------------------ | -------------- |
-| `Caddyfile.dev`  | DEV           | `https://srv-locmat.local:8443`      | Vite DEV, 5174 |
-| `Caddyfile.prod` | PROD          | `https://srv-locmat.local` (443) + `:4173` | 4273      |
+Les noms locaux (`srv-locmat.local`, `192.168.30.250`) restent servis par Caddy
+pour le réseau local, avec une autorité interne (`tls internal`).
+
+| Fichier | Environnement | Adresse | Cible |
+| --- | --- | --- | --- |
+| `Caddyfile.dev` | DEV (LAN) | `https://srv-locmat.local:8443` | Vite DEV, 5174 |
+| `Caddyfile.prod` | Modèle LAN (obsolète pour la PROD publique) | `https://srv-locmat.local` (443) + `:4173` | 4273 |
+| `/Users/emag/.config/caddy/Caddyfile` (SRV, actif) | PROD publique | `https://emag.duckdns.org`, `https://magtools.duckdns.org` | 4273, 8081 |
 
 ## 1. DEV
 
@@ -48,16 +50,20 @@ L'API DEV doit accepter l'origine HTTPS : `ALLOWED_ORIGINS` de
 `apps/api/.env.development` contient `https://srv-locmat.local:8443` et
 `https://192.168.30.250:8443`. Un port compte comme une origine.
 
-## 2. Installer l'autorité sur les appareils
+## 2. Autorité locale (réseau local uniquement)
 
-Fichier : `~/Library/Application Support/Caddy/pki/authorities/local/root.crt`
+Les noms publics `emag.duckdns.org` et `magtools.duckdns.org` utilisent des
+certificats Let's Encrypt reconnus par tous les appareils. Aucune autorité à
+installer pour eux.
+
+L'autorité interne ne sert plus qu'aux noms LAN `srv-locmat.local` et
+`192.168.30.250`. Fichier :
+`~/Library/Application Support/Caddy/pki/authorities/local/root.crt`
 (téléchargeable en DEV sur `https://srv-locmat.local:8443/emag-ca.crt`).
 
-En PROD, les téléphones passent par une page en **HTTP** :
-`http://srv-locmat.local/ca` (`ca-install.html`). Le port 80 sert ce fichier et
-`/emag-ca.crt` sans redirection. C'est volontaire : un appareil qui ne connaît
-pas encore l'autorité ne peut pas accepter la page HTTPS, et l'avertissement
-accepté à la main ne suit pas dans un raccourci d'écran d'accueil.
+En LAN, la page `http://srv-locmat.local/ca` (`ca-install.html`) reste servie en
+HTTP sur le port 80, avec `/emag-ca.crt`. Sur le nom public `emag.duckdns.org`,
+`/ca` et `/emag-ca.crt` sont limités au réseau local (`remote_ip private_ranges`).
 
 - **iPhone / iPad** : envoyer le fichier par AirDrop ou par mail, l'ouvrir,
   puis Réglages → Général → VPN et gestion de l'appareil → installer le
@@ -68,39 +74,53 @@ accepté à la main ne suit pas dans un raccourci d'écran d'accueil.
 - **macOS** : double-clic sur `root.crt`, ajouter au trousseau « Système »,
   puis ouvrir le certificat et choisir « Toujours approuver ».
 
-Sans cette installation, HTTPS fonctionne quand même, mais le navigateur
-affiche un avertissement à chaque première visite.
+Sans cette installation, les noms LAN affichent un avertissement HTTPS. Les
+noms publics, eux, sont valides sans rien installer.
 
-## 3. PROD
+## 3. PROD publique
 
-`Caddyfile.prod` remplace le bloc `http://srv-locmat.local` de
-`/Users/emag/.config/caddy/Caddyfile`. Points à ne pas oublier :
+Le fichier actif est `/Users/emag/.config/caddy/Caddyfile` sur SRV-LOCMAT. Il
+définit deux sites publics :
 
-1. `apps/api/.env` : ajouter `https://srv-locmat.local` et
-   `https://192.168.30.250` à `ALLOWED_ORIGINS`.
-2. `apps/web/.env.production` : passer `VITE_PUBLIC_URL` en `https://` — la
-   valeur est figée au build, donc un `npm run deploy` est nécessaire pour que
-   le QR code pointe sur HTTPS.
-3. Redémarrer `caddy` (`pm2 restart caddy`), puis vérifier
-   `curl -Is https://srv-locmat.local/`.
+- `emag.duckdns.org` → `reverse_proxy 127.0.0.1:4273` (front PROD), avec
+  en-têtes de sécurité et `/ca`, `/emag-ca.crt` limités au LAN ;
+- `magtools.duckdns.org` → `reverse_proxy 127.0.0.1:8081` (Laravel MagTools),
+  avec HSTS et en-têtes de sécurité.
 
-Le port 4173 sert le même build en HTTPS pour les QR codes déjà imprimés, qui
-visent cette adresse. Il a son propre bloc, avec le même certificat.
+Let's Encrypt délivre et renouvelle les certificats automatiquement. Le port 80
+redirige vers HTTPS pour les noms publics (quand le routeur transmet le port 80
+à SRV-LOCMAT).
+
+`Caddyfile.prod` est l'ancien modèle LAN (`tls internal`, `srv-locmat.local` +
+`192.168.30.250`). Ne pas le copier sur la PROD publique.
+
+Points à ne pas oublier après un changement :
+
+1. `ALLOWED_ORIGINS` (`apps/api/ecosystem.config.cjs` et `apps/api/.env`) :
+   contenir `https://emag.duckdns.org`, les origines LAN et les ports de DEV.
+   Puis `pm2 restart vehicules-backend --update-env` et
+   `pm2 logs vehicules-backend --lines 30 --nostream | grep "Origines CORS"`.
+2. `apps/web/.env.production` : `VITE_PUBLIC_URL=https://emag.duckdns.org`
+   (valeur figée au build ; nécessaire pour « Accès mobile » et les QR codes).
+   Reconstruire : `npm run build --workspace=apps/web`.
+3. Recharger Caddy (`pm2 restart caddy`), puis vérifier :
+
+```bash
+curl -Is https://emag.duckdns.org/ | head -1
+curl -Is https://emag.duckdns.org/api/health | head -1
+curl -Is https://magtools.duckdns.org/ | head -1
+```
 
 ## 4. État actuellement en service
 
-La PROD est entièrement en HTTPS : `https://srv-locmat.local` (443) et le port
-4173 pour les QR déjà imprimés. Le port 80 renvoie vers 443, sauf deux
-adresses en HTTP pour installer le certificat sur les téléphones :
-`/ca` (page d'installation) et `/emag-ca.crt` (le fichier). Le fichier actif
-`/Users/emag/.config/caddy/Caddyfile` est identique à `Caddyfile.prod`.
-
-Deux points concrets :
-
-- la redirection du port 80 est écrite à la main (`redir https://{host}{uri}`).
-  Sans elle, Caddy renvoie vers le 4173, le premier site HTTPS du même nom ;
-- `VITE_PUBLIC_URL` vaut `https://192.168.30.250` : l'adresse du QR est figée
-  au build, donc un changement demande un `npm run deploy`.
-
-L'instance DEV porte `auto_https disable_redirects` : sans cette ligne, Caddy
-prend aussi le port 80 pour rediriger vers 8443 et casse l'accès PROD.
+- PROD eM@g : `https://emag.duckdns.org` et `https://magtools.duckdns.org`
+  répondent en 200 avec des certificats Let's Encrypt valides (renouvelés par
+  Caddy).
+- Les noms LAN `https://srv-locmat.local` (443) et le port 4173 restent servis
+  pour les postes du réseau local et les QR codes déjà imprimés.
+- Le Caddyfile actif est `/Users/emag/.config/caddy/Caddyfile`. Une seule
+  sauvegarde est conservée : `Caddyfile.bak-20261218-105727`.
+- `VITE_PUBLIC_URL` vaut `https://emag.duckdns.org` dans
+  `apps/web/.env.production` : l'adresse des QR codes est figée au build.
+- L'instance DEV porte `auto_https disable_redirects` : sans cette ligne, Caddy
+  prend aussi le port 80 pour rediriger vers 8443 et casse l'accès PROD.

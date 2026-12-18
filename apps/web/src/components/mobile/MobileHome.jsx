@@ -135,7 +135,7 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInv
         )}
         <a
           className="home-grid-item magtools"
-          href="https://srv-locmat.local/magtools/"
+          href="https://magtools.duckdns.org/"
           target="_blank"
           rel="noopener noreferrer"
         >

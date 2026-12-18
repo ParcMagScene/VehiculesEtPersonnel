@@ -32,8 +32,7 @@ export const SAV_TYPES = {
 
 export const cleanName = (s) => (s || '').replace(/^"+|"+$/g, '').replace(/"{2,}/g, '"');
 
-// URL de l'application pour les payloads QR (mobile).
-// Priorité: VITE_PUBLIC_URL (build) > hôte qui sert la page.
-// qrSafety bloque la génération si cette URL n'est pas publique en HTTPS :
-// un QR gravé doit rester lisible en dehors du réseau local.
-export const APP_BASE_URL = import.meta.env.VITE_PUBLIC_URL || window.location.origin;
+// URL publique de l'application pour les payloads QR (mobile, étiquettes).
+// VITE_PUBLIC_URL peut surcharger cette valeur ; le domaine public reste le
+// défaut pour qu'un QR reste lisible en dehors du réseau local.
+export const APP_BASE_URL = import.meta.env.VITE_PUBLIC_URL || 'https://emag.duckdns.org';

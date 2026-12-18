@@ -74,6 +74,7 @@ import { refreshBus } from '../../utils/refresh-bus';
 import AddressAutocomplete from '../AddressAutocomplete';
 import AffaireBadge from '../AffaireBadge';
 import { formatPhoneDisplay } from '../PhoneInput';
+import AffaireArticlesSection from './AffaireArticlesSection';
 import AffaireAttachmentsSection from './AffaireAttachmentsSection';
 import {
   detectPeriodFromTimes,
@@ -2503,73 +2504,7 @@ const AffaireDetailContent = ({
       />
 
       {/* ═══ Section 5 : Articles ═══ */}
-      {showArticles && (
-        <section className={`detail-section${blArticles.length === 0 ? ' is-empty' : ''}`}>
-          <SectionHeader
-            className="detail-section-title"
-            icon={<Package size={15} />}
-            title="Articles"
-            count={blArticles.length}
-          />
-          {blArticles.length === 0 ? (
-            <>
-              <p className="detail-empty">
-                Aucun article — importez un BL pour alimenter cette liste
-              </p>
-            </>
-          ) : (
-            <div className="articles-table-wrapper">
-              <Table className="articles-table">
-                <thead>
-                  <tr>
-                    <th className="art-col-code">Réf.</th>
-                    <th className="art-col-desc">Désignation</th>
-                    <th className="art-col-qty">Qté</th>
-                    <th className="art-col-fournisseur">Fournisseur</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {blArticles.map((item, i) => (
-                    <tr
-                      key={i}
-                      className={
-                        item.code === 'VTE' || item.code === 'LOC'
-                          ? 'article-row highlight'
-                          : 'article-row'
-                      }
-                    >
-                      <td className="art-code">
-                        <Hash size={11} />
-                        <span>{item.code || '—'}</span>
-                      </td>
-                      <td className="art-desc">{item.description || '—'}</td>
-                      <td className="art-qty">{item.quantity ?? '—'}</td>
-                      <td className="art-fournisseur">{item.fournisseur || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-              <div className="articles-summary">
-                <span>
-                  {blArticles.length} article{blArticles.length > 1 ? 's' : ''}
-                </span>
-                {(() => {
-                  const fournisseurs = [
-                    ...new Set(blArticles.map((a) => a.fournisseur).filter(Boolean)),
-                  ];
-                  if (fournisseurs.length === 0) return null;
-                  return (
-                    <span className="articles-fournisseurs">
-                      {fournisseurs.length} fournisseur{fournisseurs.length > 1 ? 's' : ''} :{' '}
-                      {fournisseurs.join(', ')}
-                    </span>
-                  );
-                })()}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
+      <AffaireArticlesSection articles={blArticles} />
 
       {/* ═══ Section 5b : Matériel BP (Location / Prestation) ═══ */}
       {showBPArticles && bpMaterielItems.length > 0 && (

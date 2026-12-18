@@ -76,6 +76,7 @@ import AffaireBadge from '../AffaireBadge';
 import { formatPhoneDisplay } from '../PhoneInput';
 import AffaireArticlesSection from './AffaireArticlesSection';
 import AffaireAttachmentsSection from './AffaireAttachmentsSection';
+import AffaireBpMaterielSection from './AffaireBpMaterielSection';
 import {
   detectPeriodFromTimes,
   extractLinksFromText,
@@ -1288,17 +1289,6 @@ const AffaireDetailContent = ({
     [bpItems.items],
   );
 
-  // Regrouper le matériel BP par section (puis fusion lignes identiques — L4)
-  const bpItemsBySection = useMemo(() => {
-    const sections = {};
-    for (const item of bpMaterielItems) {
-      const sec = item.section || 'Autre';
-      if (!sections[sec]) sections[sec] = [];
-      sections[sec].push(item);
-    }
-    return groupBpItemsBySectionMap(sections);
-  }, [bpMaterielItems]);
-
   // Regrouper les articles Vente BP par section (puis fusion lignes identiques — L4)
   const bpArticlesBySection = useMemo(() => {
     const sections = {};
@@ -2506,152 +2496,7 @@ const AffaireDetailContent = ({
       <AffaireArticlesSection articles={blArticles} />
 
       {/* ═══ Section 5b : Matériel BP (Location / Prestation) ═══ */}
-      {showBPArticles && bpMaterielItems.length > 0 && (
-        <section className="detail-section">
-          <h3 className="detail-section-title">
-            <Package size={15} /> Matériel BP
-            <span className="section-count">{bpMaterielItems.length}</span>
-            <span
-              className="bp-match-badge u-dyn-padding u-dyn-background u-dyn-color"
-              style={{
-                marginLeft: 8,
-                fontSize: 11,
-                '--u-padding': '2px 8px',
-                borderRadius: 10,
-                '--u-background': bpMaterielItems.every(
-                  (i) => i.matchStatus === 'matched' || i.matchStatus === 'manual',
-                )
-                  ? 'var(--theme-success-bg-strong)'
-                  : 'var(--btn-warning-bg)',
-                '--u-color': bpMaterielItems.every(
-                  (i) => i.matchStatus === 'matched' || i.matchStatus === 'manual',
-                )
-                  ? 'var(--theme-success-text-alt)'
-                  : 'var(--theme-warning-text)',
-              }}
-            >
-              {
-                bpMaterielItems.filter(
-                  (i) => i.matchStatus === 'matched' || i.matchStatus === 'manual',
-                ).length
-              }
-              /{bpMaterielItems.length} liés au matériel
-            </span>
-          </h3>
-          <div className="bp-items-wrapper">
-            {Object.entries(bpItemsBySection).map(([section, items]) => (
-              <div key={section} className="bp-section-group">
-                <div
-                  className="bp-section-title u-dyn-padding u-dyn-background u-dyn-color"
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    '--u-padding': '6px 10px',
-                    '--u-background': 'var(--theme-bg-tertiary)',
-                    borderRadius: 6,
-                    marginBottom: 6,
-                    '--u-color': 'var(--theme-text-secondary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                  }}
-                >
-                  {section}{' '}
-                  <span className="u-opacity-70" style={{ fontWeight: 400 }}>
-                    ({items.length})
-                  </span>
-                </div>
-                <Table className="articles-table">
-                  <thead>
-                    <tr>
-                      <th className="art-col-code">Réf.</th>
-                      <th className="art-col-desc">Désignation</th>
-                      <th className="art-col-qty">Qté</th>
-                      <th style={{ width: 100 }}>Matériel</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((item) => (
-                      <tr key={item.id} className="article-row">
-                        <td className="art-code">
-                          <Hash size={11} />
-                          <span>{item.reference || '—'}</span>
-                        </td>
-                        <td className="art-desc">{item.description || '—'}</td>
-                        <td className="art-qty">
-                          {item.quantity ?? '—'}
-                          {item._groupedCount > 1 && (
-                            <Tooltip
-                              content={`${item._groupedCount} lignes identiques fusionnées (sérialisés)`}
-                            >
-                              <span
-                                className="u-dyn-padding u-dyn-background u-dyn-color"
-                                style={{
-                                  marginLeft: 4,
-                                  fontSize: 10,
-                                  '--u-padding': '1px 5px',
-                                  borderRadius: 8,
-                                  '--u-background': 'var(--theme-bg-tertiary)',
-                                  '--u-color': 'var(--theme-text-secondary)',
-                                  fontWeight: 500,
-                                }}
-                              >
-                                ×{item._groupedCount}
-                              </span>
-                            </Tooltip>
-                          )}
-                        </td>
-                        <td>
-                          {item.matchStatus === 'matched' || item.matchStatus === 'manual' ? (
-                            <span
-                              className="u-dyn-gap u-dyn-color"
-                              title={item.catalogName || item.catalogReference}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                '--u-gap': '3px',
-                                fontSize: 11,
-                                '--u-color': 'var(--theme-success-text-alt)',
-                                fontWeight: 500,
-                              }}
-                            >
-                              <LinkIcon size={11} /> {item.catalogReference || 'Lié'}
-                            </span>
-                          ) : (
-                            <span
-                              className={STATUS_COLORS.warningDark ? 'u-dyn-color' : undefined}
-                              style={{ fontSize: 11, '--u-color': STATUS_COLORS.warningDark }}
-                            >
-                              Non lié
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </div>
-            ))}
-            <div className="articles-summary">
-              <span>
-                {bpMaterielItems.length} matériel{bpMaterielItems.length > 1 ? 's' : ''}
-              </span>
-              <span>
-                {
-                  bpMaterielItems.filter(
-                    (i) => i.matchStatus === 'matched' || i.matchStatus === 'manual',
-                  ).length
-                }{' '}
-                lié
-                {bpMaterielItems.filter(
-                  (i) => i.matchStatus === 'matched' || i.matchStatus === 'manual',
-                ).length > 1
-                  ? 's'
-                  : ''}
-              </span>
-            </div>
-          </div>
-        </section>
-      )}
+      {showBPArticles && <AffaireBpMaterielSection items={bpMaterielItems} />}
 
       {/* ═══ Section 5c : Articles Vente BP ═══ */}
       {showBPArticles && bpArticleItems.length > 0 && (

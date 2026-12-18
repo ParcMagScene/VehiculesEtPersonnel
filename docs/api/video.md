@@ -1,7 +1,7 @@
 # 📹 API Vidéo Surveillance
 
 > **Version** : 2.0.0
-> **Sources** : `apps/api/videoRoutes.js`, `apps/api/videoCamerasRoutes.js`, `apps/api/videoRouteHelpers.js`, `apps/api/videoProxyService.js`
+> **Sources** : `apps/api/videoRoutes.js`, `apps/api/videoWebrtcRoutes.js`, `apps/api/videoCamerasRoutes.js`, `apps/api/videoRouteHelpers.js`, `apps/api/videoProxyService.js`
 > **Dernière MÀJ** : 18 décembre 2026
 
 Authentification : cookie JWT `auth_token` (✅). Les routes 🔑 exigent en plus le rôle admin.
@@ -13,9 +13,10 @@ Les routes `/api/video/*` sont réparties dans `apps/api/` :
 
 | Fichier | Routes |
 |---------|--------|
-| `videoRoutes.js` | Montage des sous-modules + sessions WebRTC, PTZ, snapshots, logs, maintenance, enregistrements NVR, client TV |
+| `videoRoutes.js` | Montage des sous-modules + PTZ, snapshots, logs, maintenance, enregistrements NVR, client TV |
 | `videoRouteHelpers.js` | Helpers partagés (projection caméra, journal d'accès, limitation de débit) |
 | `videoCamerasRoutes.js` | `/api/video/cameras` (CRUD, mot de passe commun), `/api/video/surveillance` |
+| `videoWebrtcRoutes.js` | Sessions WebRTC (WHEP) : flux direct, relecture, fermeture et sessions actives |
 | `videoArchiveRoutes.js` | Archive des segments sur le serveur |
 | `videoDetectionRoutes.js` | Détections IA, zones, analyse |
 | `videoLiveRoutes.js` | Événements du direct et `live-watch` |
@@ -71,6 +72,7 @@ seulement `has_password` et `has_custom_rtsp_url`.
 |---------|----------|:----:|-------------|
 | POST | `/api/video/cameras/:id/whep` | ✅ | Négociation WHEP complète. Corps : `{ "sdp": "<offre SDP>" }`. |
 | POST | `/api/video/sessions/:token/close` | ✅ | Ferme la session WHEP et libère la ressource MediaMTX. |
+| GET | `/api/video/sessions` | ✅🔑 | Sessions WHEP actives. |
 | GET | `/api/video/cameras/:id/snapshot` | ✅ | Snapshot HTTP de la caméra (`image/jpeg` ou type renvoyé par la caméra). |
 
 Réponse WHEP :
@@ -127,7 +129,6 @@ La relecture nécessite un canal Dahua détecté dans l’URL RTSP
 |---------|----------|:----:|-------------|
 | GET | `/api/video/proxy-status` | ✅ | État de MediaMTX et paths connus. |
 | GET | `/api/video/logs?limit=&offset=&camera_id=` | ✅🔑 | Journal d’accès vidéo (max. 500 lignes). |
-| GET | `/api/video/sessions` | ✅🔑 | Sessions WHEP actives. |
 | POST | `/api/video/cameras/:id/test` | ✅🔑 | Teste la caméra via son snapshot HTTP et met à jour son statut. |
 | POST | `/api/video/cameras/test-all` | ✅🔑 | Teste toutes les caméras activées, séquentiellement. |
 | POST | `/api/video/maintenance/purge-orphan-paths` | ✅🔑 | Retire de MediaMTX les paths dont la caméra n’existe plus. |

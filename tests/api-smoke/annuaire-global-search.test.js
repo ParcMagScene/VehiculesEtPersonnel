@@ -19,7 +19,7 @@ import {
   escapeLikePattern,
   normalizeSearchText,
   setupAnnuaireGlobalSearchRoutes,
-} from '../../apps/api/annuaireRoutes.js';
+} from '../../apps/api/annuaireGlobalSearchRoutes.js';
 import db from '../../apps/api/database.js';
 
 function fakeAuth(req, _res, next) {

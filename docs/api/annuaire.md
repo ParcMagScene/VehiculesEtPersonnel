@@ -1,8 +1,28 @@
 # 📒 API Annuaire
 
 > **Version** : 1.0.0  
-> **Source** : `annuaireRoutes.js`  
-> **Dernière MÀJ** : 7 avril 2026
+> **Sources** : `annuaireRoutes.js`, `annuaireClientsRoutes.js`, `annuaireSuppliersRoutes.js`, `annuairePrestatairesRoutes.js`, `annuaireContactsRoutes.js`, `annuaireLookupsRoutes.js`, `annuaireSearchRoutes.js`, `annuaireGlobalSearchRoutes.js`, `annuaireImportRoutes.js`, `annuaireMatchingRoutes.js`, `annuaireHelpers.js`  
+> **Dernière MÀJ** : 18 décembre 2026
+
+---
+
+## Organisation des fichiers
+
+Les routes `/api/annuaire/*` sont réparties dans `apps/api/` :
+
+| Fichier | Routes |
+|---------|--------|
+| `annuaireRoutes.js` | Point d'entrée : ré-exporte tous les sous-modules |
+| `annuaireClientsRoutes.js` | `/api/annuaire/clients` (GET/POST/PUT/DELETE) |
+| `annuaireSuppliersRoutes.js` | `/api/annuaire/suppliers` (GET/POST/PUT/DELETE) |
+| `annuairePrestatairesRoutes.js` | `/api/annuaire/prestataires` (GET/POST/PUT/DELETE) |
+| `annuaireContactsRoutes.js` | `/api/annuaire/contacts` (GET/POST/PUT/DELETE) |
+| `annuaireLookupsRoutes.js` | `/api/annuaire/ref/all` et CRUD `/api/annuaire/ref/:slug` (tables de référence) |
+| `annuaireSearchRoutes.js` | `/api/annuaire/search` (recherche rapide toutes entités) |
+| `annuaireGlobalSearchRoutes.js` | `/api/annuaire/global-search` (recherche multi-entités, liens et lieux) |
+| `annuaireImportRoutes.js` | Import CSV clients/fournisseurs/contacts et `/api/annuaire/stats` |
+| `annuaireMatchingRoutes.js` | `/api/annuaire/matching-*`, `entity-links` et `bulk-link-*` |
+| `annuaireHelpers.js` | Helpers partagés : validation SIRET/TVA, normalisation téléphone, recherche paginée |
 
 ---
 

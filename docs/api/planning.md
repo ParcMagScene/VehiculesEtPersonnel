@@ -1,8 +1,19 @@
 # 📅 API Planning & Tâches
 
 > **Version** : 1.0.0  
-> **Source** : `planningRoutes.js`  
+> **Sources** : `planningRoutes.js`, `planning/taskRoutes.js`, `planning/taskPdfRoutes.js`, `planning/blImportRoutes.js`  
 > **Dernière MÀJ** : 7 avril 2026
+
+---
+
+## Organisation des fichiers
+
+| Fichier | Routes |
+|---------|--------|
+| `planningRoutes.js` | Montage des sous-modules + événements, récurrentes, affectations, stats, iCal |
+| `planning/taskRoutes.js` | Tâches : CRUD, batch, association d'affaires, fusion et suppression |
+| `planning/taskPdfRoutes.js` | Export PDF des tâches (`GET`/`POST /api/planning/tasks/export-pdf`) |
+| `planning/blImportRoutes.js` | Imports BL/BP |
 
 ---
 
@@ -42,6 +53,8 @@
 | POST | `/api/planning/tasks/batch` | ✅ | Création batch |
 | POST | `/api/planning/tasks/clear-completed` | ✅ | Archive en masse tâches terminées |
 | POST | `/api/planning/tasks/rollover` | ✅ | Reporte tâches incomplètes au lendemain |
+| GET | `/api/planning/tasks/export-pdf?date=&dateFrom=&dateTo=` | ✅ | Exporte la fiche PDF journalière ou hebdomadaire |
+| POST | `/api/planning/tasks/export-pdf?date=&dateFrom=&dateTo=` | ✅ | Même export PDF, avec sélection de tâches/événements dans le corps |
 
 ---
 

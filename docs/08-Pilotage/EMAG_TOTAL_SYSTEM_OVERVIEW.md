@@ -165,7 +165,7 @@ eM@g est un monolithe métier documenté, robuste sur ses fondamentaux, entré e
 
 ### 2.10 Architecture planning / tâches / récurrence
 
-- Cœur porté par `planningRoutes.js` (~2600 lignes) et le composant `TaskPlanningPanel`.
+- Cœur porté par `planningRoutes.js` (tâches : `planning/taskRoutes.js` ; export PDF : `planning/taskPdfRoutes.js` ; imports BL : `planning/blImportRoutes.js` ; ~2600 lignes) et le composant `TaskPlanningPanel`.
 - Concepts :
   - **Événements display** (`dynamic_display_events`) : type/category/affaire_id/date/period/assigned_person_id/status/visible.
   - **Tâches** (`task_assignments`) : 15 sections métier (`rdv`, `prep_locations`, `prep_prestations`, `prep_ventes`, `prep_installations`, `chargement`, `depart`, `enlevement`, `retour`, `recuperation`, `installation`, `evenements`, `taches_prioritaires`, `taches_secondaires`, `courses`, `manual`), source_type multiple, statuts.

@@ -1,8 +1,17 @@
 # 🚗 API Véhicules & Réservations
 
 > **Version** : 1.0.0  
-> **Source** : `vehicleRoutes.js`  
-> **Dernière MÀJ** : 7 avril 2026
+> **Sources** : `vehicleRoutes.js`, `vehicleFleetRoutes.js`  
+> **Dernière MÀJ** : 18 décembre 2026
+
+## Organisation des fichiers
+
+Les routes `/api/vehicles*` sont réparties dans `apps/api/` :
+
+| Fichier | Routes |
+|---------|--------|
+| `vehicleRoutes.js` | Montage + réservations, demandes, maintenances, historique, location, photos |
+| `vehicleFleetRoutes.js` | `/api/vehicles` (CRUD flotte) |
 
 ---
 

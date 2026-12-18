@@ -172,7 +172,7 @@ export const MOBILE_TAB_SCREENS = new Set([
  * Hiérarchie parentale pour `goBack()`. Tout écran absent retombe sur `home`.
  */
 export const MOBILE_BACK_TARGET = {
-  planning: 'parc-dashboard',
+  planning: 'home',
   reservations: 'parc-dashboard',
   maintenances: 'parc-dashboard',
   availability: 'parc-dashboard',

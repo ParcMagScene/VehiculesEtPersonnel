@@ -6,112 +6,266 @@
   flex-direction: column;
 }
 
-.mobile-planning-header {
+/* Barre d'outils : vues Jour/Semaine + filtre Disponible */
+.mobile-planning-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--theme-bg-card);
+  border-bottom: 1px solid var(--theme-border-medium);
+  flex-shrink: 0;
+}
+
+.mplan-available-filter,
+.mplan-availability-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: var(--space-1-5) var(--space-3);
+  border: var(--space-px) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-primary);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.mplan-availability-link {
+  color: var(--theme-info);
+}
+
+.mplan-available-filter:hover:not(.is-active),
+.mplan-availability-link:hover {
+  background: var(--surface-tertiary);
+}
+
+.mplan-available-filter.is-active {
+  background: var(--interactive-primary);
+  border-color: var(--interactive-primary);
+  color: var(--text-inverse);
+}
+
+.mplan-available-filter:focus-visible,
+.mplan-availability-link:focus-visible {
+  outline: 2px solid var(--interactive-primary);
+  outline-offset: 2px;
+}
+
+/* Navigation date */
+.mobile-planning-date-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
   gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   background: var(--theme-bg-card);
-  border-bottom: 2px solid var(--theme-border-medium);
+  border-bottom: 1px solid var(--theme-border);
+  flex-shrink: 0;
 }
 
-.month-navigation {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1;
-  min-width: 0;
-}
-
-.month-nav-btn {
+.mobile-planning-nav-btn {
   padding: 0;
   flex-shrink: 0;
-  background: var(--theme-bg-tertiary);
-  border: none;
-  border-radius: var(--radius-md);
-  width: 36px;
-  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition: background 0.2s;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--theme-bg-tertiary);
   color: var(--theme-text-body);
 }
 
-.month-nav-btn svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.month-nav-btn:active {
+.mobile-planning-nav-btn:active {
   background: var(--theme-border-medium);
 }
 
-.today-btn {
-  background: var(--theme-primary);
-  color: var(--theme-text-on-accent);
-  border: none;
-  border-radius: var(--radius-md);
-  padding: var(--space-1-5) var(--space-2);
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  cursor: pointer;
-  transition: background 0.2s;
-  font-size: var(--font-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.today-btn:active {
-  background: #5568d3;
-}
-
-.mobile-planning-header h2 {
-  margin: 0;
-  font-size: var(--font-lg);
-  font-weight: 600;
-  color: var(--theme-text-heading);
-  text-transform: capitalize;
+.mobile-planning-date-label {
   flex: 1;
   min-width: 0;
-  text-align: center;
+  justify-content: center;
+  padding: var(--space-1-5) var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--theme-text-heading);
+  font-size: var(--font-base);
+  font-weight: 600;
+  text-transform: capitalize;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.close-button {
-  background: none;
+.mobile-planning-date-label.today {
+  color: var(--theme-primary);
+}
+
+.mobile-planning-today-btn {
+  align-self: center;
+  margin: 0 auto;
+  padding: var(--space-1) var(--space-4);
   border: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--theme-primary);
+  color: var(--theme-text-on-accent);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-planning-today-btn:active {
+  opacity: 0.85;
+}
+
+/* État vide */
+.mplan-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  color: var(--theme-text-muted);
+  text-align: center;
+}
+
+.mplan-empty p {
+  margin: 0;
+  font-size: var(--font-base);
+}
+
+/* Vue Jour : cartes véhicules */
+.mplan-day-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  padding: var(--space-3);
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.mplan-day-card {
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-3);
+  box-shadow: 0 2px 8px var(--shadow-inner);
+}
+
+.mplan-day-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.mplan-day-vehicle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.mplan-day-vehicle-name {
+  font-size: var(--font-base);
+  font-weight: 700;
+  color: var(--theme-text-heading);
+}
+
+.mplan-day-vehicle-reg {
+  width: fit-content;
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-xs);
+  background: var(--theme-bg-secondary);
+  color: var(--theme-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-2xs);
+}
+
+.mplan-day-free {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--btn-success-bg);
+  color: var(--theme-success-text);
+  font-size: var(--font-2xs);
+  font-weight: 700;
+}
+
+.mplan-day-events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin-top: var(--space-2-5);
+}
+
+.mplan-event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-2);
+  border-left: 3px solid var(--theme-border-medium);
+  border-radius: var(--radius-md);
+  background: var(--theme-bg-secondary);
+}
+
+.mplan-event-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--theme-text-gray);
-  cursor: pointer;
-  border-radius: var(--radius-md);
-  transition: background 0.2s;
+  flex-shrink: 0;
+  color: var(--theme-text-muted);
 }
 
-.close-button:active {
-  background: var(--theme-bg-tertiary);
+.mplan-event-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
 }
 
+.mplan-event-title {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--theme-text-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mplan-event-meta {
+  font-size: var(--font-2xs);
+  color: var(--theme-text-muted);
+}
+
+/* Vue Semaine : grille horizontale */
 .mobile-planning-container {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-/* Wrapper scrollable horizontal et vertical */
 .mobile-planning-scroll-wrapper {
   flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 
@@ -121,7 +275,6 @@
   flex-direction: column;
 }
 
-/* En-tête des jours - sticky */
 .mobile-days-header {
   display: flex;
   background: var(--theme-bg-card);
@@ -134,6 +287,7 @@
 .mobile-day-column {
   flex: 1;
   min-width: 80px;
+  width: 80px;
   padding: var(--space-3) var(--space-1);
   text-align: center;
   border-right: 1px solid var(--theme-border-medium);
@@ -167,7 +321,6 @@
   margin-top: var(--space-0-5);
 }
 
-/* Grille des véhicules */
 .mobile-planning-vehicles {
   flex: 1;
 }
@@ -181,7 +334,6 @@
 .mobile-vehicle-label-wrapper {
   position: sticky;
   left: 0;
-  width: 100%;
   z-index: var(--z-base);
   pointer-events: none;
 }
@@ -360,10 +512,7 @@
   background: linear-gradient(135deg, var(--btn-danger-bg) 0%, var(--btn-danger-hover-bg) 100%);
 }
 
-.mobile-maintenance-reported .mobile-item-icon {
-  color: var(--theme-danger-dark);
-}
-
+.mobile-maintenance-reported .mobile-item-icon,
 .mobile-maintenance-reported .mobile-item-subtitle {
   color: var(--theme-danger-dark);
 }
@@ -372,10 +521,7 @@
   background: linear-gradient(135deg, var(--btn-warning-bg) 0%, var(--btn-warning-hover-bg) 100%);
 }
 
-.mobile-maintenance-scheduled .mobile-item-icon {
-  color: var(--theme-warning-dark);
-}
-
+.mobile-maintenance-scheduled .mobile-item-icon,
 .mobile-maintenance-scheduled .mobile-item-subtitle {
   color: var(--theme-warning-dark);
 }
@@ -388,10 +534,7 @@
   );
 }
 
-.mobile-maintenance-in_progress .mobile-item-icon {
-  color: var(--theme-info-dark);
-}
-
+.mobile-maintenance-in_progress .mobile-item-icon,
 .mobile-maintenance-in_progress .mobile-item-subtitle {
   color: var(--theme-info-dark);
 }
@@ -404,10 +547,7 @@
   );
 }
 
-.mobile-maintenance-pending .mobile-item-icon {
-  color: var(--theme-purple-accent);
-}
-
+.mobile-maintenance-pending .mobile-item-icon,
 .mobile-maintenance-pending .mobile-item-subtitle {
   color: var(--theme-purple-accent);
 }
@@ -416,28 +556,7 @@
   background: linear-gradient(135deg, var(--btn-success-bg) 0%, var(--btn-success-hover-bg) 100%);
 }
 
-.mobile-maintenance-completed .mobile-item-icon {
-  color: var(--btn-success-color);
-}
-
+.mobile-maintenance-completed .mobile-item-icon,
 .mobile-maintenance-completed .mobile-item-subtitle {
   color: var(--btn-success-color);
-}
-
-/* Scrollbars */
-.mobile-planning-scroll::-webkit-scrollbar,
-.mobile-day-cell::-webkit-scrollbar {
-  width: var(--scrollbar-width-thin);
-  height: var(--scrollbar-width-thin);
-}
-
-.mobile-planning-scroll::-webkit-scrollbar-track,
-.mobile-day-cell::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
-}
-
-.mobile-planning-scroll::-webkit-scrollbar-thumb,
-.mobile-day-cell::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: var(--scrollbar-radius);
 }

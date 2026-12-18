@@ -39,11 +39,9 @@ import MobileLogin from './MobileLogin';
 import MobileParcDashboard from './MobileParcDashboard';
 import MobileQRLanding from './MobileQRLanding';
 import MobileQRRefLanding from './MobileQRRefLanding';
+import { getParcTab, PARC_SCREENS } from './parcTabs';
 
-const MobilePlanning = lazy(() => import('./MobilePlanning'));
 const MobileAvailability = lazy(() => import('./MobileAvailability'));
-const MobileReservations = lazy(() => import('./MobileReservations'));
-const MobileMaintenances = lazy(() => import('./MobileMaintenances'));
 const MobileAffaires = lazy(() => import('./MobileAffaires'));
 const MobileTasks = lazy(() => import('./MobileTasks'));
 const MobilePersonnel = lazy(() => import('./MobilePersonnel'));
@@ -113,16 +111,12 @@ function MobileApp({ onSwitchToDesktop }) {
   const [taskToast, setTaskToast] = useState(null);
   const taskToastTimerRef = useRef(null);
   const [notifHint, setNotifHint] = useState('');
-  const [pendingMaintenanceOpen, setPendingMaintenanceOpen] = useState(false);
 
   // Swipe-back : retour à l'écran précédent (goBack fourni par useMobileRouter)
   const { swipeBackProps, swipeProgress } = useSwipeBack(goBack, {
     disabled: currentScreen === 'home',
   });
 
-  // Refs pour contrôler les formulaires
-  const reservationFormRef = useRef(null);
-  const maintenanceFormRef = useRef(null);
   const msgToastTimerRef = useRef(null);
   const currentScreenRef = useRef('home');
   const coreLoadPromiseRef = useRef(null);
@@ -389,7 +383,7 @@ function MobileApp({ onSwitchToDesktop }) {
   useEffect(() => {
     if (!isAuthenticated || isLoading) return;
 
-    if (currentScreen === 'planning' || currentScreen === 'reservations') {
+    if (currentScreen === 'reservations') {
       loadAuxiliaryParcData({ includeClients: true, includeDrivers: true });
       return;
     }
@@ -502,29 +496,13 @@ function MobileApp({ onSwitchToDesktop }) {
   };
 
   const handleReservationCreated = (newReservation) => {
-    setReservations([...reservations, newReservation]);
-    setCurrentScreen('home');
+    setReservations((previous) => [...previous, newReservation]);
   };
 
   const handleMaintenanceCreated = (newMaintenance) => {
-    setMaintenances([...maintenances, newMaintenance]);
-    setCurrentScreen('home');
+    setMaintenances((previous) => [...previous, newMaintenance]);
   };
 
-  const handleCreateReservation = () => {
-    reservationFormRef.current?.openForm();
-  };
-
-  const handleCreateMaintenance = () => {
-    if (maintenanceFormRef.current) {
-      maintenanceFormRef.current.openForm();
-    } else {
-      // Écran encore en cours de chargement différé : ouvrir à son montage.
-      setPendingMaintenanceOpen(true);
-    }
-  };
-
-  const planningDepsReady = auxLoaded.clients && auxLoaded.drivers;
   const reservationsDepsReady = auxLoaded.clients && auxLoaded.drivers;
   const maintenancesDepsReady = auxLoaded.garages;
 
@@ -730,35 +708,27 @@ function MobileApp({ onSwitchToDesktop }) {
           />
         )}
 
-        {currentScreen === 'parc-dashboard' &&
-          (coreDataLoading || !coreLoaded ? (
+        {PARC_SCREENS.has(currentScreen) &&
+          (!coreLoaded || coreDataLoading ? (
             <MobileScreenFallback />
           ) : (
             <MobileParcDashboard
+              activeTab={getParcTab(currentScreen)}
+              onTabChange={setCurrentScreen}
+              onOpenAvailability={() => setCurrentScreen('availability')}
               vehicles={vehicles}
               reservations={reservations}
               maintenances={maintenances}
-              onNavigate={setCurrentScreen}
-              onCreateReservation={handleCreateReservation}
-              onCreateMaintenance={handleCreateMaintenance}
+              clients={clients}
+              drivers={drivers}
+              garages={garages}
+              currentUser={currentUser}
+              onReservationCreated={handleReservationCreated}
+              onMaintenanceCreated={handleMaintenanceCreated}
+              onRefresh={loadParcData}
+              reservationsReady={reservationsDepsReady && !auxDataLoading}
+              maintenancesReady={maintenancesDepsReady && !auxDataLoading}
             />
-          ))}
-
-        {currentScreen === 'planning' &&
-          (!coreLoaded || coreDataLoading || !planningDepsReady || auxDataLoading ? (
-            <MobileScreenFallback />
-          ) : (
-            <Suspense fallback={<MobileScreenFallback />}>
-              <MobilePlanning
-                vehicles={vehicles}
-                reservations={reservations}
-                maintenances={maintenances}
-                currentDate={new Date()}
-                clients={clients}
-                drivers={drivers}
-                onRefresh={loadParcData}
-              />
-            </Suspense>
           ))}
 
         {currentScreen === 'availability' &&
@@ -773,45 +743,6 @@ function MobileApp({ onSwitchToDesktop }) {
                 onCreateReservation={(_vehicleId, _date) => {
                   setCurrentScreen('reservations');
                 }}
-              />
-            </Suspense>
-          ))}
-
-        {currentScreen === 'reservations' &&
-          (!coreLoaded || coreDataLoading || !reservationsDepsReady || auxDataLoading ? (
-            <MobileScreenFallback />
-          ) : (
-            <Suspense fallback={<MobileScreenFallback />}>
-              <MobileReservations
-                ref={reservationFormRef}
-                vehicles={vehicles}
-                reservations={reservations}
-                clients={clients}
-                drivers={drivers}
-                currentUser={currentUser}
-                onReservationCreated={handleReservationCreated}
-                onBack={() => setCurrentScreen('parc-dashboard')}
-                onRefresh={loadParcData}
-              />
-            </Suspense>
-          ))}
-
-        {currentScreen === 'maintenances' &&
-          (!coreLoaded || coreDataLoading || !maintenancesDepsReady || auxDataLoading ? (
-            <MobileScreenFallback />
-          ) : (
-            <Suspense fallback={<MobileScreenFallback />}>
-              <MobileMaintenances
-                ref={maintenanceFormRef}
-                vehicles={vehicles}
-                maintenances={maintenances}
-                garages={garages}
-                currentUser={currentUser}
-                onMaintenanceCreated={handleMaintenanceCreated}
-                onBack={() => setCurrentScreen('parc-dashboard')}
-                onRefresh={loadParcData}
-                autoOpenForm={pendingMaintenanceOpen}
-                onAutoOpenFormConsumed={() => setPendingMaintenanceOpen(false)}
               />
             </Suspense>
           ))}

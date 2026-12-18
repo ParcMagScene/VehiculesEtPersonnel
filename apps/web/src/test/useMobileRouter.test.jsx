@@ -58,7 +58,7 @@ describe('useMobileRouter', () => {
   });
 
   /* ─── goBack ─── */
-  it('goBack() depuis planning → parc-dashboard', () => {
+  it('goBack() depuis planning → home', () => {
     window.location.hash = '#/mobile/planning';
     const { result } = renderHook(() => useMobileRouter());
     expect(result.current.currentScreen).toBe('planning');
@@ -67,8 +67,8 @@ describe('useMobileRouter', () => {
       result.current.goBack();
     });
 
-    expect(result.current.currentScreen).toBe('parc-dashboard');
-    expect(window.location.hash).toBe('#/mobile/parc');
+    expect(result.current.currentScreen).toBe('home');
+    expect(window.location.hash).toBe('#/mobile');
   });
 
   it('goBack() depuis affaires → home', () => {

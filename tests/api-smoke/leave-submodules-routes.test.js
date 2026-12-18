@@ -6,7 +6,7 @@
  * - catalog : GET /api/leaves/types ;
  * - requests : GET /api/leaves/mine ;
  * - workflow : PUT /api/leaves/:id/decision (validation) ;
- * - balances : GET /api/leaves/stats.
+ * - balances : GET /api/leaves/conflicts.
  */
 
 import assert from 'node:assert/strict';
@@ -92,9 +92,9 @@ describe('congés — sous-modules', () => {
     assert.equal(invalid.status, 400);
   });
 
-  it('renvoie les statistiques de congés (soldes)', async () => {
-    const stats = await send('GET', '/api/leaves/stats');
-    assert.equal(stats.status, 200);
-    assert.equal(typeof stats.body.total, 'number');
+  it('renvoie les conflits de congés (soldes)', async () => {
+    const conflicts = await send('GET', '/api/leaves/conflicts');
+    assert.equal(conflicts.status, 200);
+    assert.deepEqual(conflicts.body, []);
   });
 });

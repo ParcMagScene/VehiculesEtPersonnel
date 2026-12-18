@@ -1,8 +1,8 @@
 # 🔧 API Matériel & SAV
 
 > **Version** : 1.0.0  
-> **Source** : `equipmentRoutes.js`  
-> **Dernière MÀJ** : 7 avril 2026
+> **Sources** : `equipmentRoutes.js`, `equipmentCategoriesRoutes.js`, `equipmentAssignmentsRoutes.js`, `equipmentListsRoutes.js`, `equipmentSavRoutes.js`  
+> **Dernière MÀJ** : 18 décembre 2026
 
 ---
 

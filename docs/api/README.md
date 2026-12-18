@@ -21,7 +21,7 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 |--------|---------------|---------------|
 | Auth & Accès | `authRoutes.js`, `adminRoutes.js` | [auth.md](auth.md) |
 | Actions personnelles | `personalActionsRoutes.js` | [personal-actions.md](personal-actions.md) |
-| Véhicules & Réservations | `vehicleRoutes.js`, `vehicleFleetRoutes.js`, `configRoutes.js` | [vehicles.md](vehicles.md) |
+| Véhicules & Réservations | `vehicleRoutes.js`, `vehicleFleetRoutes.js`, `reservationRequestRoutes.js`, `vehicleMaintenanceRoutes.js`, `vehicleRentalRoutes.js`, `vehiclePhotoRoutes.js`, `vehicleRouteHelpers.js` | [vehicles.md](vehicles.md) |
 | Personnel & Planning | `personnelRoutes.js`, `personnelPersonsRoutes.js`, `personnelSkillsRoutes.js`, `personnelAvailabilitiesRoutes.js`, `personnelMissionsRoutes.js`, `personnelAssignmentsRoutes.js` | [personnel.md](personnel.md) |
 | Matériel & SAV | `equipmentRoutes.js`, `equipmentCategoriesRoutes.js`, `equipmentAssignmentsRoutes.js`, `equipmentListsRoutes.js`, `equipmentSavRoutes.js`, `savRoutes.js` | [equipment.md](equipment.md) |
 | Affaires | `affairesRoutes.js` | [affaires.md](affaires.md) |

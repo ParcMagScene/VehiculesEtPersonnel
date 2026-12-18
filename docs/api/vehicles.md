@@ -1,7 +1,7 @@
 # 🚗 API Véhicules & Réservations
 
 > **Version** : 1.0.0  
-> **Sources** : `vehicleRoutes.js`, `vehicleFleetRoutes.js`  
+> **Sources** : `vehicleRoutes.js`, `vehicleFleetRoutes.js`, `reservationRequestRoutes.js`, `vehicleMaintenanceRoutes.js`, `vehicleRentalRoutes.js`, `vehiclePhotoRoutes.js`, `vehicleRouteHelpers.js`  
 > **Dernière MÀJ** : 18 décembre 2026
 
 ## Organisation des fichiers
@@ -10,8 +10,13 @@ Les routes `/api/vehicles*` sont réparties dans `apps/api/` :
 
 | Fichier | Routes |
 |---------|--------|
-| `vehicleRoutes.js` | Montage + réservations, demandes, maintenances, historique, location, photos |
+| `vehicleRoutes.js` | Montage + réservations |
 | `vehicleFleetRoutes.js` | `/api/vehicles` (CRUD flotte) |
+| `reservationRequestRoutes.js` | `/api/reservation-requests` (liste, création, approbation, refus) |
+| `vehicleMaintenanceRoutes.js` | `/api/maintenances` (CRUD maintenances) |
+| `vehicleRentalRoutes.js` | Historique, calcul de prix et reporting location |
+| `vehiclePhotoRoutes.js` | `/api/vehicle-photos` (galerie, upload, suppression) |
+| `vehicleRouteHelpers.js` | Helpers : calcul de prix location, droits maintenance |
 
 ---
 

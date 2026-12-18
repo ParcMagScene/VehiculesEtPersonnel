@@ -68,7 +68,6 @@ import { AFFAIRE_STATUS_MAP, getAvailableTransitions } from '../../utils/affaire
 import api from '../../utils/api';
 import { groupBpItemsBySectionMap } from '../../utils/bpItemsGrouping';
 import { capitalizeText } from '../../utils/dateUtils';
-import { formatDateSimple } from '../../utils/formatUtils';
 import { fetchGoogleEventsByIds } from '../../utils/googleEventsCache';
 import { refreshBus } from '../../utils/refresh-bus';
 import AddressAutocomplete from '../AddressAutocomplete';
@@ -76,6 +75,7 @@ import AffaireBadge from '../AffaireBadge';
 import { formatPhoneDisplay } from '../PhoneInput';
 import AffaireArticlesSection from './AffaireArticlesSection';
 import AffaireAttachmentsSection from './AffaireAttachmentsSection';
+import AffaireBlImportsSection from './AffaireBlImportsSection';
 import AffaireBpMaterielSection from './AffaireBpMaterielSection';
 import {
   detectPeriodFromTimes,
@@ -1239,6 +1239,12 @@ const AffaireDetailContent = ({
     });
   };
 
+  // ═══ Ouverture d'un BL/BP importé (PDF annoté) ═══
+  const handleOpenBL = async (bl) => {
+    setAnnotatingBL(bl);
+    await annotate(affaire.numeroAffaire, bl.id);
+  };
+
   // ═══ Suppression d'un BL/BP importé ═══
   const handleDeleteBL = (bl) => {
     const docLabel = affaire.type === 'Location' || affaire.type === 'Prestation' ? 'BP' : 'BL';
@@ -1867,106 +1873,12 @@ const AffaireDetailContent = ({
       />
 
       {/* ═══ Section : BL / BP importés ═══ */}
-      {linkedBLImports.length > 0 && (
-        <section className="detail-section">
-          <SectionHeader
-            className="detail-section-title"
-            icon={<FileText size={15} />}
-            title="BL / BP importés"
-            count={linkedBLImports.length}
-          />
-          <div className="bl-imports-list">
-            {linkedBLImports.map((bl) => {
-              let pd = bl.parsedData || bl.parsed_data;
-              if (typeof pd === 'string') {
-                try {
-                  pd = JSON.parse(pd);
-                } catch {
-                  pd = null;
-                }
-              }
-              const sectionsCount = pd?.sections?.length || 0;
-              const itemsCount = pd?.items?.length || 0;
-              const docLabel =
-                pd?.docTypeLabel ||
-                (bl.affaireType === 'Vente' ? 'BL Vente' : 'Bon de Préparation');
-              return (
-                <div
-                  key={bl.id}
-                  className="bl-import-card"
-                  role={bl.filePath ? 'button' : undefined}
-                  tabIndex={bl.filePath ? 0 : undefined}
-                  style={{ cursor: bl.filePath ? 'pointer' : 'default' }}
-                  onClick={
-                    bl.filePath
-                      ? async () => {
-                          setAnnotatingBL(bl);
-                          await annotate(affaire.numeroAffaire, bl.id);
-                        }
-                      : undefined
-                  }
-                  onKeyDown={
-                    bl.filePath
-                      ? (e) =>
-                          triggerOnEnterSpace(e, async () => {
-                            setAnnotatingBL(bl);
-                            await annotate(affaire.numeroAffaire, bl.id);
-                          })
-                      : undefined
-                  }
-                  title={bl.filePath ? 'Cliquer pour voir le PDF annoté' : undefined}
-                >
-                  <div className="bl-import-icon">
-                    <FileText size={16} />
-                  </div>
-                  <div className="bl-import-info">
-                    <div className="bl-import-filename">{bl.filename || 'Import'}</div>
-                    <div className="bl-import-meta">
-                      <span className="bl-import-type-badge">{docLabel}</span>
-                      {sectionsCount > 0 && (
-                        <span>
-                          {sectionsCount} section{sectionsCount > 1 ? 's' : ''}
-                        </span>
-                      )}
-                      {itemsCount > 0 && (
-                        <span>
-                          {itemsCount} article{itemsCount > 1 ? 's' : ''}
-                        </span>
-                      )}
-                      {bl.createdAt && (
-                        <span>
-                          <Clock size={11} /> {formatDateSimple(bl.createdAt)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className={`bl-import-status ${bl.status || 'pending'}`}>
-                    {bl.status === STATUS.VALIDATED
-                      ? 'Validé'
-                      : bl.status === STATUS.REJECTED
-                        ? 'Rejeté'
-                        : 'En attente'}
-                  </div>
-                  {editable && (
-                    <Tooltip content="Supprimer ce BL/BP" position="bottom">
-                      <Button
-                        variant="ghost"
-                        className="bl-import-delete-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteBL(bl);
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    </Tooltip>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <AffaireBlImportsSection
+        blImports={linkedBLImports}
+        editable={editable}
+        onOpen={handleOpenBL}
+        onDelete={handleDeleteBL}
+      />
 
       {/* ═══ Feedback action ═══ */}
       {actionFeedback && (

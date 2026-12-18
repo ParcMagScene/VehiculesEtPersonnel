@@ -1,8 +1,23 @@
 # 👥 API Personnel & Planning RH
 
 > **Version** : 1.0.0  
-> **Source** : `personnelRoutes.js`  
-> **Dernière MÀJ** : 7 avril 2026
+> **Sources** : `personnelRoutes.js`, `personnelPersonsRoutes.js`, `personnelSkillsRoutes.js`, `personnelAvailabilitiesRoutes.js`, `personnelMissionsRoutes.js`, `personnelAssignmentsRoutes.js`  
+> **Dernière MÀJ** : 18 décembre 2026
+
+---
+
+## Organisation des fichiers
+
+Les routes `/api/persons`, `/api/skills`, `/api/positions`, `/api/availabilities`, `/api/missions` et `/api/assignments` sont réparties dans `apps/api/` :
+
+| Fichier | Routes |
+|---------|--------|
+| `personnelRoutes.js` | Hub de ré-export des sous-modules |
+| `personnelPersonsRoutes.js` | `/api/persons` (CRUD, import CSV, suppression en masse) |
+| `personnelSkillsRoutes.js` | `/api/skills`, `/api/positions` (CRUD compétences et postes) |
+| `personnelAvailabilitiesRoutes.js` | `/api/availabilities` (CRUD, approbation, refus) |
+| `personnelMissionsRoutes.js` | `/api/missions` (CRUD, affectations et disponibilités) |
+| `personnelAssignmentsRoutes.js` | `/api/assignments` (CRUD, conflits et alertes), `/api/personnel/planning` |
 
 ---
 

@@ -21,9 +21,9 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 |--------|---------------|---------------|
 | Auth & Accès | `authRoutes.js`, `adminRoutes.js` | [auth.md](auth.md) |
 | Actions personnelles | `personalActionsRoutes.js` | [personal-actions.md](personal-actions.md) |
-| Véhicules & Réservations | `vehicleRoutes.js`, `configRoutes.js` | [vehicles.md](vehicles.md) |
-| Personnel & Planning | `personnelRoutes.js` | [personnel.md](personnel.md) |
-| Matériel & SAV | `equipmentRoutes.js`, `savRoutes.js` | [equipment.md](equipment.md) |
+| Véhicules & Réservations | `vehicleRoutes.js`, `vehicleFleetRoutes.js`, `configRoutes.js` | [vehicles.md](vehicles.md) |
+| Personnel & Planning | `personnelRoutes.js`, `personnelPersonsRoutes.js`, `personnelSkillsRoutes.js`, `personnelAvailabilitiesRoutes.js`, `personnelMissionsRoutes.js`, `personnelAssignmentsRoutes.js` | [personnel.md](personnel.md) |
+| Matériel & SAV | `equipmentRoutes.js`, `equipmentCategoriesRoutes.js`, `equipmentAssignmentsRoutes.js`, `equipmentListsRoutes.js`, `equipmentSavRoutes.js`, `savRoutes.js` | [equipment.md](equipment.md) |
 | Affaires | `affairesRoutes.js` | [affaires.md](affaires.md) |
 | Commandes & Fournisseurs | `orders/` | [orders.md](orders.md) |
 | Stock | `stockRoutes.js` | [stock.md](stock.md) |
@@ -31,9 +31,9 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 | Suivi personnel | `suiviRoutes.js` | [suivi.md](suivi.md) |
 | Messagerie | `messagingRoutes.js` | [messaging.md](messaging.md) |
 | Congés | `leaveRoutes.js` | [leaves.md](leaves.md) |
-| Annuaire | `annuaireRoutes.js` | [annuaire.md](annuaire.md) |
-| Vidéo | `videoRoutes.js` | [video.md](video.md) |
-| Affichage TV | `displayRoutes.js` | [display.md](display.md) |
+| Annuaire | `annuaireRoutes.js`, `annuaireClientsRoutes.js`, `annuaireSuppliersRoutes.js`, `annuairePrestatairesRoutes.js`, `annuaireContactsRoutes.js`, `annuaireLookupsRoutes.js`, `annuaireSearchRoutes.js`, `annuaireGlobalSearchRoutes.js`, `annuaireImportRoutes.js`, `annuaireMatchingRoutes.js`, `annuaireHelpers.js` | [annuaire.md](annuaire.md) |
+| Vidéo | `videoRoutes.js`, `videoCamerasRoutes.js`, `videoRouteHelpers.js`, `videoArchiveRoutes.js`, `videoDetectionRoutes.js`, `videoLiveRoutes.js`, `videoPlateRoutes.js`, `videoPresetsRoutes.js` | [video.md](video.md) |
+| Affichage TV | `displayRoutes.js`, `display/contentRoutes.js`, `display/configRoutes.js`, `display/sneakyRoutes.js`, `display/tvStateRoutes.js`, `display/tvPublicRoutes.js`, `display/weatherGifsRoutes.js`, `display/legacyTvRoutes.js` | [display.md](display.md) |
 | Sonos | `sonosRoutes.js` | [sonos.md](sonos.md) |
 | Pièces jointes | `attachmentsRoutes.js` | [attachments.md](attachments.md) |
 | Catalogue fournisseurs | `supplierCatalogRoutes.js` | [supplier-catalog.md](supplier-catalog.md) |

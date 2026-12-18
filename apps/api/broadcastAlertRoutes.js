@@ -8,6 +8,7 @@
 
 import db from './database.js';
 import logger from './logger.js';
+import { notifyBroadcastAlert } from './pushService.js';
 
 const MAX_MESSAGE_LENGTH = 500;
 const MIN_DURATION_MINUTES = 1;
@@ -88,7 +89,7 @@ export function setupBroadcastAlertRoutes(app, authenticateToken, requireAdmin) 
   });
 
   // Diffuser une alerte (admin)
-  app.post('/api/broadcast-alerts', authenticateToken, requireAdmin, (req, res) => {
+  app.post('/api/broadcast-alerts', authenticateToken, requireAdmin, async (req, res) => {
     try {
       const body = req.body || {};
       const message = typeof body.message === 'string' ? body.message.trim() : '';
@@ -170,6 +171,16 @@ export function setupBroadcastAlertRoutes(app, authenticateToken, requireAdmin) 
            WHERE a.id = ?`,
         )
         .get(alertId);
+      try {
+        await notifyBroadcastAlert({
+          alertId,
+          message,
+          targetAll,
+          userIds,
+        });
+      } catch (pushError) {
+        logger.warn('⚠️ Push alerte diffusée ignoré:', pushError?.message);
+      }
       res.status(201).json(serializeAlert(row));
     } catch (error) {
       logger.error('Erreur création alerte diffusée:', error);

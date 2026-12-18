@@ -30,6 +30,7 @@ import {
   showBrowserNotification,
   vibrate,
 } from '../../utils/notificationSound';
+import { subscribeToPush, unsubscribeFromPush } from '../../utils/pushNotifications';
 import BroadcastAlertBanner from '../alerts/BroadcastAlertBanner';
 import BroadcastAlertModal from '../alerts/BroadcastAlertModal';
 import MagtrisLocked from '../magtris/MagtrisLocked';
@@ -51,8 +52,6 @@ const MobileEquipmentQR = lazy(() => import('./MobileEquipmentQR'));
 const MobileOrders = lazy(() => import('./MobileOrders'));
 const MobileInventory = lazy(() => import('./MobileInventory'));
 const MobileLocation = lazy(() => import('./MobileLocation'));
-const MobileSonos = lazy(() => import('./MobileSonos'));
-const MobileSuivi = lazy(() => import('./MobileSuivi'));
 const MobileVideo = lazy(() => import('./MobileVideo'));
 const MobileSneakyPhoto = lazy(() => import('./MobileSneakyPhoto'));
 const MagtrisGame = lazy(() => import('./MagtrisGame'));
@@ -87,6 +86,7 @@ function MobileApp({ onSwitchToDesktop }) {
   const [vehicles, setVehicles] = useState([]);
   const [reservations, setReservations] = useState([]);
   const [maintenances, setMaintenances] = useState([]);
+  const [reservationPrefill, setReservationPrefill] = useState(null);
   const [coreLoaded, setCoreLoaded] = useState(false);
   const [coreDataLoading, setCoreDataLoading] = useState(false);
   const [clients, setClients] = useState([]);
@@ -105,12 +105,13 @@ function MobileApp({ onSwitchToDesktop }) {
   const [msgToast, setMsgToast] = useState(null);
   // Réglages de notification : mêmes préférences de compte que le bureau.
   const { userPrefsRef, updatePreferences } = useAuth();
-  const [notifPrefs, setNotifPrefs] = useState({ sound: true, vibration: true, browser: true });
+  const [notifPrefs, setNotifPrefs] = useState({ sound: true, vibration: true, browser: false });
   // Préférences complètes du compte : évite une lecture réseau à chaque case cochée.
   const prefsSourceRef = useRef({});
   const [taskToast, setTaskToast] = useState(null);
   const taskToastTimerRef = useRef(null);
   const [notifHint, setNotifHint] = useState('');
+  const pushSyncedRef = useRef(false);
 
   // Swipe-back : retour à l'écran précédent (goBack fourni par useMobileRouter)
   const { swipeBackProps, swipeProgress } = useSwipeBack(goBack, {
@@ -247,6 +248,8 @@ function MobileApp({ onSwitchToDesktop }) {
   }, []);
 
   const handleLogout = useCallback(async () => {
+    await unsubscribeFromPush();
+    pushSyncedRef.current = false;
     await api.logout();
     setIsAuthenticated(false);
     setCurrentUser(null);
@@ -441,11 +444,16 @@ function MobileApp({ onSwitchToDesktop }) {
         const prefs = await api.getPreferences();
         if (cancelled) return;
         prefsSourceRef.current = prefs || {};
+        const browserAllowed =
+          prefs.notificationsEnabled !== false &&
+          supportsBrowserNotif &&
+          Notification.permission === 'granted';
         setNotifPrefs({
           sound: prefs.soundEnabled !== false,
           vibration: prefs.vibrationEnabled !== false,
-          browser: prefs.notificationsEnabled !== false,
+          browser: browserAllowed,
         });
+        if (!browserAllowed) void unsubscribeFromPush();
       } catch {
         // Sans réponse, on garde les valeurs par défaut.
       }
@@ -454,6 +462,32 @@ function MobileApp({ onSwitchToDesktop }) {
       cancelled = true;
     };
   }, [isAuthenticated]);
+
+  // Ré-abonne l'appareil au push au chargement si la permission est déjà accordée.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      pushSyncedRef.current = false;
+      return undefined;
+    }
+    if (!notifPrefs.browser || pushSyncedRef.current) return undefined;
+    if (!supportsBrowserNotif || Notification.permission !== 'granted') return undefined;
+    pushSyncedRef.current = true;
+    let cancelled = false;
+    (async () => {
+      const result = await subscribeToPush();
+      if (cancelled) return;
+      if (result.ok) {
+        setNotifHint('Notifications push actives (alertes, tâches, messages).');
+      } else if (result.reason === 'no-service-worker') {
+        setNotifHint(
+          'Notifications locales actives. Le push sera disponible après le déploiement.',
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, notifPrefs.browser]);
 
   // Écrit les réglages dans les préférences du compte (bureau et mobile).
   const updateNotifPrefs = async (patch) => {
@@ -479,15 +513,29 @@ function MobileApp({ onSwitchToDesktop }) {
     if (!enabled) {
       updateNotifPrefs({ browser: false });
       setNotifHint('');
+      await unsubscribeFromPush();
       return;
     }
     const granted = await requestNotificationPermission();
-    updateNotifPrefs({ browser: granted });
-    setNotifHint(
-      granted
-        ? 'Notifications du navigateur activées.'
-        : 'Autorisation refusée. Changez-la dans les réglages du navigateur.',
-    );
+    if (!granted) {
+      updateNotifPrefs({ browser: false });
+      setNotifHint('Autorisation refusée. Changez-la dans les réglages du navigateur.');
+      return;
+    }
+    pushSyncedRef.current = true;
+    const result = await subscribeToPush();
+    updateNotifPrefs({ browser: true });
+    if (result.ok) {
+      setNotifHint('Notifications push activées (alertes, tâches, messages).');
+    } else if (result.reason === 'no-service-worker') {
+      setNotifHint('Notifications locales activées. Le push sera disponible après le déploiement.');
+    } else if (result.reason === 'unsupported') {
+      setNotifHint(
+        'Notifications locales activées. Le push n’est pas pris en charge sur cet appareil.',
+      );
+    } else {
+      setNotifHint('Notifications locales activées. Abonnement push impossible.');
+    }
   };
 
   const handleTestNotification = () => {
@@ -638,7 +686,7 @@ function MobileApp({ onSwitchToDesktop }) {
                 onChange={(event) => handleToggleBrowserNotif(event.target.checked)}
               />
               <span>
-                Notification du navigateur
+                Notifications push (alertes, tâches, messages)
                 {!supportsBrowserNotif ? ' (non disponible ici)' : ''}
               </span>
             </label>
@@ -716,6 +764,8 @@ function MobileApp({ onSwitchToDesktop }) {
               activeTab={getParcTab(currentScreen)}
               onTabChange={setCurrentScreen}
               onOpenAvailability={() => setCurrentScreen('availability')}
+              reservationPrefill={reservationPrefill}
+              onReservationPrefillConsumed={() => setReservationPrefill(null)}
               vehicles={vehicles}
               reservations={reservations}
               maintenances={maintenances}
@@ -740,7 +790,8 @@ function MobileApp({ onSwitchToDesktop }) {
                 vehicles={vehicles}
                 reservations={reservations}
                 maintenances={maintenances}
-                onCreateReservation={(_vehicleId, _date) => {
+                onCreateReservation={(vehicleId, date) => {
+                  setReservationPrefill({ vehicleId, date });
                   setCurrentScreen('reservations');
                 }}
               />
@@ -830,23 +881,6 @@ function MobileApp({ onSwitchToDesktop }) {
         {currentScreen === 'location' && (
           <Suspense fallback={<MobileScreenFallback />}>
             <MobileLocation onBack={() => setCurrentScreen('home')} />
-          </Suspense>
-        )}
-
-        {currentScreen === 'sonos' && (
-          <Suspense fallback={<MobileScreenFallback />}>
-            <MobileSonos currentUser={currentUser} />
-          </Suspense>
-        )}
-
-        {currentScreen === 'suivi' && (
-          <Suspense fallback={<MobileScreenFallback />}>
-            <MobileSuivi
-              currentUser={currentUser}
-              onBack={() => setCurrentScreen('home')}
-              initialDate={routerParams?.date || null}
-              initialPersonId={routerParams?.person || null}
-            />
           </Suspense>
         )}
 

@@ -6,10 +6,10 @@
 
 import './MobileSneakyPhoto.css';
 
-import { Camera, Clock, Trash2, Upload } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Camera, Clock, FileImage, Trash2, Upload } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Button, Input, Select } from '@/design-system';
+import { Button, Select } from '@/design-system';
 
 import { useToast } from '../../hooks/useToast';
 import api from '../../utils/api';
@@ -32,6 +32,8 @@ function MobileSneakyPhoto({ currentUser }) {
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const cameraInputRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -114,15 +116,52 @@ function MobileSneakyPhoto({ currentUser }) {
             <p className="msneaky-hint">
               La photo défile en bas de l&apos;écran TV pendant la durée choisie.
             </p>
-            <Input type="file" accept="image/*" onChange={handleFile} />
+            <div className="msneaky-pickers">
+              <Button
+                variant="secondary"
+                className="msneaky-picker-btn"
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <Camera size={18} /> Appareil photo
+              </Button>
+              <Button
+                variant="secondary"
+                className="msneaky-picker-btn"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <FileImage size={18} /> Fichier
+              </Button>
+            </div>
+            <input
+              ref={cameraInputRef}
+              className="msneaky-file-input"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleFile}
+            />
+            <input
+              ref={fileInputRef}
+              className="msneaky-file-input"
+              type="file"
+              accept="image/*"
+              onChange={handleFile}
+            />
             {preview && <img className="msneaky-preview" src={preview} alt="Aperçu" />}
-            <Select value={duration} onChange={(event) => setDuration(event.target.value)}>
-              {DURATIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
+            <div className="msneaky-duration">
+              <span className="msneaky-duration-label">
+                <Clock size={16} /> Durée d&apos;affichage
+              </span>
+              <Select
+                size="md"
+                fullWidth
+                className="msneaky-duration-select"
+                aria-label="Durée d'affichage"
+                options={DURATIONS}
+                value={duration}
+                onChange={(event) => setDuration(event.target.value)}
+              />
+            </div>
             <Button variant="primary" onClick={handleActivate} disabled={busy || !file}>
               <Upload size={16} /> {busy ? 'Envoi…' : 'Activer la photo'}
             </Button>

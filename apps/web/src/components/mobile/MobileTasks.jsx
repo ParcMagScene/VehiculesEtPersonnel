@@ -150,12 +150,12 @@ function MobileTasks({ currentUser, initialDate = null, onOpenAffaire }) {
       const params = { date: targetDate };
       const data = await api.getTasks(params);
       const all = Array.isArray(data) ? data : [];
-      // En mode "mes tâches" : assignées à moi + non assignées
+      // En mode "mes tâches" : uniquement les tâches assignées à l'utilisateur.
       // `toCamelCase` renomme `person_id` en `personId` : on lit les deux.
       const assignedTo = (t) => t.personId ?? t.person_id ?? null;
-      setTasks(
-        showAllTasks ? all : all.filter((t) => !assignedTo(t) || assignedTo(t) === personId),
-      );
+      const assignedToMe = (t) =>
+        assignedTo(t) != null && String(assignedTo(t)) === String(personId);
+      setTasks(showAllTasks ? all : all.filter(assignedToMe));
     } catch (e) {
       console.error('Erreur chargement tâches:', e);
     }

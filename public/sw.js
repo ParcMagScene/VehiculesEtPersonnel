@@ -193,3 +193,57 @@ self.addEventListener('fetch', (event) => {
 
   // 4) Autre (par défaut) → passthrough réseau.
 });
+
+// ─── push : notification reçue du serveur ─────────────────────────────────
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (_err) {
+    data = { title: 'eM@g', body: event.data ? event.data.text() : '' };
+  }
+  const title = data.title || 'eM@g';
+  const options = {
+    body: data.body || '',
+    icon: '/Logos/logo-emag-192.png',
+    badge: '/icons/favicon-32x32.png',
+    tag: data.tag || 'emag-push',
+    renotify: true,
+    data: {
+      url: data.url || '/',
+      kind: data.kind || 'push',
+      receivedAt: Date.now(),
+    },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// ─── notificationclick : focus ou ouverture de l'app ──────────────────────
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const clientList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin)) {
+          if ('focus' in client) await client.focus();
+          if ('navigate' in client && client.url !== targetUrl) {
+            try {
+              await client.navigate(targetUrl);
+            } catch (_err) {
+              // navigation refusée : on garde l'onglet existant
+            }
+          }
+          return;
+        }
+      }
+      if (self.clients.openWindow) await self.clients.openWindow(targetUrl);
+    })(),
+  );
+});

@@ -126,6 +126,7 @@ import { setupPlanningRoutes } from './planningRoutes.js';
 import { stopPlanningRolloverCron } from './planningRoutes.js';
 import { setupPrintJournalRoutes } from './printJournalRoutes.js';
 import { setupProfileRoutes } from './profileRoutes.js';
+import { setupPushRoutes } from './pushRoutes.js';
 import { setupPvImportRoutes } from './pvImportRoutes.js';
 import { setupSavRoutes } from './savRoutes.js';
 import { logSecurityEvent } from './securityLog.js';
@@ -585,6 +586,7 @@ setupSonosRoutes(app, authenticateToken, requireAdmin);
 // Routes Alertes sonores sur les taches planifiees (Dashboard TV)
 setupTaskAlertRoutes(app, authenticateToken, requireAdmin);
 setupBroadcastAlertRoutes(app, authenticateToken, requireAdmin);
+setupPushRoutes(app, authenticateToken);
 
 // Routes Jeu Magtris (scores et duels entre utilisateurs)
 setupMagtrisRoutes(app, authenticateToken, requireAdmin);

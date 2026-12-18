@@ -24,6 +24,7 @@ import db from '../database.js';
 import logger from '../logger.js';
 import { requireNotReadOnly } from '../middleware/authorize.js';
 import { createFeatureFlagGuard } from '../middleware/featureFlag.js';
+import { notifyTaskAssigned } from '../pushService.js';
 import {
   clearCompletedTasksSchema,
   createTasksBatchSchema,
@@ -172,7 +173,7 @@ export function setupPlanningV2Routes(app, authenticateToken) {
     flagGuard,
     authenticateToken,
     requireNotReadOnly,
-    (req, res) => {
+    async (req, res) => {
       const parsed = createTaskSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
         const issues = parsed.error.issues.map((issue) => ({
@@ -191,6 +192,17 @@ export function setupPlanningV2Routes(app, authenticateToken) {
           data: parsed.data,
           createdBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
         });
+        if (created?.person_id) {
+          try {
+            await notifyTaskAssigned({
+              personId: created.person_id,
+              task: created,
+              actorUserId: req.user?.id,
+            });
+          } catch (pushError) {
+            logger.warn('⚠️ Push tâche ignoré:', pushError?.message);
+          }
+        }
         return sendV2Success(res, created, { status: 201 });
       } catch (error) {
         if (error instanceof PlanningV2ValidationError) {
@@ -213,7 +225,7 @@ export function setupPlanningV2Routes(app, authenticateToken) {
     flagGuard,
     authenticateToken,
     requireNotReadOnly,
-    (req, res) => {
+    async (req, res) => {
       const parsed = updateTaskSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
         const issues = parsed.error.issues.map((issue) => ({
@@ -227,6 +239,9 @@ export function setupPlanningV2Routes(app, authenticateToken) {
         });
       }
       try {
+        const previous = db
+          .prepare('SELECT person_id FROM task_assignments WHERE id = ?')
+          .get(req.params.id);
         const updated = updateTask({
           db,
           id: req.params.id,
@@ -235,6 +250,17 @@ export function setupPlanningV2Routes(app, authenticateToken) {
         });
         if (!updated) {
           return sendV2Error(res, 'Tâche introuvable', { status: 404, code: 'NOT_FOUND' });
+        }
+        if (updated.person_id && String(updated.person_id) !== String(previous?.person_id ?? '')) {
+          try {
+            await notifyTaskAssigned({
+              personId: updated.person_id,
+              task: updated,
+              actorUserId: req.user?.id,
+            });
+          } catch (pushError) {
+            logger.warn('⚠️ Push tâche ignoré:', pushError?.message);
+          }
         }
         return sendV2Success(res, updated);
       } catch (error) {
@@ -286,7 +312,7 @@ export function setupPlanningV2Routes(app, authenticateToken) {
     flagGuard,
     authenticateToken,
     requireNotReadOnly,
-    (req, res) => {
+    async (req, res) => {
       const parsed = createTasksBatchSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
         const issues = parsed.error.issues.map((issue) => ({
@@ -305,6 +331,25 @@ export function setupPlanningV2Routes(app, authenticateToken) {
           items: parsed.data.items,
           createdBy: req.user && Number.isInteger(req.user.id) ? req.user.id : null,
         });
+        if (result?.ids?.length) {
+          const placeholders = result.ids.map(() => '?').join(',');
+          const createdTasks = db
+            .prepare(
+              `SELECT id, title, date, section, person_id FROM task_assignments WHERE id IN (${placeholders})`,
+            )
+            .all(...result.ids);
+          await Promise.all(
+            createdTasks.map((task) =>
+              task.person_id
+                ? notifyTaskAssigned({
+                    personId: task.person_id,
+                    task,
+                    actorUserId: req.user?.id,
+                  })
+                : null,
+            ),
+          ).catch((pushError) => logger.warn('⚠️ Push tâches ignoré:', pushError?.message));
+        }
         return sendV2Success(res, result, { status: 201 });
       } catch (error) {
         if (error instanceof PlanningV2ValidationError) {

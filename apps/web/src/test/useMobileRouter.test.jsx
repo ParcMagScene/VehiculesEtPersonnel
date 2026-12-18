@@ -8,6 +8,7 @@ describe('useMobileRouter', () => {
 
   beforeEach(() => {
     originalHash = window.location.hash;
+    window.localStorage.clear();
     window.location.hash = '#/mobile';
   });
 

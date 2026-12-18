@@ -56,16 +56,18 @@ describe('MobileTasks — navigation et choix des tâches', () => {
     render(<MobileTasks currentUser={{ id: 1, name: 'Jean', isAdmin: false }} />);
 
     expect(await screen.findByText('La mienne')).toBeInTheDocument();
-    expect(screen.getByText('Non attribuée')).toBeInTheDocument();
+    expect(screen.queryByText('Non attribuée')).not.toBeInTheDocument();
     expect(screen.queryByText('Celle de l’autre')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Toutes les tâches' }));
     expect(await screen.findByText('Celle de l’autre')).toBeInTheDocument();
+    expect(screen.getByText('Non attribuée')).toBeInTheDocument();
     expect(screen.getByText('La mienne')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Mes tâches' }));
     await waitFor(() => {
       expect(screen.queryByText('Celle de l’autre')).not.toBeInTheDocument();
+      expect(screen.queryByText('Non attribuée')).not.toBeInTheDocument();
     });
   });
 

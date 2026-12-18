@@ -22,6 +22,8 @@ function MobileParcDashboard({
   activeTab = 'planning',
   onTabChange,
   onOpenAvailability,
+  reservationPrefill,
+  onReservationPrefillConsumed,
   vehicles = [],
   reservations = [],
   maintenances = [],
@@ -89,6 +91,8 @@ function MobileParcDashboard({
                   clients={clients}
                   drivers={drivers}
                   currentUser={currentUser}
+                  reservationPrefill={reservationPrefill}
+                  onReservationPrefillConsumed={onReservationPrefillConsumed}
                   onReservationCreated={onReservationCreated}
                   onRefresh={onRefresh}
                 />

@@ -143,8 +143,6 @@ export const MOBILE_ROUTES = {
   orders: '/mobile/orders',
   inventory: '/mobile/inventory',
   location: '/mobile/location',
-  sonos: '/mobile/sonos',
-  suivi: '/mobile/suivi',
   video: '/mobile/video',
   sneaky: '/mobile/sneaky',
   magtris: '/mobile/magtris',
@@ -160,13 +158,7 @@ export const MOBILE_REVERSE_ROUTES = Object.fromEntries(
  * persistée dans `localStorage[MOBILE_ACTIVE_TAB_KEY]` afin d'être restaurée
  * au prochain démarrage si l'URL ne précise rien.
  */
-export const MOBILE_TAB_SCREENS = new Set([
-  'home',
-  'planning',
-  'parc-dashboard',
-  'orders',
-  'suivi',
-]);
+export const MOBILE_TAB_SCREENS = new Set(['home', 'planning', 'parc-dashboard', 'orders']);
 
 /**
  * Hiérarchie parentale pour `goBack()`. Tout écran absent retombe sur `home`.
@@ -177,7 +169,6 @@ export const MOBILE_BACK_TARGET = {
   maintenances: 'parc-dashboard',
   availability: 'parc-dashboard',
   'equipment-qr': 'equipment',
-  suivi: 'home',
 };
 
 export const MOBILE_ACTIVE_TAB_KEY = 'mobileActiveTab';

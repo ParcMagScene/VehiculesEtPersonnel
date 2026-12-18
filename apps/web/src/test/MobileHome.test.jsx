@@ -10,4 +10,11 @@ describe('MobileHome', () => {
     expect(screen.getByText('Équipements')).toBeInTheDocument();
     expect(screen.queryByText('SAV')).not.toBeInTheDocument();
   });
+
+  it('masque les tuiles Suivi et Sonos', () => {
+    render(<MobileHome onNavigate={vi.fn()} currentUser={{ isAdmin: true, role: 'admin' }} />);
+
+    expect(screen.queryByText('Suivi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sonos')).not.toBeInTheDocument();
+  });
 });

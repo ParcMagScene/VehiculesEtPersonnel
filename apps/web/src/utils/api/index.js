@@ -19,6 +19,7 @@ import { registerPersonalActionsMethods } from './personalActions.js';
 import { registerPersonnelMethods } from './personnel.js';
 import { registerPlanningMethods } from './planning.js';
 import { registerPrintJournalMethods } from './prints.js';
+import { registerPushMethods } from './push.js';
 import { registerPvImportsMethods } from './pvImports.js';
 import { registerSonosMethods } from './sonos.js';
 import { registerStockMethods } from './stock.js';
@@ -62,6 +63,7 @@ registerControlesMethods(ApiClient);
 registerPvImportsMethods(ApiClient);
 registerPersonalActionsMethods(ApiClient);
 registerPrintJournalMethods(ApiClient);
+registerPushMethods(ApiClient);
 
 // eM@g 3.0 — namespace API v2 (T-P0-03+). Endpoints inertes tant que
 // FEATURE_V2_<DOMAINE> n'est pas activé côté serveur.

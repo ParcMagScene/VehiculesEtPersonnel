@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import db from './database.js';
 import logger from './logger.js';
 import { requireNotReadOnly } from './middleware/authorize.js';
+import { notifyNewMessage } from './pushService.js';
 import { messageSchema } from './schemas/crud.js';
 import { validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
@@ -519,6 +520,13 @@ export function setupMessagingRoutes(app, authenticateToken) {
             conversation_unread: stats.conversationUnread,
           });
         }
+        void notifyNewMessage({
+          userIds: participants,
+          senderName: req.user.name,
+          content,
+          conversationId: Number(convId),
+          messageId,
+        }).catch((pushError) => logger.warn('⚠️ Push message ignoré:', pushError?.message));
       } catch (error) {
         logger.error(error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });
@@ -688,6 +696,13 @@ export function setupMessagingRoutes(app, authenticateToken) {
             conversation_unread: stats.conversationUnread,
           });
         }
+        void notifyNewMessage({
+          userIds: participants,
+          senderName: req.user.name,
+          content: `📎 ${filename}`,
+          conversationId: Number(convId),
+          messageId,
+        }).catch((pushError) => logger.warn('⚠️ Push message ignoré:', pushError?.message));
       } catch (error) {
         logger.error(error);
         res.status(500).json({ success: false, error: 'Erreur serveur interne' });

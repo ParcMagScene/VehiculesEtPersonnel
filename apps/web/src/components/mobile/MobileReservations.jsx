@@ -3,7 +3,7 @@ import './MobileReservations.css';
 import { addDays, format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { ArrowLeft, Calendar, Car, Check, ChevronRight, Plus, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   Button,
@@ -38,12 +38,21 @@ const safeFormatDate = (dateValue, formatStr = 'dd MMM yyyy') => {
   }
 };
 
+// Date du bouton Réserver de Disponibilité : valeur ISO locale du formulaire.
+const toPrefillDay = (date) => {
+  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(date)) return date.slice(0, 10);
+  const day = date ? new Date(date) : new Date();
+  return Number.isNaN(day.getTime()) ? format(new Date(), 'yyyy-MM-dd') : format(day, 'yyyy-MM-dd');
+};
+
 function MobileReservations({
   vehicles,
   reservations,
   clients,
   drivers,
   currentUser,
+  reservationPrefill,
+  onReservationPrefillConsumed,
   onReservationCreated,
   onRefresh,
 }) {
@@ -65,6 +74,20 @@ function MobileReservations({
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!reservationPrefill?.vehicleId) return;
+    const day = toPrefillDay(reservationPrefill.date);
+    setFormData((previous) => ({
+      ...previous,
+      vehicleId: reservationPrefill.vehicleId,
+      startDate: day,
+      endDate: day,
+    }));
+    setError('');
+    setShowForm(true);
+    onReservationPrefillConsumed?.();
+  }, [reservationPrefill, onReservationPrefillConsumed]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -175,9 +198,9 @@ function MobileReservations({
             >
               {formData.vehicleId ? (
                 (() => {
-                  const v = availableVehicles.find(
-                    (veh) => String(veh.id) === String(formData.vehicleId),
-                  );
+                  const v =
+                    vehicles.find((veh) => String(veh.id) === String(formData.vehicleId)) ||
+                    availableVehicles.find((veh) => String(veh.id) === String(formData.vehicleId));
                   if (!v)
                     return (
                       <span className="vehicle-picker-placeholder">Sélectionner un véhicule</span>

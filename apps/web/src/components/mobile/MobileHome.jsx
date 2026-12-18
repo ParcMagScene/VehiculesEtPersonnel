@@ -4,10 +4,8 @@ import {
   Briefcase,
   Camera,
   ClipboardList,
-  FileText,
   Gamepad2,
   Map,
-  Music,
   Package,
   ShoppingCart,
   Sparkles,
@@ -50,10 +48,6 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInv
           <ClipboardList size={28} />
           <span>Tâches</span>
         </Button>
-        <Button type="button" className="home-grid-item suivi" onClick={() => onNavigate('suivi')}>
-          <FileText size={28} />
-          <span>Suivi</span>
-        </Button>
         <Button
           type="button"
           className="home-grid-item personnel"
@@ -93,10 +87,6 @@ function MobileHome({ onNavigate, currentUser, magtrisPublic = false, magtrisInv
         >
           <Map size={28} />
           <span>Plan</span>
-        </Button>
-        <Button type="button" className="home-grid-item sonos" onClick={() => onNavigate('sonos')}>
-          <Music size={28} />
-          <span>Sonos</span>
         </Button>
         {isAdmin && (
           <Button

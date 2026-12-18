@@ -7,6 +7,7 @@ import { personnelPlanningCache } from '../cache.js';
 import db from '../database.js';
 import logger from '../logger.js';
 import { requireNotReadOnly } from '../middleware/authorize.js';
+import { notifyTaskAssigned } from '../pushService.js';
 import { validate } from '../schemas/imports.js';
 import { taskBatchSchema, taskCreateSchema, taskUpdateSchema } from '../schemas/planning.js';
 import { syncAffaireTasks } from '../services/planning/affaireTaskSync.js';
@@ -300,7 +301,7 @@ export function setupTaskRoutes(app, authenticateToken) {
     authenticateToken,
     requireNotReadOnly,
     validate(taskCreateSchema),
-    (req, res) => {
+    async (req, res) => {
       try {
         const {
           display_event_id,
@@ -445,6 +446,17 @@ export function setupTaskRoutes(app, authenticateToken) {
           )
           .get(id);
 
+        if (created?.person_id) {
+          try {
+            await notifyTaskAssigned({
+              personId: created.person_id,
+              task: created,
+              actorUserId: req.user.id,
+            });
+          } catch (pushError) {
+            logger.warn('⚠️ Push tâche ignoré:', pushError?.message);
+          }
+        }
         res.status(201).json(created);
       } catch (error) {
         if (error?.code === 'PLANNING_V2_VALIDATION') {
@@ -463,7 +475,7 @@ export function setupTaskRoutes(app, authenticateToken) {
     authenticateToken,
     requireNotReadOnly,
     validate(taskBatchSchema),
-    (req, res) => {
+    async (req, res) => {
       try {
         const { tasks: taskList } = req.body;
 
@@ -572,6 +584,13 @@ export function setupTaskRoutes(app, authenticateToken) {
       `,
             )
             .all(...createdIds);
+          await Promise.all(
+            created.map((task) =>
+              task.person_id
+                ? notifyTaskAssigned({ personId: task.person_id, task, actorUserId: req.user.id })
+                : null,
+            ),
+          ).catch((pushError) => logger.warn('⚠️ Push tâches ignoré:', pushError?.message));
           res.status(201).json(created);
         } else {
           res.status(201).json([]);
@@ -620,7 +639,7 @@ export function setupTaskRoutes(app, authenticateToken) {
     authenticateToken,
     requireNotReadOnly,
     validate(taskUpdateSchema),
-    (req, res) => {
+    async (req, res) => {
       try {
         let existing = db
           .prepare('SELECT * FROM task_assignments WHERE id = ? AND deleted_at IS NULL')
@@ -884,6 +903,21 @@ export function setupTaskRoutes(app, authenticateToken) {
 
         if (rolledOverFrom) {
           updated.rolled_over_from = rolledOverFrom;
+        }
+        if (
+          person_id !== undefined &&
+          String(person_id ?? '') !== String(existing.person_id ?? '') &&
+          updated?.person_id
+        ) {
+          try {
+            await notifyTaskAssigned({
+              personId: updated.person_id,
+              task: updated,
+              actorUserId: req.user.id,
+            });
+          } catch (pushError) {
+            logger.warn('⚠️ Push tâche ignoré:', pushError?.message);
+          }
         }
         res.json(updated);
       } catch (error) {

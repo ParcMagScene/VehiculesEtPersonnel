@@ -28,6 +28,7 @@ import { runMagtrisMigrations } from './migrations/magtris-v1.js';
 import { runOrderReceptionsMigration } from './migrations/order-receptions-v1.js';
 import { runPersonalActionsLogV1Migration } from './migrations/personal-actions-log-v1.js';
 import { runPlanningV2SchemaMigration } from './migrations/planning-v2-schema-v1.js';
+import { runPushSubscriptionsMigration } from './migrations/push-subscriptions-v1.js';
 import { runPvImportsMigrations } from './migrations/pv-imports-v1.js';
 import { runSavPartsMigration } from './migrations/sav-parts-v1.js';
 import { runTaskAlertRulesMigration } from './migrations/task-alert-rules-v1.js';
@@ -1008,6 +1009,9 @@ export function runPostInitMigrations(db) {
 
   // ═══ Messages d'alerte diffusés (desktop admin) ═══
   runBroadcastAlertsMigration(db);
+
+  // ═══ Abonnements Web Push (notification navigateur/téléphone) ═══
+  runPushSubscriptionsMigration(db);
 
   // ═══ Jeu Magtris (scores et duels) ═══
   runMagtrisMigrations(db);

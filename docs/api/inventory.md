@@ -28,3 +28,12 @@
 - Géolocalisation multi-niveaux (dépôt/zone/étage)
 - Classification ABC
 - Détection anomalies
+
+## Sources API
+
+- apps/api/inventoryRoutes.js (montage)
+- apps/api/inventoryPriceHelpers.js (moteur de prix : IQR, écart-type, confiance)
+- apps/api/inventoryLocationRoutes.js (emplacements multi-dépôts)
+- apps/api/inventoryPriceRoutes.js (historique des prix et moteur de prix)
+- apps/api/inventoryAnomalyRoutes.js (anomalies)
+- apps/api/inventoryStatsRoutes.js (comptages, alertes, statistiques, ABC et exports)

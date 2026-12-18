@@ -37,7 +37,7 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 | Sonos | `sonosRoutes.js` | [sonos.md](sonos.md) |
 | Pièces jointes | `attachmentsRoutes.js` | [attachments.md](attachments.md) |
 | Catalogue fournisseurs | `supplierCatalogRoutes.js` | [supplier-catalog.md](supplier-catalog.md) |
-| Inventaire | `inventoryRoutes.js` | [inventory.md](inventory.md) |
+| Inventaire | `inventoryRoutes.js`, `inventoryPriceHelpers.js`, `inventoryLocationRoutes.js`, `inventoryPriceRoutes.js`, `inventoryAnomalyRoutes.js`, `inventoryStatsRoutes.js` | [inventory.md](inventory.md) |
 | Google OAuth2 | `googleRoutes.js` | [google.md](google.md) |
 | 2FA TOTP | `totpRoutes.js` | [totp.md](totp.md) |
 | Profil utilisateur | `profileRoutes.js` | [auth.md](auth.md#profil-utilisateur) |

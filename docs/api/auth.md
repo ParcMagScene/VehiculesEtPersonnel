@@ -1,7 +1,7 @@
 # 🔐 API Auth & Gestion Utilisateurs
 
 > **Version** : 1.0.0  
-> **Sources** : `authRoutes.js`, `adminRoutes.js`, `profileRoutes.js`  
+> **Sources** : `authRoutes.js`, `adminRoutes.js` (compte : `adminAccountRoutes.js` ; accès : `adminAccessRoutes.js` ; utilisateurs : `adminUsersRoutes.js` ; système : `adminSystemRoutes.js`), `profileRoutes.js`  
 > **Dernière MÀJ** : 7 avril 2026
 
 ---

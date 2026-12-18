@@ -19,7 +19,7 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 
 | Module | Fichier source | Documentation |
 |--------|---------------|---------------|
-| Auth & Accès | `authRoutes.js`, `adminRoutes.js` | [auth.md](auth.md) |
+| Auth & Accès | `authRoutes.js`, `adminRoutes.js`, `adminAccountRoutes.js`, `adminAccessRoutes.js`, `adminUsersRoutes.js`, `adminSystemRoutes.js` | [auth.md](auth.md) |
 | Actions personnelles | `personalActionsRoutes.js` | [personal-actions.md](personal-actions.md) |
 | Véhicules & Réservations | `vehicleRoutes.js`, `vehicleFleetRoutes.js`, `reservationRequestRoutes.js`, `vehicleMaintenanceRoutes.js`, `vehicleRentalRoutes.js`, `vehiclePhotoRoutes.js`, `vehicleRouteHelpers.js` | [vehicles.md](vehicles.md) |
 | Personnel & Planning | `personnelRoutes.js`, `personnelPersonsRoutes.js`, `personnelSkillsRoutes.js`, `personnelAvailabilitiesRoutes.js`, `personnelMissionsRoutes.js`, `personnelAssignmentsRoutes.js` | [personnel.md](personnel.md) |

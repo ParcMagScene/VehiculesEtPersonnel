@@ -1,11 +1,26 @@
 # 📹 API Vidéo Surveillance
 
 > **Version** : 2.0.0
-> **Source** : `apps/api/videoRoutes.js`, `apps/api/videoProxyService.js`
-> **Dernière MÀJ** : 8 décembre 2026
+> **Sources** : `apps/api/videoRoutes.js`, `apps/api/videoCamerasRoutes.js`, `apps/api/videoRouteHelpers.js`, `apps/api/videoProxyService.js`
+> **Dernière MÀJ** : 18 décembre 2026
 
 Authentification : cookie JWT `auth_token` (✅). Les routes 🔑 exigent en plus le rôle admin.
 Les routes 📺 utilisent le jeton du client TV (`verifyTvToken`).
+
+## Organisation des fichiers
+
+Les routes `/api/video/*` sont réparties dans `apps/api/` :
+
+| Fichier | Routes |
+|---------|--------|
+| `videoRoutes.js` | Montage des sous-modules + sessions WebRTC, PTZ, snapshots, logs, maintenance, enregistrements NVR, client TV |
+| `videoRouteHelpers.js` | Helpers partagés (projection caméra, journal d'accès, limitation de débit) |
+| `videoCamerasRoutes.js` | `/api/video/cameras` (CRUD, mot de passe commun), `/api/video/surveillance` |
+| `videoArchiveRoutes.js` | Archive des segments sur le serveur |
+| `videoDetectionRoutes.js` | Détections IA, zones, analyse |
+| `videoLiveRoutes.js` | Événements du direct et `live-watch` |
+| `videoPlateRoutes.js` | Plaques lues, alertes et réglages plaques |
+| `videoPresetsRoutes.js` | Presets multi-caméras |
 
 ---
 

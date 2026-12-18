@@ -1,8 +1,25 @@
 # 📺 API Affichage TV (Dashboard)
 
 > **Version** : 1.0.0  
-> **Source** : `displayRoutes.js`  
-> **Dernière MÀJ** : 7 avril 2026
+> **Sources** : `displayRoutes.js`, `display/contentRoutes.js`, `display/configRoutes.js`, `display/sneakyRoutes.js`, `display/tvStateRoutes.js`, `display/tvPublicRoutes.js`, `display/weatherGifsRoutes.js`, `display/legacyTvRoutes.js`  
+> **Dernière MÀJ** : 18 décembre 2026
+
+---
+
+## Organisation des fichiers
+
+Les routes `/api/display/*` sont réparties dans `apps/api/` :
+
+| Fichier | Routes |
+|---------|--------|
+| `displayRoutes.js` | Montage des sous-modules |
+| `display/contentRoutes.js` | Écrans, playlists, médias, messages, templates, logs, statistiques |
+| `display/configRoutes.js` | Apparence, messages d'accueil, sidebar, règles de couleurs et d'icônes, GIFs de lieux, logo |
+| `display/sneakyRoutes.js` | Photo furtive et message furtif |
+| `display/tvStateRoutes.js` | État complet pour l'aperçu TV admin (`tv-state`) |
+| `display/tvPublicRoutes.js` | État public TV (`tv-public-state`), alarme de test, événements terminés (`completed-events`, `complete-event`, `uncomplete-event`) |
+| `display/weatherGifsRoutes.js` | Météo (`weather`) et GIFs statiques (`gifs/:filename`) |
+| `display/legacyTvRoutes.js` | Routes legacy du client TV |
 
 ---
 

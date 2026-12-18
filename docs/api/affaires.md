@@ -1,8 +1,20 @@
 # 📁 API Affaires
 
 > **Version** : 1.0.0  
-> **Source** : `affairesRoutes.js`  
+> **Sources** : `affairesRoutes.js` (montage, liste et CRUD), `affaireRouteHelpers.js`, `affaireOperationsRoutes.js`, `affaireLinksRoutes.js`, `affaireWorkflowRoutes.js`  
 > **Dernière MÀJ** : 9 décembre 2026
+
+---
+
+## Organisation des fichiers
+
+| Fichier | Routes |
+|---------|--------|
+| `affairesRoutes.js` | Liste et CRUD des affaires |
+| `affaireRouteHelpers.js` | Helpers partagés (opérations, section préparation) |
+| `affaireOperationsRoutes.js` | Opérations, compteurs personnel/tâches, détail mobile |
+| `affaireLinksRoutes.js` | Liaisons entre affaires, synchro Google Events |
+| `affaireWorkflowRoutes.js` | Statut, historique, template, dashboard, annotation BP |
 
 ---
 

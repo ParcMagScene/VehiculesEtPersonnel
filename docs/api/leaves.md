@@ -1,9 +1,22 @@
 # 🏖️ API Congés
 
 > **Version** : 1.0.0  
-> **Source** : `leaveRoutes.js`  
+> **Sources** : `leaveRoutes.js` (montage), `leaveRouteHelpers.js`, `leaveCatalogRoutes.js`, `leaveRequestRoutes.js`, `leaveWorkflowRoutes.js`, `leaveBalanceRoutes.js`  
 > **Dernière MÀJ** : 7 avril 2026  
 > **Conformité** : Code du Travail + IDCC 3252
+
+---
+
+## Organisation des fichiers
+
+| Fichier | Routes |
+|---------|--------|
+| `leaveRoutes.js` | Montage des sous-modules |
+| `leaveRouteHelpers.js` | Constantes, calculs de jours ouvrables, soldes, générateur PDF |
+| `leaveCatalogRoutes.js` | Types, jours fériés, calcul de période |
+| `leaveRequestRoutes.js` | Création, mes demandes, liste, en attente, détail |
+| `leaveWorkflowRoutes.js` | Décision, signature, annulation, justificatif |
+| `leaveBalanceRoutes.js` | Soldes, PDF, statistiques, conflits, historique |
 
 ---
 

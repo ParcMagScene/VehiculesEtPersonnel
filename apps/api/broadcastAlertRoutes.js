@@ -107,11 +107,9 @@ export function setupBroadcastAlertRoutes(app, authenticateToken, requireAdmin) 
         durationMinutes < MIN_DURATION_MINUTES ||
         durationMinutes > MAX_DURATION_MINUTES
       ) {
-        return res
-          .status(400)
-          .json({
-            error: `Durée invalide (${MIN_DURATION_MINUTES} à ${MAX_DURATION_MINUTES} minutes).`,
-          });
+        return res.status(400).json({
+          error: `Durée invalide (${MIN_DURATION_MINUTES} à ${MAX_DURATION_MINUTES} minutes).`,
+        });
       }
 
       const targetAll =

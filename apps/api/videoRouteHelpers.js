@@ -6,7 +6,7 @@
 
 import db from './database.js';
 import logger from './logger.js';
-import { purgeOrphanStreamPaths } from './videoProxyService.js';
+import { describeNetworkError, purgeOrphanStreamPaths } from './videoProxyService.js';
 import { surveillanceFlags } from './videoSurveillance.js';
 
 // ── Purge des paths orphelins au démarrage du module ──
@@ -169,6 +169,23 @@ export function maskRtspUri(uri) {
   if (!uri || typeof uri !== 'string') return null;
   // Match `scheme://user:pass@` ou `scheme://user@`
   return uri.replace(/^(rtsp|rtsps|http|https):\/\/[^@/]+@/i, (_m, scheme) => `${scheme}://***@`);
+}
+
+// Réponse commune quand la source RTSP est injoignable (probe TCP en échec).
+export function sendWhepSourceUnreachable(res, routeLabel, target, probe) {
+  const message = `Source RTSP injoignable (${target.host}:${target.port}) — ${describeNetworkError(probe.errorCode)}`;
+  logger.warn(`${routeLabel}: SOURCE_UNREACHABLE ${message}`);
+  return res.status(502).json({
+    success: false,
+    code: 'SOURCE_UNREACHABLE',
+    error: message,
+    detail: {
+      host: target.host,
+      port: target.port,
+      errorCode: probe.errorCode,
+      timeoutMs: probe.timeoutMs ?? null,
+    },
+  });
 }
 
 // [CONFIG CAMÉRA] Projection sûre vers le client : jamais de mot de passe

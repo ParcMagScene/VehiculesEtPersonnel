@@ -12,6 +12,7 @@ import db from './database.js';
 import { setupDisplayConfigRoutes } from './display/configRoutes.js';
 import { setupDisplayContentRoutes } from './display/contentRoutes.js';
 import { setupDisplayLegacyTvRoutes } from './display/legacyTvRoutes.js';
+import { readJsonFile } from './display/shared.js';
 import { setupDisplaySneakyRoutes } from './display/sneakyRoutes.js';
 import { setupDisplayTvPublicRoutes } from './display/tvPublicRoutes.js';
 import { setupDisplayTvStateRoutes } from './display/tvStateRoutes.js';
@@ -103,16 +104,6 @@ function cleanTvTitle(t) {
   if (!title) title = '-';
   // Auto-majuscule
   return title.charAt(0).toUpperCase() + title.slice(1);
-}
-
-// ── Helper : lire/écrire fichier JSON config ──────────────────
-function readJsonFile(filePath, fallback = {}) {
-  try {
-    if (fs.existsSync(filePath)) return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch (e) {
-    logger.warn('JSON read error:', e.message);
-  }
-  return fallback;
 }
 
 // ── Helper : écriture log ──────────────────────────────────────

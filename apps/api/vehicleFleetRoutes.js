@@ -8,6 +8,7 @@ import db, { addToHistory } from './database.js';
 import logger from './logger.js';
 import { validate } from './schemas/imports.js';
 import { vehicleSchema } from './schemas/vehicles.js';
+import { parseNonNegativeInt, parsePositiveInt } from './utils/pagination.js';
 
 export function setupVehicleFleetRoutes(app, authenticateToken, requireAdmin) {
   // ============ VÉHICULES ============
@@ -18,15 +19,6 @@ export function setupVehicleFleetRoutes(app, authenticateToken, requireAdmin) {
     cacheMiddleware(listCache, () => 'vehicles', 30_000),
     (req, res) => {
       try {
-        const parsePositiveInt = (value, fallback) => {
-          const parsed = Number.parseInt(value, 10);
-          return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-        };
-        const parseNonNegativeInt = (value, fallback) => {
-          const parsed = Number.parseInt(value, 10);
-          return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-        };
-
         const pageSize = Math.min(
           parsePositiveInt(req.query.pageSize ?? req.query.limit, 5000),
           5000,

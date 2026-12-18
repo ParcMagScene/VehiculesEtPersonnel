@@ -17,12 +17,11 @@ import { readNextPlatePurgeAt, readPlateRetentionDays } from './videoPlateRetent
 import { readUnknownRules } from './videoPlateUnknownRules.js';
 import {
   buildRtspUrl,
-  decryptPassword,
   encryptPassword,
   extractDahuaChannel,
-  extractPasswordFromRtspUrl,
   registerStreamInProxy,
   removeStreamFromProxy,
+  resolveCameraPassword,
 } from './videoProxyService.js';
 import {
   launchOrphanPathPurgeOnce,
@@ -297,10 +296,7 @@ export function setupVideoCamerasRoutes(app, authenticateToken, requireAdmin) {
         // Enregistrement : le chemin MediaMTX suit le réglage tout de suite.
         if (patch.record_enabled !== undefined) {
           try {
-            const pwd =
-              decryptPassword(updated.password_encrypted) ||
-              extractPasswordFromRtspUrl(updated) ||
-              '';
+            const pwd = resolveCameraPassword(updated);
             const subUrl = buildRtspUrl({ ...updated, stream_profile: 'sub' }, pwd);
             await ensureArchivePath(updated, subUrl);
           } catch (error) {
@@ -421,11 +417,7 @@ export function setupVideoCamerasRoutes(app, authenticateToken, requireAdmin) {
         // Re-enregistrer dans le proxy
         const updated = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
         if (updated.enabled) {
-          const pwd =
-            password ||
-            decryptPassword(passwordEncrypted) ||
-            extractPasswordFromRtspUrl(updated) ||
-            '';
+          const pwd = password || resolveCameraPassword(updated);
           const rtsp = buildRtspUrl(updated, pwd);
           registerStreamInProxy(id, rtsp).catch(() => {});
         }

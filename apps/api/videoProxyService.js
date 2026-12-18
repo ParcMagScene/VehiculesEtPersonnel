@@ -1039,6 +1039,11 @@ export function extractPasswordFromRtspUrl(camera) {
   return match ? decodeURIComponent(match[1]) : '';
 }
 
+/** Mot de passe caméra : mot de passe chiffré en priorité, sinon celui embarqué dans l'URL RTSP. */
+export function resolveCameraPassword(camera) {
+  return decryptPassword(camera?.password_encrypted) || extractPasswordFromRtspUrl(camera) || '';
+}
+
 /** Chercher les enregistrements NVR via l'API mediaFileFind de Dahua */
 export async function searchNvrRecordings(camera, password, channel, startTime, endTime) {
   const user = camera.username || '888888';

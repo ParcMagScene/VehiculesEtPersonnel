@@ -17,6 +17,7 @@ import { getTaskLocation } from '../services/planning/taskLocations.js';
 import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
 import { getSonosNowPlaying } from '../sonosRoutes.js';
 import { computeActiveAlerts } from '../taskAlertRoutes.js';
+import { readDisplayConfigMap, SECTION_LABELS } from './shared.js';
 
 /**
  * @param {import('express').Application} app
@@ -69,15 +70,7 @@ export function setupDisplayTvPublicRoutes(app, deps) {
     }
     try {
       // Config apparence
-      const configRows = db.prepare('SELECT key, value FROM display_config').all();
-      const config = {};
-      configRows.forEach((r) => {
-        try {
-          config[r.key] = JSON.parse(r.value);
-        } catch {
-          config[r.key] = r.value;
-        }
-      });
+      const config = readDisplayConfigMap();
 
       // Message d'accueil courant
       const now = new Date();
@@ -271,28 +264,6 @@ export function setupDisplayTvPublicRoutes(app, deps) {
          ORDER BY ta.time ASC, ta.created_at ASC`,
         )
         .all(todayISO);
-
-      const SECTION_LABELS = {
-        rdv: 'RDV',
-        evenements: 'Événement',
-        taches_prioritaires: 'Prioritaire',
-        courses: 'Courses',
-        prep_locations: 'Prépa Location',
-        prep_prestations: 'Prépa Prestation',
-        prep_ventes: 'Prépa Vente',
-        prep_installations: 'Prépa Installation',
-        prep_tournees: 'Prépa Tournée',
-        chargement: 'Chargement',
-        depart: 'Départ',
-        enlevement: 'Enlèvement',
-        retour: 'Retour',
-        recuperation: 'Récupération',
-        retrait_client: 'Retrait Client',
-        retour_client: 'Retour Client',
-        installation: 'Installation',
-        taches_secondaires: 'Secondaire',
-        manual: 'Divers',
-      };
 
       const reservationVehiclesByTask = getTaskReservationVehicles(db, todayISO);
       const events = dayTasks.map((t) => ({

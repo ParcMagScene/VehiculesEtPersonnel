@@ -9,6 +9,7 @@ import { requireNotReadOnly } from './middleware/authorize.js';
 import { personSchema } from './schemas/crud.js';
 import { personnelImportSchema, validate } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
+import { parseNonNegativeInt, parsePositiveInt } from './utils/pagination.js';
 
 // Champs « annuaire » sensibles : visibles/modifiables par les admins uniquement.
 // Pour les non-admins : retirés des réponses GET et ignorés à l'écriture.
@@ -33,15 +34,6 @@ export function setupPersonsRoutes(app, authenticateToken, requireAdmin) {
   // GET /api/persons — Liste tout le personnel (avec compétences)
   app.get('/api/persons', authenticateToken, (req, res) => {
     try {
-      const parsePositiveInt = (value, fallback) => {
-        const parsed = Number.parseInt(value, 10);
-        return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-      };
-      const parseNonNegativeInt = (value, fallback) => {
-        const parsed = Number.parseInt(value, 10);
-        return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-      };
-
       const pageSize = Math.min(
         parsePositiveInt(req.query.pageSize ?? req.query.limit, 5000),
         5000,

@@ -12,6 +12,7 @@ import { requireNotReadOnly } from './middleware/authorize.js';
 import { equipmentSchema } from './schemas/crud.js';
 import { validate } from './schemas/imports.js';
 import { getNextUid } from './services/uidCounter.js';
+import { parseNonNegativeInt, parsePositiveInt } from './utils/pagination.js';
 
 // ============ ÉQUIPEMENTS ============
 
@@ -256,15 +257,6 @@ export function setupEquipmentRoutes(app, authenticateToken, requireAdmin) {
           req.query.pageSize !== undefined;
 
         if (hasPagination) {
-          const parsePositiveInt = (value, fallback) => {
-            const parsed = Number.parseInt(value, 10);
-            return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-          };
-          const parseNonNegativeInt = (value, fallback) => {
-            const parsed = Number.parseInt(value, 10);
-            return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-          };
-
           const pageSize = Math.min(parsePositiveInt(req.query.pageSize ?? limit, 200), 5000);
           const page = parsePositiveInt(req.query.page, 1);
           const hasOffset = req.query.offset !== undefined;

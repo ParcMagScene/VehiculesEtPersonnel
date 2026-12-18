@@ -28,11 +28,8 @@ import { setupVideoPlateRoutes } from './videoPlateRoutes.js';
 import { setupVideoPresetRoutes } from './videoPresetsRoutes.js';
 import {
   buildRtspUrl,
-  decryptPassword,
-  describeNetworkError,
   ensureMainStreamPath,
   extractDahuaChannel,
-  extractPasswordFromRtspUrl,
   fetchSnapshot,
   getProxyStatus,
   getRtspTarget,
@@ -40,6 +37,7 @@ import {
   proxyRtspUrl,
   purgeOrphanStreamPaths,
   registerStreamInProxy,
+  resolveCameraPassword,
   searchNvrRecordings,
   sendPTZCommand,
   streamNameFor,
@@ -53,6 +51,7 @@ import {
   LIVE_FRAME_CACHE_MS,
   liveFrameCache,
   logVideoAccess,
+  sendWhepSourceUnreachable,
   trackStreamStart,
 } from './videoRouteHelpers.js';
 import { setupVideoWebrtcRoutes } from './videoWebrtcRoutes.js';
@@ -123,7 +122,7 @@ export function setupVideoRoutes(
               .status(400)
               .json({ success: false, error: 'Cette caméra ne supporte pas le PTZ' });
 
-          const pwd = decryptPassword(camera.password_encrypted) || '';
+          const pwd = resolveCameraPassword(camera);
           const ok = await sendPTZCommand(camera, pwd, command, speed || 1);
 
           logVideoAccess(req.user.id, req.user.name, id, camera.name, 'ptz', req.ip, command);
@@ -155,8 +154,7 @@ export function setupVideoRoutes(
 
         // Meme chaine que les autres appels : un mot de passe peut vivre
         // seulement dans l URL RTSP enregistree.
-        const pwd =
-          decryptPassword(camera.password_encrypted) || extractPasswordFromRtspUrl(camera) || '';
+        const pwd = resolveCameraPassword(camera);
         const snapshot = await fetchSnapshot(camera, pwd);
 
         if (!snapshot)
@@ -349,7 +347,7 @@ export function setupVideoRoutes(
           const pwd =
             typeof req.body?.password === 'string' && req.body.password
               ? req.body.password
-              : decryptPassword(camera.password_encrypted) || '';
+              : resolveCameraPassword(camera);
 
           // Beaucoup de NVR interdisent la capture HTTP au compte de la caméra
           // tout en servant le RTSP : le statut se base sur le flux, pas sur
@@ -387,7 +385,7 @@ export function setupVideoRoutes(
         const cameras = db.prepare('SELECT * FROM cameras WHERE enabled = 1').all();
         const results = [];
         for (const camera of cameras) {
-          const pwd = decryptPassword(camera.password_encrypted) || '';
+          const pwd = resolveCameraPassword(camera);
           const snapshot = await fetchSnapshot(camera, pwd);
           let reachable = !!snapshot;
           if (!reachable) {
@@ -440,8 +438,7 @@ export function setupVideoRoutes(
             error: 'Cette caméra ne supporte pas la relecture (pas de channel NVR)',
           });
 
-        const pwd =
-          decryptPassword(camera.password_encrypted) || extractPasswordFromRtspUrl(camera);
+        const pwd = resolveCameraPassword(camera);
         const startTime = `${date} 00:00:00`;
         const endTime = `${date} 23:59:59`;
 
@@ -504,21 +501,17 @@ export function setupVideoRoutes(
         if (!clientOffer)
           return res.status(400).json({ success: false, error: 'SDP offer requis' });
 
-        const password = decryptPassword(camera.password_encrypted) || '';
+        const password = resolveCameraPassword(camera);
         const rtspUrl = buildRtspUrl(camera, password);
         const target = getRtspTarget(camera);
         const probe = await probeRtspEndpoint(target.host, target.port);
         if (!probe.reachable) {
-          const message = `Source RTSP injoignable (${target.host}:${target.port}) — ${describeNetworkError(probe.errorCode)}`;
-          logger.warn(
-            `POST /api/video/tv/cameras/${camera.id}/whep: SOURCE_UNREACHABLE ${message}`,
+          return sendWhepSourceUnreachable(
+            res,
+            `POST /api/video/tv/cameras/${camera.id}/whep`,
+            target,
+            probe,
           );
-          return res.status(502).json({
-            success: false,
-            code: 'SOURCE_UNREACHABLE',
-            error: message,
-            detail: { host: target.host, port: target.port, errorCode: probe.errorCode },
-          });
         }
         await registerStreamInProxy(camera.id, rtspUrl);
         const result = await whepExchange(camera.id, clientOffer);

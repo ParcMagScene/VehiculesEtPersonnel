@@ -4,7 +4,7 @@
 // couleurs et d'icônes, GIFs de lieux et logo. Extraites de displayRoutes.js.
 // ═══════════════════════════════════════════════════════════════
 
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import fs from 'fs';
@@ -21,6 +21,7 @@ import {
   welcomeMessagesSchema,
 } from '../schemas/display.js';
 import { validate } from '../schemas/imports.js';
+import { DISPLAY_IMAGE_MIMES, readDisplayConfigMap, resolveSafePath } from './shared.js';
 
 // ──── Constantes de créneaux horaires (en minutes depuis minuit) ────
 const TIME_SLOTS = {
@@ -38,7 +39,6 @@ const logoDir = join(publicDir, 'display-logo');
 
 // MIME acceptés par les uploads d'icônes de lieux (GIF) et d'images (logo).
 const DISPLAY_GIF_MIMES = ['image/gif', 'image/png'];
-const DISPLAY_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 // ── Multer : upload GIF icônes ────────────────────────────────
 const gifStorage = multer.diskStorage({
@@ -86,15 +86,7 @@ export function setupDisplayConfigRoutes(
   // GET /api/display/appearance — Lire la config d'apparence
   app.get('/api/display/appearance', authenticateToken, (_req, res) => {
     try {
-      const rows = db.prepare('SELECT key, value FROM display_config').all();
-      const config = {};
-      rows.forEach((r) => {
-        try {
-          config[r.key] = JSON.parse(r.value);
-        } catch {
-          config[r.key] = r.value;
-        }
-      });
+      const config = readDisplayConfigMap();
       // Valeurs par défaut
       res.json({
         primaryColor: config.primaryColor || '#00e1ff',
@@ -360,11 +352,8 @@ export function setupDisplayConfigRoutes(
     requireAdmin,
     (req, res) => {
       try {
-        const sanitized = basename(req.params.filename);
-        const normalizedBase = resolve(gifsDir);
-        const filePath = resolve(gifsDir, sanitized);
-        if (!filePath.startsWith(normalizedBase + '/') && filePath !== normalizedBase)
-          return res.status(403).json({ success: false, error: 'Accès interdit' });
+        const filePath = resolveSafePath(gifsDir, req.params.filename);
+        if (!filePath) return res.status(403).json({ success: false, error: 'Accès interdit' });
         if (!fs.existsSync(filePath))
           return res.status(404).json({ success: false, error: 'Fichier introuvable' });
         fs.unlinkSync(filePath);

@@ -26,6 +26,7 @@ import { validateFileTypes } from './middleware/validateFileType.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const photosDir = join(__dirname, '..', '..', 'public', 'Photos', 'Matériel');
 
 // ═══ LISTES FAVORIS / SURVEILLANCE ═══
 export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) {
@@ -167,7 +168,6 @@ export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) 
   // GET /api/equipment-photos — Liste des photos/logos disponibles
   app.get('/api/equipment-photos', authenticateToken, (req, res) => {
     try {
-      const photosDir = join(__dirname, '..', '..', 'public', 'Photos', 'Matériel');
       const logosDir = join(__dirname, '..', '..', 'public', 'Logos');
 
       let photos = [];
@@ -206,7 +206,6 @@ export function setupEquipmentListsRoutes(app, authenticateToken, requireAdmin) 
   });
 
   // ═══ UPLOAD PHOTO MATÉRIEL ═══
-  const photosDir = join(__dirname, '..', '..', 'public', 'Photos', 'Matériel');
   if (!existsSync(photosDir)) mkdirSync(photosDir, { recursive: true });
 
   const photoStorage = multer.diskStorage({

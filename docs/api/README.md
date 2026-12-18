@@ -33,7 +33,7 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 | Congés | `leaveRoutes.js` | [leaves.md](leaves.md) |
 | Annuaire | `annuaireRoutes.js`, `annuaireClientsRoutes.js`, `annuaireSuppliersRoutes.js`, `annuairePrestatairesRoutes.js`, `annuaireContactsRoutes.js`, `annuaireLookupsRoutes.js`, `annuaireSearchRoutes.js`, `annuaireGlobalSearchRoutes.js`, `annuaireImportRoutes.js`, `annuaireMatchingRoutes.js`, `annuaireHelpers.js` | [annuaire.md](annuaire.md) |
 | Vidéo | `videoRoutes.js`, `videoCamerasRoutes.js`, `videoWebrtcRoutes.js`, `videoRouteHelpers.js`, `videoArchiveRoutes.js`, `videoDetectionRoutes.js`, `videoLiveRoutes.js`, `videoPlateRoutes.js`, `videoPresetsRoutes.js` | [video.md](video.md) |
-| Affichage TV | `displayRoutes.js`, `display/contentRoutes.js`, `display/configRoutes.js`, `display/sneakyRoutes.js`, `display/tvStateRoutes.js`, `display/tvPublicRoutes.js`, `display/weatherGifsRoutes.js`, `display/legacyTvRoutes.js` | [display.md](display.md) |
+| Affichage TV | `displayRoutes.js`, `display/contentRoutes.js`, `display/configRoutes.js`, `display/sneakyRoutes.js`, `display/tvStateRoutes.js`, `display/tvPublicRoutes.js`, `display/weatherGifsRoutes.js`, `display/legacyTvRoutes.js`, `display/shared.js` | [display.md](display.md) |
 | Sonos | `sonosRoutes.js` | [sonos.md](sonos.md) |
 | Pièces jointes | `attachmentsRoutes.js` | [attachments.md](attachments.md) |
 | Catalogue fournisseurs | `supplierCatalogRoutes.js` | [supplier-catalog.md](supplier-catalog.md) |

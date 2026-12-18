@@ -13,7 +13,7 @@ import {
   listArchiveSegments,
   openArchiveSegment,
 } from './videoArchiveService.js';
-import { buildRtspUrl, decryptPassword, extractPasswordFromRtspUrl } from './videoProxyService.js';
+import { buildRtspUrl, resolveCameraPassword } from './videoProxyService.js';
 
 export function setupVideoArchiveRoutes(app, authenticateToken, requireAdmin) {
   // ── Archive des segments sur le serveur ──
@@ -24,8 +24,7 @@ export function setupVideoArchiveRoutes(app, authenticateToken, requireAdmin) {
     let ok = 0;
     for (const camera of cameras) {
       try {
-        const pwd =
-          decryptPassword(camera.password_encrypted) || extractPasswordFromRtspUrl(camera) || '';
+        const pwd = resolveCameraPassword(camera);
         const subUrl = buildRtspUrl({ ...camera, stream_profile: 'sub' }, pwd);
         if (await ensureArchivePath(camera, subUrl)) ok += 1;
       } catch (e) {

@@ -3,7 +3,7 @@
 // Photo furtive et message furtif du Dashboard TV. Extraits de displayRoutes.js.
 // ═══════════════════════════════════════════════════════════════
 
-import { basename, dirname, extname, join, resolve, sep } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import fs from 'fs';
@@ -13,9 +13,7 @@ import logger from '../logger.js';
 import { validateFileType } from '../middleware/validateFileType.js';
 import { sneakyMessageSchema } from '../schemas/display.js';
 import { validate } from '../schemas/imports.js';
-
-// MIME acceptés par l'upload de la photo furtive.
-const DISPLAY_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+import { DISPLAY_IMAGE_MIMES, resolveSafePath, writeJsonFile } from './shared.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // Même dossier public que displayRoutes.js.
@@ -37,10 +35,6 @@ const uploadSneaky = multer({
     else cb(new Error('Seules les images sont autorisées'));
   },
 });
-
-function writeJsonFile(filePath, data) {
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
-}
 
 // ── Helper : calcul expiration ────────────────────────────────
 function computeExpiration(duration) {
@@ -120,16 +114,9 @@ export function setupDisplaySneakyRoutes(
       if (config && config.filename) {
         // [SEC PHASE 1] basename + resolve startsWith pour bloquer toute tentative
         // de suppression hors de sneakyDir même depuis un compte admin compromis.
-        const safeName = basename(String(config.filename));
-        if (safeName && safeName !== '.' && safeName !== '..') {
-          const filePath = resolve(sneakyDir, safeName);
-          const baseResolved = resolve(sneakyDir);
-          if (
-            (filePath === baseResolved || filePath.startsWith(baseResolved + sep)) &&
-            fs.existsSync(filePath)
-          ) {
-            fs.unlinkSync(filePath);
-          }
+        const filePath = resolveSafePath(sneakyDir, config.filename);
+        if (filePath && fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
         }
       }
       writeJsonFile(configFile, { active: false });

@@ -11,10 +11,7 @@ import { playbackSchema, whepSchema } from './schemas/video.js';
 import {
   buildPlaybackRtspUrl,
   buildRtspUrl,
-  decryptPassword,
-  describeNetworkError,
   extractDahuaChannel,
-  extractPasswordFromRtspUrl,
   generateSessionToken,
   getRtspTarget,
   getSession,
@@ -22,6 +19,7 @@ import {
   registerPlaybackInProxy,
   registerStreamInProxy,
   removeSession,
+  resolveCameraPassword,
   storeSession,
   VideoProxyError,
   whepDelete,
@@ -33,6 +31,7 @@ import {
   logVideoAccess,
   maskRtspUri,
   resolveUserName,
+  sendWhepSourceUnreachable,
   trackStreamStart,
 } from './videoRouteHelpers.js';
 
@@ -65,7 +64,7 @@ export function setupVideoWebrtcRoutes(app, authenticateToken, requireAdmin) {
               .status(404)
               .json({ success: false, error: 'Caméra introuvable ou désactivée' });
 
-          const pwd = decryptPassword(camera.password_encrypted) || '';
+          const pwd = resolveCameraPassword(camera);
           const rtspUrl = buildRtspUrl(camera, pwd);
 
           // Sonde TCP rapide : distinguer « caméra injoignable » d'un proxy arrêté
@@ -73,19 +72,12 @@ export function setupVideoWebrtcRoutes(app, authenticateToken, requireAdmin) {
           const target = getRtspTarget(camera);
           const probe = await probeRtspEndpoint(target.host, target.port);
           if (!probe.reachable) {
-            const message = `Source RTSP injoignable (${target.host}:${target.port}) — ${describeNetworkError(probe.errorCode)}`;
-            logger.warn(`POST /api/video/cameras/${id}/whep: SOURCE_UNREACHABLE ${message}`);
-            return res.status(502).json({
-              success: false,
-              code: 'SOURCE_UNREACHABLE',
-              error: message,
-              detail: {
-                host: target.host,
-                port: target.port,
-                errorCode: probe.errorCode,
-                timeoutMs: probe.timeoutMs ?? null,
-              },
-            });
+            return sendWhepSourceUnreachable(
+              res,
+              `POST /api/video/cameras/${id}/whep`,
+              target,
+              probe,
+            );
           }
 
           // S'assurer que le stream est enregistré dans MediaMTX
@@ -238,8 +230,7 @@ export function setupVideoWebrtcRoutes(app, authenticateToken, requireAdmin) {
               .status(400)
               .json({ success: false, error: 'Cette caméra ne supporte pas la relecture' });
 
-          const pwd =
-            decryptPassword(camera.password_encrypted) || extractPasswordFromRtspUrl(camera);
+          const pwd = resolveCameraPassword(camera);
           const rtspUrl = buildPlaybackRtspUrl(camera, pwd, channel, startTime, endTime);
 
           // Enregistrer dans MediaMTX (DELETE ancien + POST nouveau)

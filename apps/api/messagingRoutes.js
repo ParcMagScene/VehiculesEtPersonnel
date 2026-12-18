@@ -8,6 +8,7 @@ import { requireNotReadOnly } from './middleware/authorize.js';
 import { messageSchema } from './schemas/crud.js';
 import { validate, validateParams } from './schemas/imports.js';
 import { numericIdSchema } from './schemas/paramsSchema.js';
+import { parseNonNegativeInt, parsePositiveInt } from './utils/pagination.js';
 
 // ═══════════════════════════════════════
 // SSE — Server-Sent Events pour la messagerie temps réel
@@ -183,14 +184,6 @@ export function setupMessagingRoutes(app, authenticateToken) {
   // GET /api/messaging/conversations — Liste des conversations de l'utilisateur
   app.get('/api/messaging/conversations', authenticateToken, (req, res) => {
     try {
-      const parsePositiveInt = (value, fallback) => {
-        const parsed = Number.parseInt(value, 10);
-        return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-      };
-      const parseNonNegativeInt = (value, fallback) => {
-        const parsed = Number.parseInt(value, 10);
-        return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-      };
       const parseBoolean = (value, fallback = true) => {
         if (value === undefined) return fallback;
         if (typeof value === 'boolean') return value;

@@ -103,4 +103,22 @@ function sendPaginated(res, items, p, opts) {
   return res.json(buildPaginatedPayload(items, p, opts));
 }
 
-export { buildPaginatedPayload, DEFAULT_LIMIT, MAX_LIMIT, parsePagination, sendPaginated };
+function parsePositiveInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseNonNegativeInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+export {
+  buildPaginatedPayload,
+  DEFAULT_LIMIT,
+  MAX_LIMIT,
+  parseNonNegativeInt,
+  parsePagination,
+  parsePositiveInt,
+  sendPaginated,
+};

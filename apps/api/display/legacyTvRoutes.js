@@ -7,10 +7,16 @@
 // ═══════════════════════════════════════════════════════════════
 
 import fs from 'fs';
-import { basename, join, resolve, sep } from 'path';
+import { join } from 'path';
 
 import db from '../database.js';
 import logger from '../logger.js';
+import {
+  createWeatherProxyHandler,
+  readDisplayConfigMap,
+  resolveSafePath,
+  SECTION_LABELS,
+} from './shared.js';
 
 /**
  * @param {import('express').Application} app
@@ -159,28 +165,6 @@ export function setupDisplayLegacyTvRoutes(app, deps) {
         )
         .all(todayISO);
 
-      const SECTION_LABELS = {
-        rdv: 'RDV',
-        evenements: 'Événement',
-        taches_prioritaires: 'Prioritaire',
-        courses: 'Courses',
-        prep_locations: 'Prépa Location',
-        prep_prestations: 'Prépa Prestation',
-        prep_ventes: 'Prépa Vente',
-        prep_installations: 'Prépa Installation',
-        prep_tournees: 'Prépa Tournée',
-        chargement: 'Chargement',
-        depart: 'Départ',
-        enlevement: 'Enlèvement',
-        retour: 'Retour',
-        recuperation: 'Récupération',
-        retrait_client: 'Retrait Client',
-        retour_client: 'Retour Client',
-        installation: 'Installation',
-        taches_secondaires: 'Secondaire',
-        manual: 'Divers',
-      };
-
       const events = dayTasks.map((t) => ({
         id: String(t.id),
         start: t.time ? `${todayISO}T${t.time}` : todayISO,
@@ -214,15 +198,7 @@ export function setupDisplayLegacyTvRoutes(app, deps) {
   // /api/config → config apparence
   app.get('/api/config', optionalTvToken, (_req, res) => {
     try {
-      const rows = db.prepare('SELECT key, value FROM display_config').all();
-      const config = {};
-      rows.forEach((r) => {
-        try {
-          config[r.key] = JSON.parse(r.value);
-        } catch {
-          config[r.key] = r.value;
-        }
-      });
+      const config = readDisplayConfigMap();
       res.json(config);
     } catch (error) {
       logger.error('Compat /api/config:', error);
@@ -336,27 +312,11 @@ export function setupDisplayLegacyTvRoutes(app, deps) {
   });
 
   // /api/weather → météo (proxy)
-  app.get('/api/weather', optionalTvToken, async (_req, res) => {
-    try {
-      const apiKeyRow = db
-        .prepare("SELECT value FROM display_config WHERE key = 'weatherApiKey'")
-        .get();
-      const cityRow = db
-        .prepare("SELECT value FROM display_config WHERE key = 'weatherCity'")
-        .get();
-      const apiKey = apiKeyRow ? JSON.parse(apiKeyRow.value) : '';
-      const city = cityRow ? JSON.parse(cityRow.value) : 'Saint-Denis,RE,FR';
-      if (!apiKey)
-        return res.status(503).json({ success: false, error: 'Clé API météo non configurée' });
-      const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric&lang=fr`;
-      const response = await fetch(url);
-      const data = await response.json();
-      res.json(data);
-    } catch (error) {
-      logger.error('Compat /api/weather:', error);
-      res.status(500).json({ success: false, error: 'Erreur serveur' });
-    }
-  });
+  app.get(
+    '/api/weather',
+    optionalTvToken,
+    createWeatherProxyHandler('Compat /api/weather:', { propagateErrorStatus: false }),
+  );
 
   // /api/sneaky-photo/status → photo furtive
   app.get('/api/sneaky-photo/status', (_req, res) => {
@@ -380,16 +340,9 @@ export function setupDisplayLegacyTvRoutes(app, deps) {
       if (config && config.active && config.filename) {
         // [SEC PHASE 1] Defense in depth contre path traversal :
         // basename() + resolve()-startsWith.
-        const safeName = basename(String(config.filename));
-        if (safeName && safeName !== '.' && safeName !== '..') {
-          const filePath = resolve(sneakyDir, safeName);
-          const baseResolved = resolve(sneakyDir);
-          if (
-            (filePath === baseResolved || filePath.startsWith(baseResolved + sep)) &&
-            fs.existsSync(filePath)
-          ) {
-            return res.sendFile(filePath);
-          }
+        const filePath = resolveSafePath(sneakyDir, config.filename);
+        if (filePath && fs.existsSync(filePath)) {
+          return res.sendFile(filePath);
         }
       }
       res.status(404).json({ success: false, error: 'Aucune photo active' });

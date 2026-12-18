@@ -1,7 +1,7 @@
 # 📊 API Stock
 
 > **Version** : 1.0.0  
-> **Source** : `stockRoutes.js`  
+> **Sources** : `stockRoutes.js` (ré-export), `stockCategoryRoutes.js`, `stockItemRoutes.js`, `stockMovementRoutes.js`, `stockImportRoutes.js`, `stockStatsRoutes.js`  
 > **Dernière MÀJ** : 7 avril 2026
 
 ---

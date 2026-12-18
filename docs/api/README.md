@@ -26,7 +26,7 @@ Les routes marquées 🔑 requièrent en plus le rôle `is_admin`.
 | Matériel & SAV | `equipmentRoutes.js`, `equipmentUsageRoutes.js`, `equipmentSerializeRoutes.js`, `equipmentCategoriesRoutes.js`, `equipmentAssignmentsRoutes.js`, `equipmentListsRoutes.js`, `equipmentSavRoutes.js`, `savRoutes.js` | [equipment.md](equipment.md) |
 | Affaires | `affairesRoutes.js`, `affaireRouteHelpers.js`, `affaireOperationsRoutes.js`, `affaireLinksRoutes.js`, `affaireWorkflowRoutes.js` | [affaires.md](affaires.md) |
 | Commandes & Fournisseurs | `orders/` | [orders.md](orders.md) |
-| Stock | `stockRoutes.js` | [stock.md](stock.md) |
+| Stock | `stockRoutes.js`, `stockCategoryRoutes.js`, `stockItemRoutes.js`, `stockMovementRoutes.js`, `stockImportRoutes.js`, `stockStatsRoutes.js` | [stock.md](stock.md) |
 | Planning & Tâches | `planning/` | [planning.md](planning.md) |
 | Suivi personnel | `suiviRoutes.js`, `suiviRecurringRoutes.js`, `suiviIncidentsRoutes.js`, `suiviSyntheseRoutes.js`, `suiviFicheRoutes.js` | [suivi.md](suivi.md) |
 | Messagerie | `messagingRoutes.js` | [messaging.md](messaging.md) |

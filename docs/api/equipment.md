@@ -1,8 +1,22 @@
 # 🔧 API Matériel & SAV
 
 > **Version** : 1.0.0  
-> **Sources** : `equipmentRoutes.js`, `equipmentCategoriesRoutes.js`, `equipmentAssignmentsRoutes.js`, `equipmentListsRoutes.js`, `equipmentSavRoutes.js`  
+> **Sources** : `equipmentRoutes.js`, `equipmentUsageRoutes.js`, `equipmentSerializeRoutes.js`, `equipmentCategoriesRoutes.js`, `equipmentAssignmentsRoutes.js`, `equipmentListsRoutes.js`, `equipmentSavRoutes.js`  
 > **Dernière MÀJ** : 18 décembre 2026
+
+---
+
+## Organisation des fichiers
+
+| Fichier | Routes |
+|---------|--------|
+| `equipmentRoutes.js` | CRUD équipements (liste, détail, création, mise à jour, photo, suppression) |
+| `equipmentUsageRoutes.js` | `POST /api/equipment/report`, `GET/POST /api/equipment/:id/usage-time` |
+| `equipmentSerializeRoutes.js` | `POST /api/equipment/:id/serialize` (attribution d'UID ou scission) |
+| `equipmentCategoriesRoutes.js` | `/api/equipment-categories` |
+| `equipmentAssignmentsRoutes.js` | `/api/equipment-assignments` |
+| `equipmentListsRoutes.js` | Listes favoris/surveillance, photos et zones de dépôt |
+| `equipmentSavRoutes.js` | Tickets SAV |
 
 ---
 

@@ -1,7 +1,7 @@
 # 📹 API Vidéo Surveillance
 
 > **Version** : 2.0.0
-> **Sources** : `apps/api/videoRoutes.js`, `apps/api/videoWebrtcRoutes.js`, `apps/api/videoCamerasRoutes.js`, `apps/api/videoRouteHelpers.js`, `apps/api/videoProxyService.js`
+> **Sources** : `apps/api/videoRoutes.js`, `apps/api/videoWebrtcRoutes.js`, `apps/api/videoCamerasRoutes.js`, `apps/api/videoCaptureRoutes.js`, `apps/api/videoAdminRoutes.js`, `apps/api/videoTvRoutes.js`, `apps/api/videoRouteHelpers.js`, `apps/api/videoProxyService.js`
 > **Dernière MÀJ** : 18 décembre 2026
 
 Authentification : cookie JWT `auth_token` (✅). Les routes 🔑 exigent en plus le rôle admin.
@@ -13,7 +13,10 @@ Les routes `/api/video/*` sont réparties dans `apps/api/` :
 
 | Fichier | Routes |
 |---------|--------|
-| `videoRoutes.js` | Montage des sous-modules + PTZ, snapshots, logs, maintenance, enregistrements NVR, client TV |
+| `videoRoutes.js` | Montage des sous-modules + état réel des caméras et tâches planifiées |
+| `videoCaptureRoutes.js` | PTZ, snapshots et image 1080p du flux principal |
+| `videoAdminRoutes.js` | Logs d'accès, statut proxy, purge des paths orphelins, tests caméras et enregistrements NVR |
+| `videoTvRoutes.js` | Routes TV : liste des caméras et WHEP par jeton TV |
 | `videoRouteHelpers.js` | Helpers partagés (projection caméra, journal d'accès, limitation de débit) |
 | `videoCamerasRoutes.js` | `/api/video/cameras` (CRUD, mot de passe commun), `/api/video/surveillance` |
 | `videoWebrtcRoutes.js` | Sessions WebRTC (WHEP) : flux direct, relecture, fermeture et sessions actives |

@@ -61,6 +61,11 @@ test_*.js
 analyze.js
 server/_tmp_*.mjs
 backups/
+.emag-precopie
+scripts/caddy/Caddyfile.*.emag-bak-*
+
+# Archive vidéo runtime (segments caméras et détections générés par l'API)
+archive/
 
 # ═══════════════════════════════════════════════
 # Données sensibles — ajouté lors de l'audit sécurité
@@ -71,6 +76,7 @@ apps/api/.env.development
 # Backups .env auto-generes (safe-deploy.sh) — peuvent contenir des secrets
 apps/api/.env.development.bak.*
 apps/api/.env.*.bak.*
+apps/api/.env.*.bak-*
 apps/api/.env.development.local
 
 # Configuration mediamtx (contient credentials RTSP caméras)

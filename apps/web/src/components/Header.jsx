@@ -3,14 +3,12 @@ import './Header.css';
 import { Download, HelpCircle, Moon, Sun } from 'lucide-react';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 
-import { Button, TabBadge, Tooltip } from '@/design-system';
+import { Button, Tooltip } from '@/design-system';
 
 const ImportsHubModal = lazy(() => import('./imports/ImportsHubModal'));
 
 import { STATUS } from '../constants';
 import { useToast } from '../hooks/useToast';
-import { preloadModule } from '../router/moduleLoaders';
-import { DESKTOP_EXTERNAL_LINKS, DESKTOP_MODULES, isModuleAllowed } from '../router/routes.config';
 import api from '../utils/api';
 import { isApiCoolingDown } from '../utils/api/base';
 import { getPeriodTimestamp } from '../utils/dateUtils';
@@ -19,6 +17,7 @@ import { refreshBus } from '../utils/refresh-bus';
 import { startVisibilityInterval } from '../utils/visibilityInterval';
 import HeaderActions from './header/HeaderActions';
 import HeaderNotifications from './header/HeaderNotifications';
+import ModuleTabsNav from './header/ModuleTabsNav';
 import OverdueInterventionModal from './planning/OverdueInterventionModal';
 
 const Header = ({
@@ -235,161 +234,42 @@ const Header = ({
     <>
       <div className="header">
         <div className="header-content">
-          <div className="header-title-container">
-            <div className="header-logo-area">
-              <img
-                src={publicUrl('Logos/LogoEmagTransp.png')}
-                alt="eM@g Scene"
-                className="header-logo"
-              />
-              <Tooltip content="Aide — Guide d'utilisation" position="bottom">
-                <Button variant="ghost" className="help-trigger-btn" onClick={onOpenHelp}>
-                  <HelpCircle size={18} />
-                  <span>Aide</span>
-                </Button>
-              </Tooltip>
-              <Tooltip content="Imports & Documents" position="bottom">
-                <Button
-                  variant="ghost"
-                  className="header-imports-btn"
-                  onClick={() => setShowImportsHub(true)}
-                  aria-label="Ouvrir le hub d'imports"
-                >
-                  <Download size={18} />
-                </Button>
-              </Tooltip>
-              <Tooltip
-                content={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
-                position="bottom"
+          <div className="header-logo-area">
+            <img
+              src={publicUrl('Logos/LogoEmagTransp.png')}
+              alt="eM@g Scene"
+              className="header-logo"
+            />
+            <Tooltip content="Aide — Guide d'utilisation" position="bottom">
+              <Button variant="ghost" className="help-trigger-btn" onClick={onOpenHelp}>
+                <HelpCircle size={18} />
+                <span>Aide</span>
+              </Button>
+            </Tooltip>
+            <Tooltip content="Imports & Documents" position="bottom">
+              <Button
+                variant="ghost"
+                className="header-imports-btn"
+                onClick={() => setShowImportsHub(true)}
+                aria-label="Ouvrir le hub d'imports"
               >
-                <Button
-                  variant="ghost"
-                  className="theme-toggle-btn"
-                  onClick={onToggleTheme}
-                  aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
-                >
-                  {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-                </Button>
-              </Tooltip>
-            </div>
-            <div className="module-tabs" role="tablist" aria-label="Module principal">
-              {(() => {
-                // [Sprint B] Source unique : routes.config.js (évite la dérive entre Header,
-                // UserPreferencesModal et la validation URL).
-                const allTabs = DESKTOP_MODULES.filter((t) => isModuleAllowed(t, currentUser));
-                const hiddenTabs = tabPrefs.hiddenTabs || [];
-                const tabOrder = tabPrefs.tabOrder || allTabs.map((t) => t.id);
-                const orderedTabs = tabOrder
-                  .map((id) => allTabs.find((t) => t.id === id))
-                  .filter((t) => t && !hiddenTabs.includes(t.id));
-                allTabs.forEach((t) => {
-                  if (!orderedTabs.find((ot) => ot.id === t.id) && !hiddenTabs.includes(t.id)) {
-                    orderedTabs.push(t);
-                  }
-                });
-                // #8 Compteurs de notifications par onglet (admin uniquement)
-                const tabBadges = currentUser?.isAdmin
-                  ? {
-                      vehicles: pendingRequestsCounts.reservationRequests || 0,
-                      orders: pendingMaterialRequests || 0,
-                    }
-                  : {};
-                // Badge onglet Contrôles (tous utilisateurs) : rouge si
-                // échéances dépassées, sinon orange si échéances dans 7 jours.
-                const controlsCount =
-                  controlsBadge.late > 0 ? controlsBadge.late : controlsBadge.soon;
-                const controlsVariant = controlsBadge.late > 0 ? 'late' : 'soon';
-                return orderedTabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const badgeCount = tabBadges[tab.id] || 0;
-                  const isControls = tab.id === 'controles';
-                  const ctrlBadge = isControls && controlsCount > 0;
-                  const magtrisBadge = tab.id === 'magtris' && magtrisInviteCount > 0;
-                  const ctrlTitle = isControls
-                    ? controlsBadge.late > 0
-                      ? `${controlsBadge.late} contrôle(s) dépassé(s)`
-                      : `${controlsBadge.soon} contrôle(s) sous 7 jours`
-                    : '';
-                  return (
-                    <Button
-                      variant="ghost"
-                      key={tab.id}
-                      className={`module-tab ${activeModule === tab.id ? 'active' : ''}`}
-                      onClick={() => setActiveModule(tab.id)}
-                      onMouseEnter={() => preloadModule(tab.id)}
-                      onFocus={() => preloadModule(tab.id)}
-                      role="tab"
-                      aria-selected={activeModule === tab.id}
-                    >
-                      <Icon size={18} />
-                      <span>{tab.label}</span>
-                      {badgeCount > 0 && (
-                        <TabBadge
-                          count={badgeCount}
-                          label={`${badgeCount} demande(s) en attente`}
-                        />
-                      )}
-                      {ctrlBadge && (
-                        <TabBadge
-                          variant={controlsVariant}
-                          count={controlsCount}
-                          label={ctrlTitle}
-                        />
-                      )}
-                      {magtrisBadge && (
-                        <TabBadge
-                          count={magtrisInviteCount}
-                          label={`${magtrisInviteCount} défi(s) TetriMag en attente`}
-                        />
-                      )}
-                    </Button>
-                  );
-                });
-              })()}
-              {DESKTOP_EXTERNAL_LINKS.map((link) => {
-                const Icon = link.icon;
-                return (
-                  <a
-                    key={link.id}
-                    className="ui-btn ui-btn--ghost ui-btn--md module-tab"
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Icon size={18} />
-                    <span>{link.label}</span>
-                  </a>
-                );
-              })}
-            </div>
+                <Download size={18} />
+              </Button>
+            </Tooltip>
+            <Tooltip
+              content={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
+              position="bottom"
+            >
+              <Button
+                variant="ghost"
+                className="theme-toggle-btn"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
+              >
+                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              </Button>
+            </Tooltip>
           </div>
-
-          <HeaderNotifications
-            showNotificationsPopup={showNotificationsPopup}
-            setShowNotificationsPopup={setShowNotificationsPopup}
-            showRequestsPopup={showRequestsPopup}
-            setShowRequestsPopup={setShowRequestsPopup}
-            notificationFilter={notificationFilter}
-            overdueInterventions={overdueInterventions}
-            scheduledMaintenances={scheduledMaintenances}
-            inProgressMaintenances={inProgressMaintenances}
-            pendingMaintenances={pendingMaintenances}
-            reportedMaintenances={reportedMaintenances}
-            activeInterventions={activeInterventions}
-            vehicles={vehicles}
-            onOpenMaintenance={onOpenMaintenance}
-            onDeleteSignalement={handleDeleteSignalement}
-            onCloseSignalement={handleCloseSignalement}
-            onScheduleMaintenance={onScheduleMaintenance}
-            currentUser={currentUser}
-            pendingReservationRequests={pendingReservationRequests}
-            setPendingReservationRequests={setPendingReservationRequests}
-            pendingRequestsCounts={pendingRequestsCounts}
-            setPendingRequestsCounts={setPendingRequestsCounts}
-            reservations={reservations}
-            onReservationUpdate={onReservationUpdate}
-            setSelectedOverdueIntervention={setSelectedOverdueIntervention}
-          />
 
           <HeaderActions
             currentUser={currentUser}
@@ -413,6 +293,44 @@ const Header = ({
             setShowNotificationsPopup={setShowNotificationsPopup}
           />
         </div>
+
+        <ModuleTabsNav
+          currentUser={currentUser}
+          tabPrefs={tabPrefs}
+          activeModule={activeModule}
+          setActiveModule={setActiveModule}
+          pendingRequestsCounts={pendingRequestsCounts}
+          pendingMaterialRequests={pendingMaterialRequests}
+          controlsBadge={controlsBadge}
+          magtrisInviteCount={magtrisInviteCount}
+        />
+
+        <HeaderNotifications
+          showNotificationsPopup={showNotificationsPopup}
+          setShowNotificationsPopup={setShowNotificationsPopup}
+          showRequestsPopup={showRequestsPopup}
+          setShowRequestsPopup={setShowRequestsPopup}
+          notificationFilter={notificationFilter}
+          overdueInterventions={overdueInterventions}
+          scheduledMaintenances={scheduledMaintenances}
+          inProgressMaintenances={inProgressMaintenances}
+          pendingMaintenances={pendingMaintenances}
+          reportedMaintenances={reportedMaintenances}
+          activeInterventions={activeInterventions}
+          vehicles={vehicles}
+          onOpenMaintenance={onOpenMaintenance}
+          onDeleteSignalement={handleDeleteSignalement}
+          onCloseSignalement={handleCloseSignalement}
+          onScheduleMaintenance={onScheduleMaintenance}
+          currentUser={currentUser}
+          pendingReservationRequests={pendingReservationRequests}
+          setPendingReservationRequests={setPendingReservationRequests}
+          pendingRequestsCounts={pendingRequestsCounts}
+          setPendingRequestsCounts={setPendingRequestsCounts}
+          reservations={reservations}
+          onReservationUpdate={onReservationUpdate}
+          setSelectedOverdueIntervention={setSelectedOverdueIntervention}
+        />
       </div>
 
       {selectedOverdueIntervention && (

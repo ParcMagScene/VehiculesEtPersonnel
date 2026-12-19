@@ -23,6 +23,7 @@ import {
   Clock,
   History,
   Lock,
+  Music,
   Pause,
   Play,
   Repeat,
@@ -68,6 +69,22 @@ import {
   takeFromQuai,
   workerCellsAt,
 } from '../../utils/magtris';
+import {
+  cargoAxlePositions,
+  getCabGeometry,
+  MAGTRIS_CAB_FRONT_Y,
+  MAGTRIS_CAB_GROUND_HEIGHT,
+  MAGTRIS_CAB_ROOF_Y,
+  MAGTRIS_CAB_WINDSHIELD_HEIGHT,
+  MAGTRIS_CAB_WINDSHIELD_Y,
+} from '../../utils/magtrisCabs';
+import {
+  pauseMagtrisMusic,
+  playMagtrisMusic,
+  readMagtrisMusicVolume,
+  setMagtrisMusicVolume,
+  stopMagtrisMusic,
+} from '../../utils/magtrisMusic';
 import {
   clearSoloGame,
   loadSoloGame,
@@ -974,48 +991,276 @@ function GoreBurst({ x, y }) {
 
 /** Cabine du véhicule, vue de dessus, et conducteur qui attend. */
 function VehicleCab({ kind, urgent }) {
-  // Cabine centrée sur l'axe du véhicule ; le conducteur se tient un peu
-  // à côté, sur la droite, à côté de la porte.
-  const cabWidth = kind === 'semi' ? 50 : 78;
-  const cabLeft = (100 - cabWidth) / 2;
-  const cabRight = cabLeft + cabWidth;
-  const driverX = cabRight + 2;
+  // Cabine centrée sur l'axe du véhicule ; le conducteur attend à gauche,
+  // devant la porte conducteur ouverte.
+  const cab = getCabGeometry(kind);
+  const cabLeft = cab.left;
+  const cabRight = cab.right;
+  const cabWidth = cab.width;
+  const roofInset = 2.5;
+  const roofTop = MAGTRIS_CAB_ROOF_Y;
+  const roofBottom = cab.roofBottom;
+  const roofInnerWidth = cabWidth - roofInset * 2;
+  const driverX = cabLeft - 11.4;
+  const driverY = roofTop + 6;
+  const headlightWidth = cabWidth > 60 ? 9 : 6;
+  const mirrorWidth = kind === 'van' ? 2.4 : 3.2;
+  const mirrorHeight = kind === 'van' ? 1.6 : 2.2;
+  const doorY = MAGTRIS_CAB_WINDSHIELD_Y + MAGTRIS_CAB_WINDSHIELD_HEIGHT + 2;
+  const doorLength = kind === 'semi' ? 13 : kind === 'truck' ? 12 : 11;
+  // Sur la semi, le second essieu reste en avant des pots d'échappement.
+  const cabWheelTops = cab.cabAxles === 2 ? [roofTop + 1, roofBottom - 18] : [roofTop + 1];
 
   return (
-    <svg className="magtris-cab" viewBox="0 0 100 38" aria-hidden="true">
+    <svg className="magtris-cab" viewBox={`-12 0 120 ${cab.viewBoxHeight}`} aria-hidden="true">
       {/* sol et châssis */}
-      <rect x="0" y="32" width="100" height="6" rx="1" fill="#0b1220" />
-      {/* cabine, centrée */}
+      <rect
+        x="0"
+        y={cab.bottom}
+        width="100"
+        height={MAGTRIS_CAB_GROUND_HEIGHT}
+        rx="1"
+        fill="#0b1220"
+      />
+      {/* porte conducteur ouverte, côté gauche */}
+      <g transform={`translate(${cabLeft} ${doorY}) rotate(70)`}>
+        <rect
+          x="-1.5"
+          y="0"
+          width="3.2"
+          height={doorLength}
+          rx="0.8"
+          fill={cab.body}
+          stroke="#0f172a"
+          strokeWidth="0.5"
+        />
+        <rect
+          x="-0.55"
+          y="2.2"
+          width="1.2"
+          height={doorLength - 4.4}
+          rx="0.5"
+          fill="#93c5fd"
+          opacity="0.9"
+        />
+        <circle cx="0.1" cy={doorLength - 1.8} r="0.38" fill="#cbd5e1" />
+      </g>
+      {/* cabine, centrée, plus haute selon le type de véhicule */}
       <rect
         x={cabLeft}
-        y="4.5"
+        y={MAGTRIS_CAB_FRONT_Y}
         width={cabWidth}
-        height="27.5"
-        rx="3.4"
-        fill="#334155"
+        height={cab.height}
+        rx={kind === 'van' ? 4 : 3.4}
+        fill={cab.body}
         stroke="#0f172a"
         strokeWidth="0.7"
       />
-      {/* pare-brise */}
-      <rect x={cabLeft + 2.5} y="7" width={cabWidth - 5} height="9.5" rx="2" fill="#93c5fd" />
-      {/* toit, galerie */}
-      <rect x={cabLeft + 2.5} y="19" width={cabWidth - 5} height="9.5" rx="1.6" fill="#475569" />
-      <line
-        x1={cabLeft + 4}
-        y1="23.7"
-        x2={cabRight - 4}
-        y2="23.7"
-        stroke="#94a3b8"
-        strokeWidth="0.5"
+      {/* pare-brise : un peu moins haut pour tous les véhicules */}
+      <rect
+        x={cabLeft + roofInset}
+        y={MAGTRIS_CAB_WINDSHIELD_Y}
+        width={roofInnerWidth}
+        height={MAGTRIS_CAB_WINDSHIELD_HEIGHT}
+        rx="2"
+        fill="#93c5fd"
       />
+      {/* toit, deux fois plus haut, habillé selon le type de véhicule */}
+      <rect
+        x={cabLeft + roofInset}
+        y={roofTop}
+        width={roofInnerWidth}
+        height={cab.roofHeight}
+        rx="1.6"
+        fill={cab.roof}
+      />
+      {kind === 'van' && (
+        <>
+          {/* galerie de toit */}
+          <line
+            x1={cabLeft + cabWidth * 0.32}
+            y1={roofTop + 3}
+            x2={cabLeft + cabWidth * 0.32}
+            y2={cab.roofBottom - 3}
+            stroke="#94a3b8"
+            strokeWidth="0.5"
+          />
+          <line
+            x1={cabLeft + cabWidth * 0.68}
+            y1={roofTop + 3}
+            x2={cabLeft + cabWidth * 0.68}
+            y2={cab.roofBottom - 3}
+            stroke="#94a3b8"
+            strokeWidth="0.5"
+          />
+          <line
+            x1={cabLeft + roofInset + 2}
+            y1={roofTop + cab.roofHeight * 0.35}
+            x2={cabRight - roofInset - 2}
+            y2={roofTop + cab.roofHeight * 0.35}
+            stroke="#94a3b8"
+            strokeWidth="0.5"
+          />
+          <line
+            x1={cabLeft + roofInset + 2}
+            y1={roofTop + cab.roofHeight * 0.7}
+            x2={cabRight - roofInset - 2}
+            y2={roofTop + cab.roofHeight * 0.7}
+            stroke="#94a3b8"
+            strokeWidth="0.5"
+          />
+        </>
+      )}
+      {kind === 'truck' && (
+        <>
+          {/* déflecteur de toit et gyrophare */}
+          <rect
+            x={cabLeft + 4}
+            y={cab.roofBottom - 8}
+            width={cabWidth - 8}
+            height="4.2"
+            rx="1.2"
+            fill="#64748b"
+            opacity="0.8"
+          />
+          <rect x={50 - 2.2} y={roofTop + 1.4} width="4.4" height="2.2" rx="1" fill="#f59e0b" />
+        </>
+      )}
+      {kind === 'semi' && (
+        <>
+          {/* déflecteur haut et trappe de toit */}
+          <rect
+            x={cabLeft + 4}
+            y={cab.roofBottom - 9}
+            width={cabWidth - 8}
+            height="4.6"
+            rx="1.3"
+            fill="#64748b"
+            opacity="0.8"
+          />
+          <rect
+            x="43"
+            y={roofTop + 3.5}
+            width="14"
+            height="5"
+            rx="1.4"
+            fill="#475569"
+            stroke="#94a3b8"
+            strokeWidth="0.4"
+          />
+        </>
+      )}
+      {/* antennes radio, à l'arrière, en dépassement du gabarit */}
+      {cab.antennas > 1 && (
+        <g>
+          <circle
+            cx={cabLeft}
+            cy={roofBottom - 7}
+            r="0.9"
+            fill="#cbd5e1"
+            stroke="#0f172a"
+            strokeWidth="0.4"
+          />
+          <line
+            x1={cabLeft}
+            y1={roofBottom - 7}
+            x2={cabLeft - 8}
+            y2={roofBottom - 14}
+            stroke="#cbd5e1"
+            strokeWidth="0.9"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+      <g>
+        <circle
+          cx={cabRight}
+          cy={roofBottom - 7}
+          r="0.9"
+          fill="#cbd5e1"
+          stroke="#0f172a"
+          strokeWidth="0.4"
+        />
+        <line
+          x1={cabRight}
+          y1={roofBottom - 7}
+          x2={cabRight + 8}
+          y2={roofBottom - 14}
+          stroke="#cbd5e1"
+          strokeWidth="0.9"
+          strokeLinecap="round"
+        />
+      </g>
+      {kind === 'semi' && (
+        <>
+          {/* pots d'échappement à l'arrière de la cabine */}
+          <circle
+            cx={cabLeft - 1}
+            cy={roofBottom - 1.5}
+            r="1.7"
+            fill="#94a3b8"
+            stroke="#0f172a"
+            strokeWidth="0.6"
+          />
+          <circle cx={cabLeft - 1} cy={roofBottom - 1.5} r="0.85" fill="#0f172a" />
+          <circle
+            cx={cabRight + 1}
+            cy={roofBottom - 1.5}
+            r="1.7"
+            fill="#94a3b8"
+            stroke="#0f172a"
+            strokeWidth="0.6"
+          />
+          <circle cx={cabRight + 1} cy={roofBottom - 1.5} r="0.85" fill="#0f172a" />
+        </>
+      )}
+      {/* roues de la cabine, en léger dépassement */}
+      {cabWheelTops.map((top, index) => (
+        <g key={`cab-wheel-${index}`}>
+          <rect
+            x={cabLeft - 2.2}
+            y={top}
+            width="3.8"
+            height="13"
+            rx="1.4"
+            fill="#0f172a"
+            stroke="#334155"
+            strokeWidth="0.5"
+          />
+          <rect
+            x={cabRight - 1.6}
+            y={top}
+            width="3.8"
+            height="13"
+            rx="1.4"
+            fill="#0f172a"
+            stroke="#334155"
+            strokeWidth="0.5"
+          />
+        </g>
+      ))}
       {/* phares */}
-      <rect x={cabLeft + 2} y="1.5" width="9" height="2.5" rx="0.8" fill="#fde68a" />
-      <rect x={cabRight - 11} y="1.5" width="9" height="2.5" rx="0.8" fill="#fde68a" />
+      <rect x={cabLeft + 2} y="1.5" width={headlightWidth} height="2.5" rx="0.8" fill="#fde68a" />
+      <rect
+        x={cabRight - headlightWidth - 2}
+        y="1.5"
+        width={headlightWidth}
+        height="2.5"
+        rx="0.8"
+        fill="#fde68a"
+      />
       {/* rétroviseurs */}
-      <rect x={cabRight} y="11" width="2.4" height="1.6" rx="0.6" fill="#cbd5e1" />
-      <rect x={cabLeft - 2.4} y="11" width="2.4" height="1.6" rx="0.6" fill="#cbd5e1" />
-      {/* conducteur, à côté de la cabine */}
-      <g transform={`translate(${driverX} 12)`}>
+      <rect x={cabRight} y="11" width={mirrorWidth} height={mirrorHeight} rx="0.7" fill="#cbd5e1" />
+      <rect
+        x={cabLeft - mirrorWidth}
+        y="11"
+        width={mirrorWidth}
+        height={mirrorHeight}
+        rx="0.7"
+        fill="#cbd5e1"
+      />
+      {/* conducteur, à gauche de la cabine */}
+      <g transform={`translate(${driverX} ${driverY})`}>
         <g className={`magtris-driver ${urgent ? 'is-urgent' : ''}`}>
           {/* tête et casquette bleu marine */}
           <circle cx="5" cy="3.6" r="2.5" fill="#f0c090" />
@@ -1421,6 +1666,14 @@ function MagtrisGame({ currentUser }) {
       return true;
     }
   });
+  const [musicOn, setMusicOn] = useState(() => {
+    try {
+      return localStorage.getItem('magtris:music') === 'on';
+    } catch {
+      return false;
+    }
+  });
+  const [musicVolume, setMusicVolume] = useState(() => readMagtrisMusicVolume());
   const [carry, setCarry] = useState(null);
   // Uids encore cachés sur le quai (pas encore entrés par les côtés).
   const [quaiHidden, setQuaiHidden] = useState([]);
@@ -1476,9 +1729,17 @@ function MagtrisGame({ currentUser }) {
   const soloSnapshotRef = useRef(null);
   const duelPauseUsedRef = useRef(false);
   const duelPauseEndsAtRef = useRef(0);
+  const lastTickRef = useRef(null);
+  const opponentRowsRef = useRef(null);
 
   pieceRef.current = piece;
   soundOnRef.current = soundOn;
+
+  /** Joue un son du jeu sauf si le joueur les a coupés. */
+  const playGameSound = useCallback((type) => {
+    if (!soundOnRef.current) return;
+    playSound(type);
+  }, []);
   boardRef.current = board;
   scoreRef.current = score;
   rowsRef.current = rowsLoaded;
@@ -1674,6 +1935,8 @@ function MagtrisGame({ currentUser }) {
       setSavedSolo(null);
       if (gameMode === 'solo' && myId) clearSoloGame(myId);
       lastLockedRef.current = null;
+      lastTickRef.current = null;
+      opponentRowsRef.current = null;
       // En duel, l'échéance vient du serveur : les deux joueurs ont la même.
       let seconds = Math.max(30, gameLevel.timeLimit + (settings.options?.extraSeconds || 0));
       if (gameMode === 'battle' && activeMatch) {
@@ -1697,8 +1960,9 @@ function MagtrisGame({ currentUser }) {
       if (!activeMatch) setMatch(null);
       startedAt.current = Date.now();
       setScreen(gameMode === 'battle' ? 'battle-play' : 'play');
+      playGameSound('start');
     },
-    [settings, myId],
+    [settings, myId, playGameSound],
   );
 
   // ─── Envoi de la progression en duel ─────────────────────────────
@@ -1726,12 +1990,6 @@ function MagtrisGame({ currentUser }) {
     } catch {
       /* l'expiration serveur libérera le duel */
     }
-  }, []);
-
-  /** Joue un son du jeu sauf si le joueur les a coupés. */
-  const playGameSound = useCallback((type) => {
-    if (!soundOnRef.current) return;
-    playSound(type);
   }, []);
 
   /** Écrase les techniciens coincés recouverts : sang, cri, compteur. */
@@ -1763,16 +2021,31 @@ function MagtrisGame({ currentUser }) {
   );
 
   const toggleSound = useCallback(() => {
-    setSoundOn((previous) => {
-      const next = !previous;
-      soundOnRef.current = next;
-      try {
-        localStorage.setItem('magtris:sound', next ? 'on' : 'off');
-      } catch {
-        /* préférence non mémorisée : le bouton marche quand même */
-      }
-      return next;
-    });
+    const next = !soundOnRef.current;
+    soundOnRef.current = next;
+    setSoundOn(next);
+    try {
+      localStorage.setItem('magtris:sound', next ? 'on' : 'off');
+    } catch {
+      /* préférence non mémorisée : le bouton marche quand même */
+    }
+    if (next) playSound('select');
+  }, []);
+
+  const toggleMusic = useCallback(() => {
+    const next = !musicOn;
+    setMusicOn(next);
+    try {
+      localStorage.setItem('magtris:music', next ? 'on' : 'off');
+    } catch {
+      /* préférence non mémorisée : le bouton marche quand même */
+    }
+  }, [musicOn]);
+
+  const changeMusicVolume = useCallback((event) => {
+    const value = Number(event.target.value);
+    setMusicVolume(value);
+    setMagtrisMusicVolume(value);
   }, []);
 
   // ─── Fin de partie : score enregistré tout seul ──────────────────
@@ -1788,7 +2061,7 @@ function MagtrisGame({ currentUser }) {
       setPiece(null);
       entrantRef.current = null;
       setEntrant(null);
-      playGameSound(won ? 'chime' : 'error');
+      playGameSound(won ? 'victory' : 'defeat');
       const durationMs = Date.now() - startedAt.current;
       const payload = {
         level: level?.id,
@@ -1894,7 +2167,10 @@ function MagtrisGame({ currentUser }) {
           setEntrant(nextEntrant);
         }
       }
-      playGameSound(lines > 0 ? 'success' : 'pop');
+      if (lines >= 4) playGameSound('quad');
+      else if (lines >= 2) playGameSound('combo');
+      else if (lines === 1) playGameSound('line');
+      else playGameSound('lock');
     },
     [crushWorkersAt, endGame, level, piece, playGameSound, quai, reportProgress, score],
   );
@@ -1914,8 +2190,9 @@ function MagtrisGame({ currentUser }) {
         y: board.length,
         staged: true,
       });
+      playGameSound('select');
     },
-    [board, level, piece, quai, status],
+    [board, level, piece, playGameSound, quai, status],
   );
 
   const move = useCallback(
@@ -1926,11 +2203,13 @@ function MagtrisGame({ currentUser }) {
         const nextX = piece.x + dx;
         if (nextX < 0 || nextX + width > level.cols) return;
         setPiece({ ...piece, x: nextX });
+        playGameSound('move');
         return;
       }
       const nextX = piece.x + dx;
       if (canPlace(board, piece.matrix, nextX, piece.y)) {
         setPiece({ ...piece, x: nextX });
+        playGameSound('move');
         return;
       }
       // Un technicien coincé sur le côté est écrasé au passage.
@@ -1938,9 +2217,10 @@ function MagtrisGame({ currentUser }) {
       if (hits.length > 0 && canPlace(board, piece.matrix, nextX, piece.y, true)) {
         crushWorkersAt(board, hits);
         setPiece({ ...piece, x: nextX });
+        playGameSound('move');
       }
     },
-    [board, crushWorkersAt, level, piece, status],
+    [board, crushWorkersAt, level, piece, playGameSound, status],
   );
 
   const rotate = useCallback(() => {
@@ -1949,6 +2229,7 @@ function MagtrisGame({ currentUser }) {
     if (piece.staged) {
       const maxX = Math.max(0, level.cols - matrix[0].length);
       setPiece({ ...piece, matrix, x: Math.min(Math.max(0, piece.x), maxX) });
+      playGameSound('rotate');
       return;
     }
     const tryPlace = (x) => {
@@ -1964,10 +2245,15 @@ function MagtrisGame({ currentUser }) {
       }
       return false;
     };
-    if (tryPlace(piece.x)) return;
+    if (tryPlace(piece.x)) {
+      playGameSound('rotate');
+      return;
+    }
     // Décalage d'un cran pour tourner contre la paroi.
-    [-1, 1, -2, 2].some((shift) => tryPlace(piece.x + shift));
-  }, [board, crushWorkersAt, level, piece, status]);
+    if ([-1, 1, -2, 2].some((shift) => tryPlace(piece.x + shift))) {
+      playGameSound('rotate');
+    }
+  }, [board, crushWorkersAt, level, piece, playGameSound, status]);
 
   /** Placement de l'élément de la passerelle à l'entrée du véhicule. */
   const findStagedPlacement = useCallback(
@@ -2029,7 +2315,8 @@ function MagtrisGame({ currentUser }) {
     // Évite un double envoi si le clic et le minuteur partent ensemble.
     pieceRef.current = entered;
     setPiece(entered);
-  }, [crushWorkersAt, findStagedPlacement, level]);
+    playGameSound('push');
+  }, [crushWorkersAt, findStagedPlacement, level, playGameSound]);
 
   /** Pousse l'élément actif jusqu'au fond du véhicule, puis le pose. */
   const pushIn = useCallback(() => {
@@ -2072,8 +2359,9 @@ function MagtrisGame({ currentUser }) {
     const pushed = { ...entered, y: target };
     // Évite un double envoi si le clic et le minuteur partent ensemble.
     pieceRef.current = null;
+    playGameSound('push');
     lockRef.current?.(pushed);
-  }, [board, crushWorkersAt, findStagedPlacement, level, piece, status]);
+  }, [board, crushWorkersAt, findStagedPlacement, level, piece, playGameSound, status]);
 
   // ─── Passerelle : entrée automatique après deux secondes ────────
   const stagedUid = piece?.staged ? piece.uid : null;
@@ -2327,6 +2615,15 @@ function MagtrisGame({ currentUser }) {
     const tick = () => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setTimeLeft(left);
+      if (
+        statusRef.current === 'playing' &&
+        left > 0 &&
+        left <= 10 &&
+        left !== lastTickRef.current
+      ) {
+        lastTickRef.current = left;
+        playGameSound('tick');
+      }
       if (left <= 0 && statusRef.current === 'playing') {
         endGameRef.current(false, scoreRef.current, rowsRef.current, 'time');
       }
@@ -2334,7 +2631,7 @@ function MagtrisGame({ currentUser }) {
     tick();
     const timer = setInterval(tick, 250);
     return () => clearInterval(timer);
-  }, [deadline, mode, status]);
+  }, [deadline, mode, playGameSound, status]);
 
   // ─── Compte à rebours de l'invitation (reçue ou envoyée) ────────
   useEffect(() => {
@@ -2353,6 +2650,14 @@ function MagtrisGame({ currentUser }) {
         const fresh = data?.match;
         if (!fresh) return;
         setMatch(fresh);
+        if (fresh.status === 'playing' && screen === 'battle-play') {
+          const host = fresh.hostId === myId;
+          const opponentLoaded = Number(host ? fresh.guestRows : fresh.hostRows) || 0;
+          if (opponentRowsRef.current !== null && opponentLoaded > opponentRowsRef.current) {
+            playGameSound('opponent');
+          }
+          opponentRowsRef.current = opponentLoaded;
+        }
         if (screen === 'battle-wait' && fresh.status === 'playing') {
           const gameLevel =
             MAGTRIS_LEVELS.find((item) => item.id === fresh.level) || MAGTRIS_LEVELS[0];
@@ -2387,7 +2692,7 @@ function MagtrisGame({ currentUser }) {
             duelPauseEndsAtRef.current = 0;
             setDuelPauseLeft(0);
             setStatus('idle');
-            playGameSound(cancelled ? 'warning' : fresh.winnerId === myId ? 'chime' : 'error');
+            playGameSound(cancelled ? 'warning' : fresh.winnerId === myId ? 'victory' : 'defeat');
           }
         }
         if (fresh.status === 'expired') {
@@ -2623,7 +2928,10 @@ function MagtrisGame({ currentUser }) {
     setTimeLeft(seconds);
     setSavedSolo(null);
     setScreen('play');
-  }, [savedSolo]);
+    lastTickRef.current = null;
+    opponentRowsRef.current = null;
+    playGameSound('resume');
+  }, [savedSolo, playGameSound]);
 
   // ─── Pause ──────────────────────────────────────────────────────
   const paused = status === 'paused';
@@ -2660,9 +2968,16 @@ function MagtrisGame({ currentUser }) {
   }, [deadline, mode, setGameTimersPaused, timeLeft]);
 
   const togglePause = useCallback(() => {
-    if (statusRef.current === 'paused') resumeGame();
-    else pauseGame();
-  }, [pauseGame, resumeGame]);
+    if (statusRef.current === 'paused') {
+      resumeGame();
+      playGameSound('resume');
+      return;
+    }
+    if (statusRef.current !== 'playing') return;
+    if (mode === 'battle' && duelPauseUsedRef.current) return;
+    pauseGame();
+    playGameSound('pause');
+  }, [mode, pauseGame, playGameSound, resumeGame]);
 
   // ─── Clavier (bureau et fenêtre réduite) ────────────────────────
   useEffect(() => {
@@ -2715,6 +3030,15 @@ function MagtrisGame({ currentUser }) {
       window.removeEventListener('blur', onBlur);
     };
   }, [screen, pauseGame]);
+
+  // La musique de fond suit la partie : pause, bilan et sortie la coupent.
+  const musicPlaying =
+    musicOn && (screen === 'play' || screen === 'battle-play') && status === 'playing';
+  useEffect(() => {
+    if (musicPlaying) playMagtrisMusic();
+    else pauseMagtrisMusic();
+  }, [musicPlaying]);
+  useEffect(() => () => stopMagtrisMusic(), []);
 
   const goHome = () => {
     // Quitter une invitation ou une attente annule le duel côté serveur.
@@ -3011,6 +3335,16 @@ function MagtrisGame({ currentUser }) {
           </Button>
           <Button
             variant="ghost"
+            className={`magtris-music ${musicOn ? '' : 'is-off'}`}
+            onClick={toggleMusic}
+            aria-label="Musique de fond"
+            title={musicOn ? 'Couper la musique de fond' : 'Activer la musique de fond'}
+            aria-pressed={musicOn}
+          >
+            <Music size={18} />
+          </Button>
+          <Button
+            variant="ghost"
             className="magtris-pause"
             onClick={togglePause}
             aria-keyshortcuts="Escape P"
@@ -3033,6 +3367,23 @@ function MagtrisGame({ currentUser }) {
             {paused ? <Play size={18} /> : <Pause size={18} />}
           </Button>
         </header>
+
+        {musicOn && (
+          <label className="magtris-music-volume">
+            <Music size={14} />
+            <span>Volume musique</span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={musicVolume}
+              onChange={changeMusicVolume}
+              aria-label="Volume de la musique de fond"
+            />
+            <strong>{musicVolume}%</strong>
+          </label>
+        )}
 
         {isBattle && opponentProgress && (
           <div className="magtris-opponent">
@@ -3060,6 +3411,22 @@ function MagtrisGame({ currentUser }) {
               )}
             </div>
             <div className="magtris-cargo">
+              <div className="magtris-cargo-wheels" aria-hidden="true">
+                {cargoAxlePositions(level?.cab || 'van').map((position, index) => (
+                  <span
+                    key={`left-${index}`}
+                    className="magtris-cargo-wheel magtris-cargo-wheel--left"
+                    style={{ top: `${position * 100}%` }}
+                  />
+                ))}
+                {cargoAxlePositions(level?.cab || 'van').map((position, index) => (
+                  <span
+                    key={`right-${index}`}
+                    className="magtris-cargo-wheel magtris-cargo-wheel--right"
+                    style={{ top: `${position * 100}%` }}
+                  />
+                ))}
+              </div>
               <div
                 className="magtris-board"
                 style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}

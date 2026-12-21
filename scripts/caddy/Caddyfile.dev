@@ -3,6 +3,8 @@
 #
 # Sert le front de développement (Vite, 5174) en HTTPS sur le port
 # 8443, sans toucher à l'instance de production (port 80/443).
+# Le nom Tailscale et 127.0.0.1 permettent à Tailscale Serve de relayer
+# l'accès distant sans exposer le port 8443 sur Internet.
 #
 #   caddy run --config scripts/caddy/Caddyfile.dev
 #
@@ -25,7 +27,7 @@
 	}
 }
 
-https://srv-locmat.local:8443, https://192.168.30.250:8443 {
+https://srv-locmat.local:8443, https://192.168.30.250:8443, https://srv-locmat-dev.tail61b481.ts.net:8443, https://127.0.0.1:8443 {
 	# Certificat signé par l'autorité locale de Caddy (pas de domaine public).
 	tls internal
 

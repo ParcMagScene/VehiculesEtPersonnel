@@ -180,7 +180,8 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     // MODE DEV — proxy vers le backend DEV (port configurable)
-    host: '0.0.0.0',
+    // Ecoute locale uniquement : acces LAN via Caddy DEV (8443) ou Tailscale.
+    host: '127.0.0.1',
     port: DEV_WEB_PORT,
     open: true,
     allowedHosts: true,

@@ -167,8 +167,10 @@ eM@g/                           # Monorepo
 - **Backend** : http://votre-serveur:3002
 
 ### Développement
-- **Frontend** : http://localhost:5174
+- **Frontend** : http://localhost:5174 (écoute locale uniquement)
 - **Backend** : http://localhost:3003
+- **DEV distant (Tailscale)** : https://srv-locmat-dev.tail61b481.ts.net/dev/ — voir
+  [Installation SRV-LOCMAT](../04-Operations/INSTALLATION-SRV-LOCMAT.md#7-accès-distant-au-dev-par-tailscale)
 
 ---
 

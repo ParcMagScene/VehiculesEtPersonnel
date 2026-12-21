@@ -298,6 +298,158 @@ Let's Encrypt des noms publics sont renouvelés automatiquement par Caddy.
 
 ---
 
+## 7. Accès distant au DEV par Tailscale
+
+Le DEV n'est pas ouvert sur Internet : le port 5174 écoute seulement sur
+`127.0.0.1` (réglage `server.host` dans `apps/web/vite.config.js`). Pour y
+accéder depuis l'extérieur, le serveur rejoint un réseau privé Tailscale et
+Tailscale Serve publie Vite uniquement dans ce réseau, en HTTPS. Aucun
+transfert de port sur la box n'est nécessaire.
+
+- **Nom du serveur dans le tailnet** : `srv-locmat-dev`
+- **Adresse IP Tailscale** : `100.84.167.13`
+- **Suffixe MagicDNS** : `tail61b481.ts.net`
+- **Adresse DEV distante** : `https://srv-locmat-dev.tail61b481.ts.net/dev/`
+
+### Installation sur SRV-LOCMAT
+
+La variante open source `tailscale` / `tailscaled` fonctionne sans droit
+administrateur, en mode « userspace » (pas d'interface réseau système).
+Les binaires sont dans `/Users/emag/bin/` (version 1.106.7, macOS arm64,
+extraits du paquet Homebrew `tailscale`).
+
+```bash
+# Depuis un poste avec Homebrew (même architecture arm64)
+brew fetch --formula tailscale
+mkdir -p /tmp/ts-tailscale
+tar -xzf "$(brew --cache --formula tailscale)" -C /tmp/ts-tailscale
+scp /tmp/ts-tailscale/tailscale/1.106.7/bin/tailscale \
+    /tmp/ts-tailscale/tailscale/1.106.7/bin/tailscaled \
+    emag@srv-locmat.local:/Users/emag/bin/
+ssh emag@srv-locmat.local "chmod 755 ~/bin/tailscale ~/bin/tailscaled"
+
+# État local et identité du nœud
+ssh emag@srv-locmat.local "mkdir -p ~/.tailscale && chmod 700 ~/.tailscale"
+```
+
+La connexion au compte Tailscale se fait une fois, avec le lien affiché par
+`tailscale up` :
+
+```bash
+/Users/emag/bin/tailscale --socket=/Users/emag/.tailscale/tailscaled.sock \
+  up --hostname=srv-locmat-dev
+```
+
+Contrôle :
+
+```bash
+/Users/emag/bin/tailscale --socket=/Users/emag/.tailscale/tailscaled.sock status
+/Users/emag/bin/tailscale --socket=/Users/emag/.tailscale/tailscaled.sock ip -4
+# 100.84.167.13
+```
+
+### Service PM2
+
+`tailscaled` tourne sous l'utilisateur `emag`, géré par PM2 et donc relancé au
+boot par le LaunchDaemon `com.PM2` après `pm2 save` :
+
+```bash
+pm2 start /Users/emag/bin/tailscaled --name tailscale -- \
+  --tun=userspace-networking \
+  --statedir=/Users/emag/.tailscale \
+  --socket=/Users/emag/.tailscale/tailscaled.sock \
+  --socks5-server=127.0.0.1:1055
+pm2 save
+```
+
+Le proxy SOCKS5 local (`127.0.0.1:1055`) sert aux contrôles depuis le serveur
+lui-même ; il n'est pas exposé sur le réseau. Commandes utiles :
+
+```bash
+pm2 status tailscale
+pm2 logs tailscale --lines 30 --nostream
+pm2 restart tailscale
+```
+
+### Tailscale Serve
+
+Tailscale Serve expose le nom `srv-locmat-dev.tail61b481.ts.net` en HTTPS, avec
+un certificat reconnu par les appareils du tailnet. La fonction doit être
+activée une fois dans la console d'administration Tailscale (propriétaire du
+tailnet : `alexandervdf.github`) ; sinon la commande répond
+`Serve is not enabled on your tailnet` avec un lien d'activation.
+
+Le relais vise Caddy DEV (`https+insecure://127.0.0.1:8443`), et non Vite
+directement : Caddy sert le front sous `/dev/` et les fichiers publics à la
+racine (`/Photos/...`, `/Logos/...`, `/photos-list.json`). Un proxy direct vers
+Vite (`5174`) renvoie 404 sur ces chemins absolus et casse les photos.
+
+`scripts/caddy/Caddyfile.dev` doit donc écouter aussi les noms
+`srv-locmat-dev.tail61b481.ts.net:8443` et `127.0.0.1:8443` (SNI utilisé par
+Tailscale Serve) :
+
+```caddyfile
+https://srv-locmat.local:8443, https://192.168.30.250:8443, https://srv-locmat-dev.tail61b481.ts.net:8443, https://127.0.0.1:8443 {
+```
+
+Après modification du fichier, relancer `pm2 restart caddy-dev`.
+
+```bash
+# Publication de Caddy DEV (8443) dans le tailnet uniquement
+/Users/emag/bin/tailscale --socket=/Users/emag/.tailscale/tailscaled.sock \
+  serve --bg https+insecure://127.0.0.1:8443
+
+# Vérification de la configuration
+/Users/emag/bin/tailscale --socket=/Users/emag/.tailscale/tailscaled.sock \
+  serve status
+```
+
+La configuration Serve est enregistrée dans l'état de `tailscaled` et revient
+après un redémarrage du service. Pour l'arrêter :
+`tailscale --socket=… serve --https=443 off` (ou `pm2 stop tailscale`).
+
+L'API DEV doit accepter l'origine HTTPS du tailnet dans
+`apps/api/.env.development` :
+
+```bash
+ALLOWED_ORIGINS=...,https://srv-locmat-dev.tail61b481.ts.net
+```
+
+Après modification, relancer le backend DEV :
+`pm2 restart vehicules-backend-dev`.
+
+### Connexion depuis l'extérieur
+
+1. Installer l'application Tailscale sur le téléphone ou l'ordinateur distant.
+2. Se connecter avec le même compte Tailscale (`AlexanderVDF@`).
+3. Activer le VPN Tailscale.
+4. Ouvrir `https://srv-locmat-dev.tail61b481.ts.net/dev/`.
+
+L'accès LAN existant reste disponible via `https://srv-locmat.local/dev/` ou
+`https://srv-locmat.local:8443/dev/` (Caddy DEV). Vérifier que Vite n'écoute
+jamais sur `0.0.0.0` : `lsof -nP -iTCP:5174 -sTCP:LISTEN` doit afficher
+`127.0.0.1:5174`. Ne pas activer Tailscale Funnel : Serve reste limité au
+tailnet.
+
+Contrôle depuis un appareil du tailnet :
+
+```bash
+curl -sI https://srv-locmat-dev.tail61b481.ts.net/dev/ | head -1
+curl -s -H 'Origin: https://srv-locmat-dev.tail61b481.ts.net' \
+  https://srv-locmat-dev.tail61b481.ts.net/dev/api/health
+```
+
+Depuis le serveur lui-même, passer par le proxy SOCKS5 local :
+
+```bash
+curl -s -x socks5h://127.0.0.1:1055 -o /dev/null -w '%{http_code}\n' \
+  https://srv-locmat-dev.tail61b481.ts.net/dev/
+curl -s -x socks5h://127.0.0.1:1055 -o /dev/null -w '%{http_code}\n' \
+  https://srv-locmat-dev.tail61b481.ts.net/Logos/LogoEmagTransp.png
+```
+
+---
+
 ## ✅ Contrôles après une migration
 
 ```bash

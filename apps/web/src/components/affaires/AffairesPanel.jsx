@@ -9,6 +9,7 @@ import {
   Circle,
   DollarSign,
   FileText,
+  Filter,
   LinkIcon,
   PackagePlus,
   Paperclip,
@@ -37,7 +38,7 @@ import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
 import { fetchAffaires } from '../../utils/affairesLoader';
-import { getAffaireTaskState } from '../../utils/affaireTaskState';
+import { AFFAIRE_TASK_STATES, getAffaireTaskState } from '../../utils/affaireTaskState';
 import { AFFAIRE_STATUS_MAP } from '../../utils/affaireWorkflow';
 import api from '../../utils/api';
 import { capitalizeText } from '../../utils/dateUtils';
@@ -103,6 +104,12 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
   // Filtres internes (anciennement dans App.jsx / Header)
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('');
+  // Filtre multi-choix sur la colonne État (aucune sélection = tous les états).
+  const [filterEtats, setFilterEtats] = useState(() => new Set());
+  const [etatFilterOpen, setEtatFilterOpen] = useState(false);
+  const [etatFilterPos, setEtatFilterPos] = useState({ top: 0, left: 0 });
+  const etatFilterBtnRef = useRef(null);
+  const etatFilterMenuRef = useRef(null);
   const [filterDateStart, setFilterDateStart] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 1);
@@ -360,6 +367,9 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
   // Refresh automatique quand une mutation cross-module invalide les affaires
   // (ex. création/modif/suppression de réservation publiée via refreshBus depuis useAppData).
   useRefreshSubscription('affaires', loadDbAffaires);
+  // Modification de tâche (planning, fiche affaire, mobile) : recharger seulement
+  // les tâches liées. Les états sont recalculés sans recharger la liste des affaires.
+  useRefreshSubscription('planning', loadTaskCounts);
 
   // [2.7] Deep link depuis Google Calendar badge → sélectionne/filtre l'affaire
   useEffect(() => {
@@ -549,6 +559,57 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     return states;
   }, [tasksByAffaire]);
 
+  const toggleEtatFilter = useCallback((key) => {
+    setFilterEtats((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const toggleEtatFilterMenu = useCallback(
+    (e) => {
+      e.stopPropagation();
+      if (etatFilterOpen) {
+        setEtatFilterOpen(false);
+        return;
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const menuWidth = 184;
+      setEtatFilterPos({
+        top: rect.bottom + 4,
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8)),
+      });
+      setEtatFilterOpen(true);
+    },
+    [etatFilterOpen],
+  );
+
+  // Ferme le menu État au clic extérieur, avec Échap ou au défilement.
+  useEffect(() => {
+    if (!etatFilterOpen) return undefined;
+    const handleMouseDown = (e) => {
+      if (etatFilterBtnRef.current?.contains(e.target)) return;
+      if (etatFilterMenuRef.current?.contains(e.target)) return;
+      setEtatFilterOpen(false);
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setEtatFilterOpen(false);
+    };
+    const close = () => setEtatFilterOpen(false);
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [etatFilterOpen]);
+
   // Filtrer et trier
   const filteredAffaires = useMemo(() => {
     let result = [...enrichedAffaires];
@@ -591,6 +652,14 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     // Filtre par type
     if (filterType) {
       result = result.filter((a) => a.type === filterType);
+    }
+
+    // Filtre par état (multi-choix) : aucune sélection = tous les états.
+    if (filterEtats.size > 0) {
+      result = result.filter((a) => {
+        const state = affaireTaskStates[a.numeroAffaire?.toUpperCase()] || EMPTY_TASK_STATE;
+        return filterEtats.has(state.key);
+      });
     }
 
     // Filtre par période : chevauchement strict [dateDebut, dateFin] ∩ [filterDateStart, filterDateEnd]
@@ -643,6 +712,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     enrichedAffaires,
     searchTerm,
     filterType,
+    filterEtats,
     filterDateStart,
     filterDateEnd,
     sortBy,
@@ -651,6 +721,11 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     tasksByAffaire,
     affaireTaskStates,
   ]);
+
+  // Si la liste devient vide, l'en-tête disparaît : ferme le menu État.
+  useEffect(() => {
+    if (filteredAffaires.length === 0) setEtatFilterOpen(false);
+  }, [filteredAffaires.length]);
 
   // Navigation clavier de la liste : flèches = ligne sélectionnée, Entrée = fiche.
   const affaireKeys = useMemo(
@@ -735,7 +810,8 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     }
   };
 
-  const hasActiveFilters = filterType || filterDateStart || filterDateEnd || searchTerm;
+  const hasActiveFilters =
+    filterType || filterDateStart || filterDateEnd || searchTerm || filterEtats.size > 0;
 
   const handleRefresh = async () => {
     setIsLoading(true);
@@ -952,6 +1028,13 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                   ? 'Aucune affaire ne correspond aux critères'
                   : 'Aucune affaire trouvée'
               }
+              action={
+                filterEtats.size > 0 ? (
+                  <Button variant="ghost" size="sm" onClick={() => setFilterEtats(new Set())}>
+                    Effacer le filtre État
+                  </Button>
+                ) : null
+              }
             />
           ) : (
             <>
@@ -997,6 +1080,27 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                   {sortBy === 'etat' && (
                     <span className="sort-arrow">{sortOrder === 'asc' ? '▲' : '▼'}</span>
                   )}
+                  <Button
+                    ref={etatFilterBtnRef}
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    className={`ath-etat-filter-btn${filterEtats.size > 0 ? ' active' : ''}`}
+                    aria-label={
+                      filterEtats.size > 0
+                        ? `Filtrer par état (${filterEtats.size} sélectionné${filterEtats.size > 1 ? 's' : ''})`
+                        : 'Filtrer par état'
+                    }
+                    aria-haspopup="true"
+                    aria-expanded={etatFilterOpen}
+                    title="Filtrer par état"
+                    onClick={toggleEtatFilterMenu}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Escape') e.stopPropagation();
+                    }}
+                  >
+                    <Filter size={11} />
+                  </Button>
                   <span className="app-col-resize-handle" {...getResizerProps('etat')} />
                 </span>
                 <span
@@ -1106,6 +1210,43 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                   <span className="app-col-resize-handle" {...getResizerProps('pers')} />
                 </span>
               </div>
+              {etatFilterOpen && (
+                <div
+                  ref={etatFilterMenuRef}
+                  className="etat-filter-menu"
+                  style={{ top: etatFilterPos.top, left: etatFilterPos.left }}
+                  role="group"
+                  aria-label="Filtrer par état"
+                >
+                  <div className="etat-filter-menu-head">
+                    <span>Filtrer par état</span>
+                    {filterEtats.size > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="etat-filter-clear"
+                        onClick={() => setFilterEtats(new Set())}
+                      >
+                        Effacer
+                      </Button>
+                    )}
+                  </div>
+                  {AFFAIRE_TASK_STATES.map((state) => (
+                    <label key={state.key} className="etat-filter-option">
+                      <Checkbox
+                        checked={filterEtats.has(state.key)}
+                        onChange={() => toggleEtatFilter(state.key)}
+                      />
+                      <span
+                        className="ar-etat-badge etat-filter-badge u-dyn-background u-dyn-color"
+                        style={{ '--u-background': state.bg, '--u-color': state.color }}
+                      >
+                        {state.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
               {/* Lignes */}
               {filteredAffaires.map((affaire) => {
                 const typeInfo = getTypeInfo(affaire.type);

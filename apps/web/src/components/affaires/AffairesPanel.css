@@ -613,6 +613,113 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.ath-etat .ath-etat-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin-left: auto;
+  margin-right: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ath-etat .ath-etat-filter-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.ath-etat .ath-etat-filter-btn.active {
+  background: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+.ath-etat .ath-etat-filter-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* Menu du filtre État (position fixe : sort du défilement de la liste) */
+.etat-filter-menu {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  width: 184px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--theme-bg-card);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  color: var(--theme-text-primary);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+
+.etat-filter-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 2px 4px 6px;
+  font-size: var(--font-2xs);
+  font-weight: 700;
+  color: var(--theme-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.etat-filter-menu .etat-filter-clear {
+  min-height: 0;
+  height: auto;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--theme-primary);
+  font-size: var(--font-2xs);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.etat-filter-menu .etat-filter-clear:hover {
+  background: var(--theme-border-light);
+  text-decoration: underline;
+}
+
+.etat-filter-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.etat-filter-option:hover {
+  background: var(--theme-border-light);
+}
+
+.etat-filter-badge {
+  flex: 1;
+  justify-content: center;
+}
 .ath-dates {
   width: 200px;
   flex-shrink: 1;

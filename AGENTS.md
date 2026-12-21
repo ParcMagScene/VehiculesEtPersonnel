@@ -14,6 +14,8 @@
 
 - **Builds de vérification en DEV** : ne jamais lancer `npm run build` ni `npx vite build` depuis `dev` pendant que la PROD tourne, car ils écrivent dans `apps/web/dist`, le dossier servi par la PROD. Utiliser `npm run build:check` : il construit le front dans un dossier temporaire, supprimé ensuite. `apps/web/dist` ne change qu'avec `npm run deploy`, sur demande explicite.
 
+- **QR codes hébergés** : `public/Logos/qr-emag-mobile.png` (`https://emag.duckdns.org/#/mobile`) et `public/Logos/qr-magtools.png` (`https://magtools.duckdns.org/`) sont imprimés. Ne jamais changer leur contenu. `npm run qr:access` refuse d'écraser un QR différent sans `--force` ; `--check` vérifie sans écrire.
+
 ## Git
 
 - Commit uniquement sur demande, messages en **français**.

@@ -208,6 +208,20 @@ export class ApiClient {
    * Résout _initReady une fois l'auth stabilisée.
    */
   async _recoverAuth() {
+    // Session invalidée (401/403) : ne pas restaurer le compte depuis IndexedDB,
+    // sinon la page recharge en boucle après l'expiration du cookie.
+    let invalidated = false;
+    try {
+      invalidated = localStorage.getItem('auth_invalidated') === '1';
+      if (invalidated) localStorage.removeItem('auth_invalidated');
+    } catch {
+      /* stockage indisponible */
+    }
+    if (invalidated) {
+      await clearAllIndexedDB();
+      return;
+    }
+
     // 1. Essayer IndexedDB
     try {
       const user = await loadAuthFromIDB();
@@ -253,6 +267,7 @@ export class ApiClient {
     this.hasAuthHint = true;
     this._sessionInvalid = false;
     this._reloadScheduled = false;
+    localStorage.removeItem('auth_invalidated');
     localStorage.setItem('auth_user', JSON.stringify(user));
     localStorage.setItem('auth_hint', '1');
     saveAuthToIDB(user).catch(() => {});
@@ -276,11 +291,18 @@ export class ApiClient {
     console.warn('[Auth] clearAuth() appelé —', new Error().stack?.split('\n')[2]?.trim());
     this.user = null;
     this.hasAuthHint = false;
+    // Marqueur synchrone : le reload qui suit ne doit pas relire IndexedDB
+    // avant que la purge asynchrone soit terminée (boucle de rechargement mobile).
+    try {
+      localStorage.setItem('auth_invalidated', '1');
+    } catch {
+      /* stockage indisponible */
+    }
     localStorage.removeItem('auth_user');
     localStorage.removeItem('auth_hint');
     localStorage.removeItem('auth_token'); // nettoyage migration
     // [AUDIT FIX MED-F4] Vider tous les stores IndexedDB (PII)
-    clearAllIndexedDB().catch(() => {});
+    return clearAllIndexedDB().catch(() => {});
   }
 
   /**

@@ -12,6 +12,8 @@
   - `npm run deploy` = `scripts/safe-deploy.sh` : build + `inject-sw-version` + `pm2 restart` + smoke `/api/health`. À ne lancer que si l'utilisateur le demande.
 - Sont également considérés comme de la prod : `pm2 restart` des process ci-dessus, toute écriture dans `apps/api/vehicules.db`, les fichiers système (`/etc`, `/boot`, firmware), et le Raspberry Pi **DashTV** (`admin@dashtv.local`, kiosk TV) — modifications uniquement sur demande.
 
+- **Builds de vérification en DEV** : ne jamais lancer `npm run build` ni `npx vite build` depuis `dev` pendant que la PROD tourne, car ils écrivent dans `apps/web/dist`, le dossier servi par la PROD. Utiliser `npm run build:check` : il construit le front dans un dossier temporaire, supprimé ensuite. `apps/web/dist` ne change qu'avec `npm run deploy`, sur demande explicite.
+
 ## Git
 
 - Commit uniquement sur demande, messages en **français**.

@@ -17,6 +17,7 @@
     "dev:start": "bash scripts/dev-start.sh",
     "dev:reset-db": "bash scripts/dev-reset-db.sh",
     "build": "npm run build --workspace=apps/web",
+    "build:check": "node scripts/build-check.mjs",
     "preview": "npm run preview --workspace=apps/web",
     "console": "node tools/emag-console/server.js",
     "console:dmg": "bash tools/emag-console/build-macos-dmg.sh",

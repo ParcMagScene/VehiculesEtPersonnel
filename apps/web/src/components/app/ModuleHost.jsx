@@ -5,7 +5,6 @@ import { Button } from '@/design-system';
 import { LoadingOverlay } from '../../design-system';
 import { DESKTOP_MODULES, isModuleAllowed } from '../../router/routes.config';
 import ErrorBoundary from '../ErrorBoundary';
-import MagtrisLocked from '../magtris/MagtrisLocked';
 import { PlanningModalProvider } from '../planning/PlanningModalContext';
 
 const VehicleSlidePanel = lazy(() => import('../vehicles/VehicleDetailPanel'));
@@ -25,7 +24,6 @@ const AnnuairePanel = lazy(() => import('../annuaire/AnnuairePanel'));
 const VideoPanel = lazy(() => import('../video/VideoPanel'));
 const SonosPanel = lazy(() => import('../sonos/SonosPanel'));
 const ControlsDashboard = lazy(() => import('../controles/ControlsDashboard'));
-const MagtrisGame = lazy(() => import('../mobile/MagtrisGame'));
 
 function ModuleHost({
   activeModule,
@@ -68,23 +66,12 @@ function ModuleHost({
   setShowManagement,
   setVehicleForManagementEdit,
   toast,
-  onOpenModule,
 }) {
   return (
     <>
-      {activeModule === 'magtris' &&
-        (isModuleAllowed(
-          DESKTOP_MODULES.find((m) => m.id === 'magtris'),
-          currentUser,
-        ) ? (
-          <Suspense fallback={<LoadingOverlay label="Chargement du jeu..." />}>
-            <div className="magtris-desktop-wrap">
-              <MagtrisGame currentUser={currentUser} onBack={() => onOpenModule('vehicles')} />
-            </div>
-          </Suspense>
-        ) : (
-          <MagtrisLocked onBack={() => onOpenModule('vehicles')} backLabel="Retour aux véhicules" />
-        ))}
+      {activeModule === 'magtris' && (
+        <LoadingOverlay label="Ouverture de TetriMag dans une fenêtre séparée..." />
+      )}
       {activeModule === 'vehicles' && (
         <>
           {view === 'planning' ? (

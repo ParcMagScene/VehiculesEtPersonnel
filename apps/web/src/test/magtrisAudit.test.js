@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { cargoAriaLabel, keyboardActionFor, quaiItemLabel } from '../utils/magtris';
+import { GAME_SOUND_TYPES, SOUND_TYPES } from '../utils/notificationSound';
 
 const keyEvent = (key, extra = {}) => ({
   key,
@@ -102,5 +103,34 @@ describe('magtris — animations', () => {
     expect(css.match(/Techniciens écrasés : sang/g) || []).toHaveLength(1);
     expect(css.match(/@keyframes magtris-gore-cry/g) || []).toHaveLength(1);
     expect(css.match(/@keyframes magtris-gore-pop/g) || []).toHaveLength(1);
+  });
+});
+
+describe('magtris — sons', () => {
+  it('fournit des sons dedies aux actions et aux resultats', () => {
+    expect(GAME_SOUND_TYPES).toEqual(
+      expect.arrayContaining([
+        'select',
+        'move',
+        'rotate',
+        'push',
+        'lock',
+        'line',
+        'combo',
+        'quad',
+        'victory',
+        'defeat',
+        'start',
+        'pause',
+        'resume',
+        'tick',
+        'opponent',
+      ]),
+    );
+  });
+
+  it('ne melange pas les sons du jeu avec les sons de notification', () => {
+    expect(SOUND_TYPES).not.toContain('victory');
+    expect(SOUND_TYPES).not.toContain('scream');
   });
 });

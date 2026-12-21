@@ -1001,8 +1001,12 @@ function VehicleCab({ kind, urgent }) {
   const roofTop = MAGTRIS_CAB_ROOF_Y;
   const roofBottom = cab.roofBottom;
   const roofInnerWidth = cabWidth - roofInset * 2;
-  const driverX = cabLeft - 11.4;
-  const driverY = roofTop + 6;
+  // Conducteur : largeur doublée, hauteur doublée puis réduite de 30 % (x 1,4).
+  // Il descend jusqu'au sol et reste dans la marge gauche du viewBox.
+  const driverScaleX = 2;
+  const driverScaleY = 1.4;
+  const driverX = cabLeft - 18.6;
+  const driverY = cab.bottom + MAGTRIS_CAB_GROUND_HEIGHT - 0.6 - 18.3 * driverScaleY;
   const headlightWidth = cabWidth > 60 ? 9 : 6;
   const mirrorWidth = kind === 'van' ? 2.4 : 3.2;
   const mirrorHeight = kind === 'van' ? 1.6 : 2.2;
@@ -1260,7 +1264,7 @@ function VehicleCab({ kind, urgent }) {
         fill="#cbd5e1"
       />
       {/* conducteur, à gauche de la cabine */}
-      <g transform={`translate(${driverX} ${driverY})`}>
+      <g transform={`translate(${driverX} ${driverY}) scale(${driverScaleX} ${driverScaleY})`}>
         <g className={`magtris-driver ${urgent ? 'is-urgent' : ''}`}>
           {/* tête et casquette bleu marine */}
           <circle cx="5" cy="3.6" r="2.5" fill="#f0c090" />
@@ -1534,7 +1538,7 @@ function Technicians({ side, state = 'waiting' }) {
           key={look.helmet}
           className="magtris-tech-worker"
           viewBox="0 0 15 33"
-          preserveAspectRatio="xMidYMax meet"
+          preserveAspectRatio="none"
         >
           <WorkerFigure look={look} />
         </svg>
@@ -1546,7 +1550,12 @@ function Technicians({ side, state = 'waiting' }) {
 /** Technicien qui apporte un élément depuis l'extérieur du quai. */
 function Porter({ look }) {
   return (
-    <svg className="magtris-porter" viewBox="0 0 15 33" aria-hidden="true">
+    <svg
+      className="magtris-porter"
+      viewBox="0 0 15 33"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       <g className="magtris-porter-walk">
         <WorkerFigure look={look} />
       </g>
@@ -1561,7 +1570,8 @@ function Porter({ look }) {
 function CargoPusher({ x, y, look }) {
   const { helmet, helmetDark, vest, stripe, collar, sleeve, glove, pants, boots } = look;
   return (
-    <g transform={`translate(${x} ${y})`}>
+    // Technicien deux fois plus large, hauteur réduite de 30 % (x 1,4).
+    <g transform={`translate(${x} ${y}) scale(2 1.4)`}>
       <g className="magtris-pusher-figure">
         <ellipse cx="0" cy="0.72" rx="0.4" ry="0.52" fill="#000" opacity="0.35" />
 
@@ -3525,7 +3535,7 @@ function MagtrisGame({ currentUser }) {
                       style={{
                         '--magtris-return-x': `${pusherReturn.x}px`,
                         '--magtris-return-y': `${pusherReturn.y}px`,
-                        '--magtris-return-end-y': `${rows + 1.15}px`,
+                        '--magtris-return-end-y': `${rows + 1.8}px`,
                       }}
                     >
                       <CargoPusher x={0} y={0} look={WORKER_LOOKS.ama} />

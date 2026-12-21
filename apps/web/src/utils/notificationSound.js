@@ -15,13 +15,6 @@ const AudioContextCtor =
 
 const UNLOCK_EVENTS = ['pointerdown', 'keydown'];
 
-const detachUnlockListeners = () => {
-  if (typeof window === 'undefined') return;
-  for (const eventName of UNLOCK_EVENTS) {
-    window.removeEventListener(eventName, unlockAudio, true);
-  }
-};
-
 /**
  * Crée ou réveille le contexte audio, puis le renvoie.
  * Renvoie null si le navigateur n'a pas encore autorisé le son.
@@ -35,13 +28,16 @@ const unlockAudio = () => {
       return null;
     }
   }
-  if (audioCtx.state === 'running') detachUnlockListeners();
-  else audioCtx.resume().catch(() => {});
+  if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+    audioCtx.resume().catch(() => {});
+  }
   return audioCtx;
 };
 
 if (typeof window !== 'undefined') {
-  // Le contexte n'existe qu'après un vrai geste : on écoute jusqu'à ce qu'il tourne.
+  // Le contexte n'existe qu'après un vrai geste. On garde les écouteurs :
+  // un contexte peut être suspendu plus tard (veille, changement de sortie)
+  // et doit être réveillé par le geste suivant.
   for (const eventName of UNLOCK_EVENTS) {
     window.addEventListener(eventName, unlockAudio, { passive: true, capture: true });
   }
@@ -170,6 +166,173 @@ const playScream = (ctx, t) => {
   note(ctx, 90, t, 0.16, 0.3, 'square');
 };
 
+// ── Sons du jeu TetriMag ───────────────────────────────────────
+// Sons synthétiques dédiés aux actions et aux événements du jeu.
+const sweep = (ctx, freqStart, freqEnd, start, dur, vol, type = 'sine') => {
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqStart, start);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), start + dur);
+  g.gain.setValueAtTime(vol * masterVolume, start);
+  g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + dur + 0.01);
+};
+
+const noise = (ctx, start, dur, vol, filterFreq, filterType = 'lowpass') => {
+  const length = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(filterFreq, start);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol * masterVolume, start);
+  g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+  src.connect(filter).connect(g).connect(ctx.destination);
+  src.start(start);
+  src.stop(start + dur);
+};
+
+/** Choix d'un élément sur le quai. */
+const playSelect = (ctx, t) => {
+  note(ctx, 660, t, 0.07, 0.1, 'triangle');
+  note(ctx, 990, t + 0.05, 0.1, 0.09, 'triangle');
+};
+
+/** Déplacement latéral. */
+const playMove = (ctx, t) => {
+  note(ctx, 240, t, 0.035, 0.06, 'sine');
+};
+
+/** Rotation d'un élément. */
+const playRotate = (ctx, t) => {
+  sweep(ctx, 520, 820, t, 0.07, 0.09, 'triangle');
+};
+
+/** Poussée de l'élément dans le véhicule. */
+const playPush = (ctx, t) => {
+  sweep(ctx, 180, 70, t, 0.18, 0.14, 'sine');
+  noise(ctx, t, 0.16, 0.05, 900, 'lowpass');
+};
+
+/** Pose d'un élément sans ligne complétée. */
+const playLock = (ctx, t) => {
+  sweep(ctx, 140, 55, t, 0.16, 0.18, 'sine');
+  noise(ctx, t, 0.08, 0.07, 500, 'lowpass');
+};
+
+/** Ligne complétée. */
+const playLine = (ctx, t) => {
+  [523, 659, 784, 1047].forEach((freq, index) => {
+    note(ctx, freq, t + index * 0.055, 0.16, 0.1, 'triangle');
+  });
+  noise(ctx, t, 0.22, 0.03, 4000, 'highpass');
+};
+
+/** Deux ou trois lignes complétées d'un coup. */
+const playCombo = (ctx, t) => {
+  [523, 659, 784, 1047, 1319].forEach((freq, index) => {
+    note(ctx, freq, t + index * 0.045, 0.18, 0.1, 'triangle');
+  });
+  note(ctx, 262, t, 0.25, 0.08, 'sine');
+  noise(ctx, t, 0.3, 0.04, 5000, 'highpass');
+};
+
+/** Quatre lignes ou plus d'un coup. */
+const playQuad = (ctx, t) => {
+  [523, 659, 784, 1047, 1319, 1568].forEach((freq, index) => {
+    note(ctx, freq, t + index * 0.05, 0.22, 0.11, 'triangle');
+  });
+  note(ctx, 262, t, 0.35, 0.1, 'sine');
+  note(ctx, 392, t + 0.1, 0.35, 0.08, 'sine');
+  noise(ctx, t + 0.05, 0.45, 0.05, 6000, 'highpass');
+};
+
+/** Fanfare de victoire. */
+const playVictory = (ctx, t) => {
+  const notes = [
+    [523, 0],
+    [659, 0.12],
+    [784, 0.24],
+    [1047, 0.36],
+    [784, 0.54],
+    [1047, 0.66],
+    [1319, 0.78],
+    [1568, 0.96],
+  ];
+  notes.forEach(([freq, offset]) => {
+    note(ctx, freq, t + offset, offset >= 0.9 ? 0.5 : 0.22, 0.11, 'triangle');
+  });
+  note(ctx, 262, t, 0.5, 0.09, 'sine');
+  note(ctx, 392, t + 0.36, 0.5, 0.08, 'sine');
+  note(ctx, 523, t + 0.96, 0.6, 0.1, 'sine');
+  noise(ctx, t + 0.96, 0.5, 0.04, 7000, 'highpass');
+};
+
+/** Descente de défaite. */
+const playDefeat = (ctx, t) => {
+  [392, 349, 294, 220].forEach((freq, index) => {
+    note(ctx, freq, t + index * 0.16, 0.28, 0.12, 'sawtooth');
+  });
+  sweep(ctx, 180, 70, t + 0.55, 0.45, 0.1, 'sine');
+};
+
+/** Départ ou reprise d'une partie. */
+const playStart = (ctx, t) => {
+  [392, 523, 659].forEach((freq, index) => {
+    note(ctx, freq, t + index * 0.08, 0.16, 0.1, 'triangle');
+  });
+};
+
+/** Mise en pause. */
+const playPause = (ctx, t) => {
+  note(ctx, 523, t, 0.1, 0.09, 'triangle');
+  note(ctx, 392, t + 0.1, 0.16, 0.08, 'triangle');
+};
+
+/** Reprise après pause. */
+const playResume = (ctx, t) => {
+  note(ctx, 392, t, 0.1, 0.09, 'triangle');
+  note(ctx, 523, t + 0.1, 0.16, 0.08, 'triangle');
+};
+
+/** Tic du compte à rebours final. */
+const playTick = (ctx, t) => {
+  note(ctx, 1200, t, 0.03, 0.07, 'square');
+};
+
+/** L'adversaire charge une ligne en duel. */
+const playOpponent = (ctx, t) => {
+  note(ctx, 740, t, 0.09, 0.09, 'triangle');
+  note(ctx, 880, t + 0.1, 0.12, 0.08, 'triangle');
+};
+
+const GAME_SOUNDS = {
+  select: playSelect,
+  move: playMove,
+  rotate: playRotate,
+  push: playPush,
+  lock: playLock,
+  line: playLine,
+  combo: playCombo,
+  quad: playQuad,
+  victory: playVictory,
+  defeat: playDefeat,
+  start: playStart,
+  pause: playPause,
+  resume: playResume,
+  tick: playTick,
+  opponent: playOpponent,
+};
+
+export const GAME_SOUND_TYPES = Object.keys(GAME_SOUNDS);
+
 const SOUNDS = {
   notification: playNotification,
   chime: playChime,
@@ -208,7 +371,7 @@ export const playSound = (type = 'notification') => {
   try {
     const ctx = unlockAudio();
     if (!ctx) return;
-    (SOUNDS[type] || SOUNDS.notification)(ctx, ctx.currentTime);
+    (SOUNDS[type] || GAME_SOUNDS[type] || SOUNDS.notification)(ctx, ctx.currentTime);
   } catch (e) {
     console.warn('Son indisponible:', e.message);
   }

@@ -9,6 +9,10 @@ const MUSIC_VOLUME_KEY = 'magtris:musicVolume';
 const DEFAULT_MUSIC_VOLUME = 40;
 
 let audio = null;
+let wanted = false;
+let retryHandler = null;
+
+const UNLOCK_EVENTS = ['pointerdown', 'keydown'];
 
 const clampPercent = (value) => {
   const number = Number(value);
@@ -57,20 +61,51 @@ export const setMagtrisMusicVolume = (value) => {
   return musicVolume;
 };
 
+const clearRetry = () => {
+  if (!retryHandler || typeof window === 'undefined') return;
+  for (const eventName of UNLOCK_EVENTS) {
+    window.removeEventListener(eventName, retryHandler, true);
+  }
+  retryHandler = null;
+};
+
+/** Reessaie la lecture au prochain geste si le navigateur l'a bloquee. */
+const armRetry = () => {
+  if (retryHandler || typeof window === 'undefined') return;
+  retryHandler = () => {
+    clearRetry();
+    if (wanted) playMagtrisMusic();
+  };
+  for (const eventName of UNLOCK_EVENTS) {
+    window.addEventListener(eventName, retryHandler, { passive: true, capture: true });
+  }
+};
+
 /** Lance la musique de fond (le navigateur peut refuser avant un geste). */
 export const playMagtrisMusic = () => {
+  wanted = true;
   const element = getAudio();
   if (!element) return;
   try {
     const playback = element.play();
-    if (playback && typeof playback.catch === 'function') playback.catch(() => {});
+    if (playback && typeof playback.then === 'function') {
+      playback.then(
+        () => clearRetry(),
+        () => {
+          if (wanted) armRetry();
+        },
+      );
+    }
   } catch {
     /* lecture refusee par le navigateur */
+    armRetry();
   }
 };
 
 /** Met la musique en pause sans perdre la position de lecture. */
 export const pauseMagtrisMusic = () => {
+  wanted = false;
+  clearRetry();
   if (!audio) return;
   try {
     audio.pause();
@@ -81,6 +116,8 @@ export const pauseMagtrisMusic = () => {
 
 /** Arrete la musique et revient au debut. */
 export const stopMagtrisMusic = () => {
+  wanted = false;
+  clearRetry();
   if (!audio) return;
   try {
     audio.pause();

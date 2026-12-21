@@ -48,11 +48,18 @@ import {
 } from './router/routes.config';
 import api from './utils/api';
 import { getApiNetworkStatus, subscribeApiNetworkStatus } from './utils/api/base';
+import {
+  buildMagtrisWindowFeatures,
+  buildMagtrisWindowUrl,
+  MAGTRIS_DETACHED_PARAM,
+  MAGTRIS_WINDOW_NAME,
+} from './utils/magtrisWindow';
 import { size as modalCount } from './utils/modalManager';
 import { dataNeedsForModule, OVERLAY_DATA_NEEDS } from './utils/moduleDataNeeds';
 import { playNotificationSound, showBrowserNotification } from './utils/notificationSound';
 
 const PresetDetachedView = lazy(() => import('./components/video/PresetDetachedView'));
+const MagtrisDetachedView = lazy(() => import('./components/magtris/MagtrisDetachedView'));
 
 const MobileApp = lazy(() => import('./components/mobile/MobileApp'));
 
@@ -178,9 +185,42 @@ function AppContent() {
     allowed: ALLOWED_MODULES,
   });
   const [, startModuleTransition] = useTransition();
+  const magtrisWindowRef = useRef(null);
+
+  // TetriMag s'ouvre dans une fenêtre séparée au format smartphone.
+  const openMagtrisWindow = useCallback(() => {
+    const url = buildMagtrisWindowUrl(window.location);
+    const existing = magtrisWindowRef.current;
+
+    if (existing && !existing.closed) {
+      try {
+        existing.location.href = url;
+        existing.focus();
+      } catch {
+        // Ignore cross-window focus errors.
+      }
+      return;
+    }
+
+    const popup = window.open(url, MAGTRIS_WINDOW_NAME, buildMagtrisWindowFeatures(window));
+
+    if (popup) {
+      magtrisWindowRef.current = popup;
+      popup.focus();
+    } else {
+      toast.error(
+        'Popup bloquée. Autorisez les popups pour ouvrir TetriMag dans une fenêtre séparée.',
+      );
+    }
+  }, [toast]);
+
   const setActiveModule = useCallback(
     (mod) => {
       const normalizedModule = normalizeLegacyModule(mod);
+      if (normalizedModule === 'magtris' && !isMobile) {
+        openMagtrisWindow();
+        return;
+      }
       // Fermer les panneaux véhicules à chaque changement de module
       setVehicleForDialog(null);
       setSelectedVehicleForDetails(null);
@@ -190,7 +230,7 @@ function AppContent() {
       setMaintenanceActionType(null);
       startModuleTransition(() => _setActiveModule(normalizedModule));
     },
-    [_setActiveModule],
+    [_setActiveModule, isMobile, openMagtrisWindow],
   );
 
   // [Sprint B] Restauration unique au tout premier chargement :
@@ -244,6 +284,15 @@ function AppContent() {
       /* quota / private mode : ignoré */
     }
   }, [activeModule, isAuthenticated]);
+
+  // Accès direct à ?module=magtris sur bureau : ouvre la fenêtre dédiée
+  // puis revient au module par défaut dans la fenêtre principale.
+  useEffect(() => {
+    if (!isAuthenticated || isMobile || activeModule !== 'magtris') return;
+    openMagtrisWindow();
+    setActiveModule(DEFAULT_MODULE);
+  }, [isAuthenticated, isMobile, activeModule, openMagtrisWindow, setActiveModule]);
+
   const [showManagement, setShowManagement] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showMessaging, setShowMessaging] = useState(false);
@@ -769,7 +818,6 @@ function AppContent() {
             <main id="main-content">
               <ModuleHost
                 activeModule={activeModule}
-                onOpenModule={setActiveModule}
                 view={view}
                 setView={setView}
                 currentDate={currentDate}
@@ -877,8 +925,21 @@ function AppContent() {
 }
 
 function App() {
+  const searchParams = new URLSearchParams(window.location.search);
+
+  // Fenêtre détachée TetriMag
+  if (searchParams.has(MAGTRIS_DETACHED_PARAM)) {
+    return (
+      <AuthProvider>
+        <Suspense fallback={<AppShellFallback label="Chargement de TetriMag..." />}>
+          <MagtrisDetachedView />
+        </Suspense>
+      </AuthProvider>
+    );
+  }
+
   // Fenêtre détachée preset vidéo
-  const detachedPresetIdParam = new URLSearchParams(window.location.search).get('detached-preset');
+  const detachedPresetIdParam = searchParams.get('detached-preset');
   const detachedPresetId = Number.parseInt(detachedPresetIdParam || '', 10);
   if (Number.isInteger(detachedPresetId) && detachedPresetId > 0) {
     return (

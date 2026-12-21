@@ -92,7 +92,7 @@ describe('MobileAccess', () => {
     expect(desktopBox.textContent).toContain("Aucun compte utilisateur n'est nécessaire");
 
     const logo = doc.querySelector('img.email-logo');
-    expect(logo?.getAttribute('src')).toBe('https://emag.duckdns.org/Logos/LogoEmagTransp.png');
+    expect(logo?.getAttribute('src')).toBe('/Logos/LogoEmagTransp.png');
 
     const qrImages = [...doc.querySelectorAll('table.access-card img.access-qr')];
     expect(qrImages).toHaveLength(2);
@@ -101,6 +101,18 @@ describe('MobileAccess', () => {
       'QR code MagTools',
     ]);
     expect(qrImages.map((img) => img.getAttribute('src'))).toEqual([
+      '/Logos/qr-emag-mobile.png',
+      '/Logos/qr-magtools.png',
+    ]);
+
+    const downloadDoc = new DOMParser().parseFromString(options.downloadHtml, 'text/html');
+    expect(options.downloadHtml).not.toContain('data:image/');
+    expect(downloadDoc.querySelector('img.email-logo')?.getAttribute('src')).toBe(
+      'https://emag.duckdns.org/Logos/LogoEmagTransp.png',
+    );
+    expect(
+      [...downloadDoc.querySelectorAll('img.access-qr')].map((img) => img.getAttribute('src')),
+    ).toEqual([
       'https://emag.duckdns.org/Logos/qr-emag-mobile.png',
       'https://emag.duckdns.org/Logos/qr-magtools.png',
     ]);

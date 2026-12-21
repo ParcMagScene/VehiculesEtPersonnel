@@ -43,6 +43,13 @@ const DESKTOP_URL = ACCESS_LINKS_CONFIG.desktopUrl;
 const MAGTOOLS_URL = ACCESS_LINKS_CONFIG.magtoolsUrl;
 const EMAIL_LOGO_URL = ACCESS_LINKS_CONFIG.emailLogoUrl;
 
+const PUBLIC_LOGOS_BASE = `${ACCESS_LINKS_CONFIG.publicBase}/Logos/`;
+// Aperçu et impression : images servies par l'application elle-même (même
+// origine), pour qu'elles s'affichent aussi depuis le réseau local. Le HTML
+// copié ou téléchargé garde les URL publiques pour les destinataires du mail.
+const toPreviewHtml = (html) =>
+  html.replaceAll(PUBLIC_LOGOS_BASE, `${import.meta.env.BASE_URL}Logos/`);
+
 const POSTER_FORMATS = [
   { id: 'A4', label: 'A4 Portrait', pageSize: 'A4' },
   { id: 'A4-paysage', label: 'A4 Paysage', pageSize: 'A4 landscape' },
@@ -617,10 +624,11 @@ function MobileAccess() {
 
   const handlePrintEmail = () => {
     const html = buildCollaboratorEmailHtml();
-    printPreview.showHtml(html, {
+    printPreview.showHtml(toPreviewHtml(html), {
       title: 'Mail aux collaborateurs — Accès Mobile',
       filename: 'mail-acces-mobile-collaborateurs.html',
       documentType: 'mobile-access',
+      downloadHtml: html,
     });
   };
 

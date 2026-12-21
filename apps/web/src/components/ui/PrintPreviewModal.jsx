@@ -26,6 +26,7 @@ export default function PrintPreviewModal({
   title = 'Aperçu',
   icon = null,
   htmlContent = null,
+  downloadHtml = null,
   pdfUrl: pdfUrlProp = null,
   pdfBlob = null,
   filename = 'document',
@@ -82,7 +83,7 @@ export default function PrintPreviewModal({
       return;
     }
     if (htmlContent) {
-      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const blob = new Blob([downloadHtml || htmlContent], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

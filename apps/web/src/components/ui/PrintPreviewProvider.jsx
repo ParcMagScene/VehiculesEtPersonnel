@@ -53,6 +53,7 @@ export function PrintPreviewProvider({ children }) {
         title={config?.title}
         icon={config?.icon}
         htmlContent={config?.htmlContent}
+        downloadHtml={config?.downloadHtml}
         pdfUrl={config?.pdfUrl}
         pdfBlob={config?.pdfBlob}
         filename={config?.filename}

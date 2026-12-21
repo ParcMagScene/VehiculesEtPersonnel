@@ -37,6 +37,7 @@ import { useRefreshSubscription } from '../../hooks/useRefreshSubscription';
 import { useTableKeyboardNav } from '../../hooks/useTableKeyboardNav';
 import { AFFAIRE_TYPES, getTypeInfo } from '../../utils/affaireConstants';
 import { fetchAffaires } from '../../utils/affairesLoader';
+import { getAffaireTaskState } from '../../utils/affaireTaskState';
 import { AFFAIRE_STATUS_MAP } from '../../utils/affaireWorkflow';
 import api from '../../utils/api';
 import { capitalizeText } from '../../utils/dateUtils';
@@ -47,6 +48,8 @@ import { AffaireDetailModal, AffaireSlidePanel } from './AffaireDetailPanel';
 import AffairesDateGrid from './AffairesDateGrid';
 import { buildAffairesBatchHtml } from './buildAffairesBatchHtml';
 import { periodShift, shiftISODate } from './datePeriodShift';
+
+const EMPTY_TASK_STATE = getAffaireTaskState([]);
 
 const BLBatchAnalysis = lazy(() => import('./BLBatchAnalysis'));
 const BLImportModal = lazy(() => import('./BLImportModal'));
@@ -130,6 +133,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
       status: 20,
       numero: 80,
       type: 100,
+      etat: 96,
       dates: 200,
       client: 240,
       titre: 360,
@@ -144,9 +148,12 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     }),
     [],
   );
+  // « État » ne descend pas sous 90 px : badge « Déchargée » (83 px) et en-tête lisibles.
+  const AFFAIRES_COL_MIN_WIDTHS = useMemo(() => ({ etat: 90 }), []);
   const { widths: affaireColWidths, getResizerProps } = useResizableColumns(
     'affaires-list',
     AFFAIRES_COLS,
+    AFFAIRES_COL_MIN_WIDTHS,
   );
   const colStyle = useCallback(
     (key) => {
@@ -533,6 +540,15 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     [gridAnchor],
   );
 
+  // États calculés une seule fois par affaire (tri + rendu).
+  const affaireTaskStates = useMemo(() => {
+    const states = {};
+    for (const [numero, tasks] of Object.entries(tasksByAffaire)) {
+      states[numero] = getAffaireTaskState(tasks);
+    }
+    return states;
+  }, [tasksByAffaire]);
+
   // Filtrer et trier
   const filteredAffaires = useMemo(() => {
     let result = [...enrichedAffaires];
@@ -598,6 +614,10 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
         cmp = (a.dateDebut || '').localeCompare(b.dateDebut || '');
       } else if (sortBy === 'type') {
         cmp = (a.type || '').localeCompare(b.type || '');
+      } else if (sortBy === 'etat') {
+        const stateA = affaireTaskStates[a.numeroAffaire?.toUpperCase()] || EMPTY_TASK_STATE;
+        const stateB = affaireTaskStates[b.numeroAffaire?.toUpperCase()] || EMPTY_TASK_STATE;
+        cmp = stateA.order - stateB.order;
       } else if (sortBy === 'numero') {
         cmp = (a.numeroAffaire || '').localeCompare(b.numeroAffaire || '');
       } else if (sortBy === 'client') {
@@ -629,6 +649,7 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
     sortOrder,
     showArchived,
     tasksByAffaire,
+    affaireTaskStates,
   ]);
 
   // Navigation clavier de la liste : flèches = ligne sélectionnée, Entrée = fiche.
@@ -966,6 +987,19 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                   <span className="app-col-resize-handle" {...getResizerProps('type')} />
                 </span>
                 <span
+                  className="ath-etat sortable"
+                  role="columnheader"
+                  tabIndex={0}
+                  onClick={() => toggleSort('etat')}
+                  style={colStyle('etat')}
+                >
+                  État{' '}
+                  {sortBy === 'etat' && (
+                    <span className="sort-arrow">{sortOrder === 'asc' ? '▲' : '▼'}</span>
+                  )}
+                  <span className="app-col-resize-handle" {...getResizerProps('etat')} />
+                </span>
+                <span
                   className="ath-dates sortable"
                   role="columnheader"
                   tabIndex={0}
@@ -1076,6 +1110,8 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
               {filteredAffaires.map((affaire) => {
                 const typeInfo = getTypeInfo(affaire.type);
                 const status = getAffaireStatus(affaire, today);
+                const taskState =
+                  affaireTaskStates[affaire.numeroAffaire?.toUpperCase()] || EMPTY_TASK_STATE;
                 const affaireKey = affaire.id || affaire.numeroAffaire;
                 return (
                   <div
@@ -1168,6 +1204,15 @@ const AffairesPanel = ({ reservations = [], onNavigateToEntity, currentUser }) =
                         style={{ '--u-background': typeInfo.color }}
                       >
                         {typeInfo.label}
+                      </span>
+                    </span>
+                    <span className="ar-etat" style={colStyle('etat')}>
+                      <span
+                        className="ar-etat-badge u-dyn-background u-dyn-color"
+                        style={{ '--u-background': taskState.bg, '--u-color': taskState.color }}
+                        title={`État : ${taskState.label}`}
+                      >
+                        {taskState.label}
                       </span>
                     </span>
                     <span className="ar-dates" style={colStyle('dates')}>

@@ -22,8 +22,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
  */
 const STORAGE_PREFIX = 'app-table-widths:';
 const MIN_WIDTH = 40;
+const EMPTY_MIN_WIDTHS = Object.freeze({});
 
-export function useResizableColumns(tableId, defaults) {
+export function useResizableColumns(tableId, defaults, minWidths = EMPTY_MIN_WIDTHS) {
   const storageKey = STORAGE_PREFIX + tableId;
 
   const [widths, setWidths] = useState(() => {
@@ -32,8 +33,14 @@ export function useResizableColumns(tableId, defaults) {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          // merge (au cas où on ajoute une colonne plus tard)
-          return { ...defaults, ...parsed };
+          // merge (au cas où on ajoute une colonne plus tard) + largeur mini
+          const merged = { ...defaults, ...parsed };
+          for (const key of Object.keys(minWidths)) {
+            if (typeof merged[key] === 'number') {
+              merged[key] = Math.max(minWidths[key], merged[key]);
+            }
+          }
+          return merged;
         }
       }
     } catch (_e) {
@@ -59,13 +66,16 @@ export function useResizableColumns(tableId, defaults) {
   // Drag state via ref pour éviter les rerenders pendant le mousemove.
   const dragRef = useRef(null);
 
-  const onMouseMove = useCallback((event) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const delta = event.clientX - drag.startX;
-    const next = Math.max(MIN_WIDTH, drag.startWidth + delta);
-    setWidths((prev) => (prev[drag.key] === next ? prev : { ...prev, [drag.key]: next }));
-  }, []);
+  const onMouseMove = useCallback(
+    (event) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const delta = event.clientX - drag.startX;
+      const next = Math.max(minWidths[drag.key] || MIN_WIDTH, drag.startWidth + delta);
+      setWidths((prev) => (prev[drag.key] === next ? prev : { ...prev, [drag.key]: next }));
+    },
+    [minWidths],
+  );
 
   const stopDrag = useCallback(() => {
     const drag = dragRef.current;

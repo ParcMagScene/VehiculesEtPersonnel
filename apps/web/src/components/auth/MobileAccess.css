@@ -306,6 +306,11 @@
   gap: 6px;
 }
 
+.poster-brand-selector,
+.a6-distribution {
+  margin-bottom: 1rem;
+}
+
 .poster-option-group > label {
   font-size: 0.78rem;
   font-weight: 600;
@@ -371,6 +376,32 @@
   font-size: 0.82rem;
   line-height: 1.4;
   color: var(--theme-text-secondary);
+}
+
+.poster-a6-actions,
+.email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.poster-a6-actions {
+  margin-bottom: var(--space-3);
+}
+
+.poster-a6-action {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-weight: 600;
+}
+
+.email-actions .poster-print-btn {
+  flex: 1 1 240px;
+  width: auto;
 }
 
 .poster-print-btn {

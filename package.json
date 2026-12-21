@@ -34,6 +34,7 @@
     "ci:local:fast": "npm run format:check && npm run lint && npm run lint:css --workspace=apps/web && npm run check:syntax && npm run docs:check && npm run test:console",
     "update-photos": "node scripts/generate-photo-list.js",
     "watch-photos": "node scripts/watch-photos.js",
+    "qr:access": "node scripts/generate-access-qr.mjs",
     "smoke-test": "node scripts/smoke-test.js",
     "smoke-boot": "node scripts/smoke-boot.mjs",
     "check:syntax": "node scripts/check-syntax.mjs",

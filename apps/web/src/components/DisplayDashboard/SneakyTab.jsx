@@ -76,7 +76,13 @@ function SneakyTab({ _currentUser, refreshKey }) {
       if (!isAdding) formData.append('duration', duration);
       await api.uploadDisplaySneakyPhoto(formData);
       refreshBus.publish('display');
-      toast.success(isAdding ? 'Photo ajoutée au flux !' : 'Photo furtive activée !');
+      toast.success(
+        isAdding
+          ? atLimit
+            ? 'Photo ajoutée : la première photo a été remplacée !'
+            : 'Photo ajoutée au flux !'
+          : 'Photo furtive activée !',
+      );
       setSelectedFile(null);
       setPreviewUrl(null);
       const data = await api.getDisplaySneakyPhotoStatus();
@@ -88,7 +94,7 @@ function SneakyTab({ _currentUser, refreshKey }) {
           : "Impossible d'activer la photo furtive.",
       );
     }
-  }, [selectedFile, duration, toast, status.active]);
+  }, [selectedFile, duration, toast, status.active, atLimit]);
 
   const handleDisable = useCallback(async () => {
     try {
@@ -113,7 +119,9 @@ function SneakyTab({ _currentUser, refreshKey }) {
         />
         <p className="dtv-hint">
           {status.active
-            ? "Ajoutez une photo au flux actif (10 photos maximum). Les photos défilent l'une après l'autre ; la durée reste celle définie au premier envoi."
+            ? atLimit
+              ? `Le flux contient ${maxPhotos} photos. Une nouvelle photo remplacera la première ; la durée reste celle définie au premier envoi.`
+              : "Ajoutez une photo au flux actif (10 photos maximum). Les photos défilent l'une après l'autre ; la durée reste celle définie au premier envoi."
             : "Uploadez jusqu'à 10 photos qui défileront l'une après l'autre en bas de l'écran TV pendant la durée choisie."}
         </p>
 
@@ -121,7 +129,7 @@ function SneakyTab({ _currentUser, refreshKey }) {
         <div className="dtv-sneaky-upload">
           <div className="dtv-form-group">
             <label>Sélectionner une photo</label>
-            <Input type="file" accept="image/*" onChange={handleFileSelect} disabled={atLimit} />
+            <Input type="file" accept="image/*" onChange={handleFileSelect} />
           </div>
 
           {previewUrl && (
@@ -131,7 +139,9 @@ function SneakyTab({ _currentUser, refreshKey }) {
           )}
 
           {atLimit && (
-            <p className="dtv-hint">Limite de {maxPhotos} photos atteinte pour ce flux.</p>
+            <p className="dtv-hint">
+              Flux complet ({maxPhotos}/{maxPhotos}) : une nouvelle photo remplacera la première.
+            </p>
           )}
 
           {!status.active && (
@@ -147,12 +157,7 @@ function SneakyTab({ _currentUser, refreshKey }) {
             </div>
           )}
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleUpload}
-            disabled={!selectedFile || atLimit}
-          >
+          <Button variant="primary" size="sm" onClick={handleUpload} disabled={!selectedFile}>
             <Upload size={14} />{' '}
             {status.active ? 'Ajouter la photo furtive' : 'Activer la photo furtive'}
           </Button>

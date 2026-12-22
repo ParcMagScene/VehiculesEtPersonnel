@@ -103,25 +103,24 @@ export function setupDisplaySneakyRoutes(
           previousPhotos.length > 0
         );
 
-        if (isActive && previousPhotos.length >= MAX_SNEAKY_PHOTOS) {
-          // Le fichier vient d'être écrit par multer : le retirer du dossier.
-          deleteSneakyFile(sneakyDir, req.file.filename);
-          return res.status(400).json({ success: false, error: 'Limite de 10 photos atteinte' });
-        }
-
         const newPhoto = {
           filename: req.file.filename,
           path: `/display-sneaky/${req.file.filename}`,
         };
+        let existingPhotos = previousPhotos;
         if (!isActive) {
           // Nouveau flux : on nettoie les fichiers du flux précédent.
           for (const oldPhoto of previousPhotos) {
             deleteSneakyFile(sneakyDir, oldPhoto.filename);
           }
+        } else if (existingPhotos.length >= MAX_SNEAKY_PHOTOS) {
+          // Flux plein : la nouvelle photo remplace la plus ancienne (FIFO).
+          deleteSneakyFile(sneakyDir, existingPhotos[0].filename);
+          existingPhotos = existingPhotos.slice(1);
         }
 
         // Ajout à un flux actif : la durée du premier envoi ne change pas.
-        const photos = isActive ? [...previousPhotos, newPhoto] : [newPhoto];
+        const photos = isActive ? [...existingPhotos, newPhoto] : [newPhoto];
         const first = photos[0];
         const expiresAt = isActive
           ? previous.expiresAt

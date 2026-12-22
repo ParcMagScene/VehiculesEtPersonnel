@@ -604,28 +604,28 @@ footer {
   bottom: 30px;
   left: 0;
   width: 100%;
-  height: 280px;
+  height: 410px;
   pointer-events: none;
   z-index: 9999;
   overflow: hidden;
 }
 .sneaky-photo {
   position: absolute;
-  height: 250px;
+  height: 360px;
   width: auto;
-  max-width: 400px;
+  max-width: 600px;
   border-radius: var(--radius-xl);
   box-shadow: 0 6px 30px rgba(0, 225, 255, 0.5), 0 0 40px rgba(0, 225, 255, 0.3);
   border: 3px solid var(--primary-color, #00e1ff);
-  animation: sneakyPhotoSlide 25s linear infinite;
+  animation: sneakyPhotoSlide 20s linear infinite;
   object-fit: cover;
   will-change: left, opacity;
 }
 @keyframes sneakyPhotoSlide {
-  0% { left: -200px; opacity: 0; }
+  0% { left: -300px; opacity: 0; }
   5% { opacity: 1; }
   95% { opacity: 1; }
-  100% { left: calc(100% + 200px); opacity: 0; }
+  100% { left: calc(100% + 300px); opacity: 0; }
 }
 
 /* ═══════════ MÉTÉO ═══════════ */

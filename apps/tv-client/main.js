@@ -984,7 +984,7 @@ function showSneakyPhotos(photoPaths) {
     img.className = 'sneaky-photo';
     img.alt = 'Photo furtive';
     img.onerror = () => hideSneakyPhoto();
-    // Une photo passe à la suivante à la fin de son glissement (25 s).
+    // Une photo passe à la suivante à la fin de son glissement (20 s).
     img.addEventListener('animationiteration', advanceSneakyPhoto);
 
     sneakyPhotoContainer.appendChild(img);

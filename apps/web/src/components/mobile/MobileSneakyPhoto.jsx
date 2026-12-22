@@ -93,7 +93,13 @@ function MobileSneakyPhoto({ currentUser }) {
       form.append('photo', file);
       if (!isAdding) form.append('duration', duration);
       await api.uploadDisplaySneakyPhoto(form);
-      toast.success(isAdding ? 'Photo ajoutée au flux.' : 'Photo furtive activée.');
+      toast.success(
+        isAdding
+          ? atLimit
+            ? 'Photo ajoutée : la première photo a été remplacée.'
+            : 'Photo ajoutée au flux.'
+          : 'Photo furtive activée.',
+      );
       setFile(null);
       setPreview(null);
       await loadStatus();
@@ -135,14 +141,16 @@ function MobileSneakyPhoto({ currentUser }) {
             </h3>
             <p className="msneaky-hint">
               {status.active
-                ? "La photo s'ajoute au flux actif. Les photos défilent l'une après l'autre ; la durée reste celle définie au premier envoi."
+                ? atLimit
+                  ? `Le flux contient ${maxPhotos} photos. Une nouvelle photo remplacera la première ; la durée reste celle définie au premier envoi.`
+                  : "La photo s'ajoute au flux actif. Les photos défilent l'une après l'autre ; la durée reste celle définie au premier envoi."
                 : "La photo défile en bas de l'écran TV pendant la durée choisie."}
             </p>
             <div className="msneaky-pickers">
               <Button
                 variant="secondary"
                 className="msneaky-picker-btn"
-                disabled={busy || atLimit}
+                disabled={busy}
                 onClick={() => cameraInputRef.current?.click()}
               >
                 <Camera size={18} /> Appareil photo
@@ -150,7 +158,7 @@ function MobileSneakyPhoto({ currentUser }) {
               <Button
                 variant="secondary"
                 className="msneaky-picker-btn"
-                disabled={busy || atLimit}
+                disabled={busy}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <FileImage size={18} /> Fichier
@@ -173,7 +181,9 @@ function MobileSneakyPhoto({ currentUser }) {
             />
             {preview && <img className="msneaky-preview" src={preview} alt="Aperçu" />}
             {atLimit && (
-              <p className="msneaky-limit">Limite de {maxPhotos} photos atteinte pour ce flux.</p>
+              <p className="msneaky-limit">
+                Flux complet ({maxPhotos}/{maxPhotos}) : une nouvelle photo remplacera la première.
+              </p>
             )}
             {!status.active && (
               <div className="msneaky-duration">
@@ -191,7 +201,7 @@ function MobileSneakyPhoto({ currentUser }) {
                 />
               </div>
             )}
-            <Button variant="primary" onClick={handleActivate} disabled={busy || !file || atLimit}>
+            <Button variant="primary" onClick={handleActivate} disabled={busy || !file}>
               <Upload size={16} />{' '}
               {busy ? 'Envoi…' : status.active ? 'Ajouter la photo' : 'Activer la photo'}
             </Button>

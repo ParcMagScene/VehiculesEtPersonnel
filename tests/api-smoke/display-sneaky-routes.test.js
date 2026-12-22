@@ -181,7 +181,7 @@ describe('display — photo furtive et message furtif', () => {
     assert.deepEqual(fs.readdirSync(uploadDir), []);
   });
 
-  it('limite le flux à 10 photos et refuse la onzième', async () => {
+  it('remplace la première photo quand le flux atteint 10 photos', async () => {
     const paths = [];
     let initialExpiresAt = null;
     for (let i = 1; i <= 10; i += 1) {
@@ -197,14 +197,24 @@ describe('display — photo furtive et message furtif', () => {
     assert.equal(statusBefore.body.photos.length, 10);
     assert.deepEqual(statusBefore.body.photos, paths);
     assert.equal(fs.readdirSync(uploadDir).length, 10);
+    const removedFile = join(uploadDir, basename(paths[0]));
+    assert.equal(fs.existsSync(removedFile), true);
 
     const eleventh = await uploadPhoto('photo-11.png', '240');
-    assert.equal(eleventh.status, 400);
-    assert.equal(eleventh.body.error, 'Limite de 10 photos atteinte');
+    assert.equal(eleventh.status, 200);
+    assert.equal(eleventh.body.expiresAt, initialExpiresAt);
+    assert.equal(eleventh.body.photos.length, 10);
+    assert.equal(eleventh.body.path, paths[1]);
+    assert.equal(eleventh.body.photos[0], paths[1]);
+    assert.notEqual(eleventh.body.photos[9], paths[9]);
+    assert.equal(fs.existsSync(removedFile), false);
+    assert.equal(fs.existsSync(join(uploadDir, basename(eleventh.body.photos[9]))), true);
 
     const statusAfter = await send('GET', '/api/display/sneaky-photo/status');
     assert.equal(statusAfter.body.photos.length, 10);
     assert.equal(statusAfter.body.expiresAt, initialExpiresAt);
+    assert.equal(statusAfter.body.path, paths[1]);
+    assert.deepEqual(statusAfter.body.photos, eleventh.body.photos);
     assert.equal(fs.readdirSync(uploadDir).length, 10);
 
     const removed = await send('DELETE', '/api/display/sneaky-photo');

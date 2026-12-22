@@ -123,7 +123,7 @@ function TVScreenMini({ state = {} }) {
     if (sneakyCount <= 1) return undefined;
     const timer = setInterval(() => {
       setSneakyIndex((index) => (index + 1) % sneakyCount);
-    }, 25000);
+    }, 20000);
     return () => clearInterval(timer);
   }, [sneakyCount]);
 

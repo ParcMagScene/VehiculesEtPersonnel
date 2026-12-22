@@ -13,6 +13,10 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import express from 'express';
@@ -20,6 +24,10 @@ import express from 'express';
 process.env.NODE_ENV = 'test';
 process.env.MEDIAMTX_API_URL = 'http://127.0.0.1:1';
 process.env.MEDIAMTX_WEBRTC_URL = 'http://127.0.0.1:1';
+
+const root = await mkdtemp(join(tmpdir(), 'emag-display-config-'));
+const dataDir = join(root, 'display-data');
+fs.mkdirSync(dataDir, { recursive: true });
 
 const { default: db } = await import('../../apps/api/database.js');
 const { setupDisplayRoutes } = await import('../../apps/api/displayRoutes.js');
@@ -56,7 +64,7 @@ async function send(method, path, body) {
 before(async () => {
   const app = express();
   app.use(express.json());
-  setupDisplayRoutes(app, authenticateToken, requireAdmin);
+  setupDisplayRoutes(app, authenticateToken, requireAdmin, { displayDataDir: dataDir });
   app.use(errorHandler);
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
@@ -66,6 +74,7 @@ before(async () => {
 after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
   db.close();
+  await rm(root, { recursive: true, force: true });
 });
 
 describe('display — configuration TV', () => {

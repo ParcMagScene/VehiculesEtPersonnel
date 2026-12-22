@@ -41,11 +41,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // ── Répertoires Dashboard TV ──────────────────────────────────
-const displayDataDir = join(__dirname, 'display-data');
+const defaultDisplayDataDir = join(__dirname, 'display-data');
 const gifsDir = join(__dirname, '..', '..', 'public', 'display-gifs');
 const logoDir = join(__dirname, '..', '..', 'public', 'display-logo');
 const sneakyDir = join(__dirname, '..', '..', 'public', 'display-sneaky');
-[displayDataDir, gifsDir, logoDir, sneakyDir].forEach((d) => {
+[defaultDisplayDataDir, gifsDir, logoDir, sneakyDir].forEach((d) => {
   if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 });
 
@@ -121,7 +121,14 @@ function logAction(screenId, action, details, userId) {
 }
 
 // ════════════════════════════════════════════════════════════════
-export function setupDisplayRoutes(app, authenticateToken, requireAdmin) {
+export function setupDisplayRoutes(
+  app,
+  authenticateToken,
+  requireAdmin,
+  { displayDataDir = defaultDisplayDataDir } = {},
+) {
+  if (!fs.existsSync(displayDataDir)) fs.mkdirSync(displayDataDir, { recursive: true });
+
   // ═══ Garde d'écriture ═══
   // Écrans, playlists, templates et configuration d'affichage sont réservés aux
   // administrateurs (`requireAdmin`). Les médias, messages et l'alarme de test

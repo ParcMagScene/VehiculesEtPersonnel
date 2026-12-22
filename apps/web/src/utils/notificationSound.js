@@ -15,12 +15,24 @@ const AudioContextCtor =
 
 const UNLOCK_EVENTS = ['pointerdown', 'keydown'];
 
+// Le navigateur indique si la page a déjà reçu un geste utilisateur.
+// Sans ce drapeau, un son lancé par un événement réseau (message, minuterie)
+// crée ou reprend le contexte hors geste : Chrome bloque alors l'audio et
+// écrit un avertissement dans la console.
+const hasUserActivation = () => {
+  const activation = typeof navigator !== 'undefined' ? navigator.userActivation : null;
+  if (!activation) return true;
+  return activation.hasBeenActive === true;
+};
+
 /**
  * Crée ou réveille le contexte audio, puis le renvoie.
  * Renvoie null si le navigateur n'a pas encore autorisé le son.
+ * @param {boolean} fromGesture l'appel vient d'un écouteur de geste
  */
-const unlockAudio = () => {
+const unlockAudio = (fromGesture = false) => {
   if (!AudioContextCtor) return null;
+  if (!fromGesture && !hasUserActivation()) return null;
   if (!audioCtx) {
     try {
       audioCtx = new AudioContextCtor();
@@ -29,6 +41,7 @@ const unlockAudio = () => {
     }
   }
   if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+    if (!fromGesture && !hasUserActivation()) return null;
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
@@ -39,7 +52,10 @@ if (typeof window !== 'undefined') {
   // un contexte peut être suspendu plus tard (veille, changement de sortie)
   // et doit être réveillé par le geste suivant.
   for (const eventName of UNLOCK_EVENTS) {
-    window.addEventListener(eventName, unlockAudio, { passive: true, capture: true });
+    window.addEventListener(eventName, () => unlockAudio(true), {
+      passive: true,
+      capture: true,
+    });
   }
 }
 

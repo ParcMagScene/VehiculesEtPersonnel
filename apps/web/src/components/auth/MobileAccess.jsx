@@ -549,6 +549,205 @@ function buildCollaboratorEmailHtml() {
 </html>`;
 }
 
+function buildMagtoolsEmailHtml() {
+  const magtoolsAccess = ACCESS_LINKS.find((access) => access.id === 'magtools');
+  const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+  const accent = magtoolsAccess.accent;
+  const accentSoft = '#ecfeff';
+  const subject = 'Accès MagTools — guide de connexion';
+  const buildAccessCard = () => `
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="access-card" bgcolor="#f8fafc" style="width:100%;background-color:#f8fafc;border:1px solid #e2e8f0;border-top:3px solid ${accent};border-radius:10px;border-collapse:separate;">
+                            <tr>
+                              <td class="access-card-inner" style="padding:16px;font-family:${font};color:#1e293b;">
+                                <h3 class="access-card-title" style="margin:0 0 4px;font-family:${font};font-size:16px;line-height:1.3;font-weight:700;color:#1e293b;">MagTools</h3>
+                                <p style="margin:0 0 12px;font-family:${font};font-size:13px;line-height:1.5;color:#475569;">Accès sans compte : lumière, son, vidéo et préparations partagées.</p>
+                                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" class="access-qr-table" style="margin:0 auto 10px;border-collapse:separate;">
+                                  <tr>
+                                    <td class="access-qr-frame" align="center" bgcolor="#ffffff" style="padding:6px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
+                                      <img src="${escapeAttr(magtoolsAccess.emailQrUrl)}" alt="QR code MagTools" width="104" height="104" class="access-qr" style="display:block;width:104px;height:104px;border:0;" />
+                                    </td>
+                                  </tr>
+                                </table>
+                                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
+                                  <tr>
+                                    <td bgcolor="${accent}" style="border-radius:7px;background-color:${accent};">
+                                      <a class="access-button" href="${escapeAttr(magtoolsAccess.url)}" target="_blank" rel="noopener" style="display:inline-block;padding:9px 14px;border-radius:7px;background-color:${accent};color:#ffffff;font-family:${font};font-size:13px;font-weight:700;text-decoration:none;">Ouvrir MagTools</a>
+                                    </td>
+                                  </tr>
+                                </table>
+                                <div class="access-url" style="margin-top:9px;font-family:${font};font-size:11px;line-height:1.4;color:#475569;word-break:break-all;">${escapeHtml(magtoolsAccess.url)}</div>
+                              </td>
+                            </tr>
+                          </table>`;
+
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="x-apple-disable-message-reformatting">
+  <title>${escapeHtml(subject)} — message aux collaborateurs</title>
+  <style>
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
+      body { font-size: 12px !important; line-height: 1.4 !important; }
+      .email-outer { padding: 0 !important; background: #ffffff !important; }
+      .email-shell { width: 100% !important; max-width: none !important; border: 0 !important; border-radius: 0 !important; }
+      .email-header { padding: 12px 20px 10px !important; }
+      .email-logo { height: 38px !important; width: 48px !important; }
+      .email-title { font-size: 18px !important; }
+      .email-kicker { font-size: 9px !important; margin-top: 3px !important; }
+      .email-content { padding: 10px 18px !important; }
+      .email-subject-wrap { padding-bottom: 9px !important; }
+      .email-subject td { padding: 7px 10px !important; font-size: 11.5px !important; }
+      .email-paragraph { padding-bottom: 6px !important; font-size: 12px !important; }
+      .email-paragraph-last { padding-bottom: 0 !important; }
+      .email-section-title-cell { padding: 10px 0 6px 0 !important; }
+      .email-section-title { font-size: 13.5px !important; }
+      .access-card-inner { padding: 11px !important; }
+      .access-card-title { font-size: 13.5px !important; }
+      .access-card p { margin-bottom: 6px !important; font-size: 11.5px !important; }
+      .access-qr-table { margin-bottom: 6px !important; }
+      .access-qr-frame { padding: 4px !important; }
+      .access-qr { width: 80px !important; height: 80px !important; }
+      .access-button { padding: 6px 11px !important; font-size: 11.5px !important; }
+      .access-url { margin-top: 5px !important; font-size: 9.5px !important; }
+      .desktop-access-inner { padding: 8px 10px !important; }
+      .desktop-access p { margin-bottom: 4px !important; font-size: 11.5px !important; }
+      .desktop-access-last { margin-bottom: 0 !important; }
+      .steps, .tips { font-size: 11.5px !important; }
+      .steps li { margin-bottom: 3px !important; }
+      .tips { padding: 8px 10px 8px 24px !important; }
+      .tips li { margin-bottom: 2px !important; }
+      .email-signature-cell { padding-top: 9px !important; }
+      .email-signature { font-size: 12px !important; }
+      .email-footer { padding: 6px 20px !important; font-size: 9.5px !important; }
+      .access-card, .tips, .email-subject, .desktop-access { break-inside: avoid !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;color:#1e293b;font-family:${font};line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-outer" bgcolor="#f1f5f9" style="width:100%;background-color:#f1f5f9;padding:24px 12px;border-collapse:collapse;">
+    <tr>
+      <td align="center" style="padding:0;">
+        <table role="presentation" width="680" cellpadding="0" cellspacing="0" border="0" align="center" class="email-shell" bgcolor="#ffffff" style="width:680px;max-width:100%;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;border-collapse:separate;overflow:hidden;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+          <tr>
+            <td class="email-header" bgcolor="${accentSoft}" style="padding:28px 32px 22px;border-bottom:3px solid ${accent};background-color:${accentSoft};background-image:linear-gradient(135deg, ${accentSoft} 0%, #ffffff 70%);font-family:${font};">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-brand" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td width="65" valign="middle" style="width:65px;padding:0 14px 0 0;vertical-align:middle;font-size:0;line-height:0;">
+                    <img src="${escapeAttr(EMAIL_LOGO_URL)}" alt="eM@g" width="65" height="52" class="email-logo" style="display:block;width:65px;height:52px;border:0;outline:none;" />
+                  </td>
+                  <td valign="middle" style="vertical-align:middle;font-family:${font};">
+                    <h1 class="email-title" style="margin:0;font-family:${font};font-size:22px;line-height:1.2;font-weight:700;color:#1e293b;">Accès MagTools</h1>
+                    <p class="email-kicker" style="margin:6px 0 0;font-family:${font};font-size:12px;line-height:1.5;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:${accent};">Guide de connexion — message à transmettre aux collaborateurs</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="email-content" style="padding:26px 32px 30px;font-family:${font};font-size:14px;line-height:1.5;color:#1e293b;text-align:left;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-family:${font};font-size:14px;line-height:1.5;color:#1e293b;">
+                <tr>
+                  <td class="email-subject-wrap" style="padding:0 0 18px 0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-subject" bgcolor="#f8fafc" style="width:100%;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;border-collapse:separate;">
+                      <tr>
+                        <td style="padding:10px 14px;font-family:${font};font-size:13px;line-height:1.5;color:#475569;"><strong style="color:#1e293b;">Objet :</strong> ${escapeHtml(subject)}</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="email-paragraph" style="padding:0 0 12px 0;font-family:${font};font-size:14px;line-height:1.5;color:#1e293b;">Bonjour,</td>
+                </tr>
+                <tr>
+                  <td class="email-paragraph email-paragraph-last" style="padding:0;font-family:${font};font-size:14px;line-height:1.5;color:#1e293b;">MagTools est disponible sur mobile et sur ordinateur, sans compte utilisateur. Voici le lien et les instructions pour vous connecter.</td>
+                </tr>
+                <tr>
+                  <td class="email-section-title-cell" style="padding:22px 0 12px 0;">
+                    <h2 class="email-section-title" style="margin:0;font-family:${font};font-size:15px;line-height:1.3;font-weight:800;color:#1e293b;">Votre accès</h2>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="access-table" style="width:100%;border-collapse:collapse;">
+                      <tr>
+                        <td align="center" style="padding:0;">
+                          <table role="presentation" width="360" cellpadding="0" cellspacing="0" border="0" style="width:360px;max-width:100%;margin:0 auto;border-collapse:separate;">
+                            <tr>
+                              <td style="padding:0;vertical-align:top;">${buildAccessCard()}</td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="email-section-title-cell" style="padding:22px 0 12px 0;">
+                    <h2 class="email-section-title" style="margin:0;font-family:${font};font-size:15px;line-height:1.3;font-weight:800;color:#1e293b;">Accès depuis un ordinateur</h2>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0 0 4px 0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="desktop-access" bgcolor="#f8fafc" style="width:100%;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;border-collapse:separate;">
+                      <tr>
+                        <td class="desktop-access-inner" style="padding:12px 16px;font-family:${font};font-size:13px;line-height:1.55;color:#1e293b;">
+                          <p class="desktop-access-last" style="margin:0;font-family:${font};font-size:13px;line-height:1.55;color:#1e293b;"><strong>MagTools :</strong> ouvrez <a href="${escapeAttr(magtoolsAccess.url)}" style="color:${accent};font-weight:600;text-decoration:underline;">${escapeHtml(magtoolsAccess.url)}</a> dans un navigateur. Aucun compte utilisateur n'est nécessaire, sur ordinateur comme sur mobile.</p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="email-section-title-cell" style="padding:22px 0 12px 0;">
+                    <h2 class="email-section-title" style="margin:0;font-family:${font};font-size:15px;line-height:1.3;font-weight:800;color:#1e293b;">Instructions de connexion</h2>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0;font-family:${font};font-size:14px;line-height:1.5;color:#1e293b;">
+                    <ol class="steps" style="margin:0 0 4px 0;padding:0 0 0 20px;font-family:${font};font-size:14px;color:#1e293b;">
+                      <li style="margin:0 0 6px 0;">Ouvrez le lien <strong>MagTools</strong> ci-dessus ou scannez son QR code.</li>
+                      <li style="margin:0 0 6px 0;">Aucun compte n'est nécessaire : l'accès est direct, sur mobile comme sur ordinateur.</li>
+                      <li style="margin:0;">Pour <strong>MagTools</strong>, ${MAGTOOLS_ADMIN_RULE}</li>
+                    </ol>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="email-section-title-cell" style="padding:22px 0 12px 0;">
+                    <h2 class="email-section-title" style="margin:0;font-family:${font};font-size:15px;line-height:1.3;font-weight:800;color:#1e293b;">Conseils</h2>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0;font-family:${font};font-size:13px;line-height:1.5;color:#1e293b;">
+                    <ul class="tips" style="margin:0;padding:14px 16px 14px 32px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;font-family:${font};font-size:13px;color:#1e293b;">
+                      <li style="margin:0 0 5px 0;">Ajoutez la page MagTools à l'écran d'accueil de votre smartphone ou à vos favoris pour un accès plus rapide.</li>
+                      <li style="margin:0 0 5px 0;">Utilisez un appareil à jour et vérifiez votre connexion internet avant de vous connecter.</li>
+                      <li style="margin:0;">En cas de difficulté, contactez un administrateur.</li>
+                    </ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="email-signature-cell" style="padding:18px 0 0 0;">
+                    <p class="email-signature" style="margin:0;font-family:${font};font-size:14px;line-height:1.5;color:#1e293b;">Bonne découverte,<br /><strong>L'équipe MagTools</strong></p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="email-footer" bgcolor="#f8fafc" style="padding:14px 32px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-family:${font};font-size:11px;line-height:1.5;color:#64748b;text-align:center;">MagTools — Outils en ligne · Lumière, son, vidéo et préparations partagées</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 function MobileAccess() {
   const [copiedId, setCopiedId] = useState(null);
   const [posterCount, setPosterCount] = useState(1);
@@ -634,6 +833,20 @@ function MobileAccess() {
 
   const handleCopyEmailHtml = () => {
     copyToClipboard(buildCollaboratorEmailHtml(), 'email');
+  };
+
+  const handlePrintMagtoolsEmail = () => {
+    const html = buildMagtoolsEmailHtml();
+    printPreview.showHtml(toPreviewHtml(html), {
+      title: 'Mail aux collaborateurs — MagTools',
+      filename: 'mail-acces-magtools-collaborateurs.html',
+      documentType: 'mobile-access',
+      downloadHtml: html,
+    });
+  };
+
+  const handleCopyMagtoolsEmailHtml = () => {
+    copyToClipboard(buildMagtoolsEmailHtml(), 'magtools-email');
   };
 
   // ─── Impression affichette ───
@@ -1052,6 +1265,35 @@ function MobileAccess() {
             >
               {copiedId === 'email' ? <Check size={18} /> : <Copy size={18} />}
               {copiedId === 'email' ? 'HTML du mail copié' : 'Copier le HTML du mail'}
+            </Button>
+          </div>
+
+          <h4 className="email-subtitle">
+            <Sparkles size={16} /> Guide de connexion MagTools
+          </h4>
+          <p className="access-section-desc">
+            Générez un mail HTML prêt à imprimer, à télécharger ou à copier, avec le lien MagTools,
+            son QR code, les instructions de connexion et des conseils.
+          </p>
+          <div className="email-actions">
+            <Button
+              variant="ghost"
+              className="poster-print-btn"
+              onClick={handlePrintMagtoolsEmail}
+              type="button"
+            >
+              <Mail size={18} /> Aperçu / Imprimer le mail MagTools
+            </Button>
+            <Button
+              variant="ghost"
+              className="poster-print-btn"
+              onClick={handleCopyMagtoolsEmailHtml}
+              type="button"
+            >
+              {copiedId === 'magtools-email' ? <Check size={18} /> : <Copy size={18} />}
+              {copiedId === 'magtools-email'
+                ? 'HTML du mail MagTools copié'
+                : 'Copier le HTML du mail MagTools'}
             </Button>
           </div>
         </section>

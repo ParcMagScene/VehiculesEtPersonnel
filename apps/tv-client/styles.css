@@ -26,6 +26,13 @@
   --tv-scale: 1.0;
 }
 
+
+/* Curseur masque quand la souris est inactive (kiosque Cage) */
+html.cursor-hidden,
+html.cursor-hidden * {
+  cursor: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;

@@ -170,6 +170,89 @@ describe('MobileAccess', () => {
     }
   });
 
+  it('génère un mail HTML aux collaborateurs dédié à MagTools', () => {
+    render(<MobileAccess />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu / Imprimer le mail MagTools' }));
+
+    expect(showHtmlMock).toHaveBeenCalledTimes(1);
+    const [html, options] = showHtmlMock.mock.calls[0];
+    expect(html).not.toContain('data:image/');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    const links = [...doc.querySelectorAll('a.access-button')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://magtools.duckdns.org/',
+    ]);
+    expect(links.map((link) => link.textContent)).toEqual(['Ouvrir MagTools']);
+
+    const text = doc.body.textContent;
+    expect(text).toContain('Accès MagTools');
+    expect(text).toContain('Instructions de connexion');
+    expect(text).toContain('Conseils');
+    expect(text).toContain("Aucun compte n'est nécessaire");
+    expect(text).toContain('code administrateur');
+    expect(text).toContain('codes des listes');
+    expect(text).toContain('https://magtools.duckdns.org/');
+    expect(text).not.toContain('#/mobile');
+    expect(text).not.toContain('mot de passe eM@g');
+    expect(html).not.toContain('qr-emag-mobile.png');
+
+    const qrImages = [...doc.querySelectorAll('table.access-card img.access-qr')];
+    expect(qrImages).toHaveLength(1);
+    expect(qrImages.map((img) => img.getAttribute('alt'))).toEqual(['QR code MagTools']);
+    expect(qrImages.map((img) => img.getAttribute('src'))).toEqual(['/Logos/qr-magtools.png']);
+
+    const downloadDoc = new DOMParser().parseFromString(options.downloadHtml, 'text/html');
+    expect(
+      [...downloadDoc.querySelectorAll('img.access-qr')].map((img) => img.getAttribute('src')),
+    ).toEqual(['https://emag.duckdns.org/Logos/qr-magtools.png']);
+    expect(doc.querySelectorAll('table.access-card')).toHaveLength(1);
+    expect(doc.querySelector('.email-header')?.getAttribute('bgcolor')).toBe('#ecfeff');
+    expect(html).not.toMatch(/display\s*:\s*(flex|grid)/i);
+    expect(html).not.toContain('var(');
+    expect(doc.querySelector('style').textContent).toContain(
+      '@page { size: A4 portrait; margin: 10mm; }',
+    );
+    expect(options.title).toBe('Mail aux collaborateurs — MagTools');
+    expect(options.filename).toBe('mail-acces-magtools-collaborateurs.html');
+    expect(options.showDownload).not.toBe(false);
+  });
+
+  it('copie le HTML du mail MagTools dans le presse-papiers', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    try {
+      render(<MobileAccess />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copier le HTML du mail MagTools' }));
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const html = writeText.mock.calls[0][0];
+      expect(html).toContain('<!DOCTYPE html>');
+      expect(html).not.toContain('data:image/');
+      expect(html.match(/class="access-qr"/g)).toHaveLength(1);
+      expect(html).toContain('https://emag.duckdns.org/Logos/qr-magtools.png');
+      expect(html).toContain('https://magtools.duckdns.org/');
+      expect(html).not.toContain('qr-emag-mobile.png');
+      expect(html).not.toContain('#/mobile');
+      expect(html).toContain('Instructions de connexion');
+      expect(html).toContain('Conseils');
+      expect(screen.getByRole('button', { name: 'HTML du mail MagTools copié' })).toBeTruthy();
+    } finally {
+      if (clipboardDescriptor) {
+        Object.defineProperty(window.navigator, 'clipboard', clipboardDescriptor);
+      } else {
+        delete window.navigator.clipboard;
+      }
+    }
+  });
+
   it('imprime une page A4 avec 4 affichettes A6 : 2 eM@g et 2 MagTools', async () => {
     render(<MobileAccess />);
 

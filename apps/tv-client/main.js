@@ -1104,6 +1104,34 @@ async function refreshTokenSilently() {
   } catch { /* silencieux */ }
 }
 
+
+// ===============================================
+//  CURSEUR : masque quand la souris ne bouge pas
+// ===============================================
+// Le compositeur Cage affiche le pointeur en permanence. On le masque
+// apres un delai sans mouvement, et on le montre des que la souris bouge.
+// Desactive en preview admin (iframe du Dashboard).
+const CURSOR_IDLE_MS = 3000;
+
+function installCursorAutoHide() {
+  if (IS_PREVIEW) return;
+  const root = document.documentElement;
+  let hideTimer = null;
+  const hide = () => {
+    hideTimer = null;
+    root.classList.add('cursor-hidden');
+  };
+  const show = () => {
+    root.classList.remove('cursor-hidden');
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, CURSOR_IDLE_MS);
+  };
+  window.addEventListener('mousemove', show, { passive: true });
+  window.addEventListener('mousedown', show, { passive: true });
+  window.addEventListener('wheel', show, { passive: true });
+  hide(); // masque au chargement, avant le premier mouvement
+}
+
 // ===============================================
 //  INITIALISATION
 // ===============================================
@@ -1124,6 +1152,9 @@ async function init() {
 
   // Déverrouillage audio : à installer avant le premier play() (kiosk sans geste).
   installAudioUnlock();
+
+  // Curseur masque apres 3 s sans mouvement (kiosque Cage).
+  installCursorAutoHide();
 
   // Charger l'état complet (config, events, rules, sonos, sneaky, welcome)
   await loadTVState();

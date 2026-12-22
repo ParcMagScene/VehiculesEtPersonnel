@@ -404,6 +404,17 @@
   width: auto;
 }
 
+.email-subtitle {
+  margin: 1.5rem 0 0.35rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--theme-border);
+  font-size: var(--font-base);
+  color: var(--theme-text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .poster-print-btn {
   display: flex;
   align-items: center;

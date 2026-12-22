@@ -38,4 +38,49 @@ describe('MobileSneakyPhoto', () => {
     expect(select.value).toBe('60');
     expect(select.closest('.msneaky-duration-select')).not.toBeNull();
   });
+
+  it('affiche un flux actif de plusieurs photos et permet de l’alimenter', async () => {
+    api.getDisplaySneakyPhotoStatus.mockResolvedValue({
+      active: true,
+      expiresAt: '2026-12-22T12:00:00.000Z',
+      path: '/display-sneaky/a.png',
+      photos: ['/display-sneaky/a.png', '/display-sneaky/b.png'],
+      maxPhotos: 10,
+    });
+    const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
+    render(
+      <ToastProvider toast={toast}>
+        <MobileSneakyPhoto currentUser={{ isAdmin: true }} />
+      </ToastProvider>,
+    );
+
+    expect(await screen.findByText('Flux actif (2/10 photos)')).toBeInTheDocument();
+    expect(screen.getByAltText('Contenu actif 1')).toBeInTheDocument();
+    expect(screen.getByAltText('Contenu actif 2')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: "Durée d'affichage" })).toBeNull();
+    expect(screen.getByRole('button', { name: /Ajouter la photo/ })).toBeInTheDocument();
+  });
+
+  it('bloque l’ajout quand le flux a atteint 10 photos', async () => {
+    const photos = Array.from({ length: 10 }, (_, i) => `/display-sneaky/p${i}.png`);
+    api.getDisplaySneakyPhotoStatus.mockResolvedValue({
+      active: true,
+      expiresAt: '2026-12-22T12:00:00.000Z',
+      path: photos[0],
+      photos,
+      maxPhotos: 10,
+    });
+    const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
+    render(
+      <ToastProvider toast={toast}>
+        <MobileSneakyPhoto currentUser={{ isAdmin: true }} />
+      </ToastProvider>,
+    );
+
+    expect(await screen.findByText('Flux actif (10/10 photos)')).toBeInTheDocument();
+    expect(screen.getByText('Limite de 10 photos atteinte pour ce flux.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Appareil photo/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Fichier' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Ajouter la photo/ })).toBeDisabled();
+  });
 });

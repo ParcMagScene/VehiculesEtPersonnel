@@ -165,6 +165,10 @@ describe('display — état TV admin (tv-state)', () => {
     const { status, body } = await getTvState();
     assert.equal(status, 200);
     assert.equal(body.welcomeMessage, 'Message furtif prioritaire');
-    assert.deepEqual(body.sneakyPhoto, { active: true, path: '/display-sneaky/photo.jpg' });
+    assert.deepEqual(body.sneakyPhoto, {
+      active: true,
+      path: '/display-sneaky/photo.jpg',
+      photos: ['/display-sneaky/photo.jpg'],
+    });
   });
 });

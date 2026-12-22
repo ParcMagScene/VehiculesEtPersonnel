@@ -84,6 +84,29 @@ export function resolveSafePath(baseDir, filename) {
   return filePath;
 }
 
+// Photos d'un flux furtif : format actuel (photos[]) ou ancien (path).
+export function normalizeSneakyPhotos(config) {
+  if (!config || typeof config !== 'object') return [];
+  const source =
+    Array.isArray(config.photos) && config.photos.length > 0 ? config.photos : [config];
+  return source
+    .filter((photo) => photo && typeof photo.path === 'string' && photo.path)
+    .map((photo) => ({
+      filename:
+        typeof photo.filename === 'string' && photo.filename
+          ? photo.filename
+          : basename(photo.path),
+      path: photo.path,
+    }));
+}
+
+// Chemins du flux s'il est actif et non expiré.
+export function getActiveSneakyPhotoPaths(config, now = new Date()) {
+  const expiresAt = new Date(config?.expiresAt).getTime();
+  if (!config?.active || !Number.isFinite(expiresAt) || expiresAt <= now.getTime()) return [];
+  return normalizeSneakyPhotos(config).map((photo) => photo.path);
+}
+
 // Handler commun du proxy météo OpenWeatherMap (/api/weather et /api/display/weather).
 export function createWeatherProxyHandler(logLabel, { propagateErrorStatus = true } = {}) {
   return async (_req, res) => {

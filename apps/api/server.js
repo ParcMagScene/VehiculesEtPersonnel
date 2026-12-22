@@ -379,7 +379,10 @@ app.use(
 );
 app.use(
   '/display-sneaky',
-  express.static(path.join(__dirname, '..', '..', 'public', 'display-sneaky'), staticCacheOpts),
+  express.static(path.join(__dirname, '..', '..', 'public', 'display-sneaky'), {
+    maxAge: 0,
+    setHeaders: (res) => res.setHeader('Cache-Control', 'no-store'),
+  }),
 );
 app.use(
   '/display-media',

@@ -461,9 +461,13 @@ function applyTVState(state) {
       }
     }
 
-    // Sneaky photo
+    // Sneaky photos (flux : toutes les photos défilent l'une après l'autre)
     if (state.sneakyPhoto && state.sneakyPhoto.active) {
-      showSneakyPhoto(state.sneakyPhoto.path);
+      const photos =
+        Array.isArray(state.sneakyPhoto.photos) && state.sneakyPhoto.photos.length > 0
+          ? state.sneakyPhoto.photos
+          : [state.sneakyPhoto.path];
+      showSneakyPhotos(photos);
     } else {
       hideSneakyPhoto();
     }
@@ -933,24 +937,73 @@ function updateSonosWidget(data) {
 //  PHOTO FURTIVE
 // ===============================================
 let sneakyPhotoContainer = null;
+let sneakyPhotoList = [];
+let sneakyPhotoIndex = 0;
+let sneakyPhotoCurrentPath = null;
 
-function showSneakyPhoto(photoPath) {
-  if (sneakyPhotoContainer) return;
+function isValidSneakyPath(photoPath) {
   // Valider que le path est une URL relative sûre (pas de protocol injection)
-  if (!photoPath || typeof photoPath !== 'string' || /^[a-z]+:/i.test(photoPath)) return;
+  return !!photoPath && typeof photoPath === 'string' && !/^[a-z]+:/i.test(photoPath);
+}
 
-  sneakyPhotoContainer = document.createElement('div');
-  sneakyPhotoContainer.className = 'sneaky-photo-container';
-  sneakyPhotoContainer.id = 'sneaky-photo-container';
-
-  const img = document.createElement('img');
-  img.className = 'sneaky-photo';
+function setSneakyPhotoImage(img, photoPath) {
+  sneakyPhotoCurrentPath = photoPath;
   img.src = `${photoPath}?t=${Date.now()}`;
-  img.alt = 'Photo furtive';
-  img.onerror = () => hideSneakyPhoto();
+  // Chaque photo repart de la gauche : relancer l'animation de glissement.
+  img.style.animation = 'none';
+  void img.offsetWidth;
+  img.style.animation = '';
+}
 
-  sneakyPhotoContainer.appendChild(img);
-  document.body.appendChild(sneakyPhotoContainer);
+function advanceSneakyPhoto() {
+  if (!sneakyPhotoContainer || sneakyPhotoList.length <= 1) return;
+  sneakyPhotoIndex = (sneakyPhotoIndex + 1) % sneakyPhotoList.length;
+  const img = sneakyPhotoContainer.querySelector('img.sneaky-photo');
+  if (!img) return;
+  setSneakyPhotoImage(img, sneakyPhotoList[sneakyPhotoIndex]);
+}
+
+function showSneakyPhotos(photoPaths) {
+  const photos = photoPaths.filter(isValidSneakyPath);
+  if (photos.length === 0) {
+    hideSneakyPhoto();
+    return;
+  }
+
+  const sameList =
+    photos.length === sneakyPhotoList.length &&
+    photos.every((photoPath, index) => photoPath === sneakyPhotoList[index]);
+  if (sameList && sneakyPhotoContainer) return;
+
+  if (!sneakyPhotoContainer) {
+    sneakyPhotoContainer = document.createElement('div');
+    sneakyPhotoContainer.className = 'sneaky-photo-container';
+    sneakyPhotoContainer.id = 'sneaky-photo-container';
+
+    const img = document.createElement('img');
+    img.className = 'sneaky-photo';
+    img.alt = 'Photo furtive';
+    img.onerror = () => hideSneakyPhoto();
+    // Une photo passe à la suivante à la fin de son glissement (25 s).
+    img.addEventListener('animationiteration', advanceSneakyPhoto);
+
+    sneakyPhotoContainer.appendChild(img);
+    document.body.appendChild(sneakyPhotoContainer);
+  }
+
+  const img = sneakyPhotoContainer.querySelector('img.sneaky-photo');
+  if (!img) return;
+  sneakyPhotoList = photos;
+  const currentIndex = sneakyPhotoCurrentPath
+    ? photos.indexOf(sneakyPhotoCurrentPath)
+    : -1;
+  if (currentIndex >= 0) {
+    // Ajout à un flux en cours : garder la photo affichée, la suivante prend le relais.
+    sneakyPhotoIndex = currentIndex;
+  } else {
+    sneakyPhotoIndex = 0;
+    setSneakyPhotoImage(img, photos[0]);
+  }
 }
 
 function hideSneakyPhoto() {
@@ -958,6 +1011,9 @@ function hideSneakyPhoto() {
     sneakyPhotoContainer.remove();
     sneakyPhotoContainer = null;
   }
+  sneakyPhotoList = [];
+  sneakyPhotoIndex = 0;
+  sneakyPhotoCurrentPath = null;
 }
 
 // ===============================================

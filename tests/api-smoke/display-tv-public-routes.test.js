@@ -162,6 +162,10 @@ describe('display — endpoints publics TV', () => {
     const state = await send('GET', '/api/display/tv-public-state');
     assert.equal(state.status, 200);
     assert.equal(state.body.welcomeMessage, 'Message furtif TV public');
-    assert.deepEqual(state.body.sneakyPhoto, { active: true, path: '/display-sneaky/photo.jpg' });
+    assert.deepEqual(state.body.sneakyPhoto, {
+      active: true,
+      path: '/display-sneaky/photo.jpg',
+      photos: ['/display-sneaky/photo.jpg'],
+    });
   });
 });

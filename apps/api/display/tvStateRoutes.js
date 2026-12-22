@@ -14,7 +14,7 @@ import { getTaskReservationVehicles } from '../services/display/taskVehicles.js'
 import { getTaskLocation } from '../services/planning/taskLocations.js';
 import { TASK_RESERVATION_DATE_MATCH_SQL } from '../services/planning/taskReservationVehicles.js';
 import { getSonosNowPlaying } from '../sonosRoutes.js';
-import { readDisplayConfigMap, SECTION_LABELS } from './shared.js';
+import { getActiveSneakyPhotoPaths, readDisplayConfigMap, SECTION_LABELS } from './shared.js';
 
 export function setupDisplayTvStateRoutes(
   app,
@@ -95,9 +95,8 @@ export function setupDisplayTvStateRoutes(
       if (fs.existsSync(photoPath)) {
         try {
           const sp = JSON.parse(fs.readFileSync(photoPath, 'utf8'));
-          if (sp.active && sp.expiresAt && new Date(sp.expiresAt) > now) {
-            sneakyPhoto = { active: true, path: sp.path };
-          }
+          const photos = getActiveSneakyPhotoPaths(sp, now);
+          if (photos.length > 0) sneakyPhoto = { active: true, path: photos[0], photos };
         } catch {
           /* ignore */
         }

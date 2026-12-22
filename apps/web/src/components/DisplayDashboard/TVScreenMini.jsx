@@ -110,6 +110,22 @@ function TVScreenMini({ state = {} }) {
   const iconRules = state.iconRules || [];
   const logoUrl = state.logoUrl || null;
   const sneakyPhoto = state.sneakyPhoto || { active: false };
+  const sneakyPaths = sneakyPhoto.photos?.length
+    ? sneakyPhoto.photos
+    : sneakyPhoto.path
+      ? [sneakyPhoto.path]
+      : [];
+  const sneakyCount = sneakyPaths.length;
+  const [sneakyIndex, setSneakyIndex] = useState(0);
+  const activeSneakyPath = sneakyCount > 0 ? sneakyPaths[sneakyIndex % sneakyCount] : null;
+
+  useEffect(() => {
+    if (sneakyCount <= 1) return undefined;
+    const timer = setInterval(() => {
+      setSneakyIndex((index) => (index + 1) % sneakyCount);
+    }, 25000);
+    return () => clearInterval(timer);
+  }, [sneakyCount]);
 
   // Événements = tâches du jour (format enrichi depuis tv-state)
   const tasks = state.events && state.events.length > 0 ? state.events : SAMPLE_TASKS;
@@ -271,10 +287,10 @@ function TVScreenMini({ state = {} }) {
         )}
       </div>
 
-      {/* ─── Sneaky photo (slide left-to-right, like calendar-dashboard) ─── */}
-      {sneakyPhoto.active && sneakyPhoto.path && (
+      {/* ─── Sneaky photos (slide left-to-right, like calendar-dashboard) ─── */}
+      {sneakyPhoto.active && activeSneakyPath && (
         <div className="tv-mini-sneaky">
-          <img src={sneakyPhoto.path} alt="Sneaky" />
+          <img key={activeSneakyPath} src={activeSneakyPath} alt="Sneaky" />
         </div>
       )}
 

@@ -21,6 +21,12 @@ const DURATION_OPTIONS = [
   { value: 'endOfWeek', label: "Jusqu'à la fin de la semaine" },
 ];
 
+function getStatusPhotos(data) {
+  if (!data?.active) return [];
+  if (Array.isArray(data.photos) && data.photos.length > 0) return data.photos;
+  return data.path ? [data.path] : [];
+}
+
 function SneakyTab({ _currentUser, refreshKey }) {
   const toast = useToast();
   const [status, setStatus] = useState({ active: false });
@@ -47,11 +53,16 @@ function SneakyTab({ _currentUser, refreshKey }) {
 
   const handleFileSelect = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (file) {
       setSelectedFile(file);
       setPreviewUrl(URL.createObjectURL(file));
     }
   };
+
+  const activePhotos = getStatusPhotos(status);
+  const maxPhotos = status?.maxPhotos || 10;
+  const atLimit = status.active && activePhotos.length >= maxPhotos;
 
   const handleUpload = useCallback(async () => {
     if (!selectedFile) {
@@ -59,20 +70,25 @@ function SneakyTab({ _currentUser, refreshKey }) {
       return;
     }
     try {
+      const isAdding = !!status.active;
       const formData = new FormData();
       formData.append('photo', selectedFile);
-      formData.append('duration', duration);
+      if (!isAdding) formData.append('duration', duration);
       await api.uploadDisplaySneakyPhoto(formData);
       refreshBus.publish('display');
-      toast.success('Photo furtive activée !');
+      toast.success(isAdding ? 'Photo ajoutée au flux !' : 'Photo furtive activée !');
       setSelectedFile(null);
       setPreviewUrl(null);
       const data = await api.getDisplaySneakyPhotoStatus();
       setStatus(data);
-    } catch {
-      toast.error("Impossible d'activer la photo furtive.");
+    } catch (err) {
+      toast.error(
+        err?.message
+          ? `Impossible d'activer la photo furtive : ${err.message}`
+          : "Impossible d'activer la photo furtive.",
+      );
     }
-  }, [selectedFile, duration, toast]);
+  }, [selectedFile, duration, toast, status.active]);
 
   const handleDisable = useCallback(async () => {
     try {
@@ -96,14 +112,16 @@ function SneakyTab({ _currentUser, refreshKey }) {
           title="Photo furtive"
         />
         <p className="dtv-hint">
-          Uploadez une photo qui défilera en bas de l'écran TV pendant la durée choisie.
+          {status.active
+            ? "Ajoutez une photo au flux actif (10 photos maximum). Les photos défilent l'une après l'autre ; la durée reste celle définie au premier envoi."
+            : "Uploadez jusqu'à 10 photos qui défileront l'une après l'autre en bas de l'écran TV pendant la durée choisie."}
         </p>
 
         {/* Formulaire upload */}
         <div className="dtv-sneaky-upload">
           <div className="dtv-form-group">
             <label>Sélectionner une photo</label>
-            <Input type="file" accept="image/*" onChange={handleFileSelect} />
+            <Input type="file" accept="image/*" onChange={handleFileSelect} disabled={atLimit} />
           </div>
 
           {previewUrl && (
@@ -112,26 +130,45 @@ function SneakyTab({ _currentUser, refreshKey }) {
             </div>
           )}
 
-          <div className="dtv-form-group">
-            <label>Durée d'affichage</label>
-            <Select value={duration} onChange={(e) => setDuration(e.target.value)}>
-              {DURATION_OPTIONS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          {atLimit && (
+            <p className="dtv-hint">Limite de {maxPhotos} photos atteinte pour ce flux.</p>
+          )}
 
-          <Button variant="primary" size="sm" onClick={handleUpload} disabled={!selectedFile}>
-            <Upload size={14} /> Activer la photo furtive
+          {!status.active && (
+            <div className="dtv-form-group">
+              <label>Durée d'affichage</label>
+              <Select value={duration} onChange={(e) => setDuration(e.target.value)}>
+                {DURATION_OPTIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleUpload}
+            disabled={!selectedFile || atLimit}
+          >
+            <Upload size={14} />{' '}
+            {status.active ? 'Ajouter la photo furtive' : 'Activer la photo furtive'}
           </Button>
         </div>
       </div>
 
       {/* Statut */}
       <div className="dtv-section">
-        <SectionHeader className="dtv-section-title" title="Photo furtive active" />
+        <SectionHeader
+          className="dtv-section-title"
+          title={
+            activePhotos.length > 1
+              ? `Flux furtif actif (${activePhotos.length}/${maxPhotos} photos)`
+              : 'Photo furtive active'
+          }
+        />
 
         {status.active ? (
           <div className="dtv-sneaky-status">
@@ -141,9 +178,16 @@ function SneakyTab({ _currentUser, refreshKey }) {
                 <Clock size={12} /> Expire: {new Date(status.expiresAt).toLocaleString('fr-FR')}
               </span>
             </div>
-            {status.path && (
-              <div className="dtv-sneaky-current-preview">
-                <img src={`${status.path}?t=${Date.now()}`} alt="Aperçu furtif actif" />
+            {activePhotos.length > 0 && (
+              <div className="dtv-sneaky-photos-grid">
+                {activePhotos.map((photo, index) => (
+                  <div key={photo} className="dtv-sneaky-current-preview">
+                    <img
+                      src={`${photo}?t=${Date.now()}`}
+                      alt={`Aperçu furtif actif ${index + 1}`}
+                    />
+                  </div>
+                ))}
               </div>
             )}
             <Button variant="danger" size="sm" onClick={handleDisable}>

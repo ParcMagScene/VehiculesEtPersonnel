@@ -1352,12 +1352,25 @@
   border: var(--space-px) solid var(--theme-border);
 }
 
+.dtv-sneaky-photos-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .dtv-sneaky-current-preview {
   width: 120px;
   height: 90px;
-  object-fit: cover;
+  overflow: hidden;
   border-radius: var(--radius-md);
   border: var(--space-px) solid var(--theme-border);
+}
+
+.dtv-sneaky-current-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 /* ─── Color rules ─── */

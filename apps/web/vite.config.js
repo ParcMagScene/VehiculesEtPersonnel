@@ -229,6 +229,13 @@ export default defineConfig(({ mode }) => ({
         changeOrigin: true,
         secure: false
       }),
+      // Photo furtive : le fichier est écrit par le backend dans public/display-sneaky,
+      // il doit être servi par l'API et non par le build figé du front.
+      '/display-sneaky': withProxyErrors({
+        target: 'https://localhost:3443',
+        changeOrigin: true,
+        secure: false
+      }),
       '/tv-client': withProxyErrors({
         target: 'https://localhost:3443',
         changeOrigin: true,

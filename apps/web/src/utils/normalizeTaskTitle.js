@@ -6,40 +6,17 @@ const EMOJI_RE =
 const OPERATION_PREFIX =
   '(?:liv(?:raison)?|r(?:e|é)cup(?:e|é)?(?:ration)?|recup(?:eration)?|enl(?:e|è)vement|enlev(?:ement)?|retour|chargement|pr(?:e|é)pa(?:ration)?|prep(?:aration)?|d(?:e|é)part|installation|montage|d(?:e|é)montage|demontage|prioritaires?|secondaires?|intervention|autre\\s+tâche|courses?)';
 
-const LOWERCASE_TITLE_WORDS = new Set([
-  'à',
-  'au',
-  'aux',
-  'avec',
-  'chez',
-  'dans',
-  'de',
-  'des',
-  'du',
-  'en',
-  'et',
-  'la',
-  'le',
-  'les',
-  'location',
-  'ou',
-  'par',
-  'pour',
-  'sans',
-  'sous',
-  'sur',
-]);
-
 const TITLE_ACRONYMS = new Map([['eos', 'EOS']]);
 
-function capitalizeWord(word, index) {
+// Casse douce : seule la première lettre du titre passe en majuscule.
+// Les majuscules déjà saisies et les mots en casse mixte sont conservés.
+function normalizeWord(word, index) {
   const lowercaseWord = word.toLocaleLowerCase('fr-FR');
-  if (index > 0 && LOWERCASE_TITLE_WORDS.has(lowercaseWord)) return lowercaseWord;
-  if (/\p{Ll}/u.test(word) && /\p{Lu}/u.test(word)) return word;
-  return (
-    TITLE_ACRONYMS.get(lowercaseWord) ||
-    lowercaseWord.replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase('fr-FR'))
-  );
+  const acronym = TITLE_ACRONYMS.get(lowercaseWord);
+  if (acronym) return acronym;
+  if (/\p{Lu}/u.test(word)) return word;
+  if (index > 0) return lowercaseWord;
+  return lowercaseWord.replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase('fr-FR'));
 }
 
 export function normalizeTaskTitle(value) {
@@ -68,7 +45,7 @@ export function normalizeTaskTitle(value) {
       word
         .split(/([-’'])/u)
         .map((part, partIndex) =>
-          /^[-’']$/u.test(part) ? part : capitalizeWord(part, index + partIndex),
+          /^[-’']$/u.test(part) ? part : normalizeWord(part, index + partIndex),
         )
         .join(''),
     )
